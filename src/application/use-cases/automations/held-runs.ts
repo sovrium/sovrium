@@ -26,10 +26,20 @@ import {
   type AutomationRunDatabaseError,
   type HeldRunRow,
 } from '@/application/ports/repositories/automations/automation-run-repository'
+import {
+  withinReach,
+  type OrganizationBoundary,
+} from '@/application/ports/services/organization-boundary'
 import { emitAuditEvent } from '@/application/use-cases/admin/audit-log-emit'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
+import {
+  reachOfNobody,
+  reachOfOrganization,
+} from '@/domain/models/app/auth/organization-reach-service'
 import { triggerNamedOrFirst } from '@/domain/models/app/automations/trigger-entries-service'
 import { defaultActionHandlers } from './action-handlers/registry'
+import { inReachRunIdStartedIn } from './run/stored-run-reach'
+import { createCalledWriteOnlyValues } from './run/write-only-values'
 import {
   executeAutomationRun,
   resolveAutomationId,
@@ -46,12 +56,17 @@ export class HeldRunsRefused extends Data.TaggedError('HeldRunsRefused')<{
   readonly message: string
 }> {}
 
-/** Which held runs a command takes: the automation's, from `since` on, or the one `runId` names. */
+/**
+ * Which held runs a command takes: the automation's, from `since` on, or the
+ * one `runId` names. With `burst`, those held with a run of that organisation,
+ * or with the runs working in none.
+ */
 export interface HeldRunsTarget {
   readonly app: App
   readonly automationName: string
   readonly runId?: string | undefined
   readonly since?: Date | undefined
+  readonly burst?: { readonly organizationId: string | undefined }
 }
 
 type HeldRunsError = HeldRunsRefused | AutomationRunDatabaseError
@@ -81,10 +96,14 @@ const HELD_PAGE_SIZE = 200
 
 /** The held runs of `automationId` past `after`, a page at a time, by cursor. */
 const heldRunsFrom = (
-  query: { readonly automationId: string; readonly runId?: string },
+  query: { readonly automationId: string; readonly runId?: string; readonly ofOneBurst?: true },
   after: { readonly createdAt: Date; readonly id: string } | undefined,
   found: readonly HeldRunRow[]
-): Effect.Effect<readonly HeldRunRow[], AutomationRunDatabaseError, AutomationRunRepository> =>
+): Effect.Effect<
+  readonly HeldRunRow[],
+  AutomationRunDatabaseError,
+  AutomationRunRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const page = yield* (yield* AutomationRunRepository).listHeldRuns({
       ...query,
@@ -103,12 +122,17 @@ export const listHeldRuns = Effect.fn('automations.list-held-runs')(function* (
   target: HeldRunsTarget
 ) {
   const { automationId } = yield* automationOf(target)
-  const rows = yield* heldRunsFrom(
-    { automationId, ...(target.runId === undefined ? {} : { runId: target.runId }) },
-    undefined,
-    []
-  )
-  const { since } = target
+  const { since, burst } = target
+  const query = { automationId, ...(target.runId === undefined ? {} : { runId: target.runId }) }
+  const rows = yield* burst === undefined
+    ? heldRunsFrom(query, undefined, [])
+    : heldRunsFrom({ ...query, ofOneBurst: true }, undefined, []).pipe(
+        withinReach(
+          burst.organizationId === undefined
+            ? reachOfNobody(target.app)
+            : reachOfOrganization(target.app, { id: burst.organizationId })
+        )
+      )
   return since === undefined ? rows : rows.filter((row) => row.createdAt >= since)
 })
 
@@ -153,7 +177,9 @@ export const releaseHeldRuns = (
           handlers: defaultActionHandlers,
           userId: undefined,
           persistedRunId: row.id,
-        })
+          // Its configuration may have changed since: what it said as it was held stands.
+          writeOnly: { blind: false, called: createCalledWriteOnlyValues(), before: row.word },
+        }).pipe(inReachRunIdStartedIn(target.app, row.id))
         return [row.id]
       })
     )

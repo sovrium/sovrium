@@ -15,14 +15,15 @@ $ sovrium seed --report seed-result.json
 
 ## Flags
 
-- `--dir <path>`: the seed directory, by default `seed/` beside the config (or an unpacked bundle's own `seed/`). An explicit path is relative to the working directory.
+- `--dir <path>`: the seed directory, by default `seed/` beside the config (or an unpacked bundle's own `seed/`).
 - `--mode <mode>`: `if-empty`, `upsert` or `replace` (see **Seeding Data**).
-- `--table <name>`: seed only this table, repeatable. Seed files outside it are read only for the keys a reference may name, so a malformed value there refuses nothing. A reference into such a table is looked up in the database on that file's `mergeOn`, else on the table's unique fields.
-- `--dry-run`: writes nothing. `upsert` reports `would write N records (mode: upsert)`; `if-empty` reports `would skip (N rows already present)` for a filled table.
+- `--table <name>`: seed only this table, repeatable. Seed files outside it are read only for the keys a reference may name, so a malformed value there refuses nothing. A reference into such a table is looked up by that file's `mergeOn`, else by the table's unique fields.
+- `--dry-run`: writes nothing. `upsert` reports `would write N records (mode: upsert)`; `if-empty` reports `would skip (N rows already present)`.
 - `--as <email>`, `--today <date>`: the author of the run, the pinned day.
-- `--baseline`: seeds nothing; records the sign-in methods, OAuth clients, connected accounts and profile of the accounts an `app/seed` reset keeps, for the next reset to restore. Run it after adding a passkey or second factor. See [App actions](/en/docs/automation-app-actions).
+- `--organization <id>`: the customer organisation to write in, required in an app declaring `auth.organizations`, shared tables excepted. Comments and files follow their row. `replace` deletes its rows only, with their comments and the files of those comments; no shared table.
+- `--baseline`: seeds nothing; records the sign-in methods, OAuth clients, connected accounts and profile of the accounts an `app/seed` reset keeps, for the next one. See [App actions](/en/docs/automation-app-actions).
 - `--report <file>`: also writes the result as JSON, or `{ "error": "…" }`. Invitation links are then withheld; send them with **Resend**.
-- `--request <file>`: reads mode, tables, day and dry run from JSON (`{ "mode": "if-empty", "tables": ["contacts"], "today": "2026-10-12", "dryRun": true }`), for hosting machines.
+- `--request <file>`: reads mode, tables, day and dry run as JSON (`{ "mode": "if-empty", "tables": ["contacts"], "today": "2026-10-12", "dryRun": true }`), for hosting machines.
 - `--app <slug>` or `--remote`: seed a hosted app instead: see [Seeding a hosted app](/en/docs/deploy#seeding-a-hosted-app).
 
 ## Constraints
@@ -50,6 +51,7 @@ Nothing is written when:
 - a comment thread names a record no seed file lists, or an author or date nobody can resolve, named by its file, thread and reference;
 - `--baseline` runs without `seed/users.yaml`;
 - an `@asset:` path holds `..`, is absolute, or has two folder levels;
+- `replace` with `--organization` would delete a record that a record of another organisation links to, naming the table and how many (a many-to-many link is not seen: it goes with the record);
 - a value the records API would refuse, named by its field: an `email` or `url` that is not one, a fraction in an `integer`, `rating` or `progress` field, a `duration` that is neither whole seconds nor clock text (`1:30`), or a `date` naming no day.
 
 ## Prove it live

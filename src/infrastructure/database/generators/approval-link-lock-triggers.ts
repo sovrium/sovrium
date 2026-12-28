@@ -7,6 +7,7 @@
 
 import { APPROVAL_LOCK_REFUSAL } from '@/domain/errors/approval-lock-error'
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import {
   frozenCondition,
   literal,
@@ -35,6 +36,8 @@ export interface LockedLinkEnd {
   readonly tableName: string
   readonly column: string
   readonly kinds: ApprovalLockKinds
+  /** The relation holding its records, where each belongs to one organisation. */
+  readonly owner?: string
 }
 
 /** The condition that the record `row` names at `end` is frozen, or its table is. */
@@ -45,10 +48,15 @@ const linkEndCondition = (
 ): string => {
   const names = dialect === 'sqlite' ? SQLITE_RELATIONS : POSTGRES_RELATIONS
   const column = `${row}.${quoteSqlIdentifier(end.column)}`
+  // A link names no organisation: its record does, read only when a request waits.
+  const owner =
+    end.owner === undefined
+      ? undefined
+      : `(SELECT o.${quoteSqlIdentifier(ORGANIZATION_COLUMN)} FROM ${quoteSqlIdentifier(end.owner)} o WHERE o.id = ${column})`
   const id = dialect === 'sqlite' ? `CAST(${column} AS TEXT)` : `${column}::text`
   return [
     ...(end.kinds.record ? [lockedCondition(end.tableName, id, names)] : []),
-    ...(end.kinds.table ? [frozenCondition(end.tableName, names)] : []),
+    ...(end.kinds.table ? [frozenCondition(end.tableName, names, owner)] : []),
   ].join(' OR ')
 }
 
@@ -143,16 +151,20 @@ EXECUTE FUNCTION ${name}()`,
  * covers: a link added, changed or removed is a write to both records it
  * joins, so it is refused while either record is locked or its table frozen,
  * whichever record's field the change is made on (each side's own link table
- * and the reciprocal mirror carry the same lock). Same names, refusal and
- * engine-write exemption as a table's lock.
+ * and the reciprocal mirror carry the same lock). Same refusal and engine-write
+ * exemption as a table's lock, and names that change with what it depends on,
+ * since the start compares names alone: a table whose records have come to
+ * belong to an organisation, or no longer do, gets another lock.
  */
 export const approvalLinkLockInstall = (
   relation: string,
   ends: readonly LockedLinkEnd[],
   dialect: DatabaseDialect
 ): ApprovalLockInstall => {
-  const signature = ends.map(
-    (end) => `${end.tableName}:${end.column}:${String(end.kinds.record)}:${String(end.kinds.table)}`
+  const signature = ends.map(({ tableName, column, kinds, owner }) =>
+    [tableName, column, kinds.record, kinds.table, ...(owner === undefined ? [] : [owner])].join(
+      ':'
+    )
   )
   return dialect === 'sqlite'
     ? sqliteLinkInstall(relation, ends, signature)

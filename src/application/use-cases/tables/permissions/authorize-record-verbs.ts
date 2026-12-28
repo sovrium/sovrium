@@ -55,6 +55,7 @@ import { rawGetRecordProgram } from '../read-record-programs'
 import type { AuthorizationCaller, FieldCaller } from './authorization-caller'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 type Row = Readonly<Record<string, unknown>>
@@ -226,7 +227,7 @@ type MutationOp = 'write' | 'delete'
  */
 const storedRow = (
   target: Extract<MutationTarget, { readonly kind: 'record' }>
-): Effect.Effect<Row | undefined, never, TableRepository> =>
+): Effect.Effect<Row | undefined, never, TableRepository | OrganizationBoundary> =>
   rawGetRecordProgram(
     target.session as UserSession,
     target.tableName,
@@ -248,7 +249,7 @@ const authorizeRecordMutation = (
   table: Table | undefined,
   caller: AuthorizationCaller,
   target: Extract<MutationTarget, { readonly kind: 'record' }>
-): Effect.Effect<Verdict, never, TableRepository> => {
+): Effect.Effect<Verdict, never, TableRepository | OrganizationBoundary> => {
   if (!tableGrantAdmits(table, 'read', caller)) return Effect.succeed(NOT_FOUND)
   return Effect.map(storedRow(target), (row) => {
     if (!row || !table) return NOT_FOUND
@@ -305,7 +306,7 @@ const authorizeBatchMutation = (
   table: Table | undefined,
   caller: AuthorizationCaller,
   target: Extract<MutationTarget, { readonly kind: 'batch' }>
-): Effect.Effect<Verdict, never, TableRepository> => {
+): Effect.Effect<Verdict, never, TableRepository | OrganizationBoundary> => {
   if (!tableGrantAdmits(table, 'read', caller)) return Effect.succeed(NOT_FOUND)
   if (!tableGrantAdmits(table, op, caller)) return Effect.succeed(forbidden('grant'))
   if (!table) return Effect.succeed(NOT_FOUND)
@@ -337,7 +338,7 @@ const authorizeMutation = (
   table: Table | undefined,
   caller: AuthorizationCaller,
   target: MutationTarget
-): Effect.Effect<Verdict, never, TableRepository> =>
+): Effect.Effect<Verdict, never, TableRepository | OrganizationBoundary> =>
   target.kind === 'record'
     ? authorizeRecordMutation(op, table, caller, target)
     : authorizeBatchMutation(op, table, caller, target)
@@ -347,7 +348,7 @@ export const authorizeUpdate = (
   table: Table | undefined,
   caller: AuthorizationCaller,
   target: MutationTarget
-): Effect.Effect<Verdict, never, TableRepository> =>
+): Effect.Effect<Verdict, never, TableRepository | OrganizationBoundary> =>
   authorizeMutation('write', table, caller, target).pipe(Effect.withSpan('tables.authorize-update'))
 
 /** May the caller delete (or restore, judged as a delete) the target record(s)? */
@@ -355,7 +356,7 @@ export const authorizeDelete = (
   table: Table | undefined,
   caller: AuthorizationCaller,
   target: MutationTarget
-): Effect.Effect<Verdict, never, TableRepository> =>
+): Effect.Effect<Verdict, never, TableRepository | OrganizationBoundary> =>
   authorizeMutation('delete', table, caller, target).pipe(
     Effect.withSpan('tables.authorize-delete')
   )

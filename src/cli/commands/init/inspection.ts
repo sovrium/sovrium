@@ -37,6 +37,18 @@ export interface InspectionReport {
   readonly file: string | null
 }
 
+/** The characters JSON leaves as they are and a terminal may act on or hide. */
+const LEFT_BY_JSON = /[\u007f-\u009f\u2028\u2029\p{Cf}]/gu
+
+/** JSON whose every invisible character is written as an escape: the same values once read back. */
+const escapedJson = (value: unknown): string =>
+  JSON.stringify(value).replace(LEFT_BY_JSON, (character) =>
+    character
+      .split('')
+      .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`)
+      .join('')
+  )
+
 /**
  * The report as the single line `--inspect` prints on stdout.
  *
@@ -44,7 +56,7 @@ export interface InspectionReport {
  * fixed and a caller passing a wider object cannot leak an extra field.
  */
 export const inspectionLine = (report: InspectionReport): string =>
-  `${JSON.stringify({
+  `${escapedJson({
     host: report.host,
     name: report.name,
     size: report.size,

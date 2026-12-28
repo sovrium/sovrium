@@ -11,12 +11,14 @@ import {
   FormSubmissionDatabaseError,
   FormSubmissionRepository,
 } from '@/application/ports/repositories/forms/form-submission-repository'
-import { formSubmissionsTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
-  layerOverDatabase,
-  type Dialect,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
+  HeldAccountsOfUnit,
+  filingIn,
+  holdAuthor,
+  writeWhileAccountExists,
+  type HeldAccounts,
+} from '@/infrastructure/database/account-hold'
+import { formSubmissionsTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { getPgDb } from '@/infrastructure/database/drizzle/portable-db'
 import { chosenOptionsCountSql } from '@/infrastructure/database/form-option-stock-queries'
 import {
@@ -26,8 +28,19 @@ import {
   type ReserveInput,
   type TopLevelInsertInput,
 } from '@/infrastructure/database/form-submission-reserve-queries'
+import { organizationWrittenIn } from '@/infrastructure/database/organizations/organization-hold'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
+import {
+  organizationOfOwnedRow,
+  ownedTowardsLimit,
+  ownedWhereFiled,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { onDevTimeline } from '@/infrastructure/process/server-boot-instant'
 import { FormQuizExplanationQueries } from './form-quiz-explanation-repository-live'
@@ -99,7 +112,7 @@ const formLockSql = (formName: string) =>
  */
 const reserveSlot = (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   input: ReserveInput
 ): Effect.Effect<typeof formSubmissions.$inferSelect | undefined, FormSubmissionDatabaseError> => {
   if (dialect.sql.singleWriter) {
@@ -108,35 +121,44 @@ const reserveSlot = (
     // reported as a 422 validation rejection. `executeRawTyped` is the
     // dialect-aware seam that picks `.all()` on this engine — and `.all()`
     // returns the RETURNING row for SQLite >= 3.35, which Bun ships.
-    return wrap(async () => {
-      const rows = await executeRawTypedOn<typeof formSubmissions.$inferSelect>(
-        dialect.kind,
-        db,
-        reserveInsertSql(dialect, input)
-      )
-      return rows[0]
-    })
+    return writeWhileAccountExists(
+      filingIn({ client: db, dialect }),
+      input.submitterUserId,
+      async (held) => {
+        const rows = await executeRawTypedOn<typeof formSubmissions.$inferSelect>(
+          dialect.kind,
+          held,
+          reserveInsertSql(dialect, input)
+        )
+        return rows[0]
+      },
+      toError
+    )
   }
-  return withPromiseTransaction(
-    db,
-    async (portableTx) => {
-      const tx = getPgDb({ tx: portableTx, dialect })
-      // Transaction-scoped advisory lock keyed on the form name. `hashtextextended`
-      // maps the name to a bigint lock key; the lock blocks concurrent
-      // reservations for the SAME form and is released automatically on commit.
-      await tx.execute(formLockSql(input.formName))
-      const rows = (await tx.execute(reserveInsertSql(dialect, input))) as ReadonlyArray<
-        typeof formSubmissions.$inferSelect
-      >
-      return rows[0]
-    },
-    toError
-  )
+  const who = { author: input.submitterUserId, organization: organizationWrittenIn(dialect) }
+  const reserve = (held: HeldAccounts) =>
+    withPromiseTransaction(
+      db,
+      async (portableTx) => {
+        await holdAuthor({ tx: portableTx, dialect }, who, held)
+        const tx = getPgDb({ tx: portableTx, dialect })
+        // Transaction-scoped advisory lock keyed on the form name. `hashtextextended`
+        // maps the name to a bigint lock key; the lock blocks concurrent
+        // reservations for the SAME form and is released automatically on commit.
+        await tx.execute(formLockSql(input.formName))
+        const rows = (await tx.execute(reserveInsertSql(dialect, input))) as ReadonlyArray<
+          typeof formSubmissions.$inferSelect
+        >
+        return rows[0]
+      },
+      toError
+    )
+  return Effect.flatMap(HeldAccountsOfUnit, reserve)
 }
 
-const members: MembersOverDatabase<typeof FormSubmissionRepository> = {
+const members: MembersWithinBoundary<typeof FormSubmissionRepository> = {
   create:
-    (db) =>
+    (db, dialect) =>
     ({ pageName, shareToken, tableName, submittedData, guestEmail, ipAddress }) =>
       wrap(async () => {
         const [row] = await db
@@ -146,6 +168,7 @@ const members: MembersOverDatabase<typeof FormSubmissionRepository> = {
             shareToken,
             tableName,
             submittedData,
+            ...organizationOfOwnedRow(dialect),
             ...devTimelineSubmittedAt(),
             ...(guestEmail !== undefined ? { guestEmail } : {}),
             ...(ipAddress !== undefined ? { ipAddress } : {}),
@@ -175,17 +198,22 @@ const members: MembersOverDatabase<typeof FormSubmissionRepository> = {
       }),
 
   createTopLevel: (db, dialect) => (input) =>
-    wrap(async () => {
-      const [row] = await db
-        .insert(formSubmissionsTable())
-        .values(buildTopLevelInsertValues(dialect, input))
-        .returning()
-      return shapeTopLevelRow(row, input)
-    }),
+    writeWhileAccountExists(
+      filingIn({ client: db, dialect }),
+      input.submitterUserId,
+      async (held) => {
+        const [row] = await held
+          .insert(formSubmissionsTable())
+          .values(buildTopLevelInsertValues(dialect, input))
+          .returning()
+        return shapeTopLevelRow(row, input)
+      },
+      toError
+    ),
 
   countByFormNameAndStatus:
-    (db) =>
-    ({ formName, statuses, submitterUserId }) =>
+    (db, dialect) =>
+    ({ formName, statuses, submitterUserId, table }) =>
       wrap(async () => {
         if (statuses.length === 0) return 0
         const submissions = formSubmissionsTable()
@@ -199,7 +227,11 @@ const members: MembersOverDatabase<typeof FormSubmissionRepository> = {
               isNull(submissions.deletedAt),
               submitterUserId === undefined
                 ? undefined
-                : eq(submissions.submitterUserId, submitterUserId)
+                : eq(submissions.submitterUserId, submitterUserId),
+              // One answer per account is one in each organisation she answers from.
+              submitterUserId === undefined
+                ? ownedTowardsLimit(dialect, table, submissions.organizationId)
+                : ownedWhereFiled(dialect, submissions.organizationId)
             )
           )
         return Number(row?.size ?? 0)
@@ -271,4 +303,7 @@ const members: MembersOverDatabase<typeof FormSubmissionRepository> = {
  * toward the rate limit. The DB index on `(ip_address, submitted_at)`
  * makes this efficient even under heavy traffic.
  */
-export const FormSubmissionRepositoryLive = layerOverDatabase(FormSubmissionRepository, members)
+export const FormSubmissionRepositoryLive = layerWithinOrganization(
+  FormSubmissionRepository,
+  members
+)

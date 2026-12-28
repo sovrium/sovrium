@@ -40,6 +40,7 @@ import { asRecord } from './record/batch-items'
 import { errorMessageOf } from './record/filters'
 import { actionAttributes, stringProp, tableProp } from './shared'
 import type { ActionHandler, ActionOutcome, ActionRunContext, AutomationContext } from './shared'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 /** More events than this fails the step before any write. */
@@ -99,7 +100,7 @@ const storedRowsByUid = (
 ): Effect.Effect<
   ReadonlyMap<string, Readonly<Record<string, unknown>>>,
   unknown,
-  TableRepository
+  TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     if (uids.length === 0) return new Map()

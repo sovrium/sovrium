@@ -34,6 +34,7 @@ import { escapeSqlString } from '../sql/sql-utils'
 import { linkedRecordsFragment } from './linked-records-fragment'
 import { notLoggedCreatorFragment } from './logged-creator-fragment'
 import { relatedTextFragment } from './related-text-fragment'
+import type { TenantDialect } from './statement/tenant-relation'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
 /**
@@ -82,19 +83,20 @@ export const listMemberFragmentOn = (
 }
 
 /**
- * {@link listMemberFragmentOn} spelled for a view definition, where nothing can
- * be bound: the same membership test, with `quotedMember` an already escaped
- * SQL string literal and `column` an already quoted column expression. Both
- * spellings sit here so the rule is stated once, side by side.
+ * {@link listMemberFragmentOn} spelled as text: for a view definition, where
+ * nothing can be bound, and for a statement binding its own values. The same
+ * membership test, with `member` an already escaped SQL string literal or a
+ * bound value's placeholder, and `column` an already quoted column expression.
+ * Both spellings sit here so the rule is stated once, side by side.
  */
-const listMemberDdlCondition = (
+export const listMemberCondition = (
   dialect: DatabaseDialect,
   column: string,
-  quotedMember: string
+  member: string
 ): string =>
   dialect === 'sqlite'
-    ? `EXISTS (SELECT 1 FROM (SELECT ${column}${SQLITE_LIST_ENTRIES} WHERE CAST(e.value AS TEXT) = ${quotedMember})`
-    : `(${quotedMember} = ANY(${column}))`
+    ? `EXISTS (SELECT 1 FROM (SELECT ${column}${SQLITE_LIST_ENTRIES} WHERE CAST(e.value AS TEXT) = ${member})`
+    : `(${member} = ANY(${column}))`
 
 /** Whether a condition was rewritten into a list membership test. */
 const isListOperator = (operator: string): boolean =>
@@ -143,7 +145,7 @@ const listConditionDdl = (
 ): string => {
   const tests = membersOf(value).map((member) =>
     // sql-literal: ddl -- a view definition is stored, so its configured value cannot be bound
-    listMemberDdlCondition(dialect, column, `'${escapeSqlString(String(member))}'`)
+    listMemberCondition(dialect, column, `'${escapeSqlString(String(member))}'`)
   )
   if (tests.length === 0) return negated ? holdsSomethingDdl(column) : '(1 = 0)'
   const holdsOne = tests.length === 1 ? tests.join('') : `(${tests.join(' OR ')})`
@@ -168,19 +170,19 @@ const pageSearchFragment = (search: PageSearchValue): Readonly<SQL> => {
 
 /** The fragment of a server-written condition on `field`, or `undefined` for any other operator. */
 export const serverOperatorFragment = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   field: string,
   operator: string,
   value: unknown
 ): Readonly<SQL> | undefined => {
   if (operator === RELATED_TEXT_OPERATOR && isRelatedTextValue(value)) {
-    return relatedTextFragment(field, value)
+    return relatedTextFragment(dialect, field, value)
   }
   if (isListOperator(operator)) {
-    return listConditionFragment(dialect, field, value, operator === LIST_NON_MEMBER_OPERATOR)
+    return listConditionFragment(dialect.kind, field, value, operator === LIST_NON_MEMBER_OPERATOR)
   }
   if (operator === LINKED_RECORDS_OPERATOR && isLinkedRecordsValue(value)) {
-    return linkedRecordsFragment(value)
+    return linkedRecordsFragment(dialect, value)
   }
   if (operator === NOT_LOGGED_CREATOR_OPERATOR && isNotLoggedCreatorValue(value)) {
     return notLoggedCreatorFragment(field, value)

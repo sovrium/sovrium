@@ -36,6 +36,7 @@ import { stringProp, tableProp, type ActionOutcome, type AutomationContext } fro
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 /** The operators of the `comment` family. */
@@ -101,7 +102,8 @@ export interface ThreadReach {
   readonly moderates: boolean
 }
 
-type ReachRequirements = AuthRepository | DataSourceRepository | TableRepository
+type ReachRequirements =
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 
 /**
  * A person's reach on the thread of `recordId`, or `undefined` when they may

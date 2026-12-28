@@ -5,12 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { APIError } from 'better-auth/api'
 import { purgeAccount } from '@/infrastructure/database/account-purge'
 import { resolvePurgeTableAuthorship } from '@/infrastructure/database/account-purge-authorship'
 import { liveErasureSeams } from '@/infrastructure/database/account-purge-objects'
+import { answerErasure } from './account-erasure-answer'
 import { sessionUserId } from './hook-context'
 import type { AppMetaForOrg } from './auth-database-hooks'
+import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-policies'
 import type { Auth } from '@/domain/models/app/auth'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
@@ -28,7 +29,10 @@ import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
  * library's own deletes that follow find nothing left.
  *
  * The last-admin rail is the erasure's own: a removal that would leave no
- * administrator able to sign in writes nothing and answers 409.
+ * administrator able to sign in writes nothing and answers 409. Her rows in
+ * the app's outside tables go before the account, and one that could not reach
+ * them answers 503; one the app's own database refuses, or cannot be read for,
+ * answers 500 (`answerErasure`).
  *
  * Every other road that deletes an account row (the self-service mailed link,
  * which erases before the library deletes) is not this endpoint and is left
@@ -49,12 +53,13 @@ export interface AdminRemovalErasureInput {
   readonly authConfig: Auth | undefined
   readonly appMeta: AppMetaForOrg | undefined
   readonly database: DatabaseService
+  readonly policies: Pick<AuthHookPolicies, 'eraseRowsElsewhere'>
 }
 
 /**
  * The `user.delete.before` step that erases an account an administrator
- * removes. Any other deletion is left alone. A refusal of the last-admin rail
- * throws the 409 the endpoint answers.
+ * removes. Any other deletion is left alone. A refusal or a failure throws what
+ * the endpoint answers (`answerErasure`), and leaves the account as it was.
  */
 export const eraseOnAdminRemoval =
   (input: AdminRemovalErasureInput, purge: typeof purgeAccount = purgeAccount) =>
@@ -63,18 +68,23 @@ export const eraseOnAdminRemoval =
     const name = input.appMeta?.name
     if (hookCtx?.path !== REMOVE_USER_PATH || name === undefined) return
     const tables = input.appMeta?.tables
-    const outcome = await purge(
-      user.id,
-      (tables ?? []).map((table) => resolvePurgeTableAuthorship(tables, table.name)),
-      {
-        auth: input.authConfig,
-        name,
-        forms: input.appMeta?.forms,
-        erasedBy: sessionUserId(hookCtx.context?.session),
-      },
-      liveErasureSeams(input.database)
-    )
-    if (outcome._tag === 'Refused') {
-      throw new APIError('CONFLICT', { message: outcome.message })
-    }
+    await answerErasure({
+      userId: user.id,
+      app: { auth: input.authConfig, tables },
+      eraseRowsElsewhere: input.policies.eraseRowsElsewhere,
+      database: input.database,
+      erase: () =>
+        purge(
+          user.id,
+          (tables ?? []).map((table) => resolvePurgeTableAuthorship(tables, table.name)),
+          {
+            auth: input.authConfig,
+            name,
+            forms: input.appMeta?.forms,
+            runs: input.appMeta,
+            erasedBy: sessionUserId(hookCtx.context?.session),
+          },
+          liveErasureSeams(input.database)
+        ),
+    })
   }

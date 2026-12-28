@@ -24,6 +24,7 @@ import { recordComments as recordCommentsPg } from '@/infrastructure/database/dr
 import { recordComments as recordCommentsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/record-comments'
 import { wrapDatabaseError } from '../statement/error-handling'
 import { activeCommentsByRecordId } from './comment-query-predicates'
+import type { TenantDatabase } from '../statement/tenant-relation'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { DatabaseError } from '@/infrastructure/database'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
@@ -40,7 +41,7 @@ const recordComments = resolveDialectSchema(recordCommentsPg, recordCommentsSqli
  * record ids are per-table sequences. See `activeCommentsByRecordId`.
  */
 export function listCommentAuthorsForRecord(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   config: {
     readonly session: Readonly<Session>
     readonly tableKeys: readonly string[]
@@ -53,7 +54,7 @@ export function listCommentAuthorsForRecord(
       const rows = await db
         .selectDistinct({ userId: recordComments.userId })
         .from(recordComments)
-        .where(activeCommentsByRecordId(tableKeys, recordId))
+        .where(activeCommentsByRecordId(dialect, tableKeys, recordId))
       return rows
         .map((row) => row.userId)
         .filter((userId): userId is string => typeof userId === 'string' && userId.length > 0)
@@ -77,7 +78,7 @@ export function listCommentAuthorsForRecord(
  * data crossing a table boundary. See {@link activeCommentsByRecordId}.
  */
 export function listCommentAuthorEmailsForRecord(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   config: {
     readonly session: Readonly<Session>
     readonly tableKeys: readonly string[]
@@ -92,7 +93,7 @@ export function listCommentAuthorEmailsForRecord(
         .selectDistinct({ userId: recordComments.userId, email: users.email })
         .from(recordComments)
         .innerJoin(users, eq(recordComments.userId, users.id))
-        .where(activeCommentsByRecordId(tableKeys, recordId))
+        .where(activeCommentsByRecordId(dialect, tableKeys, recordId))
       // An author without an address (a guest, an account made by phone) is mailed nothing.
       return rows.flatMap((row) => {
         const email = readableAddress(row.email)

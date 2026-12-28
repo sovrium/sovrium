@@ -18,24 +18,28 @@ import { traceDbQuery } from '@/infrastructure/telemetry/db-query-trace'
 import { tryTransactionWithOutbox } from '@/infrastructure/webhooks/webhook-outbox-queries'
 import { findRestoreUniqueConflict } from '../mutation-helpers/restore-unique-conflict'
 import { judgeRestoreInTransaction, refusalOr } from '../mutation-helpers/rule-judgement'
-import { logActivity } from '../query-helpers/activity-log-helpers'
+import { historyOf } from '../query-helpers/write-history'
 import { wrapDatabaseError } from '../statement/error-handling'
-import { tableIdentifier, databaseTableName } from '../statement/validation'
+import {
+  andWritableWithinReach,
+  tenantRelation,
+  tenantTarget,
+  type TenantDialect,
+} from '../statement/tenant-relation'
+import { databaseTableName } from '../statement/validation'
 import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { BusinessRuleViolationError } from '@/domain/errors'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /** The restore transaction: the row back out of the trash, or a marker saying why not. */
 async function runRestoreTransaction(
   tx: Readonly<PortableTx>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   tableName: string,
   restore: { readonly recordId: string; readonly judge: InTransactionRuleJudge | undefined }
 ): Promise<Record<string, unknown> | null> {
   const { recordId, judge } = restore
-  const tableIdent = tableIdentifier(tableName)
 
   // The rules first, on the trashed row as it will stand restored, behind the
   // record's lock: a refusal brings nothing back. A row that is not in the
@@ -48,7 +52,7 @@ async function runRestoreTransaction(
   const checkResult = await executeRawTypedOn(
     dialect.kind,
     tx,
-    sql`SELECT id, deleted_at FROM ${tableIdent} WHERE id = ${recordId} LIMIT 1`
+    sql`SELECT id, deleted_at FROM ${tenantRelation(dialect, tableName)} WHERE id = ${recordId} LIMIT 1`
   )
 
   if (checkResult.length === 0) {
@@ -76,17 +80,18 @@ async function runRestoreTransaction(
     'deleted_by'
   )
 
+  const within = andWritableWithinReach(dialect, tableName)
   // Restore record by clearing deleted_at and deleted_by (if column exists)
   const result = hasDeletedBy
     ? await executeRawTypedOn(
         dialect.kind,
         tx,
-        sql`UPDATE ${tableIdent} SET deleted_at = NULL, deleted_by = NULL WHERE id = ${recordId} RETURNING *`
+        sql`UPDATE ${tenantTarget(dialect, tableName)} SET deleted_at = NULL, deleted_by = NULL WHERE id = ${recordId}${within} RETURNING *`
       )
     : await executeRawTypedOn(
         dialect.kind,
         tx,
-        sql`UPDATE ${tableIdent} SET deleted_at = NULL WHERE id = ${recordId} RETURNING *`
+        sql`UPDATE ${tenantTarget(dialect, tableName)} SET deleted_at = NULL WHERE id = ${recordId}${within} RETURNING *`
       )
 
   return result[0] ?? {}
@@ -108,19 +113,25 @@ async function runRestoreTransaction(
  * @returns Effect resolving to restored record or null
  */
 export const restoreRecord =
-  (db: PortableDb, dialect: Dialect) =>
+  (db: PortableDb, dialect: TenantDialect) =>
   (
     session: Readonly<Session>,
     tableName: string,
     recordId: string,
     judge?: InTransactionRuleJudge
   ): Effect.Effect<Record<string, unknown> | null, DatabaseError | BusinessRuleViolationError> => {
+    const database = { client: db, dialect }
+    const entry = { session, tableName, action: 'restore', recordId } as const
     return Effect.gen(function* () {
+      const history = yield* historyOf(database, (row: Record<string, unknown> | null) =>
+        row === null || '_error' in row ? [] : [{ ...entry, changes: { after: row } }]
+      )
       const restoredRecord = yield* traceDbQuery(
         'update',
         tableName,
         tryTransactionWithOutbox({
-          database: { client: db, dialect },
+          author: session.userId,
+          ...{ database, beforeCommit: history.beforeCommit },
           transaction: (tx) => runRestoreTransaction(tx, dialect, tableName, { recordId, judge }),
           // A restored row comes back into view: an insert, the inverse of the delete.
           changesOf: (row): readonly CommittedRowChange[] =>
@@ -131,24 +142,13 @@ export const restoreRecord =
         })
       )
 
-      // Log activity for record restoration (outside transaction)
-      if (restoredRecord && !('_error' in restoredRecord)) {
-        // A restored row comes back into view: announced as an insert, the
-        // inverse of the delete that took it out. Reported first: its table
-        // moves before anything else runs after the commit.
-        if (restoredRecord['id'] !== undefined) {
-          yield* reportCommittedRows([
-            { tableName, event: 'insert', recordId, row: restoredRecord },
-          ])
-        }
-        yield* logActivity(db, {
-          session,
-          tableName,
-          action: 'restore',
-          recordId,
-          changes: { after: restoredRecord },
-        })
+      // A restored row comes back into view: announced as an insert, the
+      // inverse of the delete that took it out. Reported first: its table
+      // moves before anything else runs after the commit.
+      if (restoredRecord && !('_error' in restoredRecord) && restoredRecord['id'] !== undefined) {
+        yield* reportCommittedRows([{ tableName, event: 'insert', recordId, row: restoredRecord }])
       }
+      yield* history.afterCommit(restoredRecord)
 
       return restoredRecord
     })

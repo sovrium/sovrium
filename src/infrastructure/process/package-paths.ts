@@ -16,6 +16,10 @@ import { resolve, basename, dirname } from 'node:path'
  * `B:\~BUN\` — with `B:/~BUN/` as its forward-slash public spelling, which
  * Bun's own predicate accepts too. A Windows path may also carry an NT prefix
  * (`\\?\`), which Bun strips before comparing, and so does this.
+ *
+ * These are paths. A `file:` URL such as `import.meta.url` spells the Windows
+ * root `B:/%7EBUN/`, which none of them matches: a worker's script is found by
+ * `workerScriptUrl` (`domain/kernel/url/worker-script-url.ts`).
  */
 const BUNFS_ROOTS: readonly string[] = ['/$bunfs/', 'B:\\~BUN\\', 'B:/~BUN/']
 

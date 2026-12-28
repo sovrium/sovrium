@@ -36,4 +36,5 @@ export const userAccess = systemSchema.table('user_access', {
   role: text('role').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   createdBy: text('created_by'),
+  organizationId: text('organization_id'),
 })

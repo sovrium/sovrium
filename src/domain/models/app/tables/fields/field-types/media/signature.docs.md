@@ -34,6 +34,7 @@ The pad calls `POST /api/tables/{table}/records/{id}/signatures/{field}`, a mult
 - A field a signing flow signs (`signers[].field` under `signatures`) is signed through that flow's links only; its route answers `404`.
 - Refused `400`: every other write setting the field (create, update, batch, grid bulk edit, upsert, CSV import, form mapping, automation, agent tool). Sending the stored value back unchanged is accepted.
 - `bucket` must name a declared bucket, or `system`.
+- Name each signature field for what it signs, such as `quote_acceptance`.
 - `sovrium seed` takes `{ image, signerName, statement, method }` (plus optional `signedAt`) or a version 2 value, stored as `imported` without `evidenceId`.
 - A value stored by an earlier version has no `version` and reads with `"provenance": "client-asserted"`. A CSV export writes the value as JSON.
 - Purging the record deletes the image, unless another signature still names it.

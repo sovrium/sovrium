@@ -81,6 +81,7 @@ export const signatureRequests = systemSchema.table(
     /** `none` | `b-b` | `b-t`. */
     sealLevel: text('seal_level').notNull().default('none'),
     lastError: text('last_error'),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('signature_requests_record_idx').on(table.tableName, table.recordId),
@@ -88,6 +89,10 @@ export const signatureRequests = systemSchema.table(
     index('signature_requests_keep_until_idx').on(table.keepUntil),
     check('signature_requests_status_check', sql`${table.status} IN (${REQUEST_STATUSES})`),
     check('signature_requests_seal_level_check', sql`${table.sealLevel} IN ('none', 'b-b', 'b-t')`),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('signature_requests_organization_created_idx')
+      .on(table.organizationId, table.createdAt)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 

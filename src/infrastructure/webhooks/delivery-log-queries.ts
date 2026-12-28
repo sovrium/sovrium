@@ -8,7 +8,13 @@
 import { sql } from 'drizzle-orm'
 import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
+import { organizationBeingErased } from '@/infrastructure/database/organizations/organization-hold'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import {
+  andOwned,
+  ownedOrNobodys,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
 import type {
   DeliveryAddress,
   DeliveryLogEntry,
@@ -16,6 +22,7 @@ import type {
   ListDeliveriesResult,
 } from '@/application/ports/services/webhook-delivery-log'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { TenantDialect } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /** Raw row shape returned by the `_webhook_deliveries` SELECT. */
 interface RawDeliveryRow {
@@ -82,6 +89,13 @@ export const rowsOf = <T>(result: unknown): ReadonlyArray<T> => {
   return wrapped ?? []
 }
 
+/** The database, and whose deliveries may be read from it. */
+type BoundedDatabase = Pick<DatabaseService, 'client'> & { readonly dialect: TenantDialect }
+
+/** The deliveries about a record of the caller's organisation, a shared one, or none (a test). */
+const ofItsOrganization = (dialect: TenantDialect) =>
+  andOwned(ownedOrNobodys(dialect, sql.identifier(ORGANIZATION_COLUMN)))
+
 /**
  * List delivery-log rows for a single table webhook, newest first.
  *
@@ -92,7 +106,7 @@ export const rowsOf = <T>(result: unknown): ReadonlyArray<T> => {
  * @public
  */
 export const listDeliveries = async (
-  { client, dialect }: DatabaseService,
+  { client, dialect }: BoundedDatabase,
   options: ListDeliveriesOptions
 ): Promise<ListDeliveriesResult> => {
   const { tableName, webhookName, limit, cursor, status } = options
@@ -111,7 +125,7 @@ export const listDeliveries = async (
            attempt_count, error, response_body, duration_ms,
            requested_at, completed_at, payload, request_headers
     FROM _webhook_deliveries
-    WHERE table_name = ${tableName} AND webhook_name = ${webhookName}${cursorClause}${statusClause}
+    WHERE table_name = ${tableName} AND webhook_name = ${webhookName}${cursorClause}${statusClause}${ofItsOrganization(dialect)}
     ORDER BY id DESC
     LIMIT ${limit}
   `
@@ -128,7 +142,7 @@ export const listDeliveries = async (
     sql`
     SELECT COUNT(*) AS count
     FROM _webhook_deliveries
-    WHERE table_name = ${tableName} AND webhook_name = ${webhookName}${statusClause}
+    WHERE table_name = ${tableName} AND webhook_name = ${webhookName}${statusClause}${ofItsOrganization(dialect)}
   `
   )
   const countRow = rowsOf<{ count: number }>(countResult)[0]
@@ -148,14 +162,19 @@ export const listDeliveries = async (
 /**
  * Fetch a single delivery-log row by id, scoped to a table webhook.
  *
- * Returns `undefined` when no row matches (the caller maps this to 404).
+ * Returns `undefined` when no row matches (the caller maps this to 404), or when it is
+ * asked for `toResend` and is about a record of an organisation being erased.
  *
  * @public
  */
 export const getDelivery = async (
-  { client, dialect }: DatabaseService,
-  { tableName, webhookName, deliveryId }: DeliveryAddress
+  { client, dialect }: BoundedDatabase,
+  { tableName, webhookName, deliveryId }: DeliveryAddress,
+  { toResend = false }: { readonly toResend?: boolean } = {}
 ): Promise<DeliveryLogEntry | undefined> => {
+  const mayBeSent = toResend
+    ? sql` AND NOT ${organizationBeingErased(dialect, sql.identifier(ORGANIZATION_COLUMN))}`
+    : sql``
   const result = await executeRawOn(
     dialect.kind,
     client,
@@ -166,7 +185,7 @@ export const getDelivery = async (
     FROM _webhook_deliveries
     WHERE id = ${deliveryId}
       AND table_name = ${tableName}
-      AND webhook_name = ${webhookName}
+      AND webhook_name = ${webhookName}${ofItsOrganization(dialect)}${mayBeSent}
     LIMIT 1
   `
   )

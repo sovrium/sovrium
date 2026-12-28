@@ -144,7 +144,8 @@ const runReport = defineAdminRead<string>({
       'The prefilled new-issue address for a run the engine closed because it stopped on an ' +
       'internal error, naming the run and titled with the error class and signature — never ' +
       'the error message, the trigger payload or record data. An unknown or malformed run id, ' +
-      'and a run that did not stop on an internal error, are all answered 404. Admin only.',
+      'a run that did not stop on an internal error, and a run of another organisation asked for ' +
+      'with a key naming one, are all answered 404. Admin only.',
     operationIdBase: 'getAdminRunReport',
     paramsSchema: reportRunParamsSchema,
     responseSchema: reportAddressResponseSchema,
@@ -154,7 +155,7 @@ const runReport = defineAdminRead<string>({
   decode: decodeParam(reportRunParamsSchema, 'runId'),
   read: (_app, runId) =>
     Effect.gen(function* () {
-      const run = yield* AutomationRunRepository.use((repo) => repo.findById(runId))
+      const run = yield* AutomationRunRepository.use((repo) => repo.findReadable(runId))
       if (run?.defect === undefined) return { _tag: 'NotFound' } as const
       const facts = yield* AdminReadHost.use((host) => host.issueReportFacts)
       return answerWithSchema(reportAddressResponseSchema, {

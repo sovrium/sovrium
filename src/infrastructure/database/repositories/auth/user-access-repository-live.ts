@@ -5,14 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { Effect, Option } from 'effect'
 import {
   UserAccessDatabaseError,
   UserAccessRepository,
-  type RecordKeySource,
-  type RecordLabel,
-  type RecordLabelSource,
   type UserAccessChange,
   type UserAccessFilter,
   type UserAccessInsertInput,
@@ -20,26 +17,30 @@ import {
   type UserAccessRecordRevocation,
   type UserAccessRow,
 } from '@/application/ports/repositories/auth/user-access-repository'
-import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import {
   authUsersTable,
   resolveDialectSchema,
 } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type DatabaseService,
-  type MembersOverDatabase,
-  type TransactionOn,
-} from '@/infrastructure/database/drizzle/layer'
 import { userAccess as userAccessPg } from '@/infrastructure/database/drizzle/schema/user-access'
 import { userAccess as userAccessSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/user-access'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
-import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { ownedOrNobodys } from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import {
+  holdPeopleAndGrants,
   lockGrantsOfOn,
   type GrantTransaction,
 } from '@/infrastructure/database/user-access-grant-lock'
+import {
+  organizationOfGrantOn,
+  readRecordIds,
+  readRecordLabels,
+} from '@/infrastructure/database/user-access-record-queries'
 import { closeUserConnections } from '@/infrastructure/realtime/connection-counter'
 import type { PortableDb, PortableTx } from '@/infrastructure/database/drizzle/db'
 
@@ -81,69 +82,19 @@ const accountsWithEmail = (db: PortableDb, email: string) => {
 }
 
 /** The SQL half of a listing filter: the account and the table, bound as values. */
-const filterCondition = (db: PortableDb, filter: Readonly<UserAccessFilter>) =>
+const filterCondition = (
+  db: PortableDb,
+  dialect: TenantDialect,
+  filter: Readonly<UserAccessFilter>
+) =>
   and(
+    ownedOrNobodys(dialect, userAccess.organizationId),
     filter.userId === undefined ? undefined : eq(userAccess.userId, filter.userId),
     filter.userEmail === undefined
       ? undefined
       : inArray(userAccess.userId, accountsWithEmail(db, filter.userEmail)),
     filter.tableSlug === undefined ? undefined : eq(userAccess.tableSlug, filter.tableSlug)
   )
-
-const boundIds = (ids: readonly string[]) =>
-  sql.join(
-    [...new Set(ids)].map((id) => sql`${id}`),
-    sql`, `
-  )
-
-/**
- * The label of each record among `ids`: identifiers through `sql.identifier()`,
- * ids bound as values. The key is compared as TEXT so a numeric primary key
- * answers the string ids a grant stores.
- */
-const readRecordLabels = async (
-  { client: db, dialect }: DatabaseService,
-  source: Readonly<RecordLabelSource>,
-  ids: readonly string[]
-): Promise<readonly RecordLabel[]> => {
-  const key = sql.identifier(source.primaryKey)
-  const label = sql.identifier(source.labelField)
-  const wanted = boundIds(ids)
-  const rows = await executeRawOn(
-    dialect.kind,
-    db,
-    sql`SELECT CAST(${key} AS TEXT) AS record_id, ${label} AS label
-        FROM ${sql.identifier(sanitizeTableName(source.tableName))}
-        WHERE CAST(${key} AS TEXT) IN (${wanted})`
-  )
-  return rows.flatMap((row) =>
-    typeof row['label'] === 'string' && row['label'] !== ''
-      ? [{ id: String(row['record_id']), label: row['label'] }]
-      : []
-  )
-}
-
-/**
- * The ids among `ids` naming a record of the source table outside the trash,
- * compared as TEXT (see above). A trashed record is no grantable record: a grant
- * naming it would store access nobody can use until a restore nobody tied to it.
- */
-const readRecordIds = async (
-  { client: db, dialect }: DatabaseService,
-  source: Readonly<RecordKeySource>,
-  ids: readonly string[]
-): Promise<readonly string[]> => {
-  const key = sql.identifier(source.primaryKey)
-  const wanted = boundIds(ids)
-  const rows = await executeRawOn(
-    dialect.kind,
-    db,
-    sql`SELECT CAST(${key} AS TEXT) AS record_id
-        FROM ${sql.identifier(sanitizeTableName(source.tableName))}
-        WHERE CAST(${key} AS TEXT) IN (${wanted}) AND deleted_at IS NULL`
-  )
-  return rows.map((row) => String(row['record_id']))
-}
 
 /**
  * The record half of a listing filter, applied to the rows read: `record_ids`
@@ -171,15 +122,36 @@ const closingConnectionsOf = (row: Readonly<UserAccessRow>): UserAccessRow => {
   return row
 }
 
-/** The account's grants over the table, oldest first, read inside the lock. */
+/** A grant write's transaction, and whose records its caller reaches. */
+interface GrantWrite {
+  readonly tx: PortableTx
+  readonly dialect: TenantDialect
+}
+
+/** The grant with this id, when the caller reaches it. */
+const grantNamed = (dialect: TenantDialect, id: string) =>
+  and(eq(userAccess.id, id), ownedOrNobodys(dialect, userAccess.organizationId))
+
+/** The grants filed under exactly this organisation, or under none. */
+const filedUnder = ({ reach }: TenantDialect, organizationId: string | undefined) => {
+  if (reach.kind === 'neutral') return undefined
+  return organizationId === undefined
+    ? isNull(userAccess.organizationId)
+    : eq(userAccess.organizationId, organizationId)
+}
+
+/** The account's grants over the table that `among` admits, oldest first, read inside the lock. */
 const grantsHeld = (
   tx: GrantTransaction,
-  grant: Readonly<Pick<UserAccessRecordGrant, 'userId' | 'tableSlug'>>
+  grant: Readonly<Pick<UserAccessRecordGrant, 'userId' | 'tableSlug'>>,
+  among: SQL | undefined
 ) =>
   tx
     .select()
     .from(userAccess)
-    .where(and(eq(userAccess.userId, grant.userId), eq(userAccess.tableSlug, grant.tableSlug)))
+    .where(
+      and(eq(userAccess.userId, grant.userId), eq(userAccess.tableSlug, grant.tableSlug), among)
+    )
     .orderBy(asc(userAccess.createdAt))
 
 /**
@@ -193,12 +165,15 @@ const grantsHeld = (
  * few milliseconds apart would put a fresh grant in the caller's future.
  */
 const mergeRecords = async (
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: GrantWrite,
   input: Readonly<UserAccessInsertInput>,
   createdBy: string
 ) => {
-  await lockGrantsOfOn(dialect.kind, tx, input)
-  const held = (await grantsHeld(tx, input)).find((row) => row.role === input.role)
+  await holdPeopleAndGrants({ tx, dialect }, input, createdBy)
+  const organizationId = await organizationOfGrantOn(tx, dialect, input)
+  const held = (await grantsHeld(tx, input, filedUnder(dialect, organizationId))).find(
+    (row) => row.role === input.role
+  )
   if (held === undefined) {
     const [row] = await tx
       .insert(userAccess)
@@ -209,12 +184,13 @@ const mergeRecords = async (
         role: input.role,
         createdAt: new Date(),
         createdBy,
+        ...(organizationId === undefined ? {} : { organizationId }),
       })
       .returning()
     if (!row) throw new Error('user_access INSERT returned no rows')
     return { row, created: true, changed: true }
   }
-  const added = [...new Set(input.recordIds)].filter((id) => !held.recordIds.includes(id))
+  const added = [...new Set(input.recordIds).difference(new Set(held.recordIds))]
   if (added.length === 0) return { row: held, created: false, changed: false }
   const [row] = await tx
     .update(userAccess)
@@ -230,11 +206,13 @@ const mergeRecords = async (
  * only, when it names one — inside the lock; how many grants changed.
  */
 const takeRecord = async (
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: GrantWrite,
   grant: Readonly<UserAccessRecordRevocation>
 ): Promise<number> => {
   await lockGrantsOfOn(dialect.kind, tx, grant)
-  const naming = (await grantsHeld(tx, grant)).filter(
+  const naming = (
+    await grantsHeld(tx, grant, ownedOrNobodys(dialect, userAccess.organizationId))
+  ).filter(
     (row) =>
       row.recordIds.includes(grant.recordId) &&
       (grant.role === undefined || row.role === grant.role)
@@ -255,39 +233,57 @@ const changedColumns = (change: Readonly<UserAccessChange>) => ({
 })
 
 /**
+ * Where `change` leaves the grant `target`: the organisation it is filed under,
+ * which follows the records it names, and the grant the account already holds
+ * there under its new role, when the change moves it onto one.
+ */
+const grantMovedOnto = async (
+  { tx, dialect }: GrantWrite,
+  target: typeof userAccess.$inferSelect,
+  { recordIds, role = target.role, primaryKey }: Readonly<UserAccessChange>
+) => {
+  const before = target.organizationId ?? undefined
+  const { tableSlug } = target
+  const organizationId =
+    recordIds === undefined
+      ? before
+      : await organizationOfGrantOn(tx, dialect, { tableSlug, recordIds, primaryKey })
+  if (role === target.role && organizationId === before) return { organizationId, held: undefined }
+  const there = await grantsHeld(tx, target, filedUnder(dialect, organizationId))
+  return { organizationId, held: there.find((row) => row.role === role && row.id !== target.id) }
+}
+
+/**
  * Apply `change` to the grant `id` inside the lock, or `undefined` when no grant
  * has the id. A role change onto a role the account already holds over the
  * table folds the grant into the held one — which keeps its id and its records'
  * order, gains the records not yet named, and is the answer — and deletes it.
  */
 const changeGrant = async (
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: GrantWrite,
   id: string,
   change: Readonly<UserAccessChange>
 ): Promise<typeof userAccess.$inferSelect | undefined> => {
-  const byId = () => tx.select().from(userAccess).where(eq(userAccess.id, id)).limit(1)
+  const byId = () => tx.select().from(userAccess).where(grantNamed(dialect, id)).limit(1)
   const [found] = await byId()
   if (found === undefined) return undefined
   await lockGrantsOfOn(dialect.kind, tx, found)
   const [target] = await byId()
   if (target === undefined) return undefined
-  const held =
-    change.role === undefined || change.role === target.role
-      ? undefined
-      : (await grantsHeld(tx, target)).find(
-          (row) => row.role === change.role && row.id !== target.id
-        )
+  const { organizationId, held } = await grantMovedOnto({ tx, dialect }, target, change)
   if (held === undefined) {
     const [row] = await tx
       .update(userAccess)
-      .set(changedColumns(change))
+      .set({
+        ...changedColumns(change),
+        ...(organizationId === undefined ? {} : { organizationId }),
+      })
       .where(eq(userAccess.id, id))
       .returning()
     return row
   }
-  const added = [...new Set(change.recordIds ?? target.recordIds)].filter(
-    (recordId) => !held.recordIds.includes(recordId)
-  )
+  const records = new Set(change.recordIds ?? target.recordIds)
+  const added = [...records.difference(new Set(held.recordIds))]
   await tx.delete(userAccess).where(eq(userAccess.id, id))
   if (added.length === 0) return held
   const [row] = await tx
@@ -304,7 +300,7 @@ const changeGrant = async (
  * The DDL is engine-managed via `schema-initializer.ts`; this layer provides
  * type-safe inserts/selects against that schema.
  */
-const members: MembersOverDatabase<typeof UserAccessRepository> = {
+const members: MembersWithinBoundary<typeof UserAccessRepository> = {
   mintGrant: (db, dialect) => (input, createdBy) =>
     transact(db, (tx) => mergeRecords({ tx, dialect }, input, createdBy)).pipe(
       Effect.flatMap((merged) =>
@@ -321,12 +317,12 @@ const members: MembersOverDatabase<typeof UserAccessRepository> = {
   findRecordIds: (db, dialect) => (source, ids) =>
     wrap(async () => (ids.length === 0 ? [] : readRecordIds({ client: db, dialect }, source, ids))),
 
-  list: (db) => (filter) =>
+  list: (db, dialect) => (filter) =>
     wrap(async () => {
       const rows = await db
         .select()
         .from(userAccess)
-        .where(filterCondition(db, filter))
+        .where(filterCondition(db, dialect, filter))
         .orderBy(asc(userAccess.createdAt))
       return rows.map((row) => shapeRow(row)).filter(namesRecord(filter.recordId))
     }),
@@ -344,16 +340,16 @@ const members: MembersOverDatabase<typeof UserAccessRepository> = {
   labelRecords: (client, dialect) => (source, ids) =>
     wrap(async () => (ids.length === 0 ? [] : readRecordLabels({ client, dialect }, source, ids))),
 
-  get: (db) => (id) =>
+  get: (db, dialect) => (id) =>
     wrap(async () => {
-      const [row] = await db.select().from(userAccess).where(eq(userAccess.id, id)).limit(1)
+      const [row] = await db.select().from(userAccess).where(grantNamed(dialect, id)).limit(1)
       return row === undefined ? Option.none() : Option.some(shapeRow(row))
     }),
 
   update: (db, dialect) => (id, change) =>
     Object.keys(changedColumns(change)).length === 0
       ? wrap(async () => {
-          const [row] = await db.select().from(userAccess).where(eq(userAccess.id, id)).limit(1)
+          const [row] = await db.select().from(userAccess).where(grantNamed(dialect, id)).limit(1)
           return row === undefined ? Option.none() : Option.some(shapeRow(row))
         })
       : transact(db, (tx) => changeGrant({ tx, dialect }, id, change)).pipe(
@@ -390,11 +386,11 @@ const members: MembersOverDatabase<typeof UserAccessRepository> = {
       )
     ),
 
-  remove: (db) => (id) =>
+  remove: (db, dialect) => (id) =>
     wrap(async () => {
-      const [row] = await db.delete(userAccess).where(eq(userAccess.id, id)).returning()
+      const [row] = await db.delete(userAccess).where(grantNamed(dialect, id)).returning()
       return row === undefined ? Option.none() : Option.some(closingConnectionsOf(shapeRow(row)))
     }),
 }
 
-export const UserAccessRepositoryLive = layerOverDatabase(UserAccessRepository, members)
+export const UserAccessRepositoryLive = layerWithinOrganization(UserAccessRepository, members)

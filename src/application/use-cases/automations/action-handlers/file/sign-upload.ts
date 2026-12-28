@@ -14,6 +14,7 @@ import {
 import {
   constraintRefusalMessage,
   resolveUploadConstraints,
+  withOrganization,
 } from '@/application/use-cases/buckets/signed-upload-constraints'
 import {
   MAX_SIGNED_URL_EXPIRES_IN,
@@ -26,9 +27,11 @@ import {
   checkBucketUploadPath,
   resolveMaxFileSize,
 } from '@/application/use-cases/buckets/upload-policy'
+import { filingOrganization } from '@/application/use-cases/tables/caller-reach'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { logError } from '@/infrastructure/logging/logger'
 import type { ActionOutcome } from '../shared'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { App } from '@/domain/models/app'
 import type { Bucket } from '@/domain/models/app/buckets'
@@ -73,7 +76,10 @@ const linkOrigin = (env: Readonly<Record<string, string | undefined>>): string =
  * refused too. `undefined` when the catalog could not be read: the step then
  * hands out no link rather than one it could not check.
  */
-const keyIsStored = (storage: Storage, key: string): Effect.Effect<boolean | undefined, never> =>
+const keyIsStored = (
+  storage: Storage,
+  key: string
+): Effect.Effect<boolean | undefined, never, OrganizationBoundary> =>
   storage.getMetadata(key, UNATTRIBUTED_BUCKET).pipe(
     Effect.as(true),
     // A second spelling the store would land on the same object counts as it.
@@ -114,7 +120,7 @@ export const signUploadLink = (
   storage: Storage,
   app: App,
   request: UploadLinkRequest
-): Effect.Effect<ActionOutcome, never> =>
+): Effect.Effect<ActionOutcome, never, OrganizationBoundary> =>
   Effect.gen(function* () {
     const { key } = request
     const bucket = resolveSignBucket(app, SYSTEM_BUCKET_NAME) ?? SYSTEM_BUCKET
@@ -136,7 +142,7 @@ export const signUploadLink = (
         path: key,
         operation: 'upload',
         expiresInSeconds: expiresIn,
-        constraints,
+        constraints: withOrganization(constraints, yield* filingOrganization),
       },
       {
         secret: resolveStorageSigningSecret(env),

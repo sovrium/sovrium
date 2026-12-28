@@ -8,6 +8,7 @@
 import { Context } from 'effect'
 import type { UserMetadataWithImage } from '@/application/ports/contracts/user-metadata'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 import type { Effect } from 'effect'
 
@@ -65,7 +66,7 @@ export interface ActivityHistoryEntry {
  */
 export class ActivityRepository extends Context.Service<
   ActivityRepository,
-  {
+  WithinOrganization<{
     readonly getRecordHistory: (config: {
       readonly session: Readonly<UserSession>
       readonly tableName: string
@@ -105,5 +106,5 @@ export class ActivityRepository extends Context.Service<
     readonly getActivityById: (
       activityId: string
     ) => Effect.Effect<ActivityLogWithUser, ActivityNotFoundError | ActivityDatabaseError>
-  }
+  }>
 >()('ActivityRepository') {}

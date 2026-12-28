@@ -59,16 +59,6 @@ export const withheldError = <E extends string | undefined>(
   confidential && error !== undefined ? CONFIDENTIAL_WITHHELD_NOTE : error
 
 /**
- * The error a failed run reports outside itself (its failure handlers, the
- * operator's alert): the withheld note for a confidential automation, whose
- * error text may quote a value it carried.
- */
-export const reportedRunError = (
-  automation: { readonly confidential?: boolean | undefined },
-  runError: string | undefined
-): string => withheldError(isConfidentialAutomation(automation), runError ?? 'Automation failed')
-
-/**
  * What a confidential run keeps of a step's output: a command step's exit code
  * and duration, or a `computer` step's duration alone ([internal ref] D6: its
  * outcome and duration, nothing of the files it named).

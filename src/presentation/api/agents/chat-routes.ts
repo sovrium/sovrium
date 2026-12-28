@@ -35,6 +35,7 @@ import {
   streamAgentChatTurn,
   streamGenericChatTurn,
 } from '@/presentation/api/agents/chat-turn-run'
+import { conversationsWithheldHere } from '@/presentation/api/agents/conversation-standing'
 import { chainAiConversationRoutes } from '@/presentation/api/agents/conversations-routes'
 import { memberAllowanceRefusal } from '@/presentation/api/agents/member-allowance-gate'
 import {
@@ -294,7 +295,9 @@ const streamTurn = (
   Effect.gen(function* () {
     const { parsed, app } = base
     if (parsed.agent === undefined || app === undefined) {
-      return yield* streamGenericChatTurn(c, handle, { ...base, systemPrompt: '' }, parsed.parentId)
+      const withheld = yield* conversationsWithheldHere(c, app)
+      const asked = { ...base, systemPrompt: '', withheld }
+      return yield* streamGenericChatTurn(c, handle, asked, parsed.parentId)
     }
     const scope = yield* resolveAgentTurnScope(c, app, parsed.agent)
     if (scope === undefined) return agentNotDeclared(c, parsed.agent)

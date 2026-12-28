@@ -46,6 +46,7 @@ import type { CreatedCommentWithGuestEmail } from './comment-query-programs'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { NewCommentAttachment } from '@/application/ports/repositories/comment-attachment-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { TriggerCommentEventInput } from '@/application/use-cases/automations/trigger-comment-event'
 import type { DatabaseError } from '@/domain/errors'
 import type { App, Table } from '@/domain/models/app'
@@ -125,7 +126,11 @@ const isInThread = (
 const checkReplyParent = <R>(
   input: PostCommentInput<R>,
   session: Readonly<UserSession>
-): Effect.Effect<void, NotFoundError | NestedCommentReplyError, CommentRepository> =>
+): Effect.Effect<
+  void,
+  NotFoundError | NestedCommentReplyError,
+  CommentRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { parentCommentId } = input
     if (parentCommentId === undefined) return
@@ -230,7 +235,10 @@ export const postCommentProgram = <R>(
 ): Effect.Effect<
   PostedComment,
   DatabaseError | NotFoundError | NestedCommentReplyError,
-  CommentRepository | Effect.Services<ReturnType<typeof resolveCreatedCommentMentions>> | R
+  | CommentRepository
+  | OrganizationBoundary
+  | Effect.Services<ReturnType<typeof resolveCreatedCommentMentions>>
+  | R
 > =>
   Effect.gen(function* () {
     const session = sessionOf(input.author)

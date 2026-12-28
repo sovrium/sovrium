@@ -7,7 +7,7 @@
 
 import { Context, Data } from 'effect'
 import type { AccountAiFootprint } from './account-ai-footprint'
-import type { AccountEngineRows } from './account-engine-rows'
+import type { AccountEngineRows, FilesLeftBehind } from './account-engine-rows'
 import type { EmailSuppressionEntry } from '@/application/ports/repositories/automations/email-deliverability-repository'
 import type { Languages } from '@/domain/models/app/languages/language'
 import type { Effect } from 'effect'
@@ -194,6 +194,8 @@ export interface AccountEntityLists {
 export interface AuthoredTableCandidate {
   readonly tableName: string
   readonly columns: readonly string[]
+  /** The organisations whose records are read, for a table holding theirs; every record without it. */
+  readonly organizations?: readonly string[]
   /** The table's write-only fields: their values are exported to no one. */
   readonly writeOnly?: readonly string[]
   /** The fields the caller's read rules withhold from her: left out of her export. */
@@ -220,6 +222,8 @@ export interface AuthoredTableCandidate {
 export interface AuthoredTableColumn {
   readonly tableName: string
   readonly columns: readonly string[]
+  /** The candidate's own: the organisations whose records are read, when they limit it. */
+  readonly organizations?: readonly string[]
 }
 
 export class AccountRepository extends Context.Service<
@@ -295,10 +299,12 @@ export class AccountRepository extends Context.Service<
     /**
      * Load the caller's rows in the engine's own tables (`account-engine-rows.ts`);
      * `address` is her stored address, which the invitations sent to her are matched by.
+     * Her files leave out those `leftBehind` tells are a customer's; without it, none.
      */
     readonly loadEngineRows: (
       userId: string,
-      address: string
+      address: string,
+      leftBehind?: FilesLeftBehind
     ) => Effect.Effect<AccountEngineRows, AccountDatabaseError>
 
     /** Load the caller's favorites (not removed) and recent items, by `user_id`. */
@@ -342,9 +348,10 @@ export class AccountRepository extends Context.Service<
     ) => Effect.Effect<readonly AuthoredTableColumn[], AccountDatabaseError>
 
     /**
-     * Read every row in `tableName` that any of `columns` names `userId` in —
+     * Read every row of `table` that any of its `columns` names `userId` in —
      * one dynamic `<c1> = userId OR <c2> = userId …` scan via quoted
-     * `sql.identifier`, so a row two columns name her in is read once. Returns
+     * `sql.identifier`, so a row two columns name her in is read once — within
+     * the table's `organizations` when it has some to keep to. Returns
      * the raw rows; the use case performs the id/created_at/updated_at split +
      * ISO coercion that shapes them into the export payload.
      *
@@ -352,8 +359,7 @@ export class AccountRepository extends Context.Service<
      * {@link tablesWithCreatedBy}.
      */
     readonly readAuthoredRecords: (
-      tableName: string,
-      columns: readonly string[],
+      table: AuthoredTableColumn,
       userId: string
     ) => Effect.Effect<readonly Record<string, unknown>[], AccountDatabaseError>
 

@@ -47,8 +47,7 @@
  * by the next reconciliation.
  */
 
-import { SQL } from 'bun'
-import { Data, Effect } from 'effect'
+import { Effect } from 'effect'
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import {
   DERIVED_INDEX_PREFIX,
@@ -60,10 +59,9 @@ import {
   SQLITE_MEMORY_PATH,
   type DatabaseDialectConfig,
 } from '@/domain/models/process-env/database/database-dialect'
-import { postgresClientOptions } from '@/infrastructure/database/sql/postgres-client-options'
 import { logDebug } from '@/infrastructure/logging/logger'
 import { getPhysicalTableName } from '../lookup/lookup-view-generators'
-import { openSqliteDdlDatabase } from '../sql/dialect-ddl'
+import { DerivedIndexStatementError, withRunner, type Runner } from './derived-index-runner'
 import { indexBuildInProgress, waitForIndexBuilds } from './index-build-in-progress'
 import type { App } from '@/domain/models/app'
 import type { Table } from '@/domain/models/app/tables'
@@ -122,17 +120,6 @@ export const planDerivedIndexes = (
   return { drops, creates }
 }
 
-/**
- * Runs one statement and answers its rows. The signal, when given, aborts once
- * the reconciliation is interrupted: the PostgreSQL runner then cancels the
- * statement on the database rather than leaving it to run unawaited.
- */
-export type Runner = (
-  statement: string,
-  params?: readonly unknown[],
-  signal?: AbortSignal
-) => Promise<readonly Record<string, unknown>[]>
-
 const POSTGRES_CATALOG = `SELECT ic.relname AS name, i.indisvalid AS valid,
     (i.indpred IS NOT NULL OR i.indexprs IS NOT NULL OR am.amname <> 'btree') AS partial_or_expression,
     (SELECT string_agg(a.attname, ',' ORDER BY k.ord)
@@ -186,12 +173,6 @@ const readSqliteCatalog = async (run: Runner, relation: string): Promise<readonl
     },
     Promise.resolve([])
   )
-
-/** A statement of the reconciliation that the database refused. */
-class DerivedIndexStatementError extends Data.TaggedError('DerivedIndexStatementError')<{
-  readonly statement: string
-  readonly cause: unknown
-}> {}
 
 /** One table's work: its physical relation, its fields and the indexes it wants. */
 export interface TableWork {
@@ -304,47 +285,6 @@ export const reconcileTables = (
       )
     )
   )
-
-/**
- * Seconds a stopping reconciliation gives its PostgreSQL client to close once
- * its statement is cancelled. A stop does not wait for a build: past this, the
- * connection is closed with whatever it still holds.
- */
-const CLOSE_TIMEOUT_SECONDS = 5
-
-/** A short-lived connection to the database, closed once the work is done. */
-export const withRunner = <A, E>(
-  dialectConfig: Readonly<DatabaseDialectConfig>,
-  use: (run: Runner) => Effect.Effect<A, E>
-) => {
-  if (dialectConfig.dialect === 'sqlite') {
-    return Effect.acquireUseRelease(
-      Effect.try({
-        try: () => openSqliteDdlDatabase(dialectConfig.path),
-        catch: (cause) => new DerivedIndexStatementError({ statement: 'open', cause }),
-      }),
-      (database) =>
-        use(
-          async (statement, params = []) =>
-            database.query(statement).all(...(params as never[])) as Record<string, unknown>[]
-        ),
-      (database) => Effect.sync(() => database.close())
-    )
-  }
-  return Effect.acquireUseRelease(
-    Effect.sync(() => new SQL(postgresClientOptions(dialectConfig.databaseUrl, { max: 1 }))),
-    (client) =>
-      use(async (statement, params = [], signal) => {
-        const query = client.unsafe(statement, [...params])
-        // Interrupted: Bun sends PostgreSQL a CancelRequest for this backend, so a
-        // build waiting on a lock stops on the database, not only in this process.
-        signal?.addEventListener('abort', () => query.cancel(), { once: true })
-        return (await query) as Record<string, unknown>[]
-      }),
-    // effect-promise: total -- Bun's SQL close resolves once the pool is drained (or the timeout ends it) and never rejects.
-    (client) => Effect.promise(() => client.close({ timeout: CLOSE_TIMEOUT_SECONDS }))
-  )
-}
 
 /**
  * Whether the schema initialization leaves the derived indexes to a server that

@@ -8,6 +8,7 @@
 import { preserveIdType } from '@/application/use-cases/tables/preserve-id-type'
 import { NotFoundError } from '@/domain/errors'
 import { isDriverOriginatedFailure } from '@/domain/errors/driver-failure'
+import { writeOwnerGoneIn } from '@/domain/errors/organization-erasing-error'
 import { notFound, notFoundBody } from '@/presentation/api/runtime/auth-helpers'
 import { handleRouteError, restoreUniqueConflict } from './error-handlers'
 import type { Context } from 'hono'
@@ -84,7 +85,7 @@ const extractErrorDetails = (error: unknown): { name: string; errorString: strin
 export const isAuthorizationError = (error: unknown): boolean => {
   // An infrastructure fault is never an authorization denial, whatever
   // wrapper class carries it.
-  if (isDriverOriginatedFailure(error)) return false
+  if (isDriverOriginatedFailure(error) || writeOwnerGoneIn(error)) return false
 
   const { name, errorString } = extractErrorDetails(error)
 

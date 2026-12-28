@@ -109,24 +109,29 @@ const overBudget = (c: Context, app: App): boolean => {
   return false
 }
 
-/** Why `expiresIn` is refused, or its lifetime in milliseconds. */
-const lifetimeOf = async (c: Context): Promise<number | string> => {
-  const { raw, decoded } = await decodeJsonBody(c, connectionCredentialRequestBodySchema)
-  if (raw === undefined) return credentialRequestLifetimeMs(undefined) ?? 'expiresIn'
-  if (!decoded.success) return 'expiresIn'
-  return credentialRequestLifetimeMs(decoded.data.expiresIn) ?? 'expiresIn'
+/** Why a request body is refused, and the field it is about. */
+interface BodyRefusal {
+  readonly message: string
+  readonly field: string
 }
 
 /** The refusal of an `expiresIn` outside one hour to seven days. */
-const lifetimeRefused = (c: Context) =>
-  c.json(
-    {
-      success: false,
-      message: 'expiresIn is hours ("48h") or days ("3d"), from one hour to seven days',
-      field: 'expiresIn',
-    },
-    400
+const LIFETIME_REFUSED: BodyRefusal = {
+  message: 'expiresIn is hours ("48h") or days ("3d"), from one hour to seven days',
+  field: 'expiresIn',
+}
+
+/** The link's lifetime in milliseconds, or why the body is refused. */
+const lifetimeOf = async (c: Context): Promise<number | BodyRefusal> => {
+  const { raw, decoded, unknownName } = await decodeJsonBody(
+    c,
+    connectionCredentialRequestBodySchema
   )
+  if (raw === undefined) return credentialRequestLifetimeMs(undefined) ?? LIFETIME_REFUSED
+  if (unknownName !== undefined) return { message: unknownName.message, field: unknownName.path }
+  if (!decoded.success) return LIFETIME_REFUSED
+  return credentialRequestLifetimeMs(decoded.data.expiresIn) ?? LIFETIME_REFUSED
+}
 
 /** `POST /api/connections/:name/credential-requests` — see the module header. */
 export function handleAskCredentialRequest(c: Context, app: App): Promise<Response> {
@@ -143,7 +148,7 @@ export function handleAskCredentialRequest(c: Context, app: App): Promise<Respon
         }
         // effect-promise: total -- `decodeJsonBody` reads an unreadable body as no body, never rejecting
         const lifetime = yield* Effect.promise(() => lifetimeOf(c))
-        if (typeof lifetime === 'string') return lifetimeRefused(c)
+        if (typeof lifetime !== 'number') return c.json({ success: false, ...lifetime }, 400)
 
         const secret = randomBytes(SECRET_BYTES).toString('base64url')
         const expiresAt = new Date(Date.now() + lifetime)

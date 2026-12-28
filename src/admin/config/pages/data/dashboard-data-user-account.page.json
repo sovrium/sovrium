@@ -271,6 +271,11 @@
                         "onSuccess": {
                           "type": "toast",
                           "message": "$t:admin.users.roleUpdated"
+                        },
+                        "onError": {
+                          "type": "toast",
+                          "variant": "error",
+                          "message": "$t:admin.users.refused"
                         }
                       }
                     },
@@ -334,6 +339,11 @@
                         "onSuccess": {
                           "type": "toast",
                           "message": "$t:admin.users.unbanned"
+                        },
+                        "onError": {
+                          "type": "toast",
+                          "variant": "error",
+                          "message": "$t:admin.users.refused"
                         }
                       }
                     },
@@ -682,6 +692,11 @@
                                 "onSuccess": {
                                   "type": "toast",
                                   "message": "$t:admin.users.sessionsEnded"
+                                },
+                                "onError": {
+                                  "type": "toast",
+                                  "variant": "error",
+                                  "message": "$t:admin.users.refused"
                                 }
                               }
                             }
@@ -730,6 +745,11 @@
                                 "onSuccess": {
                                   "type": "toast",
                                   "message": "$t:admin.users.banned"
+                                },
+                                "onError": {
+                                  "type": "toast",
+                                  "variant": "error",
+                                  "message": "$t:admin.users.refused"
                                 }
                               }
                             }
@@ -786,6 +806,11 @@
                                   "type": "toast",
                                   "message": "$t:admin.users.deleted",
                                   "navigate": "/users"
+                                },
+                                "onError": {
+                                  "type": "toast",
+                                  "variant": "error",
+                                  "message": "$t:admin.users.deleteUnconfirmed"
                                 }
                               }
                             }

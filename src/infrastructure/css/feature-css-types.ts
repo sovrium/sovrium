@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { drawsDeviceApproval } from '@/domain/models/app/auth/device-approval-page-service'
+import { servesOrganizations } from '@/domain/models/app/auth/organizations-service'
 import { isMarkdownSourceFile } from '@/domain/models/app/pages/markdown-source-file-service'
 import { declaredFormCssParts } from '@/infrastructure/css/form-css-parts'
 import type { App } from '@/domain/models/app'
@@ -13,12 +15,13 @@ import type { App } from '@/domain/models/app'
  * The page FEATURES whose classes ride a group of their own in the generated
  * stylesheet table, beside the component types.
  *
- * Five things a page draws are switched on by a config key rather than by a
+ * Six things a page draws are switched on by a config key rather than by a
  * component node, so no component-type walk can see them: the markdown article
  * a page renders in place of its components, the presence indicator a
  * `presence: true` page mounts, the consent banner an app with a `consent`
  * block shows, the neutral page a signing link that no longer works answers,
- * served only on the signing pages an app's `signatures` flows name, and the
+ * served only on the signing pages an app's `signatures` flows name, the pages
+ * where a person chooses or opens an organisation, and the
  * hosted form an app's `forms` block serves on its own page or embeds in a
  * page or a dialog. Their classes are attributed to these pseudo-types, and an
  * app that switches a feature on declares the matching one
@@ -61,8 +64,10 @@ export const FEATURE_CSS_TYPES: ReadonlySet<string> = new Set([
   'form:time-limit',
   'form:welcome',
   'page:consent',
+  'page:device-approval',
   'page:forms',
   'page:markdown',
+  'page:organizations',
   'page:presence',
   'page:signing',
 ])
@@ -86,6 +91,12 @@ const pageRendersMarkdown = (page: MarkdownTriggerPage): boolean =>
   page.contentDir !== undefined ||
   (typeof page.source?.file === 'string' && isMarkdownSourceFile(page.source.file))
 
+/** The types of the pages the engine draws for a person's account, a set of its own each. */
+const accountPageTypes = (app: App): readonly string[] => [
+  ...(servesOrganizations(app) ? ['page:organizations'] : []),
+  ...(drawsDeviceApproval(app) ? ['page:device-approval'] : []),
+]
+
 /**
  * The feature pseudo-types an app's config switches on.
  *
@@ -98,6 +109,11 @@ const pageRendersMarkdown = (page: MarkdownTriggerPage): boolean =>
  *    (`signingPagesOf`), so this over-approximates "has a signing page": a
  *    flow whose page is missing or carries no `:token` still declares it,
  *    which only adds classes, the safe direction.
+ *  - `page:organizations` when the app serves customer organisations: the
+ *    pages the engine draws to choose one, to open one and to join one;
+ *  - `page:device-approval` when programs sign their people in
+ *    (`auth.deviceAuthorization`) and the app draws no `/device` of its own:
+ *    the page where a person approves one;
  *  - `page:forms` when the app declares any `forms`: a hosted form is drawn on
  *    its own page, and a page or a dialog can embed one only by naming a form
  *    of that block, so an app with no `forms` never draws one;
@@ -115,5 +131,6 @@ export const declaredFeatureCssTypes = (app: App): ReadonlySet<string> => {
     ...((app.forms ?? []).length > 0 ? ['page:forms'] : []),
     ...declaredFormCssParts(app, FORM_CSS_PARTS),
     ...((app.signatures ?? []).length > 0 ? ['page:signing'] : []),
+    ...accountPageTypes(app),
   ])
 }

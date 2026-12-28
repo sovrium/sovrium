@@ -49,7 +49,7 @@ A client points at the app with its row's key and id: `SENTRY_DSN=https://<inges
 - `otlp-logs` is served at `/v1/logs`: OTLP/HTTP JSON, plain, gzip or deflate; key in `Authorization: Bearer <key>`. `/v1/traces` and `/v1/metrics` answer `404`: performance data comes as Sentry transactions.
 - Every automation declaring the same protocol runs for what arrives. An accepted request answers `200` with `{}` once decoded; the runs follow.
 - `401` (same answer for all three, no run): no key, a key no row holds, a row not matching `<project>`. A key change takes effect within 30 seconds.
-- `400`: a malformed envelope or OTLP JSON, or an envelope with more than one event or transaction. `413`: a body over `API_BODY_LIMIT_BYTES` when set, else 25 MiB. `415`: a `Content-Encoding` other than `gzip`, `deflate` or `identity`.
+- `400`: a malformed envelope or OTLP JSON, or an envelope with more than one event or transaction. `413`: a body over `API_BODY_LIMIT_BYTES` when set, else 25 MiB, or one that, once decompressed, lists thousands of objects keyed by high whole numbers alone (`{"999":0}`). `415`: a `Content-Encoding` other than `gzip`, `deflate` or `identity`.
 - `rateLimit` counts per sender row (`per: project`, the default) or per address (`per: ip`). Without it, 1200 requests per 60 seconds per sender. Past it, `429` with `Retry-After`. Keyless requests past 60 a minute from one address: `429`; a key accepted in the last ten minutes is never held by that budget.
 - A receiver with 100 runs waiting for a slot: `503` with `Retry-After`, no run for any receiver.
 - Several automations on one protocol share the strictest budget. Telemetry paths do not count against `API_IP_RATE_LIMIT`, and telemetry requests are never reported themselves.

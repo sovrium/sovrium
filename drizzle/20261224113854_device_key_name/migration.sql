@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."device_code" ADD COLUMN "key_name" text;

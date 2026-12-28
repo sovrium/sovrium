@@ -19,8 +19,8 @@
  * use-case.
  */
 
-import { resolve } from 'node:path'
-import { Effect } from 'effect'
+import { dirname, resolve } from 'node:path'
+import { Effect, Fiber } from 'effect'
 import {
   createBackup,
   type BackupRefusal,
@@ -28,9 +28,11 @@ import {
   type BackupKeySource,
   type BackupStorageSource,
 } from '@/application/use-cases/server/backup-programs'
+import { oldPsqlNote } from '@/application/use-cases/server/psql-requirement'
 import { CliRefusal, fromAsyncValue, refuseCommand, type CliStop } from '@/cli/runtime/run-command'
+import { warnUnusedPostgresSettings } from '@/cli/runtime/unused-postgres-settings'
 import { defaultEncryptionKeyPath } from '@/domain/models/process-env/data-dir'
-import { BackupWorkspaceLive } from '@/infrastructure/filesystem/backup-workspace-live'
+import { backupWorkspaceFor } from '@/infrastructure/filesystem/backup-workspace-live'
 import { formatBytes, inflect, printLine, printStderr } from '@/infrastructure/logging/cli-output'
 import { readInstallSources } from '../runtime/install-sources'
 import { discoverConfigFile } from './app-prelude'
@@ -139,12 +141,20 @@ const refusalOf = (failure: BackupRefusal | BackupIoError): CliRefusal =>
 export const handleBackupCommand = (options: BackupCommandOptions): Effect.Effect<void, CliStop> =>
   Effect.gen(function* () {
     const request = yield* fromAsyncValue(() => backupRequest(options))
+    if (request.database.dialect === 'postgres') warnUnusedPostgresSettings('backup')
+    const workspace = backupWorkspaceFor(dirname(request.configPath))
+    // Asked beside the backup, and read once the archive is written and announced.
+    const psqlNote = yield* Effect.forkChild(
+      oldPsqlNote(request.database).pipe(Effect.provide(workspace))
+    )
     const { archivePath, archiveBytes, manifest } = yield* createBackup(request).pipe(
-      Effect.provide(BackupWorkspaceLive),
+      Effect.provide(workspace),
       Effect.mapError(refusalOf)
     )
     printLine(
       `Backup written to ${archivePath} (${inflect(manifest.files.length, 'file')}, ${formatBytes(archiveBytes)}).`
     )
     omissionNotes(manifest).forEach((note) => printStderr(note))
+    const note = yield* Fiber.join(psqlNote)
+    if (note !== undefined) printStderr(note)
   })

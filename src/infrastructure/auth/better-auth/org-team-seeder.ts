@@ -150,7 +150,7 @@ export const ensureMembership = async (
   const alreadyMember = await db
     .select({ id: members.id })
     .from(members)
-    .where(eq(members.userId, userId))
+    .where(and(eq(members.userId, userId), eq(members.organizationId, SOVRIUM_ORGANIZATION_ID)))
     .limit(1)
 
   if (alreadyMember.length > 0) return

@@ -12,6 +12,7 @@ import {
   type ActivityDatabaseError,
   type ActivityNotFoundError,
 } from '@/application/ports/repositories/analytics/activity-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /**
  * Invalid activity ID error
@@ -33,7 +34,11 @@ const ACTIVITY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0
 
 export const getActivityById = (
   activityId: string
-): Effect.Effect<ActivityLogWithUser, GetActivityByIdError, ActivityRepository> =>
+): Effect.Effect<
+  ActivityLogWithUser,
+  GetActivityByIdError,
+  ActivityRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     // Activity IDs are UUIDs. Anything else is a malformed request, not a
     // lookup miss, so it fails here rather than reaching the database.

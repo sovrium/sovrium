@@ -30,6 +30,8 @@ export const deviceCodes = authTable(
     deviceName: text('device_name'),
     returnCodeHash: text('return_code_hash'),
     requestedAt: integer('requested_at', { mode: 'timestamp_ms' }),
+    organizationId: text('organization_id'),
+    keyName: text('key_name'),
   },
   (table) => [
     uniqueIndex('deviceCode_deviceCode_uidx').on(table.deviceCode),

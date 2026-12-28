@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isEngineOrganizationPage } from '@/domain/models/app/pages/engine-built-page-service'
 import type { Page } from '@/domain/models/app/pages'
 
 /**
@@ -23,10 +24,15 @@ export const MAIN_REGION_TAG = 'main'
 
 /**
  * Whether the page loads only as a whole document: it declares `scripts`,
- * `presence` or a layout sidebar, which render or run outside its main region.
+ * `presence` or a layout sidebar, which render or run outside its main region,
+ * or it is a page to choose or open an organisation, which nothing of the app
+ * surrounds.
  * The one rule both the server (which then never answers it as a partial,
  * `presentation/api/pages/page-partial.ts`) and the region's marker (which
  * tells in-page navigation never to keep it) read.
  */
 export const loadsInFull = (page: Page): boolean =>
-  page.scripts !== undefined || page.presence === true || page.layout?.sidebar !== undefined
+  page.scripts !== undefined ||
+  page.presence === true ||
+  page.layout?.sidebar !== undefined ||
+  isEngineOrganizationPage(page)

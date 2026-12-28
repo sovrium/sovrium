@@ -38,4 +38,5 @@ export const userAccess = systemTable('user_access', {
     .notNull()
     .$defaultFn(() => new Date()),
   createdBy: text('created_by'),
+  organizationId: text('organization_id'),
 })

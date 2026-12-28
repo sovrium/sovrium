@@ -25,12 +25,13 @@
  */
 
 import { Effect } from 'effect'
+import { administersWholeApp } from '@/application/use-cases/admin/whole-app-read'
 import { queryTargets } from '@/application/use-cases/analytics/query-events'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { analyticsTargetsResponseSchema } from '@/domain/models/api/analytics/analytics'
 import { analyticsRangeEnd } from '@/domain/models/app/analytics/analytics-range-service'
 import { roundedShares } from '@/domain/models/app/analytics/report-rounding-service'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
   answerFailures,
@@ -115,7 +116,9 @@ export function handleTargets(c: Context, config: TargetsHandlerConfig): Promise
         const session = getSessionContext(c)
         if (!session) return yield* answerNotFound(c)
         const role = yield* getUserRole(session.userId, config.app ?? {})
-        if (!isAdminEquivalent(role, config.app ?? {})) return yield* answerNotFound(c)
+        const app = config.app ?? {}
+        const admitted = callerAdministers(c, role, app) && (yield* administersWholeApp(role, app))
+        if (!admitted) return yield* answerNotFound(c)
 
         const eventName = c.req.query('event_name')
         const result = yield* queryTargets(targetsQueryOf(c, config.appName)).pipe(Effect.result)

@@ -34,6 +34,8 @@ export const IMPORT_HELP_TEXT = [
   '  --write                       Write: entries into a YAML/JSON config, sidecars beside a .ts one,',
   '                                records into the gitignored seed/import/',
   '  --apply                       --write, then seed: sovrium seed --dir seed/import --mode upsert',
+  '  --organization <id>           With --apply: the customer organisation the records belong to,',
+  '                                in an app declaring auth.organizations',
   '  --prefix <p>                  Import under prefixed names instead of refusing a name clash',
   '  --only <parts>                Convert only these parts',
   '  --json                        Print the report as JSON',

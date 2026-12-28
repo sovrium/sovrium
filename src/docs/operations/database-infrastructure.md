@@ -19,7 +19,8 @@ With no `DATABASE_URL`, Sovrium creates `./.sovrium/database.db` on first start 
 
 ## Constraints on `DATABASE_URL`
 
-- `postgres://…` or `postgresql://…`: PostgreSQL at that URL.
+- `postgres://…` or `postgresql://…`: PostgreSQL at that URL. Every app on PostgreSQL needs the `vector` extension (pgvector 0.5.0 or later) available on the server, whatever the app declares. Without it the start stops with `extension "vector" is not available`. Sovrium enables it at the first start; when the role in `DATABASE_URL` may not create extensions, an administrator runs `CREATE EXTENSION vector;` in that database first.
+- PostgreSQL 15 or later. On an older one the start names the version it found, writes nothing in the database and exits 1: upgrade the database first. To read yours: `psql "$DATABASE_URL" -c 'SHOW server_version'`.
 - Unset or empty: SQLite at `./.sovrium/database.db`, the zero-config default.
 - `file:./x.db` or `file:/abs.db`: SQLite at the resolved path. `sqlite:./x.db` or `sqlite:///abs.db` is an alias for the same file.
 - `:memory:`: ephemeral SQLite, dialect-level only, not a full deployment target.

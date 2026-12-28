@@ -77,8 +77,13 @@ export const createDedupStore = (maxEntries: number = MAX_DEDUP_ENTRIES): DedupS
 
 const dedupState = createDedupStore()
 
-const dedupCacheKey = (automationName: string, value: string): string =>
-  `${automationName}\u0000${value}`
+/** The same key sent for two customer organisations is two requests, not one sent twice. */
+const dedupCacheKey = (
+  automationName: string,
+  value: string,
+  organizationId: string | undefined
+): string =>
+  [automationName, ...(organizationId === undefined ? [] : [organizationId]), value].join('\u0000')
 
 /**
  * Public API: returns `true` when the request should be processed (no
@@ -96,6 +101,8 @@ export const checkAndRecordDedup = (input: {
   readonly trigger: WebhookTrigger
   readonly triggerData: TriggerData
   readonly templates: TemplateRenderer
+  /** The customer organisation the request acts in; absent when it has none. */
+  readonly organizationId?: string | undefined
 }): { readonly isDuplicate: boolean } => {
   const { automationName, trigger, triggerData, templates } = input
   const keyTemplate = trigger.deduplicationKey
@@ -112,6 +119,7 @@ export const checkAndRecordDedup = (input: {
   }
 
   const windowSeconds = trigger.deduplicationWindow ?? 300
-  const isDuplicate = dedupState.seen(dedupCacheKey(automationName, resolved), windowSeconds * 1000)
+  const key = dedupCacheKey(automationName, resolved, input.organizationId)
+  const isDuplicate = dedupState.seen(key, windowSeconds * 1000)
   return { isDuplicate }
 }

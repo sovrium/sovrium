@@ -20,8 +20,8 @@
  * person's own account, on this computer (Ollama, or Sovrium's own runtime
  * where it is offered, which names no Ollama; its second line says it is
  * private and safe, best for small changes; on Windows neither, and one plain
- * line says so in the door's place), and Sovrium Cloud AI shown "not available
- * yet" with its waiting list, never selectable, preselected or priced.
+ * line says so in the door's place), and Sovrium Cloud AI shown "available
+ * soon" with its waiting list, never selectable, preselected or priced.
  * No screen here names a model tag, a port, a folder or a file format.
  */
 
@@ -37,10 +37,8 @@ export type WelcomeDoor = 'tool' | 'template' | 'describe'
 const DOORS: readonly WelcomeDoor[] = ['tool', 'template', 'describe']
 
 /** shadcn's Badge, saying a choice cannot be made yet: the same words everywhere. */
-function NotAvailableYet({ copy }: { readonly copy: EditorCopy }): ReactElement {
-  return (
-    <span className={computeBadgeClasses({ variant: 'secondary' })}>{copy.notAvailableYet}</span>
-  )
+function AvailableSoon({ copy }: { readonly copy: EditorCopy }): ReactElement {
+  return <span className={computeBadgeClasses({ variant: 'secondary' })}>{copy.availableSoon}</span>
 }
 
 export function Welcome({
@@ -181,7 +179,7 @@ export function AiChoice({
               <span className="text-foreground/70 text-base font-medium">
                 {copy.aiChoice.cloud.title}
               </span>
-              <NotAvailableYet copy={copy} />
+              <AvailableSoon copy={copy} />
             </div>
             <span className="text-sm">{copy.aiChoice.cloud.body}</span>
           </div>

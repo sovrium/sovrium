@@ -17,14 +17,11 @@
  * forward, and whatever handed it on is judged where it was read. So a step is
  * classified by what it fetches itself:
  *
- *  - `records` — a `record` step: it reads `table`, and its output may hold the
- *    records it read (`records`, each its fields and its id);
- *  - `table` — reads `table` without an output that lists the records one by
- *    one (a record step nested in a loop or a branch);
+ *  - `records` — a `record` step: it reads `table`; its output may hold the records it read;
+ *  - `table` — reads `table` and lists no record one by one (a step nested in a loop or branch);
  *  - `agent` — an `ai` `agent` step: it reads whatever `role` may read;
- *  - `run` — a synchronous `automation` `call`: its output is what the called
- *    automation returned, so it reads what that automation's steps read
- *    (`reads`, classified from its declared actions);
+ *  - `run` — a synchronous `automation` `call`: its output is what the called automation
+ *    returned, so it reads what that automation's steps read (`reads`, from its actions);
  *  - `nested` — a loop or a branch: it reads what its nested actions read;
  *  - `none` — reads nothing of its own;
  *  - `unknown` — reads stored data no reach judges (a stored file, another
@@ -32,6 +29,7 @@
  *    declares. Fail closed: a judge treats it as beyond every reader.
  */
 
+import { isNamingRef } from './run-named-people-service'
 import type { App } from '@/domain/models/app'
 
 /** The slice of a declared action this classification reads. */
@@ -82,12 +80,14 @@ export interface ToolCallLike {
 /**
  * What an agent's tool calls named, precisely: the record a call's `id`
  * argument names in its `table`, or — when it names no record (a list, a
- * search) — the whole table. A call naming no table reads no stored record.
+ * search) — the whole table. A call naming no table reads no stored record, nor
+ * does one giving a name no table can take, which the run index keeps for the
+ * people a run names.
  */
 export const readsOfToolCalls = (calls: readonly ToolCallLike[]): readonly StepRead[] =>
   calls.flatMap((call): readonly StepRead[] => {
     const { table, id } = call.arguments
-    if (typeof table !== 'string' || table === '') return []
+    if (typeof table !== 'string' || table === '' || isNamingRef(table)) return []
     return typeof id === 'string' || typeof id === 'number'
       ? [{ kind: 'records', table, records: [{ id: String(id) }] }]
       : [{ kind: 'table', table }]
@@ -147,6 +147,8 @@ const READS_NOTHING: ReadonlySet<string> = new Set([
   'auth/unbanUser',
   'auth/addToGroup',
   'auth/removeFromGroup',
+  'auth/closeOrganization',
+  'auth/eraseOrganization',
   // A sign-in client the step wrote; its secret is recorded as `***`.
   'auth/registerOAuthClient',
   'auth/rotateOAuthClientSecret',
@@ -299,6 +301,7 @@ const UNJUDGED_READS: ReadonlyMap<string, string> = new Map([
   ['ai/transcribe', 'reads a stored recording'],
   ['auth/inviteUser', 'reports whether an account exists for an address, with its id'],
   ['auth/listGrantees', 'reads who is granted a record, with their email addresses'],
+  ['auth/listOrganizations', 'reads the customer organisations of the app, with their names'],
   ['browser/run', 'reads the stored files it uploads and returns what earlier runs stored'],
   ['browser/agent', 'returns what a site showed it, signed in through a session other runs keep'],
   ['code/runTypescript', 'its script may call any action'],

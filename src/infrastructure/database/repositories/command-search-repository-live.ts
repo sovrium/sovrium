@@ -13,11 +13,6 @@ import {
   type TableSearchMatch,
 } from '@/application/ports/repositories/command-search-repository'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type Dialect,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import { userFavorites as userFavoritesPg } from '@/infrastructure/database/drizzle/schema/favorites'
 import { userFavorites as userFavoritesSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/favorites'
 import {
@@ -37,6 +32,13 @@ import {
   labelTextSqlOn,
 } from '@/infrastructure/database/sql/translatable-value-sql'
 import { buildUserFilterConditions } from '@/infrastructure/database/table-queries/query-helpers/aggregation-helpers'
+import { ownedOrNobodys } from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  andWithinReach,
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/table-repository'
 
 const userFavorites = resolveDialectSchema(userFavoritesPg, userFavoritesSqlite)
@@ -86,7 +88,7 @@ const columnText = (column: string, castColumns: readonly string[]): SQL =>
     : sql`${sql.identifier(column)}`
 
 const labelExpression = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   columns: readonly string[],
   languages: Readonly<Record<string, string>>,
   castColumns: readonly string[] = []
@@ -105,7 +107,7 @@ const labelExpression = (
  * it holds, never on its language codes.
  */
 const likePredicateOf = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   columns: readonly string[],
   query: string,
   reading: ColumnReading
@@ -135,7 +137,7 @@ const likePredicateOf = (
  * inherently unselective, so paying one scan for it is the correct trade.
  */
 const ftsCandidatePredicate = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   physicalTable: string,
   search: {
     readonly columns: readonly string[]
@@ -179,15 +181,13 @@ const ftsCandidatePredicate = (
 
 /** The reader's row-level read rule as one condition, or `undefined` when none narrows the scan. */
 const rulePredicateOf = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   rowFilter: QueryFilterNode | undefined
 ): Readonly<SQL> | undefined =>
-  rowFilter === undefined
-    ? undefined
-    : buildUserFilterConditions(dialect.kind, { and: [rowFilter] })[0]
+  rowFilter === undefined ? undefined : buildUserFilterConditions(dialect, { and: [rowFilter] })[0]
 
-const members: MembersOverDatabase<typeof CommandSearchRepository> = {
-  loadFavoriteIds: (db) => (userId) =>
+const members: MembersWithinBoundary<typeof CommandSearchRepository> = {
+  loadFavoriteIds: (db, dialect) => (userId) =>
     wrap(async () => {
       const rows = await db
         .select({ entityId: userFavorites.entityId })
@@ -196,7 +196,8 @@ const members: MembersOverDatabase<typeof CommandSearchRepository> = {
           and(
             eq(userFavorites.userId, userId),
             eq(userFavorites.entityType, 'record'),
-            isNull(userFavorites.deletedAt)
+            isNull(userFavorites.deletedAt),
+            ownedOrNobodys(dialect, userFavorites.organizationId)
           )
         )
       return new Set(rows.map((row) => row.entityId))
@@ -264,7 +265,7 @@ const members: MembersOverDatabase<typeof CommandSearchRepository> = {
               db,
               sql`SELECT id, ${labelExpression(dialect, columns, reading.languages, reading.castColumns)} AS __label
                 FROM ${sql.identifier(physicalTable)}
-                WHERE ${conjoin(livePredicate, rulePredicate, candidate, sql`(${likePredicate})`)}
+                WHERE ${conjoin(livePredicate, rulePredicate, candidate, sql`(${likePredicate})`)}${andWithinReach(dialect, physicalTable)}
                 LIMIT 25`
             )
 
@@ -312,4 +313,4 @@ const members: MembersOverDatabase<typeof CommandSearchRepository> = {
  *     table's text columns. A failing/unreadable table search resolves to `[]`
  *     (the error channel is `never`) so a broken table never aborts the search.
  */
-export const CommandSearchRepositoryLive = layerOverDatabase(CommandSearchRepository, members)
+export const CommandSearchRepositoryLive = layerWithinOrganization(CommandSearchRepository, members)

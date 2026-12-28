@@ -222,6 +222,27 @@ export const recordAuthRateLimitRequest = (
   return authLimiter.record(getAuthRateLimitKey(endpoint, ip), config)
 }
 
+/**
+ * Count one try on `endpoint`'s budget before its outcome is known, and answer
+ * how to hand it back when it turns out to have cost nothing. Counted first, so
+ * tries made at the same moment cannot all pass under one ceiling. `undefined`
+ * when the budget is spent.
+ */
+export const holdAuthTry = (
+  endpoint: string,
+  ip: string,
+  env: ProcessEnvShape
+): (() => void) | undefined => {
+  const config = getAuthRateLimitConfigs(env)[endpoint]
+  if (!config) return () => {}
+  const key = getAuthRateLimitKey(endpoint, ip)
+  const at = Date.now()
+  if (authLimiter.consume(key, config, at).limited) return undefined
+  return () => {
+    authLimiter.release(key, at, 1)
+  }
+}
+
 export const getAuthRateLimitRetryAfter = (
   endpoint: string,
   ip: string,

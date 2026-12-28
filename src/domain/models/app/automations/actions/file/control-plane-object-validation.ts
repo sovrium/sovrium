@@ -5,10 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import {
-  isPrivateAttachmentKey,
-  storageKeyCollisionForm,
-} from '@/domain/kernel/identity/storage-key'
+import { engineFolderOf, storageKeyCollisionForm } from '@/domain/kernel/identity/storage-key'
 import { TEMP_STORAGE_PREFIX } from './shared'
 
 /** A stored file as a gate judges it: its key, its bucket, and whether the catalog records it. */
@@ -34,11 +31,11 @@ export type StarterGateScope = 'engine-files' | 'control-plane-objects'
 /**
  * Whether `entry` may be an object the operator or the control plane placed
  * in the store: no catalog row in any spelling, and a key under neither the
- * engine's temporary prefix (only runs write there) nor the chat attachments'
- * (each its uploader's alone), whatever its letter case or composition.
+ * engine's temporary prefix (only runs write there) nor a folder a feature of
+ * the engine keeps, whatever its letter case or composition.
  */
 export const isControlPlaneObject = (entry: StoredEntry): boolean => {
   if (entry.recorded || entry.bucket !== undefined) return false
   const folded = storageKeyCollisionForm(entry.key, { caseInsensitive: true })
-  return !folded.startsWith(TEMP_STORAGE_PREFIX) && !isPrivateAttachmentKey(entry.key)
+  return !folded.startsWith(TEMP_STORAGE_PREFIX) && engineFolderOf(entry.key) === undefined
 }

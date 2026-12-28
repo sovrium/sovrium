@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 /**
@@ -32,6 +33,13 @@ export interface AiActivityLogRow {
    */
   readonly userEmail?: string | undefined
   /**
+   * The id of the account the row is about, for a person the feed names by her
+   * address: the row is kept only while that account exists, and carries the
+   * address it has when the row is written, as `actorName` and as `userEmail`.
+   * The two given here stand only for an actor with no account.
+   */
+  readonly account?: string | undefined
+  /**
    * The surface that started the agent turn the row belongs to — `chat`,
    * `automation` or `schedule`. Omitted for rows outside an agent turn.
    */
@@ -54,8 +62,8 @@ export class AiActivityLogDatabaseError extends Data.TaggedError('AiActivityLogD
  */
 export class AiActivityLogRepository extends Context.Service<
   AiActivityLogRepository,
-  {
+  WithinOrganization<{
     /** Append one row to `system.ai_activity_logs`. */
     readonly append: (row: AiActivityLogRow) => Effect.Effect<void, AiActivityLogDatabaseError>
-  }
+  }>
 >()('AiActivityLogRepository') {}

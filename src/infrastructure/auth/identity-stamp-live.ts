@@ -7,7 +7,7 @@
 
 import { createHash } from 'node:crypto'
 import { eq, sql, type AnyColumn, type SQL } from 'drizzle-orm'
-import { Effect, Layer } from 'effect'
+import { Effect, Layer, Option } from 'effect'
 import {
   IdentityStamp,
   IdentityStampReadError,
@@ -16,12 +16,17 @@ import {
   type SessionRefreshWindow,
   type StampedSession,
 } from '@/application/ports/services/identity-stamp'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import {
   rememberedIdentityStands,
   rememberedIdentityStandsUntil,
   type RememberedIdentity,
 } from '@/domain/models/app/auth/identity-memo-service'
+import {
+  reachKeyOf,
+  type OrganizationReach,
+} from '@/domain/models/app/auth/organization-reach-service'
 import { sessionLimitsOf } from '@/domain/models/app/auth/session-limits-service'
 import {
   authSessionsTable,
@@ -73,9 +78,20 @@ const withoutStatement = (cause: unknown): unknown =>
 
 const wrap = makeDbWrap((cause) => new IdentityStampReadError({ cause: withoutStatement(cause) }))
 
-/** The memory key of a fact: its kind, and for assignments the scope read. */
-const factKey = (fact: CallerFact): string =>
-  fact.kind === 'assignments' ? `assignments:${fact.scope}` : fact.kind
+/** What an access grant says, which its organisation's records alone may be read by. */
+const GRANT_FACTS: ReadonlySet<CallerFact['kind']> = new Set(['accessRoles', 'assignments'])
+
+/**
+ * The memory key of a fact: its kind, and the scope it was read for when it has
+ * one. What her grants say is remembered for the organisation she works in: one
+ * session may move to another, where they say something else.
+ */
+const factKey = (fact: CallerFact, reach: OrganizationReach | undefined): string => {
+  const own = 'scope' in fact ? `${fact.kind}:${fact.scope}` : fact.kind
+  return reach === undefined || reach.kind === 'neutral' || !GRANT_FACTS.has(fact.kind)
+    ? own
+    : `${own}@${reachKeyOf(reach)}`
+}
 
 /** A cookie is a bearer secret: the memory is keyed by its digest, never by the cookie. */
 const keyOf = (credential: string): string => createHash('sha256').update(credential).digest('hex')
@@ -84,9 +100,9 @@ const keyOf = (credential: string): string => createHash('sha256').update(creden
 const factsOf = (entry: MemoEntry): CallerFacts => ({
   remember: (fact, userId, read) => {
     if (userId !== entry.userId) return read
-    const key = factKey(fact)
-    return Effect.suspend(() =>
-      entry.facts.has(key)
+    return Effect.flatMap(Effect.serviceOption(OrganizationBoundary), (held) => {
+      const key = factKey(fact, Option.getOrUndefined(held))
+      return entry.facts.has(key)
         ? // The value was stored by this same read's success, typed by its own key.
           Effect.succeed(entry.facts.get(key) as Effect.Success<typeof read>)
         : Effect.tap(read, (value) =>
@@ -94,7 +110,7 @@ const factsOf = (entry: MemoEntry): CallerFacts => ({
               entry.facts.set(key, value)
             })
           )
-    )
+    })
   },
 })
 
@@ -162,6 +178,7 @@ const stampedColumns = (dialect: Dialect, expectedStamp: number | undefined) => 
       ...{ name: users.name, email: users.email, emailVerified: users.emailVerified },
       ...{ language: users.language, notifyAutomationAlerts: users.notifyAutomationAlerts },
       ...{ notifyWeeklyDigest: users.notifyWeeklyDigest, twoFactorEnabled: users.twoFactorEnabled },
+      isAnonymous: users.isAnonymous,
     },
     ...{ banned: users.banned, banExpires: users.banExpires, role: users.role },
     groups: groupsColumn(dialect, expectedStamp),
@@ -250,8 +267,8 @@ const entryOf = (read: StampedSession): MemoEntry => ({
   userId: read.session.userId,
   rememberedAt: Date.now(),
   facts: new Map<string, unknown>([
-    [factKey({ kind: 'role' }), read.role ?? undefined],
-    ...(read.groups === undefined ? [] : [[factKey({ kind: 'groups' }), read.groups] as const]),
+    ['role', read.role ?? undefined],
+    ...(read.groups === undefined ? [] : [['groups', read.groups] as const]),
   ]),
 })
 

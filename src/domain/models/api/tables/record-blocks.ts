@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
+import { recordOrganizationNamesSchema } from '../auth/organization-surfaces'
 
 /**
  * The `_*` blocks a record carries beside its `fields`: what the server decided
@@ -167,3 +168,21 @@ export const recordLocksSchema = Schema.Struct({
   description:
     "What the table's business rules keep this reader from changing on this record. A list judges only the rules that read the record's own columns; the single-record read judges them all.",
 })
+
+/**
+ * `organizations` on a page of records: present only on a table whose records
+ * belong to customer organisations, for a caller who reads those of every one.
+ */
+export const listOrganizationNamesField = optionalField(recordOrganizationNamesSchema)
+
+/**
+ * `organizations` on one record, under the same two conditions.
+ *
+ * Any other value is taken too: each field of a record is repeated flat at the
+ * root of that answer, so a table with a field named `organizations` puts its
+ * own value there. Where the engine names the organisation its answer wins, and
+ * the field is still read under `fields`.
+ */
+export const recordOrganizationNameField = optionalField(
+  Schema.Union([recordOrganizationNamesSchema, Schema.Unknown])
+)

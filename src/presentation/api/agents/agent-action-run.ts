@@ -11,18 +11,22 @@
  */
 
 import { Effect } from 'effect'
-import { mirrorApprovalCreate } from '@/application/use-cases/agents/approval'
+import { askedFrom } from '@/application/use-cases/agents/approval-organization'
+import { openHeldCall } from '@/application/use-cases/agents/held-call-opening'
+import { organizationOfRun } from '@/application/use-cases/automations/run/run-organization-reach'
+import { ApiErrorCode } from '@/domain/models/api/error'
 import { requiresApproval } from '@/domain/models/app/agents/agent-gate-validation'
 import { buildApprovalRecord } from '@/domain/models/app/agents/approval-record-service'
 import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
+import { errorBody } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { recordAgentActivity } from './agent-activity-log'
 import { callAgentAi } from './agent-ai-call'
 import { withinLimitGates } from './agent-execution-gates'
-import { mirrorBestEffort, toMirrorRecord } from './approval-mirror'
 import { answerCompleted, answerPendingApproval } from './approval-presenter'
-import { openApproval, recordFeedAction } from './approval-store-access'
+import { recordFeedAction } from './approval-store-access'
 import { agentAllowanceRefusal, memberTurnCharge } from './member-allowance-gate'
+import type { HoldOutcome } from '@/application/use-cases/agents/held-call-opening'
 import type { AdminRoleResolvable } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type { Context } from 'hono'
@@ -34,6 +38,37 @@ export interface ExecuteRequestBody {
   readonly recordId?: unknown
   readonly fields?: unknown
 }
+
+/**
+ * An act on an account is not asked for here: this door writes what it is given
+ * into a request before anybody reads it, and a password belongs in none. The
+ * agent asks for the act itself, in a chat or in an automation.
+ */
+const accountActRefusal = (c: Context, action: string) =>
+  action.startsWith('auth.')
+    ? c.json(
+        errorBody({
+          error: `The action "${action}" acts on an account, so it cannot be asked for here. Ask the agent for it in a chat, or run it as a step of an automation.`,
+          code: ApiErrorCode.BAD_REQUEST,
+        }),
+        400
+      )
+    : undefined
+
+/**
+ * A call that would wait is asked by somebody signed in: this door holds no
+ * conversation in which a visitor could be told what became of it.
+ */
+const unaskedHoldRefusal = (c: Context, agent: Agent, action: string) =>
+  requiresApproval(agent, action) && getSessionContext(c)?.userId === undefined
+    ? c.json(
+        errorBody({
+          error: `The action "${action}" waits for an approval. Sign in to ask for it.`,
+          code: ApiErrorCode.UNAUTHORIZED,
+        }),
+        401
+      )
+    : undefined
 
 /**
  * Log an agent action in both activity sinks and return who started its run.
@@ -60,6 +95,7 @@ const logAgentAction = (c: Context, agentName: string, action: string, body: Exe
       targetTable,
       recordId,
       runStartedById: startedById,
+      ...(yield* organizationOfRun),
     })
     return startedById
   })
@@ -78,6 +114,9 @@ export const runAgentAction = (
   Effect.gen(function* () {
     const { app, agent } = target
 
+    const refusal = accountActRefusal(c, action) ?? unaskedHoldRefusal(c, agent, action)
+    if (refusal !== undefined) return refusal
+
     // A member past her allowance (`limits.perMember`) → 429 before the provider is called.
     const overAllowance = yield* agentAllowanceRefusal(c, app ?? {}, agent)
     if (overAllowance) return overAllowance
@@ -86,15 +125,39 @@ export const runAgentAction = (
     // response is returned WITHOUT calling the AI provider — the action is
     // deferred, not executed. Past them, a concurrency slot is held for the
     // run and released on every exit path.
-    return yield* withinLimitGates(c, agent, {}, executeWithinSlot(c, agent, body, action))
+    return yield* withinLimitGates(c, agent, {}, executeWithinSlot(c, target, body, action))
   })
+
+/** The answer of a call that had to wait and does not: nothing is held, and nothing ran. */
+const notHeld = (c: Context, why: Exclude<HoldOutcome, 'held'>) =>
+  why === 'asker-gone'
+    ? c.json(
+        errorBody({
+          error: 'The account asking for this action no longer exists, so nothing was kept.',
+          code: ApiErrorCode.UNAUTHORIZED,
+        }),
+        401
+      )
+    : c.json(
+        errorBody({
+          error:
+            'The request for an approval could not be saved, so nothing waits and nothing ran. Try again in a moment.',
+          code: ApiErrorCode.SERVICE_UNAVAILABLE,
+        }),
+        503
+      )
 
 /**
  * Execute the agent action while holding a concurrency slot: the AI
  * round-trip, admitted by the agent's daily budget before the model is asked,
  * the activity log, and the completed / approval-pending decision.
  */
-const executeWithinSlot = (c: Context, agent: Agent, body: ExecuteRequestBody, action: string) =>
+const executeWithinSlot = (
+  c: Context,
+  { app, agent }: { readonly app: AdminRoleResolvable | undefined; readonly agent: Agent },
+  body: ExecuteRequestBody,
+  action: string
+) =>
   Effect.gen(function* () {
     const { name: agentName } = agent
     const payload: Record<string, unknown> = {
@@ -124,10 +187,8 @@ const executeWithinSlot = (c: Context, agent: Agent, body: ExecuteRequestBody, a
       action,
       payload,
       requestedById: startedById,
-      origin: { kind: 'execute' },
+      ...(yield* askedFrom(app, { kind: 'execute' })),
     })
-    yield* openApproval(record)
-    yield* mirrorBestEffort(mirrorApprovalCreate(toMirrorRecord(record)))
-
-    return answerPendingApproval(c, record.id, agentName)
+    const held = yield* openHeldCall(record)
+    return held === 'held' ? answerPendingApproval(c, record.id, agentName) : notHeld(c, held)
   })

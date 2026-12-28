@@ -11,6 +11,8 @@
  * which items are new and what to remember next.
  */
 
+import { firstOfEachKey } from '../data/deduplicate-service'
+
 export interface FilterNewMemory {
   /** Keys already returned, most recent first. `undefined` on the very first run. */
   readonly seen: readonly string[] | undefined
@@ -84,8 +86,8 @@ const mergeSeen = (
   previous: readonly string[],
   remember: number
 ): readonly string[] => {
-  const fresh = [...new Set(returned.toReversed())]
-  return [...fresh, ...previous.filter((k) => !fresh.includes(k))].slice(0, remember)
+  const fresh = new Set(returned.toReversed())
+  return [...fresh, ...previous.filter((k) => !fresh.has(k))].slice(0, remember)
 }
 
 /**
@@ -103,24 +105,17 @@ export const selectNewItems = (
   const previous = memory.seen ?? []
   const keyed = items.filter((item) => keyOf(item, key) !== undefined)
 
-  const candidates = keyed.reduce<{
-    readonly out: readonly unknown[]
-    readonly keys: readonly string[]
-  }>(
-    (acc, item) => {
-      const k = keyOf(item, key) as string
-      if (previous.includes(k) || acc.keys.includes(k)) return acc
-      if (cursorField !== undefined && isPresent(memory.cursor)) {
-        const value = readItemField(item, cursorField)
-        if (isPresent(value) && compareCursorValues(value, memory.cursor) <= 0) return acc
-      }
-      return { out: [...acc.out, item], keys: [...acc.keys, k] }
-    },
-    { out: [], keys: [] }
-  )
+  const returnedBefore = new Set(previous)
+  const isNew = (item: unknown): boolean => {
+    if (returnedBefore.has(keyOf(item, key) as string)) return false
+    if (cursorField === undefined || !isPresent(memory.cursor)) return true
+    const value = readItemField(item, cursorField)
+    return !isPresent(value) || compareCursorValues(value, memory.cursor) > 0
+  }
+  const candidates = firstOfEachKey(keyed.filter(isNew), (item) => keyOf(item, key))
 
-  const returned = firstRun && initial === 'skip' ? [] : candidates.out
-  const remembered = firstRun && initial === 'skip' ? keyed : candidates.out
+  const returned = firstRun && initial === 'skip' ? [] : candidates
+  const remembered = firstRun && initial === 'skip' ? keyed : candidates
   const rememberedKeys = remembered.map((item) => keyOf(item, key) as string)
   const cursor =
     cursorField === undefined ? undefined : highestCursor(remembered, cursorField, memory.cursor)

@@ -14,12 +14,6 @@ import {
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { INTRINSIC_DELETED_AT_COLUMN } from '@/domain/models/app/tables/system-fields'
-import {
-  dialectOf,
-  layerOverDatabase,
-  type Dialect,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import { decidingAccess } from '@/infrastructure/database/sql/access-statement'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
@@ -27,6 +21,7 @@ import { languageValueSqlOn } from '@/infrastructure/database/sql/translatable-v
 import {
   groupByUser,
   isMissingUserAccessTable,
+  grantsWithinReach,
   readUserAccessRowsOf,
   toRecordIdList,
   type UserAccessRow,
@@ -43,10 +38,15 @@ import { maskedRelation } from '@/infrastructure/database/table-queries/query-he
 import { buildSortTerms } from '@/infrastructure/database/table-queries/query-helpers/order-by-helpers'
 import { perValueWindowQuery } from '@/infrastructure/database/table-queries/query-helpers/per-value-window-query'
 import { readUserListHolders } from '@/infrastructure/database/table-queries/query-helpers/user-list-holders'
+import {
+  layerWithinOrganization,
+  tenantRelation,
+  type TenantDialect,
+  type UnboundedMember,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { DataSourceQueryOptions } from '@/application/ports/repositories/tables/data-source-repository'
 import type { LookupReadMask } from '@/application/ports/repositories/tables/table-repository'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
-import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { SQL } from 'drizzle-orm'
 import type { Context } from 'effect'
@@ -58,9 +58,9 @@ const wrap = makeDbWrap((error) => new DataSourceDatabaseError({ cause: error })
 // is built in `table-queries/data-source-filter-condition.ts`
 
 // The order is the records list's own (`buildSortTerms`): empty values last both ways.
-function buildOrderByClause(dialect: DatabaseDialect, sort: readonly DataSort[]): Readonly<SQL> {
+function buildOrderByClause(dialect: TenantDialect, sort: readonly DataSort[]): Readonly<SQL> {
   const terms = sort.map((s) => ({ field: sanitizeTableName(s.field), direction: s.direction }))
-  return sql`ORDER BY ${sql.join(buildSortTerms(terms, { dialect: dialectOf(dialect) }), sql.raw(', '))}`
+  return sql`ORDER BY ${sql.join(buildSortTerms(terms, { dialect }), sql.raw(', '))}`
 }
 
 /**
@@ -87,10 +87,10 @@ const joinClauses = (clauses: ReadonlyArray<Readonly<SQL> | undefined>): Readonl
   )
 
 export function buildSelectQuery(
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   sanitized: string,
   options: DataSourceQueryOptions,
-  relation: Readonly<SQL> = sql`${sql.identifier(sanitized)}`
+  relation: Readonly<SQL> = tenantRelation(dialect, sanitized)
 ): Readonly<SQL> {
   const { fields, filter, sort, pageSize, page, liveOnly, rowRule } = options
   const columns =
@@ -110,7 +110,7 @@ export function buildSelectQuery(
 
 /** Page conditions, live rows, and the reader's read rule as the records list compiles it. */
 export function buildWhereClause(
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   filter: readonly DataFilter[],
   liveOnly = false,
   rowRule?: DataSourceQueryOptions['rowRule']
@@ -155,7 +155,11 @@ export function buildWhereClause(
  * sibling: it would have to launder its argument back through `sql.raw`,
  * discarding any distinction between identifier, literal and operator.
  */
-async function queryRows<T>(db: PortableDb, dialect: Dialect, query: Readonly<SQL>): Promise<T> {
+async function queryRows<T>(
+  db: PortableDb,
+  dialect: TenantDialect,
+  query: Readonly<SQL>
+): Promise<T> {
   return (await executeRawOn(dialect.kind, db, query)) as T
 }
 
@@ -166,13 +170,13 @@ async function queryRows<T>(db: PortableDb, dialect: Dialect, query: Readonly<SQ
  * the reader may read, exactly as her records list does.
  */
 const relationOf = (
-  database: { readonly db: PortableDb; readonly dialect: Dialect },
+  { db, dialect }: { readonly db: PortableDb; readonly dialect: TenantDialect },
   tableName: string,
   masks: readonly LookupReadMask[] | undefined
 ): Effect.Effect<Readonly<SQL>, DataSourceDatabaseError> =>
   masks === undefined || masks.length === 0
-    ? Effect.succeed(sql`${sql.identifier(sanitizeTableName(tableName))}`)
-    : maskedRelation({ runner: database.db, dialect: database.dialect }, tableName, masks).pipe(
+    ? Effect.succeed(tenantRelation(dialect, tableName))
+    : maskedRelation({ runner: db, dialect }, tableName, masks).pipe(
         Effect.mapError((cause) => new DataSourceDatabaseError({ cause }))
       )
 
@@ -183,13 +187,15 @@ const relationOf = (
 /** The repository's service shape. */
 type DataSourceService = Context.Service.Shape<typeof DataSourceRepository>
 
-/**
- * The many-to-many links of one record. This member and the two below it read
- * through the link readers, which issue their own queries.
- */
-const fetchManyToManyLinks =
-  (db: PortableDb, dialect: Dialect): DataSourceService['fetchManyToManyLinks'] =>
-  (tableName, recordId, fields) =>
+/** One member of it, over the client and the caller's dialect. */
+type ReadMember<K extends keyof DataSourceService> = (
+  db: PortableDb,
+  dialect: TenantDialect
+) => UnboundedMember<DataSourceService[K]>
+
+/** The many-to-many links of one record. This member and the two below read through the link readers. */
+const fetchManyToManyLinks: ReadMember<'fetchManyToManyLinks'> =
+  (db, dialect) => (tableName, recordId, fields) =>
     readManyToMany(
       { client: db, dialect },
       { sourceTable: tableName, sourceIds: [recordId], fields }
@@ -199,20 +205,16 @@ const fetchManyToManyLinks =
     )
 
 /** The records holding a many-to-many link, read by the link reader. */
-const fetchManyToManyHolders =
-  (db: PortableDb, dialect: Dialect): DataSourceService['fetchManyToManyHolders'] =>
-  (input) =>
-    readManyToManyHolders({ client: db, dialect }, input).pipe(
-      Effect.mapError((error) => new DataSourceDatabaseError({ cause: error }))
-    )
+const fetchManyToManyHolders: ReadMember<'fetchManyToManyHolders'> = (db, dialect) => (input) =>
+  readManyToManyHolders({ client: db, dialect }, input).pipe(
+    Effect.mapError((error) => new DataSourceDatabaseError({ cause: error }))
+  )
 
 /** The one-to-many links of records, read by the link reader. */
-const fetchOneToManyLinks =
-  (db: PortableDb, dialect: Dialect): DataSourceService['fetchOneToManyLinks'] =>
-  (input) =>
-    readOneToMany({ client: db, dialect }, input).pipe(
-      Effect.mapError((error) => new DataSourceDatabaseError({ cause: error }))
-    )
+const fetchOneToManyLinks: ReadMember<'fetchOneToManyLinks'> = (db, dialect) => (input) =>
+  readOneToMany({ client: db, dialect }, input).pipe(
+    Effect.mapError((error) => new DataSourceDatabaseError({ cause: error }))
+  )
 
 /**
  * Live implementation of `DataSourceRepository`.
@@ -245,7 +247,7 @@ const fetchOneToManyLinks =
  *
  * Some runtime paths still escape a value (a runtime ORDER BY, a JSONB sort key).
  */
-const members: MembersOverDatabase<typeof DataSourceRepository> = {
+export const DataSourceRepositoryLive = layerWithinOrganization(DataSourceRepository, {
   fetchRecords:
     (db, dialect) =>
     (tableName, options = {}) =>
@@ -254,8 +256,8 @@ const members: MembersOverDatabase<typeof DataSourceRepository> = {
           const { perValue } = options // the rows of each parent, in one read
           const query =
             perValue === undefined
-              ? buildSelectQuery(dialect.kind, sanitizeTableName(tableName), options, relation)
-              : perValueWindowQuery(dialect.kind, relation, { ...options, perValue })
+              ? buildSelectQuery(dialect, sanitizeTableName(tableName), options, relation)
+              : perValueWindowQuery(dialect, relation, { ...options, perValue })
           const marked = decidingAccess(query, options.decidesAccess === true)
           return await queryRows<Record<string, unknown>[]>(db, dialect, marked)
         })
@@ -267,7 +269,7 @@ const members: MembersOverDatabase<typeof DataSourceRepository> = {
         const { liveOnly, rowRule } = options ?? {}
         const query = joinClauses([
           sql`SELECT COUNT(*) AS count FROM ${relation}`,
-          buildWhereClause(dialect.kind, filter ?? [], liveOnly === true, rowRule),
+          buildWhereClause(dialect, filter ?? [], liveOnly === true, rowRule),
         ])
         const rows = await queryRows<Array<{ count: number | string }>>(db, dialect, query)
         return toFiniteCount(rows[0]?.count)
@@ -303,7 +305,7 @@ const members: MembersOverDatabase<typeof DataSourceRepository> = {
       const rows = await queryRows<Record<string, unknown>[]>(
         db,
         dialect,
-        sql`SELECT ${columns} FROM ${sql.identifier(sanitizeTableName(tableName))} WHERE ${target} = ${paramValue}${live} LIMIT 1`
+        sql`SELECT ${columns} FROM ${tenantRelation(dialect, tableName)} WHERE ${target} = ${paramValue}${live} LIMIT 1`
       )
       return rows[0]
     }),
@@ -340,7 +342,7 @@ const members: MembersOverDatabase<typeof DataSourceRepository> = {
     wrap(async () => {
       // `userId` bound — this query feeds the Z-3 role overlay, so a value that
       // could break out of its literal would be choosing its own permissions.
-      const query = sql`SELECT DISTINCT ${sql.identifier('role')} FROM ${userAccessTableSql(dialect)} WHERE ${sql.identifier('user_id')} = ${userId}`
+      const query = sql`SELECT DISTINCT ${sql.identifier('role')} FROM ${userAccessTableSql(dialect)} WHERE ${sql.identifier('user_id')} = ${userId}${grantsWithinReach(dialect)}`
       try {
         const rows = await queryRows<Array<{ role: string | null }>>(db, dialect, query)
         return rows
@@ -382,16 +384,14 @@ const members: MembersOverDatabase<typeof DataSourceRepository> = {
         )
       )
     ),
-}
-
-export const DataSourceRepositoryLive = layerOverDatabase(DataSourceRepository, members)
+})
 
 /**
  * The `user_access` rows of every one of `userIds` — for one scope table, or
  * across all of them — in ONE query (`readUserAccessRowsOf`).
  */
 const readUserAccessRows = (
-  { db, dialect }: { readonly db: PortableDb; readonly dialect: Dialect },
+  { db, dialect }: { readonly db: PortableDb; readonly dialect: TenantDialect },
   userIds: readonly string[],
   tableSlug: string | undefined,
   role?: string

@@ -16,7 +16,7 @@ import { JUDGE_PREFIX_BYTES, SAMPLE_TAIL_BYTES, type ByteSample } from './attach
  */
 export interface StreamingSample {
   readonly head: Uint8Array
-  /** The last slices, oldest first: together at least the tail, at most one slice more. */
+  /** The last slices, oldest first, small ones joined: together at least the tail, at most one slice more. */
   readonly tailSlices: readonly Uint8Array[]
   readonly tailBytes: number
   readonly length: number
@@ -30,15 +30,29 @@ export const emptySample: StreamingSample = {
   length: 0,
 }
 
+const joined = (first: Uint8Array, second: Uint8Array): Uint8Array => {
+  const both = new Uint8Array(first.length + second.length)
+  both.set(first)
+  both.set(second, first.length)
+  return both
+}
+
 /** The head with as much of `slice` as still fits in it. */
 const grownHead = (head: Uint8Array, slice: Uint8Array): Uint8Array => {
   const room = JUDGE_PREFIX_BYTES - head.length
   if (room <= 0) return head
-  const taken = slice.subarray(0, room)
-  const next = new Uint8Array(head.length + taken.length)
-  next.set(head)
-  next.set(taken, head.length)
-  return next
+  return joined(head, slice.subarray(0, room))
+}
+
+/** Slices are joined up to this size: a file sent byte by byte is held in a few dozen, not one each. */
+const JOINED_SLICE_BYTES = 4096
+
+/** The slices with `slice` after them, joined to the last one while the two stay small. */
+const withSlice = (slices: readonly Uint8Array[], slice: Uint8Array): readonly Uint8Array[] => {
+  const last = slices.at(-1)
+  return last === undefined || last.length + slice.length > JOINED_SLICE_BYTES
+    ? [...slices, slice]
+    : [...slices.slice(0, -1), joined(last, slice)]
 }
 
 /** The tail slices without those the tail no longer needs: what follows them already fills it. */
@@ -52,11 +66,11 @@ const trimmedTail = (
 }
 
 /**
- * The sample once `slice` has arrived. The slice is kept by reference, never
- * copied, except for the part that completes the head.
+ * The sample once `slice` has arrived. The slice is kept by reference, copied
+ * only for the part that completes the head and when it is small.
  */
 export const appendToSample = (sample: StreamingSample, slice: Uint8Array): StreamingSample => {
-  const tail = trimmedTail([...sample.tailSlices, slice], sample.tailBytes + slice.length)
+  const tail = trimmedTail(withSlice(sample.tailSlices, slice), sample.tailBytes + slice.length)
   return {
     head: grownHead(sample.head, slice),
     tailSlices: tail.slices,

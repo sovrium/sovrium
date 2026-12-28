@@ -31,7 +31,7 @@ import {
   unreceivedResponse,
   type ReceivedMultipart,
 } from '@/presentation/api/buckets/streamed-upload'
-import { denyWrite } from '@/presentation/api/buckets/write-gate'
+import { denyUnknownBucket, denyWrite } from '@/presentation/api/buckets/write-gate'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { multipartBoundaryOf } from '@/presentation/api/runtime/multipart-stream'
@@ -44,6 +44,7 @@ import type {
   AuthDatabaseError,
   AuthRepository,
 } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { UploadHolding } from '@/application/ports/services/upload-ledger'
 import type { UploadSpool } from '@/application/ports/services/upload-spools'
@@ -58,7 +59,7 @@ import type { Context } from 'hono'
 export type UploadGate = (
   bucket: Bucket,
   session: UserSession | undefined
-) => Effect.Effect<boolean, AuthDatabaseError, AuthRepository>
+) => Effect.Effect<boolean, AuthDatabaseError, AuthRepository | OrganizationBoundary>
 
 /** The file of a multipart upload, received whole, or the answer to one that has none. */
 type PostedFile = NonNullable<ReceivedMultipart['file']>
@@ -190,17 +191,15 @@ const storePosted = (c: Context, write: PostedWrite) =>
 export function createHandlePostBucketFile(app: App, mayUpload: UploadGate) {
   return async (c: Context): Promise<Response> => {
     const bucket = resolveUploadBucket(app, c.req.param('bucketName'))
-    if (!bucket) {
-      return notFound(c, 'Bucket not found')
-    }
-    // Everything decidable from the request line, the headers and the session
-    // is refused before any of the body is read, answered as the same refusal
-    // read from the body was: a body that is no form holds no file, and a
-    // caller who may not upload is refused whatever the file holds.
-    if (multipartBoundaryOf(c.req.header('content-type')) === undefined) return noFileProvided(c)
     const session = getSessionContext(c)
+    const postsForm = multipartBoundaryOf(c.req.header('content-type')) !== undefined
+    if (!bucket) return denyUnknownBucket(c, app, session)
+    // Everything decidable from the request line, the headers and the session
+    // is refused before any of the body is read: a caller who may not upload,
+    // whatever she sends, then a body that is no form, which holds no file.
     const program = Effect.gen(function* () {
       if (!(yield* mayUpload(bucket, session))) return denyWrite(c, session)
+      if (!postsForm) return noFileProvided(c)
       // Its place among the uploads in progress, refused before its body is read.
       const holding = yield* acquireUploadHolding(c)
       if (typeof holding === 'string') return holdingRefusedResponse(c, holding)

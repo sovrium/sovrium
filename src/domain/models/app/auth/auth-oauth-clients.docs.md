@@ -20,10 +20,11 @@ curl -X POST http://localhost:3000/api/auth/oauth2/register -H "Cookie: $SESSION
   -d '{ "client_name": "Invoice Desk", "redirect_uris": ["https://desk.example.com/callback"] }'
 ```
 
-## Who registers
+## Who registers and changes a client
 
-- An admin registers a client while signed in. Every other caller gets `401`, and no client is written.
-- With `SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true`, registration accepts any caller, at most 20 a minute from one address.
+- An admin registers a client while signed in, with a passkey when `auth.passkeys.requireForAdmin` is on. Every other caller gets `401`, and no client is written.
+- Whoever registered a client changes it, changes its secret and deletes it. An admin needs a passkey session for that too when `auth.passkeys.requireForAdmin` is on; otherwise `401`. She still reads her own list.
+- With `SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true`, registration accepts any caller, at most 20 a minute from one address. It opens registering only.
 - A client's token carries the user's own role and table permissions, as in the interface.
 - When the server serves its AI tools (`MCP_ENABLED=true`, on the default `streamable-http` transport), a client such as Claude needs no registration. It names the `https` address of its metadata document as its `client_id`, and the server reads that document as the client's details. One client record serves everyone who connects it.
 

@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Effect } from 'effect'
+import { writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
   recordCommentAttachments as attachmentsPg,
@@ -15,10 +15,11 @@ import {
   recordCommentAttachments as attachmentsSqlite,
   recordComments as recordCommentsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/record-comments'
+import { holdOrganization } from '@/infrastructure/database/organizations/organization-hold'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { wrapDatabaseError } from '../statement/error-handling'
+import type { TenantDatabase } from '../statement/tenant-relation'
 import type { NewCommentAttachment } from '@/application/ports/repositories/comment-attachment-repository'
-import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { NewRecordComment } from '@/infrastructure/database/drizzle/schema/record-comments'
 
 const attachments = resolveDialectSchema(attachmentsPg, attachmentsSqlite)
@@ -26,21 +27,24 @@ const recordComments = resolveDialectSchema(recordCommentsPg, recordCommentsSqli
 
 /**
  * Insert a comment's row and, when it carries files, their rows, in one
- * transaction: a comment and its files are written together or not at all.
+ * transaction: a comment and its files are written together or not at all. The
+ * customer organisation it is filed in, when there is one, is held first.
  */
 export const insertCommentRow = (
-  db: PortableDb,
+  database: TenantDatabase,
   values: NewRecordComment & { readonly id: string },
   files: readonly NewCommentAttachment[]
 ) =>
   files.length === 0
-    ? Effect.tryPromise({
-        try: () => db.insert(recordComments).values(values).returning(),
-        catch: wrapDatabaseError('Failed to create comment'),
-      })
+    ? writeWhileOrganizationOpen(
+        database,
+        (held) => held.insert(recordComments).values(values).returning(),
+        wrapDatabaseError('Failed to create comment')
+      )
     : withPromiseTransaction(
-        db,
+        database.client,
         async (tx) => {
+          await holdOrganization(tx, database.dialect)
           const inserted = await tx.insert(recordComments).values(values).returning()
           await tx
             .insert(attachments)

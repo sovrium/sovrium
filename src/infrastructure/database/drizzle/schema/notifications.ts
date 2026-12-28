@@ -38,6 +38,7 @@ export const notifications = systemSchema.table(
     digest: boolean('digest').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     readAt: timestamp('read_at', { withTimezone: true }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('notifications_recipient_created_idx').on(table.recipientId, table.createdAt),

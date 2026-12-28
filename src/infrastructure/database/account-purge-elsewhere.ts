@@ -30,9 +30,11 @@ import { auditLog } from '@/infrastructure/audit-log/audit-log-table'
 import { appendAuditEntryToDb } from '@/infrastructure/audit-log/drizzle-store'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { logError, logWarning } from '@/infrastructure/logging/logger'
+import { erasureFailureAttributes } from './account-purge-transaction'
 import type { ElsewhereErasureOutcome } from '@/application/ports/services/retention-sweeps'
 import type { AuditLogEntry } from '@/domain/models/api/admin/audit-log/entry'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { LogAttributes } from '@/infrastructure/telemetry/telemetry-sink'
 
 /** A deferral: the connection that failed and the kind of failure. */
 export type ElsewhereDeferral = Extract<ElsewhereErasureOutcome, { readonly status: 'deferred' }>
@@ -48,7 +50,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** What the deferral reads and writes, injectable for a unit test. */
 export interface ElsewhereDeferralDeps {
   readonly now?: () => number
-  readonly warn?: (message: string) => void
+  readonly warn?: (message: string, attributes?: LogAttributes) => void
   readonly error?: (message: string) => void
   /** When her erasure was due, in epoch milliseconds, or `undefined`. */
   readonly dueAt?: (userId: string) => Promise<number | undefined>
@@ -214,12 +216,24 @@ export const buildElsewhereSkippedEntry = (
   metadata: { reason: skip.reason, tables: [...skip.tables] },
 })
 
-/** Record, once her account is erased, that her outside rows were left and why. */
+/**
+ * Record, once her account is erased, that her outside rows were left and why.
+ * Never rejects: her erasure is committed and counts as done, and failing it
+ * here would report as failed an account now gone, so a refused write is logged.
+ */
 export async function recordElsewhereSkipped(
   database: DatabaseService,
   userId: string,
   skip: ElsewhereSkip,
   deps: ElsewhereDeferralDeps = {}
 ): Promise<void> {
-  await ioOf(database, deps).record(buildElsewhereSkippedEntry(userId, skip))
+  // Swallowed on purpose, after logging: see above.
+  await ioOf(database, deps)
+    .record(buildElsewhereSkippedEntry(userId, skip))
+    .catch((cause: unknown) =>
+      (deps.warn ?? logWarning)(
+        '[account-purge] an account was erased, but the record of the outside rows left with it could not be written',
+        erasureFailureAttributes(userId, cause)
+      )
+    )
 }

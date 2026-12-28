@@ -40,9 +40,12 @@
 
 import { Effect } from 'effect'
 import { UserAccessRepository } from '@/application/ports/repositories/auth/user-access-repository'
+import { withinReach } from '@/application/ports/services/organization-boundary'
+import { reachOfInstanceJob } from '@/domain/models/app/auth/organization-reach-service'
 import { parseSeedReference } from '@/domain/models/seed'
 import { runUserAccessProgram } from '@/infrastructure/layers/table-layer'
-import { resolveSeedFields, SeedResolutionError } from './resolve'
+import { SeedResolutionError } from './resolution-error'
+import { resolveSeedFields } from './resolve'
 import type { SeedKeyIndex, SeedResolveContext } from './resolve'
 import type { SeedPlan } from '@/application/use-cases/seed/seed-plan'
 import type { App } from '@/domain/models/app'
@@ -214,6 +217,7 @@ const trashRefusal = ({ email, grant }: AccountGrant, keys: readonly string[]): 
  * a table this run seeds.
  */
 export const writeSeedGrants = async (input: {
+  readonly app: App
   readonly plan: SeedPlan
   readonly accounts: readonly SeedAccount[]
   /** Account ids by lower-cased email. */
@@ -244,7 +248,9 @@ export const writeSeedGrants = async (input: {
         )
         const recordIds = (resolved.value['records'] as readonly (string | number)[]).map(String)
         const result = await runUserAccessProgram(
-          writeOne({ userId, grant: entry.grant, recordIds, createdBy: input.createdBy })
+          writeOne({ userId, grant: entry.grant, recordIds, createdBy: input.createdBy }).pipe(
+            withinReach(reachOfInstanceJob(input.app))
+          )
         )
         if (result._tag === 'Failure') {
           const { cause } = result.failure

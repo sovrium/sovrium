@@ -87,7 +87,7 @@ export const PASSWORD_ABSENT_ENDPOINTS: Readonly<Record<string, string>> = {
 }
 
 /** Whether a caller's request is under way, rather than a call the server made itself. */
-const isCallerRequest = (ctx: AuthMiddlewareCtx): boolean =>
+export const isCallerRequest = (ctx: AuthMiddlewareCtx): boolean =>
   ctx.request !== undefined || ctx.headers !== undefined
 
 /** The roads an administrator's session drives, refused by the endpoint to anyone else. */

@@ -32,6 +32,7 @@ export const userFavorites = systemSchema.table(
     tableId: text('table_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('user_favorites_user_entity_idx').on(table.userId, table.entityType, table.entityId),
@@ -61,6 +62,7 @@ export const userRecentItems = systemSchema.table(
     tableId: text('table_id'),
     viewedAt: timestamp('viewed_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    organizationId: text('organization_id'),
   },
   (table) => [index('user_recent_items_user_viewedAt_idx').on(table.userId, table.viewedAt)]
 )

@@ -59,6 +59,7 @@ import { handleLabelRecordVersion, handleRestoreRecordVersion } from './record-v
 import { handleSheetOperations } from './sheet-operations-handler'
 import { handleSubscribe } from './subscribe-handlers'
 import { handleListTableApprovals } from './table-approvals-handler'
+import type { PageDoors } from './record-signature-page'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
 
@@ -66,7 +67,7 @@ import type { Context, Hono } from 'hono'
 // inference (the chain's structure is load-bearing for the generated
 // `ClientRequest` types), so the max-lines cap is waived here.
 // eslint-disable-next-line max-lines-per-function -- fluent RPC chain, see above
-export function chainRecordRoutesMethods<T extends Hono>(honoApp: T, app: App) {
+export function chainRecordRoutesMethods<T extends Hono>(honoApp: T, app: App, doors: PageDoors) {
   return (
     honoApp
       .get(
@@ -125,7 +126,7 @@ export function chainRecordRoutesMethods<T extends Hono>(honoApp: T, app: App) {
       )
       .post(
         '/api/tables/:tableId/records/:recordId/update',
-        acceptsFormBody((c: Context) => handleFormUpdateRecord(c, app))
+        acceptsFormBody(acceptsUploadBody((c: Context) => handleFormUpdateRecord(c, app)))
       )
       .delete('/api/tables/:tableId/records/:recordId', (c) => handleDeleteRecord(c, app))
       .post(
@@ -149,7 +150,7 @@ export function chainRecordRoutesMethods<T extends Hono>(honoApp: T, app: App) {
       .post(
         '/api/tables/:tableId/records/:recordId/signatures/:field',
         signRequestBodyLimit,
-        acceptsFormBody((c: Context) => handleSignRecordField(c, app))
+        acceptsFormBody(acceptsUploadBody((c: Context) => handleSignRecordField(c, app, doors)))
       )
       // A batch of operations on a `sheet` field: the one road its document is written by.
       .post('/api/tables/:tableId/records/:recordId/sheets/:field/operations', (c) =>

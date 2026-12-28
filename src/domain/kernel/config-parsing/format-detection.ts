@@ -30,6 +30,14 @@ export const detectFormat = (filePath: string): FormatDetectionResult => {
 }
 
 /**
+ * Whether a config is data, by its name: `.yaml`, `.yml` or `.json`. Any other
+ * is code, whatever it is called, so a command that runs nothing of a source
+ * does not load it.
+ */
+export const isDataConfig = (filePath: string): boolean =>
+  ['json', 'yaml'].includes(detectFormat(filePath))
+
+/**
  * Extract file extension from path
  */
 export const getFileExtension = (filePath: string): string => {

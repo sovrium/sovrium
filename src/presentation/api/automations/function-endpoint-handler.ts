@@ -11,8 +11,10 @@ import { ProcessEnv } from '@/application/ports/services/process-env'
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
 import { buildEnvLookup } from '@/application/use-cases/automations/resolve-env-vars'
 import { cancelOverdueRun } from '@/application/use-cases/automations/run/run-cancellation'
+import { organizationRolesHeldBy } from '@/application/use-cases/tables/caller-reach'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
+import { webhookProvesSecret } from '@/domain/models/app/automations/trigger/operator-start-service'
 import { FUNCTION_ENDPOINT_PREFIX } from '@/domain/models/app/automations/trigger/webhook-function-validation'
 import { triggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { presentsApiKeyOnly } from '@/presentation/api/middleware/request-credential'
@@ -53,7 +55,7 @@ import type { Context } from 'hono'
  * answered exactly as an unknown path, a paused or switched-off automation is
  * (`404`), a wrong shared secret `401`, an undeclared method `405` (only once
  * the caller is admitted, so a closed endpoint never confirms it exists), a
- * body over 1 MB `413` (the route's body limit, `function-endpoint-routes.ts`).
+ * body over 1 MB `413` (the limit declared in `function-endpoint-routes.ts`).
  * The run executes in this request and the caller waits for its answer; a run
  * still going after {@link FUNCTION_RUN_DEADLINE_MS} is cancelled through the
  * same road as a cancel request, which aborts its steps, and answered `504`.
@@ -111,7 +113,8 @@ const reject = (response: Response) => ({ status: 'reject' as const, response })
 const admitCaller = (c: Context, app: App, trigger: WebhookTrigger) =>
   Effect.gen(function* () {
     const caller = yield* resolveWebhookCaller(c, app, trigger)
-    if (sessionWebhookRefuses(trigger, app, caller)) return reject(webhookNotFound(c))
+    const held = yield* organizationRolesHeldBy(caller?.id)
+    if (sessionWebhookRefuses(trigger, app, caller, held)) return reject(webhookNotFound(c))
     const requested = c.req.method.toUpperCase()
     const raw = yield* readRawBody(c, isMethod(requested) ? requested : 'POST')
     const envLookup = buildEnvLookup(app.env, yield* ProcessEnv)
@@ -208,6 +211,7 @@ const functionResponse = (c: Context, app: App) =>
           triggerData: buildTriggerData(c, ctx),
           ...(ctx.caller !== undefined ? { userId: ctx.caller.id } : {}),
           actsAsSystem: webhookActsAsSystem(ctx.trigger, presentsApiKeyOnly(c)),
+          provesSecret: webhookProvesSecret(ctx.trigger),
         })
         return withFunctionHeaders(answer, cors)
       })

@@ -9,8 +9,7 @@ import { sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { DatabaseError } from '@/domain/errors'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { tableIdentifier } from '../statement/validation'
-import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
+import { tenantRelation, type TenantTransactionOn } from '../statement/tenant-relation'
 
 /**
  * Fetch a single record by ID (Promise-based for transaction use)
@@ -19,7 +18,7 @@ import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
  * Throws DatabaseError on database failure.
  */
 export async function fetchRecordById(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   recordId: string
 ): Promise<Record<string, unknown> | undefined> {
@@ -27,7 +26,7 @@ export async function fetchRecordById(
     const result = await executeRawOn(
       dialect.kind,
       tx,
-      sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE id = ${recordId} LIMIT 1`
+      sql`SELECT * FROM ${tenantRelation(dialect, tableName)} WHERE id = ${recordId} LIMIT 1`
     )
     return result[0]
   } catch (error) {
@@ -41,7 +40,7 @@ export async function fetchRecordById(
  * Fails with DatabaseError on database failure.
  */
 export function fetchRecordsByIds(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   recordIds: readonly string[]
 ): Effect.Effect<readonly Record<string, unknown>[], DatabaseError> {
@@ -54,7 +53,7 @@ export function fetchRecordsByIds(
       const result = await executeRawOn(
         dialect.kind,
         tx,
-        sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE id IN (${idParams})`
+        sql`SELECT * FROM ${tenantRelation(dialect, tableName)} WHERE id IN (${idParams})`
       )
       return result
     },
@@ -73,7 +72,7 @@ export function fetchRecordsByIds(
  * triggers, which `RETURNING` already reflects, so its row is kept as it is.
  */
 export async function rowAfterTriggers(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   row: Readonly<Record<string, unknown>>
 ): Promise<Readonly<Record<string, unknown>>> {
@@ -82,7 +81,7 @@ export async function rowAfterTriggers(
   const [reread] = await executeRawOn(
     dialect.kind,
     tx,
-    sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE id = ${id} LIMIT 1`
+    sql`SELECT * FROM ${tenantRelation(dialect, tableName)} WHERE id = ${id} LIMIT 1`
   )
   return reread ?? row
 }

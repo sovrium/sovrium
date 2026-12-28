@@ -39,6 +39,7 @@ import {
   buildWindowRelativeSeries,
   intervalStepMs,
 } from '@/domain/kernel/time/time-series-bucketing'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { BucketsOverviewSeriesPoint } from '@/domain/models/api/admin/buckets/overview'
 import type { PeriodWindow } from '@/domain/models/api/admin/envelope/period-preset'
 
@@ -76,7 +77,7 @@ export const loadBucketUploadSeries = (
 ): Effect.Effect<
   ReadonlyArray<BucketsOverviewSeriesPoint>,
   AdminBucketFilesDatabaseError,
-  AdminBucketFilesRepository
+  AdminBucketFilesRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminBucketFilesRepository

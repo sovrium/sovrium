@@ -8,6 +8,7 @@
 import { getPhysicalTableName } from '../lookup/lookup-view-generators'
 import { isPhysicalColumnField } from '../sql/sql-field-predicates'
 import { generateColumnDefinition, generateTableConstraints } from '../sql/sql-generators'
+import { alwaysNamesItsAuthor, generateOrganizationColumn } from '../sql/sql-organization-column'
 import {
   generateIdColumn,
   needsAutomaticIdColumn,
@@ -89,7 +90,7 @@ export type TableDdlOptions = Omit<TableDdlInputs, 'dialect'>
  */
 export const generateCreateTableSQL = (table: Table, options: TableDdlInputs): string => {
   const { dialect, tablePrimaryKeyTypes, tableUsesView, skipForeignKeys } = options
-  const hasAuthConfig = options.hasAuthConfig ?? true
+  const hasAuthConfig = alwaysNamesItsAuthor(table, options.hasAuthConfig)
   // The physical relation: `<name>_base` when the table is view-backed.
   const tableName = getPhysicalTableName(table)
 
@@ -134,6 +135,7 @@ export const generateCreateTableSQL = (table: Table, options: TableDdlInputs): s
     ...generateDeletedAtColumn(table, dialect),
     ...generateCellColorsColumn(table, dialect),
     ...generateSheetSummariesColumn(table, dialect),
+    ...generateOrganizationColumn(table),
     ...columnDefinitions,
     ...tableConstraints,
   ]

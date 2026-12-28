@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { sql } from 'drizzle-orm'
 import { text, integer, index } from 'drizzle-orm/sqlite-core'
 import { systemTable } from './table-helpers'
 
@@ -69,6 +70,7 @@ export const formSubmissions = systemTable(
     // never. With the count and the newest `submitted_at` it tells a results
     // summary whether the accepted answers changed since it was computed.
     editedAt: integer('edited_at', { mode: 'timestamp_ms' }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('form_submissions_shareToken_idx').on(table.shareToken),
@@ -79,6 +81,10 @@ export const formSubmissions = systemTable(
     index('form_submissions_formName_submitted_idx').on(table.formName, table.submittedAt),
     index('form_submissions_accessTokenHash_idx').on(table.accessTokenHash),
     index('form_submissions_resultTokenHash_idx').on(table.resultTokenHash),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('form_submissions_organization_submitted_idx')
+      .on(table.organizationId, table.submittedAt)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 

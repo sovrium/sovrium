@@ -159,6 +159,14 @@ export const ISLAND_COMPONENT_TYPES: ReadonlySet<string> = new Set([
   // `notification-bell` reads, follows and marks the reader's own notifications
   // on the client alone; its SSR host is a disabled trigger.
   'notification-bell',
+  // `organization-switcher` is drawn whole by the server; its menu opens on the client.
+  'organization-switcher',
+  // `organization-people` too: its first page of people. It acts on the client.
+  'organization-people',
+  // `organization-settings` too: its fields and buttons act on the client.
+  'organization-settings',
+  // `organization-api-keys` too: a key is made, copied and revoked on the client.
+  'organization-api-keys',
   // `date-picker` mounts a popover trigger + react-day-picker grid; the
   // calendar dialog only appears after the trigger is clicked.
   'date-picker',

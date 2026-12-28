@@ -31,11 +31,15 @@ import {
   type AutomationRunDatabaseError,
 } from '@/application/ports/repositories/automations/automation-run-repository'
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { isFinalFailureStatus } from '@/domain/models/app/automations/automation-run-outcome-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { forgetRunWrites, type RunWriteJournal } from './run-write-journal'
+import { reachStoredRunIsUndoneIn } from './stored-run-reach'
 import { auditRolledBack, undoRunWrites, undoSummaryLine, type UndoTally } from './undo-run-writes'
 import type { RunAccumulator, StepContext } from './types'
+import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** The statuses whose run is undone: a failure, a timeout, spent retries. */
@@ -65,7 +69,11 @@ export const rollBackRun = (input: {
   readonly app: App
   readonly automationName: string
   readonly error: string | undefined
-}): Effect.Effect<string | undefined, never, AuditLogRepository> =>
+}): Effect.Effect<
+  string | undefined,
+  never,
+  AuditLogRepository | TableRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { journal } = input
     const tally = yield* undoRunWrites({
@@ -86,7 +94,11 @@ export const rollBackRun = (input: {
 export const settleWriteJournal = (
   ctx: StepContext,
   ended: RunAccumulator
-): Effect.Effect<RunAccumulator, never, AuditLogRepository | AutomationScheduler> => {
+): Effect.Effect<
+  RunAccumulator,
+  never,
+  AuditLogRepository | AutomationScheduler | TableRepository | OrganizationBoundary
+> => {
   const journal = ctx.writeJournal
   if (journal === undefined || ended.runStatus.startsWith('waiting-')) return Effect.succeed(ended)
   if (!isRolledBackEnd(ended)) return Effect.succeed(keepingWrites(ended, journal))
@@ -138,7 +150,7 @@ const stillRollsBack = (app: App, automationName: string): boolean =>
 export const rollBackClosedRuns = (
   app: App,
   runs: readonly { readonly id: string; readonly automationName: string }[]
-): Effect.Effect<readonly string[], never, AutomationRunRepository> =>
+): Effect.Effect<readonly string[], never, AutomationRunRepository | TableRepository> =>
   Effect.gen(function* () {
     if (runs.length === 0) return []
     const store = yield* AutomationRunRepository
@@ -149,7 +161,10 @@ export const rollBackClosedRuns = (
     const outcomes = yield* Effect.forEach(runs, (run) =>
       (stillRollsBack(app, run.automationName)
         ? Effect.gen(function* () {
-            const tally = yield* undoRunWrites({ store, runId: run.id, app })
+            const reach = yield* reachStoredRunIsUndoneIn(app, run.id, run.automationName)
+            const tally = yield* undoRunWrites({ store, runId: run.id, app }).pipe(
+              withinReach(reach)
+            )
             if (Option.isNone(audit) || (tally.undone === 0 && tally.left.length === 0)) return
             yield* Effect.provideService(
               auditRolledBack({ runId: run.id, automationName: run.automationName, tally }),
@@ -199,7 +214,11 @@ export const rollBackClosedRuns = (
 export const settleOwedUndos = (
   app: App,
   options: { readonly sparingRunsClosedWithinMs?: number } = {}
-): Effect.Effect<readonly string[], AutomationRunDatabaseError, AutomationRunRepository> =>
+): Effect.Effect<
+  readonly string[],
+  AutomationRunDatabaseError,
+  AutomationRunRepository | TableRepository
+> =>
   Effect.gen(function* () {
     const store = yield* AutomationRunRepository
     const spared = options.sparingRunsClosedWithinMs

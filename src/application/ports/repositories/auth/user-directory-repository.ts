@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 /**
@@ -120,11 +121,17 @@ export class UserDirectoryRepository extends Context.Service<
      * Read one ordered page of pickable accounts.
      *
      * Ordered by name so the same query returns the same page to every caller,
-     * and so an unsearched picker opens on a stable, readable list.
+     * and so an unsearched picker opens on a stable, readable list. In an app
+     * serving several customer organisations, the people of the one the caller
+     * works in, and everybody for staff.
      */
     readonly listPickableUsers: (
       query: UserDirectoryQuery
-    ) => Effect.Effect<readonly UserDirectoryEntry[], UserDirectoryDatabaseError>
+    ) => Effect.Effect<
+      readonly UserDirectoryEntry[],
+      UserDirectoryDatabaseError,
+      OrganizationBoundary
+    >
     /**
      * The pickable accounts among `ids`, in ONE query — the same exclusions as
      * {@link listPickableUsers}, so an account a picker would never offer

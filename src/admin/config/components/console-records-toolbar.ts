@@ -28,6 +28,8 @@
  * read: with `hideExportWhenEmpty` the menu leaves it out while the grid's read
  * is loading or empty, and both items stay but cannot be chosen while it fails.
  *
+ * On a table serving customers, the copy holds the organisation the bar keeps.
+ *
  * Import CSV opens the engine's import dialog for the table in the address.
  * The engine draws it only for a caller the table lets create records, so a
  * read-only operator never meets it.
@@ -90,6 +92,8 @@ export const consoleRecordsToolbar: TemplateEncoded = {
                 mode: 'download',
                 url: '/api/tables/$param.table/export?format=csv',
                 filename: '$param.table.csv',
+                bindTo: 'records-filter',
+                sharedFilter: { params: ['organization'] },
               },
               hiddenWhenRead: { channel: 'records-filter', state: ['loading', 'empty'] },
               disabledWhenRead: { channel: 'records-filter', state: 'failed' },

@@ -19,19 +19,20 @@ import {
   auditedToolsCallDispatch,
   handleAuditListCall,
   isInternalAuditListTool,
+  type AuditDispatchInput,
 } from '@/presentation/api/mcp/audit'
 import {
   handleHttpConfigToolCall,
   type HttpConfigToolsDeps,
 } from '@/presentation/api/mcp/config-tools'
 import { handleInternalToolCall, resolveInternalTool } from '@/presentation/api/mcp/internals'
-import { refuseReadKeyChange } from '@/presentation/api/mcp/read-key-tools'
+import { refuseToolOutsideCredential } from '@/presentation/api/mcp/read-key-tools'
 import { handleToolsCall } from '@/presentation/api/mcp/tool-call'
 import { refuseHeldAdminTool } from '@/presentation/api/mcp/tool-visibility'
 import type { AdminReadHostFactory } from '@/application/ports/services/admin-read-host'
 import type { SelfCallInheritance } from '@/application/use-cases/automations/run/step-context'
 import type { App } from '@/domain/models/app'
-import type { DomainContext } from '@/infrastructure/logging/request-effect'
+import type { RequestContext } from '@/infrastructure/logging/request-effect'
 import type { McpCaller } from '@/presentation/api/mcp/auth'
 import type { ServedToolNames } from '@/presentation/api/mcp/served-tools'
 import type { McpServerIdentity } from '@/presentation/api/mcp/server-identity'
@@ -78,7 +79,7 @@ export interface McpDispatchContext {
    * sent to its own origin, whose services name the calling automation and its
    * depths, so a record tool it calls counts toward the record-event limit.
    */
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
   /**
    * What a run an automation tool starts inherits from the run that asked, for
    * a request the app sent to itself in process (`selfCallOf`): carried in on
@@ -103,7 +104,7 @@ export const dispatchForRequest = (
   authInfo: { readonly extra?: unknown } | undefined
 ): McpDispatchContext => {
   const extra = authInfo?.extra as
-    { readonly domainContext?: DomainContext; readonly selfCall?: SelfCallInheritance } | undefined
+    { readonly domainContext?: RequestContext; readonly selfCall?: SelfCallInheritance } | undefined
   return {
     ...dispatch,
     domainContext: extra?.domainContext ?? dispatch.domainContext,
@@ -152,8 +153,8 @@ export const dispatchToolsCall = (input: DispatchToolsCallInput): Promise<McpToo
   // The passkey hold is answered first, so a held admin never learns the switch.
   // Config next: a table named `config` is refused at mount time
   // (`assertNoConfigToolCollision`); reading it touches no database or audit row.
-  refuseHeldAdminTool(caller, dispatch.app.name, parsed.toolName)
-  refuseReadKeyChange(caller, dispatch.app, parsed.toolName)
+  refuseHeldAdminTool(caller, dispatch.app, parsed.toolName)
+  refuseToolOutsideCredential(caller, dispatch.app, parsed.toolName)
   if (isConfigToolName(dispatch.app.name, parsed.toolName)) {
     return handleHttpConfigToolCall({
       caller,
@@ -175,14 +176,12 @@ export const dispatchToolsCall = (input: DispatchToolsCallInput): Promise<McpToo
   if (isInternalAuditListTool(parsed.toolName, dispatch.app.name)) {
     return handleAuditListCall(gated)
   }
-  const adminRead = resolveAdminReadOperation(dispatch.app.name, parsed.toolName)
+  const adminRead = resolveAdminReadOperation(dispatch.app, parsed.toolName)
   const internalResolved = resolveInternalTool(dispatch.app.name, parsed.toolName)
-  const audited = (run: () => Promise<McpToolResult>): Promise<McpToolResult> =>
+  const audited = (run: AuditDispatchInput['dispatch']): Promise<McpToolResult> =>
     auditedToolsCallDispatch({
       ...{ auditEnabled: dispatch.auditEnabled, app: dispatch.app, caller },
-      domainContext: dispatch.domainContext,
-      toolName: parsed.toolName,
-      args: parsed.args,
+      ...{ domainContext: dispatch.domainContext, ...parsed },
       withholdAnswer: adminRead !== undefined || internalResolved !== undefined,
       dispatch: run,
     })
@@ -198,7 +197,9 @@ export const dispatchToolsCall = (input: DispatchToolsCallInput): Promise<McpToo
   if (internalResolved !== undefined) {
     return audited(async () => handleInternalToolCall({ ...gated, resolved: internalResolved }))
   }
-  return audited(async () => handleToolsCall(dispatch.app, caller, parsed, dispatch))
+  return audited(async (noteCarried) =>
+    handleToolsCall(dispatch.app, caller, parsed, { ...dispatch, noteCarried })
+  )
 }
 
 /**

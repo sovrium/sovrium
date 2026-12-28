@@ -34,6 +34,7 @@ import {
   collidingFieldsOf,
   decideUniqueCollisionAnswer,
   distinctUniqueFieldSetsOf,
+  probesAcrossOrganizations,
   requestRepeatsUniqueValue,
   uniqueCollisionNeedsHolders,
   uniqueInvolvedFieldsOf,
@@ -48,6 +49,7 @@ import type {
   TableReadError,
   QueryFilterNode,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 /** What a refused write wrote, as far as uniqueness goes. */
@@ -121,7 +123,11 @@ const holdersOf = (
     readonly excludeIds: readonly string[]
     readonly view: LanguageUniqueView
   }
-): Effect.Effect<readonly Record<string, unknown>[], TableReadError, TableRepository> =>
+): Effect.Effect<
+  readonly Record<string, unknown>[],
+  TableReadError,
+  TableRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { probes, excludeIds } = lookup
     if (probes.length === 0) return []
@@ -143,7 +149,11 @@ const liveRecordsById = (
   session: Readonly<UserSession>,
   tableName: string,
   ids: readonly string[]
-): Effect.Effect<ReadonlyMap<string, Record<string, unknown>>, TableReadError, TableRepository> =>
+): Effect.Effect<
+  ReadonlyMap<string, Record<string, unknown>>,
+  TableReadError,
+  TableRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     if (ids.length === 0) return new Map()
     const repo = yield* TableRepository
@@ -163,7 +173,11 @@ const upsertMatchOf = (
     readonly written: Readonly<Record<string, unknown>>
     readonly match: UniqueWrite['match']
   }
-): Effect.Effect<Record<string, unknown> | undefined, TableReadError, TableRepository> =>
+): Effect.Effect<
+  Record<string, unknown> | undefined,
+  TableReadError,
+  TableRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { written, match } = input
     if (match === undefined || match.fields.length === 0) return undefined
@@ -193,7 +207,11 @@ const addressedWritesOf = (
   session: Readonly<UserSession>,
   tableName: string,
   write: UniqueWrite
-): Effect.Effect<readonly AddressedWrite[], TableReadError, TableRepository> =>
+): Effect.Effect<
+  readonly AddressedWrite[],
+  TableReadError,
+  TableRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const ids = write.excludeIds ?? []
     const aligned = ids.length === write.written.length
@@ -219,7 +237,7 @@ const holdersWhenNeeded = (
 ): Effect.Effect<
   { readonly probes: readonly UniqueProbe[]; readonly rows: readonly Record<string, unknown>[] },
   TableReadError,
-  TableRepository
+  TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { session, table, write } = input
@@ -262,6 +280,11 @@ const fieldReadableBy =
       view.targets.get(field)?.field ?? field
     )
 
+const logUnreadHolders = (cause: unknown) =>
+  Effect.sync(() =>
+    logError('[records] the records holding a refused unique value could not be read', cause)
+  )
+
 /** The answer `reader` gets for a write to `table` refused over a taken unique value. */
 export const uniqueConflictAnswerProgram = (input: {
   readonly session: Readonly<UserSession>
@@ -269,7 +292,7 @@ export const uniqueConflictAnswerProgram = (input: {
   readonly table: Table
   readonly write: UniqueWrite
   readonly reader: UniqueConflictReader
-}): Effect.Effect<UniqueCollisionAnswer, never, TableRepository> =>
+}): Effect.Effect<UniqueCollisionAnswer, never, TableRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { app, table, write, reader } = input
     const view = languageViewOf(app, table)
@@ -285,14 +308,7 @@ export const uniqueConflictAnswerProgram = (input: {
     })
     const looked = needed
       ? yield* holdersWhenNeeded(input, view).pipe(
-          Effect.tapCause((cause) =>
-            Effect.sync(() =>
-              logError(
-                '[records] the records holding a refused unique value could not be read',
-                cause
-              )
-            )
-          ),
+          Effect.tapCause(logUnreadHolders),
           // effect-swallow: a lookup that fails cannot place the collision, which answers as one that found nothing — the out-of-reach refusal, never the conflict.
           Effect.orElseSucceed(() => ({ probes: [] as readonly UniqueProbe[], rows: [] }))
         )
@@ -309,6 +325,10 @@ export const uniqueConflictAnswerProgram = (input: {
         fields: collidingFieldsOf(expand(row), probes),
       })),
       requestRepeats: requestRepeatsUniqueValue(sets, written),
+      heldElsewhere: probesAcrossOrganizations(
+        table,
+        probes.filter((probe) => probe.fields.every(fieldReadable))
+      ),
     })
   }).pipe(Effect.withSpan('tables.unique-conflict-answer-program'))
 
@@ -317,7 +337,11 @@ export const recordsByIdProgram = (input: {
   readonly session: Readonly<UserSession>
   readonly tableName: string
   readonly ids: readonly string[]
-}): Effect.Effect<readonly Record<string, unknown>[], TableReadError, TableRepository> =>
+}): Effect.Effect<
+  readonly Record<string, unknown>[],
+  TableReadError,
+  TableRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { session, tableName, ids } = input
     if (ids.length === 0) return []

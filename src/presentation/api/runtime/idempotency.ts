@@ -28,18 +28,24 @@
  * deployment deduplicates per process — the caveat the webhook deduplication
  * (`automations/webhook-dedup.ts`) carries too. Each key is scoped to its
  * route, its form or automation and its caller ({@link callerScope}: the
- * signed-in user, else the anonymous visitor's browser), so one caller's key
- * never answers another's request; the one exception is a duplicate fired
- * while the first is still running from a browser that had no id yet, which
- * shares the first's answer (see {@link IdempotencyStore.admit}). Keys are
- * never logged.
+ * signed-in user, else the anonymous visitor's browser), and to the organisation
+ * she works in where the app serves several: sent again from another, it is a
+ * request of its own. So one caller's key never answers another's request; the
+ * one exception is a duplicate fired while the first is still running from a
+ * browser that had no id yet, which shares the first's answer (see
+ * {@link IdempotencyStore.admit}). Keys are never logged.
  */
 
 import { Effect } from 'effect'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { errorBody } from './auth-helpers'
 import { FORM_FLASH_COOKIE } from './form-flash'
-import { callerScope, withVisitorCookie } from './idempotency-caller'
+import {
+  callerScope,
+  organizationScope,
+  withVisitorCookie,
+  type KeyedApp,
+} from './idempotency-caller'
 import {
   fingerprintOf,
   IDEMPOTENCY_FIELD,
@@ -316,6 +322,7 @@ const admitAndRun = <E, R>(
 
 /** Who and what a key is scoped to: the route kind, the form or automation, the signed-in user. */
 export interface IdempotencyScope {
+  readonly app: KeyedApp
   readonly kind: 'forms' | 'automations'
   readonly name: string
   readonly userId: string | undefined
@@ -323,8 +330,9 @@ export interface IdempotencyScope {
 
 /**
  * Run `run` with the request's body, once per key. The key is scoped to the
- * route, the form or automation and the caller ({@link callerScope}); the body
- * reaches `run` without its key field, keyed or not.
+ * route, the form or automation, the caller ({@link callerScope}) and the
+ * organisation she works in ({@link organizationScope}); the body reaches `run`
+ * without its key field, keyed or not.
  */
 export const answerOnce = <E, R>(
   c: Context,
@@ -351,15 +359,16 @@ export const answerOnce = <E, R>(
         )
       )
     }
-    const { kind, name, userId } = request.scope
-    const caller = callerScope(c, userId)
+    const { app, kind, name, userId } = request.scope
+    const caller = callerScope(c, app, userId)
+    const within = organizationScope(c)
     const keyed = {
-      storeKey: `${kind}:${name}:${caller.scope}:${reading.key}`,
+      storeKey: `${kind}:${name}:${caller.scope}${within}:${reading.key}`,
       fingerprint: fingerprintOf(body),
       joinKey:
         caller.joinScope === undefined
           ? undefined
-          : `${kind}:${name}:${caller.joinScope}:${reading.key}`,
+          : `${kind}:${name}:${caller.joinScope}${within}:${reading.key}`,
     }
     return Effect.map(
       admitAndRun(c, store, keyed, () => run(body)),

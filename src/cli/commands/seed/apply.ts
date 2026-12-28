@@ -8,7 +8,8 @@
 /**
  * `sovrium import --apply` — seeding what the import just wrote, in-process.
  *
- * It is exactly `sovrium seed --dir seed/import --mode upsert`: the same
+ * It is exactly `sovrium seed --dir seed/import --mode upsert`, in the
+ * organisation `--organization` names when the app serves several: the same
  * migrations, the same plan, the same accounts and the same write path, with
  * the per-table counts handed back for the import's report. Seeding starts no
  * automation and sends no webhook, as a plain seed run does not; and every
@@ -19,6 +20,7 @@ import { withSeedComments } from '@/application/use-cases/seed/seed-comments-pla
 import { buildSeedPlan } from '@/application/use-cases/seed/seed-plan'
 import { applyDatabaseMigrations, refuse, requireApp } from '@/cli/commands/app-prelude'
 import { requireAccountPlan, writeRun } from '@/cli/commands/seed'
+import { requireSeedOrganization } from '@/cli/commands/seed/require-organization'
 import { rethrowCliStop } from '@/cli/runtime/run-command'
 import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import { loadSeedFiles } from './load'
@@ -52,7 +54,8 @@ const appliedOf = (table: string, lines: readonly string[]): AppliedTable => {
 /** Seed `seedDir` into the app of `configFile` in upsert mode, and return what changed. */
 export const applyImportedSeed = async (
   configFile: string,
-  seedDir: string
+  seedDir: string,
+  organization?: string
 ): Promise<readonly AppliedTable[]> => {
   const { app, authoredTableIds } = await requireApp(configFile)
   await applyDatabaseMigrations(app, { authoredTableIds })
@@ -72,6 +75,7 @@ export const applyImportedSeed = async (
     runAt
   )
   if (!planned.ok) return refuse(`Error: seed data was refused:\n${indent(planned.errors)}`)
+  await requireSeedOrganization(app, { tables: planned.plan.order, mode: 'upsert' }, organization)
   const accountPlan = await requireAccountPlan(app, loaded, planned.plan, undefined)
   // Tells a server running on the database what it wrote (`writing-command.ts`).
   const lines = await asWritingCommand((stop) =>
@@ -82,7 +86,7 @@ export const applyImportedSeed = async (
       accounts: loaded.accounts,
       mode: 'upsert',
       seedDir,
-      options: { configFile, seedDir, mode: 'upsert', tables: [], dryRun: false },
+      options: { configFile, seedDir, mode: 'upsert', tables: [], dryRun: false, organization },
       print: () => undefined,
       stop,
     })

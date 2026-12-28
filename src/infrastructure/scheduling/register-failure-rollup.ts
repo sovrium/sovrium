@@ -18,7 +18,7 @@
  * a new alert. The token-gated `POST /api/internal/notifications/automation-rollup`
  * runs the same job on demand.
  *
- * A cron callback carries no requirements, so the two services the job reads
+ * A cron callback carries no requirements, so the services the job reads
  * are captured from the registering fiber — the server's domain context — and
  * provided to each tick.
  */
@@ -28,30 +28,19 @@ import { CronScheduler } from '@/application/ports/services/cron-scheduler'
 import { sendFailureRollup } from '@/application/use-cases/automations/send-failure-rollup'
 import { logError } from '@/infrastructure/logging/logger'
 import { armHourlySweep } from './arm-sweep-schedule'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import type { AutomationRunOutcomeRepository } from '@/application/ports/repositories/automations/automation-run-outcome-repository'
-import type { EmailSender } from '@/application/ports/services/email-sender'
-import type { FailureAlertHoldBack } from '@/application/ports/services/failure-alert-hold-back'
 import type { App } from '@/domain/models/app'
 
 /** Stable scheduler job id so re-registration (config reload) is idempotent. */
 const ROLLUP_JOB_ID = 'failure-rollup'
 
+/** What the job reads and sends with. */
+type RollupServices = Effect.Services<ReturnType<typeof sendFailureRollup>>
+
 export const registerFailureRollupScheduler = (
   app: App
-): Effect.Effect<
-  string | undefined,
-  never,
-  | CronScheduler
-  | AutomationRunOutcomeRepository
-  | AuthRepository
-  | EmailSender
-  | FailureAlertHoldBack
-> =>
+): Effect.Effect<string | undefined, never, CronScheduler | RollupServices> =>
   Effect.gen(function* () {
-    const services = yield* Effect.context<
-      AutomationRunOutcomeRepository | AuthRepository | EmailSender | FailureAlertHoldBack
-    >()
+    const services = yield* Effect.context<RollupServices>()
     const scheduler = yield* CronScheduler
     return yield* armHourlySweep(scheduler, app.name, {
       jobId: ROLLUP_JOB_ID,

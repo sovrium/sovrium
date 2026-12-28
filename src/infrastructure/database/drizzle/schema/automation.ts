@@ -19,12 +19,7 @@ import {
 import { users } from '../../../auth/better-auth/schema'
 import { systemSchema } from './migration-audit'
 
-/**
- * Automation Definitions Table
- *
- * Stores automation configurations (trigger, actions, retry, status).
- * Each row represents a registered automation in the system.
- */
+/** Automation definitions: one row per registered automation (trigger, actions, retry). */
 export const automationDefinitions = systemSchema.table(
   'automation_definitions',
   {
@@ -143,16 +138,13 @@ export const automationRuns = systemSchema.table(
      */
     startedByHand: boolean('started_by_hand').notNull().default(false),
     /**
-     * Whether the person who started this run by hand was a visitor who was
-     * not signed in (a page button pressed with no session). Its record
-     * actions then read and write as a visitor, through every pause, resume
-     * and replay. Records no one: `triggered_by_user_id` stays NULL.
+     * Whether a visitor who was not signed in started this run by hand. Its record actions
+     * then act as a visitor, resumes and replays too. `triggered_by_user_id` stays NULL.
      */
     startedAsGuest: boolean('started_as_guest').notNull().default(false),
     /**
-     * The account the run's steps acted as: its automation's `runAs` account, or
-     * the person who started it by hand; NULL for a run acting as the system.
-     * Erasing the account sets it to NULL, as `triggered_by_user_id`.
+     * The account the run's steps acted as: its automation's `runAs` account, or the person
+     * who started it by hand; NULL for the system. Erasing the account sets it to NULL.
      */
     actedAs: text('acted_as').references(() => users.id, { onDelete: 'set null' }),
     /**
@@ -251,6 +243,7 @@ export const automationRuns = systemSchema.table(
      */
     valuesErasedAt: timestamp('values_erased_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('automation_runs_automationId_idx').on(table.automationId),
@@ -258,8 +251,11 @@ export const automationRuns = systemSchema.table(
     index('automation_runs_createdAt_idx').on(table.createdAt),
     index('automation_runs_triggeredByUserId_idx').on(table.triggeredByUserId),
     index('automation_runs_status_resumeAt_idx').on(table.status, table.resumeAt),
-    // Flood protection counts an automation's starts in a trailing window, and the
-    // retention sweep pages through the held runs oldest first.
+    // Erasing an account clears this link: without it, a read of the whole history.
+    index('automation_runs_actedAs_idx')
+      .on(table.actedAs)
+      .where(sql`acted_as IS NOT NULL`),
+    // Flood protection counts recent starts, and retention pages the held runs.
     index('automation_runs_automationId_createdAt_idx').on(table.automationId, table.createdAt),
     index('automation_runs_status_createdAt_idx').on(table.status, table.createdAt),
     // An automation's runs under way, counted per automation across servers.
@@ -268,6 +264,10 @@ export const automationRuns = systemSchema.table(
       table.automationId,
       table.failureKey
     ),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('automation_runs_organization_created_idx')
+      .on(table.organizationId, table.createdAt)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 
@@ -325,7 +325,8 @@ export const automationRunSteps = systemSchema.table(
  * an account scrubs exactly the runs that read one of its records, a record
  * naming it, or a record removed with its own. `record_id` is `'*'` when a run
  * read a whole table, or read more than the per-run cap; a row with an empty
- * `table_name` marks a run recorded before runs kept refs.
+ * `table_name` marks a run recorded before runs kept refs. A name starting with
+ * `@`, which no table can take, is a person's: `run-named-people-service.ts`.
  */
 export const automationRunRefs = systemSchema.table(
   'automation_run_refs',

@@ -19,6 +19,7 @@
 
 import { Schema } from 'effect'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
+import { strictKeysAnnotation } from '@/domain/kernel/config-parsing/strict-keys'
 import { cursorPaginationQuerySchema, cursorPaginationResponseSchema } from '../cursor-pagination'
 
 /**
@@ -150,3 +151,38 @@ export const bucketFileListResponseSchema = cursorPaginationResponseSchema(
 
 /** @public */
 export type BucketFileListResponse = typeof bucketFileListResponseSchema.Type
+
+/**
+ * What a request for a signed file link takes. The names are held here, so a
+ * limit under another name is refused rather than lost; each value is judged
+ * by the signing rules, which answer it with their own sentence.
+ */
+const signFields = {
+  path: Schema.optional(Schema.Unknown).annotate({
+    description: 'The file the link is for, by its key in the bucket',
+  }),
+  operation: Schema.optional(Schema.Unknown).annotate({
+    description: "'download' (default) or 'upload'",
+  }),
+  expiresIn: Schema.optional(Schema.Unknown).annotate({
+    description: 'How long the link works, in seconds',
+  }),
+  maxSize: Schema.optional(Schema.Unknown).annotate({
+    description: 'The largest file an upload link takes, in bytes',
+  }),
+  contentType: Schema.optional(Schema.Unknown).annotate({
+    description: 'The type of file an upload link takes',
+  }),
+}
+
+/** `POST /api/buckets/{bucketName}/sign`. */
+export const signRequestSchema = Schema.Struct(signFields).annotate(
+  strictKeysAnnotation('SignedUrlRequest')
+)
+
+/** `POST /api/buckets/{bucketName}/sign/batch`: each entry is what a single request takes. */
+export const signBatchRequestSchema = Schema.Struct({
+  files: Schema.optional(
+    Schema.Array(Schema.Struct(signFields).annotate(strictKeysAnnotation()))
+  ).annotate({ description: 'The files to sign, each with its own limits; at most 100' }),
+}).annotate(strictKeysAnnotation('SignedUrlBatchRequest'))

@@ -21,18 +21,16 @@
  * and is tried again by the next sweep.
  */
 
-import { inArray, sql, type SQL } from 'drizzle-orm'
+import { inArray, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { insideWriteUnit } from '@/application/ports/contracts/after-commit'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { commentTableKeysOf } from '@/domain/models/app/tables/comment-address-service'
-import {
-  deleteCatalogRowsWhere,
-  removeOwedObjects,
-} from '@/infrastructure/database/account-purge-objects'
-import { FORGET_SLICE } from '@/infrastructure/database/ai-compute-status-sql'
+import { removeOwedObjects } from '@/infrastructure/database/account-purge-bytes'
+import { deleteCatalogRowsWhere } from '@/infrastructure/database/account-purge-objects'
 import { fileStorageMetadataTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { chunksOf, inList, inTurn } from '@/infrastructure/database/sql/statement-slices'
 import type { DatabaseService, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 import type { RecordSet } from '@/infrastructure/database/record-cascade-closure-sql'
 
@@ -40,35 +38,13 @@ import type { RecordSet } from '@/infrastructure/database/record-cascade-closure
 export type CommentedTables =
   ReadonlyArray<{ readonly id?: number | string | undefined; readonly name: string }> | undefined
 
-/** `items` in slices of {@link FORGET_SLICE}. */
-const slicesOf = <T>(items: readonly T[]): readonly (readonly T[])[] =>
-  Array.from({ length: Math.ceil(items.length / FORGET_SLICE) }, (_, i) =>
-    items.slice(i * FORGET_SLICE, (i + 1) * FORGET_SLICE)
-  )
-
-/** `each` over `items`, one at a time (the statements share one transaction), its answers joined. */
-const inTurn = <T>(
-  items: readonly T[],
-  each: (item: T) => Promise<readonly string[]>
-): Promise<readonly string[]> =>
-  items.reduce<Promise<readonly string[]>>(
-    async (previous, item) => [...(await previous), ...(await each(item))],
-    Promise.resolve([])
-  )
-
-const bound = (values: readonly string[]): SQL =>
-  sql.join(
-    values.map((value) => sql`${value}`),
-    sql`, `
-  )
-
 /** Delete the comments of one slice of records and their file rows; the files' storage keys. */
 const deleteCommentsOn = async (
   { tx, dialect }: TransactionOn,
   tableKeys: readonly string[],
   recordIds: readonly string[]
 ): Promise<readonly string[]> => {
-  const onThem = sql`table_id IN (${bound(tableKeys)}) AND record_id IN (${bound(recordIds)})`
+  const onThem = sql`table_id IN (${inList(tableKeys)}) AND record_id IN (${inList(recordIds)})`
   // Before the comments: the database drops these rows with them, and answers no key.
   const files = await executeRawOn(
     dialect.kind,
@@ -105,13 +81,17 @@ export const forgetRecordComments = async (
     [sanitizeTableName(scope.tableName), recordIds.map(String)],
     ...[...(scope.cascaded ?? [])].map(([table, ids]) => [table, [...ids]] as const),
   ]
-  const keys = await inTurn(removed, ([relation, ids]) => {
+  const slices = removed.flatMap(([relation, ids]) => {
     const table = scope.tables?.find(({ name }) => sanitizeTableName(name) === relation)
     const tableKeys = commentTableKeysOf(table ?? { name: relation })
-    return inTurn(slicesOf(ids), (slice) => deleteCommentsOn(on, tableKeys, slice))
+    return chunksOf(ids).map((slice) => ({ tableKeys, slice }))
   })
+  const perSlice = await inTurn(slices, ({ tableKeys, slice }) =>
+    deleteCommentsOn(on, tableKeys, slice)
+  )
+  const keys = perSlice.flat()
   const files = fileStorageMetadataTable()
-  await inTurn(slicesOf(keys), (slice) =>
+  await inTurn(chunksOf(keys), (slice) =>
     deleteCatalogRowsWhere(on.tx, inArray(files.key, [...slice]))
   )
   return keys

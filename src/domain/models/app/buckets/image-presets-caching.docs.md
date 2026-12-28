@@ -33,7 +33,8 @@ Any image URL can then ask for a preset: `?preset=avatar`, or `?preset=thumbnail
 
 - A transform runs once for each file, parameter set and format, and the result stays in memory. Browsers keep it for a year, since a replaced file gets a new key and a new URL.
 - A resized or converted image is made again from the stored file at most every 10 minutes by default (`STORAGE_TRANSFORM_CACHE_TTL_SECONDS`). A file deleted or written over by any write is never served in another size afterwards.
-- With several servers sharing one store, a server learns of a write made on another only when its own cached copy expires, so the lifetime is the longest it can serve an older size. Shorten it there; lengthen it on a single server to save transforms.
+- With several servers sharing one store, a server learns that another wrote over a file only when its own cached copy expires, so the lifetime is the longest it can serve an older size. Shorten it there; lengthen it on a single server to save transforms.
+- A file deleted by a command or another server can be served from that copy as long. In an app serving several organisations it answers `404` at once, in every size.
 - A file of a public bucket, or of one whose `download` is `all`, may be kept by any cache. Every other download is kept by the reader's own browser only.
 - Clearing the cache never touches originals. An admin clears it with `DELETE /api/admin/storage/transform-cache`.
 

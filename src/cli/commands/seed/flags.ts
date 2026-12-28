@@ -21,7 +21,13 @@ import { seedRunRequestSchema } from '@/domain/models/api/automations/cloud/seed
 import type { SeedCommandOptions } from '@/cli/commands/seed'
 
 /** Flags that only mean something to a seed of this machine. */
-export const LOCAL_ONLY_FLAGS = ['--dir', '--as', '--request', '--report'] as const
+export const LOCAL_ONLY_FLAGS = [
+  '--dir',
+  '--as',
+  '--organization',
+  '--request',
+  '--report',
+] as const
 
 /**
  * Whether the command line names a hosted app: `--app`, or `--remote` — in
@@ -52,6 +58,7 @@ export const remoteSeedFlags = defineFlags({
   '--remote': flag.occurrence('--remote'),
   '--dir': flag.occurrence('--dir'),
   '--as': flag.occurrence('--as'),
+  '--organization': flag.occurrence('--organization'),
   '--request': flag.occurrence('--request'),
   '--report': flag.occurrence('--report'),
   '--confirm': flag.occurrence('--confirm'),
@@ -71,6 +78,7 @@ export const seedFlags = defineFlags({
   dir: flag.value('--dir'),
   tables: flag.values('--table'),
   as: flag.value('--as'),
+  organization: flag.value('--organization'),
   today: flag.value('--today'),
   report: flag.path('--report'),
 })

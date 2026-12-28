@@ -221,12 +221,18 @@ export function tablePageOf(body: unknown, fetchQuery: FetchQuery): DataTableFet
     aggregations?: SummaryAggregations
     groups?: readonly GroupCount[]
     appliedQuery?: string | null
+    organizations?: Readonly<Record<string, string | null>>
   }
+  const { organizations } = json
   // A write-only field has no value to show; its cell reads whether one is set.
   const rawRecords = json.records ?? []
   const flatRecords: readonly TableRecord[] = rawRecords.map((r) => {
     const { fields, ...rest } = r
-    return { ...rest, ...(fields ?? {}), ...((rest['_writeOnly'] as TableRecord) ?? {}) }
+    const flat = { ...rest, ...(fields ?? {}), ...((rest['_writeOnly'] as TableRecord) ?? {}) }
+    // Told whose each record is, a row reads that name in place of the id: none once erased.
+    return organizations
+      ? { ...flat, organization: organizations[String(flat['organization'])] ?? '' }
+      : flat
   })
   const total = json.total ?? json.pagination?.total ?? rawRecords.length
   const nextCursor = nextPageCursor(fetchQuery, rawRecords.length, total)

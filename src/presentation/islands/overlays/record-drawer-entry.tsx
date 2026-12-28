@@ -7,6 +7,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { withDisplayLabels } from '@/domain/models/app/pages/substitute-record-vars'
+import { readRecordPath } from '@/domain/models/app/tables/record-path-service'
 import { useFieldLineIds } from '../parts/crud-form/field-id-scope'
 import { AiRefinementMarker } from '../runtime/ai-refinement-marker'
 import { readAiRefinementStatus } from '../runtime/ai-refinement-status'
@@ -19,7 +20,6 @@ import { LinkField } from './record-drawer-link-input'
 import { ReadOnlyValue } from './record-drawer-read-only-value'
 import { StructuredValue } from './record-drawer-structured-value'
 import { TypedField } from './record-drawer-typed-input'
-import { readRecordPath } from './record-drawer-visibility'
 import type { RecordDrawerField, RawRecord } from './record-drawer-field'
 import type { ReactElement, ReactNode } from 'react'
 

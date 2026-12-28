@@ -30,6 +30,9 @@
  * - A many-to-one value equal to the key the record already holds is not a new
  *   link: the reader already receives that key, so sending it back discloses
  *   nothing. The held row is read only when such a value would be refused.
+ * - In an app serving several customer organisations, a target is a record of
+ *   the organisation the write reaches or of a shared table, whoever writes: a
+ *   customer table hides every other organisation's records from all of them.
  *
  * Cost: one `id IN (…)` read per related table the check must look into, for
  * the whole write (a batch included), and none for a related table that hides
@@ -38,25 +41,32 @@
 
 import { Effect } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { DatabaseError, ForeignKeyViolationError, type ValidationError } from '@/domain/errors'
-import { isGuestSession } from '@/domain/models/app/auth/guest-session'
-import { hasReadPermissionForCaller } from '@/domain/models/app/auth/permission-evaluator-service'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { linkFieldsOf, type LinkField } from '@/domain/models/app/tables/link-key-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import {
   accountIdsOf,
   userListFieldNames,
 } from '@/domain/models/app/tables/user-list-field-service'
+import { keepReachedKeys, refuseUnreachedKeys } from './declared-key-check'
+import { admittedKeys, type Admitted } from './link-key-admission'
 import { refuseUnofferedLinkTargets } from './link-selection-check'
-import { readableKeys, type LinkReader } from './linked-row-visibility'
 import { refuseNonCandidateAccounts } from './user-candidate-check'
-import { buildEffectiveRoles } from './user-groups'
+import {
+  keepNameablePeople,
+  refusePeopleOutside,
+  type AlsoNameable,
+} from './user-organization-check'
+import type { LinkReader } from './linked-row-visibility'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
-import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
-import type { App, Table } from '@/domain/models/app'
+import type { HeldReference } from '@/application/ports/repositories/tables/record-write-references'
+import type {
+  TableReadError,
+  TableRepository,
+} from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { App } from '@/domain/models/app'
 
 /** One record a write proposes, and the row it changes when it is an update. */
 export interface LinkTargetWrite {
@@ -66,42 +76,10 @@ export interface LinkTargetWrite {
   /** The row as it stands, read only when a many-to-one value would be refused. */
   readonly held?: Effect.Effect<
     Readonly<Record<string, unknown>> | null | undefined,
-    TableReadError
+    TableReadError,
+    OrganizationBoundary
   >
 }
-
-/** A relationship field that names rows by key on a write. */
-interface LinkField {
-  readonly name: string
-  readonly relatedTable: string
-  readonly many: boolean
-}
-
-/** The keys a related table admits for this write, or `'all'` when it hides none. */
-type Admitted = ReadonlySet<string> | 'all'
-
-/**
- * The relationship fields of `tableName` that hold keys: many-to-one and
- * one-to-one hold one, many-to-many a list. A one-to-many holds nothing.
- */
-const linkFieldsOf = (app: App, tableName: string): readonly LinkField[] =>
-  (findTableByName(app.tables, tableName)?.fields ?? []).flatMap((field) => {
-    const candidate = field as {
-      readonly name: string
-      readonly type: string
-      readonly relatedTable?: unknown
-      readonly relationType?: unknown
-    }
-    if (candidate.type !== 'relationship' || typeof candidate.relatedTable !== 'string') return []
-    if (candidate.relationType === 'one-to-many') return []
-    return [
-      {
-        name: candidate.name,
-        relatedTable: candidate.relatedTable,
-        many: candidate.relationType === 'many-to-many',
-      },
-    ]
-  })
 
 /** The keys a relationship value names; blanks name nothing. */
 const keysOf = (value: unknown): readonly string[] =>
@@ -113,59 +91,6 @@ const keysOf = (value: unknown): readonly string[] =>
 /** The keys `write` names under `field`. */
 const keysNamed = (write: LinkTargetWrite, field: LinkField): readonly string[] =>
   Object.hasOwn(write.fields, field.name) ? keysOf(write.fields[field.name]) : []
-
-/** Whether the writer is judged at all: an admin, or no writer identity, is not. */
-const isRestricted = (app: App, reader: LinkReader | undefined): reader is LinkReader =>
-  reader !== undefined && !isAdminEquivalent(reader.role, app)
-
-/** The rows among `keys` that exist in `related`, whoever asks. */
-const existingKeys = (
-  related: Table,
-  keys: readonly string[],
-  session: Readonly<UserSession>
-): Effect.Effect<ReadonlySet<string>, TableReadError, TableRepository> =>
-  Effect.gen(function* () {
-    const repo = yield* TableRepository
-    const rows = yield* repo.listRecords({
-      session,
-      tableName: related.name,
-      filter: { and: [{ field: 'id', operator: 'in', value: [...keys] }] },
-    })
-    return new Set(rows.map((row) => String(row.id)))
-  })
-
-/**
- * The keys `related` admits for `reader` among `keys`. `existence` asks for the
- * keys to be read even when the table hides nothing from this writer.
- */
-const admittedKeys = (
-  app: App,
-  related: Table,
-  keys: readonly string[],
-  context: {
-    readonly session: Readonly<UserSession>
-    readonly reader: LinkReader | undefined
-    readonly existence: boolean
-  }
-): Effect.Effect<
-  Admitted,
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
-  Effect.gen(function* () {
-    const { session, reader, existence } = context
-    if (keys.length === 0) return 'all' as const
-    if (isRestricted(app, reader)) {
-      const caller = {
-        effectiveRoles: buildEffectiveRoles(reader.role, reader.groups ?? []),
-        signedOut: isGuestSession(reader.session.userId),
-      }
-      if (!hasReadPermissionForCaller(related, caller, app)) return new Set<string>()
-      const readable = yield* readableKeys(app, related, keys, reader)
-      if (readable !== undefined) return readable
-    }
-    return existence ? yield* existingKeys(related, keys, session) : ('all' as const)
-  })
 
 /** Every related table the write names, with the keys and whether any list names them. */
 const namedTargets = (
@@ -193,7 +118,7 @@ const refusedField = (
   write: LinkTargetWrite,
   fields: readonly LinkField[],
   admitted: ReadonlyMap<string, Admitted>
-): Effect.Effect<LinkField | undefined, TableReadError> =>
+): Effect.Effect<LinkField | undefined, TableReadError, OrganizationBoundary> =>
   Effect.gen(function* () {
     const refusedKeys = (field: LinkField): readonly string[] => {
       const verdict = admitted.get(field.relatedTable) ?? 'all'
@@ -226,10 +151,10 @@ export const namedAccounts = (
   app: App | undefined,
   tableName: string,
   rows: readonly Readonly<Record<string, unknown>>[]
-): readonly AccountReference[] =>
+): readonly HeldReference[] =>
   userListFieldNames(findTableByName(app?.tables, tableName)?.fields).flatMap((field) => {
     const ids = [...new Set(rows.flatMap((row) => accountsNamed(row, field)))]
-    return ids.length === 0 ? [] : [{ field, ids }]
+    return ids.length === 0 ? [] : [{ names: 'account' as const, field, ids }]
   })
 
 /** How many account ids one existence read names, far below both engines' parameter ceilings. */
@@ -300,10 +225,10 @@ const withoutRefusedKeys = (
 }
 
 /**
- * The rows with every relationship key their reader may not read — or a
- * many-to-many id that no longer exists — taken out: what a copy may carry
- * (a duplicate), judged by the very test {@link refuseUnreadableLinkTargets}
- * refuses a write by. One read per related table, for all the rows.
+ * The rows with every relationship key their reader may not read (or a
+ * many-to-many id that no longer exists) and every person she may not name taken
+ * out: what a duplicate may carry, judged by the very test
+ * {@link refuseUnreadableLinkTargets} refuses a write by, one read per table.
  */
 export const keepReadableLinkTargets = (input: {
   readonly app: App
@@ -314,11 +239,13 @@ export const keepReadableLinkTargets = (input: {
 }): Effect.Effect<
   readonly Readonly<Record<string, unknown>>[],
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
-    const { app, session, tableName, rows, reader } = input
+    const { app, session, tableName, reader } = input
+    const { userId } = session
     const fields = linkFieldsOf(app, tableName)
+    const rows = yield* keepNameablePeople({ ...input, userId, byPerson: reader !== undefined })
     if (fields.length === 0 || rows.length === 0) return rows
     const targets = namedTargets(
       fields,
@@ -340,7 +267,10 @@ export const keepReadableLinkTargets = (input: {
         row
       )
     )
-  }).pipe(Effect.withSpan('tables.keep-readable-link-targets'))
+  }).pipe(
+    Effect.flatMap((kept) => keepReachedKeys({ ...input, rows: kept })),
+    Effect.withSpan('tables.keep-readable-link-targets')
+  )
 
 /**
  * Refuse the write when any relationship value names a row its writer may not
@@ -355,10 +285,12 @@ export const refuseUnreadableLinkTargets = (input: {
   readonly tableName: string
   readonly writes: readonly LinkTargetWrite[]
   readonly reader: LinkReader | undefined
+  /** Whom the write may name beside those its writer may. */
+  readonly also?: AlsoNameable | undefined
 }): Effect.Effect<
   void,
   ForeignKeyViolationError | ValidationError | TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, session, tableName, writes } = input
@@ -366,19 +298,22 @@ export const refuseUnreadableLinkTargets = (input: {
     // A form's links were judged by the form, before anything was written.
     const reader = input.reader?.judgedByForm === true ? undefined : input.reader
     yield* refuseUnknownAccounts(app, tableName, writes)
+    const byPerson = input.reader !== undefined
+    const { userId } = session
+    yield* refusePeopleOutside({ app, tableName, writes, byPerson, userId, also: input.also })
     // A user field naming who it may hold is held to it whoever writes.
     yield* refuseNonCandidateAccounts(app, tableName, writes)
+    yield* refuseUnreachedKeys({ app, session, tableName, writes, reader })
     const fields = linkFieldsOf(app, tableName)
     if (fields.length === 0) return
     const targets = namedTargets(fields, writes)
     const verdicts = yield* Effect.forEach([...targets], ([relatedTable, target]) => {
       const related = findTableByName(app.tables, relatedTable)
       if (related === undefined) return Effect.succeed([relatedTable, 'all' as Admitted] as const)
-      return admittedKeys(app, related, target.keys, {
-        session,
-        reader,
-        existence: target.existence,
-      }).pipe(Effect.map((admitted) => [relatedTable, admitted] as const))
+      const { existence, keys } = target
+      return admittedKeys(app, related, keys, { session, reader, existence }).pipe(
+        Effect.map((admitted) => [relatedTable, admitted] as const)
+      )
     })
     const admitted = new Map(verdicts)
     const refused = yield* Effect.forEach(writes, (write) => refusedField(write, fields, admitted))

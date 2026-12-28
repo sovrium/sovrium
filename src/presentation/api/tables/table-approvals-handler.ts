@@ -74,7 +74,7 @@ export function handleListTableApprovals(c: Context, app: App): Promise<Response
     answerFailures(
       c,
       Effect.gen(function* () {
-        const rows = yield* listTableApprovals(tableName)
+        const rows = yield* listTableApprovals(app, tableName)
         return yield* respondWith(
           c,
           Effect.succeed({ approvals: rows.map((row) => toWireApproval(row, mayRead)) }),

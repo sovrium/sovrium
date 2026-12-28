@@ -16,7 +16,8 @@ import { omitInternalMarkers } from '../props/internal-marker-props'
 import { toUncontrolledFormProps } from '../props/uncontrolled-form-props'
 import { renderAuthForm } from './auth-form-renderer'
 import { renderAutomationForm, renderCrudUpdateForm } from './crud-form/crud-form-renderer'
-import { renderEndpointForm } from './crud-form/endpoint-form-renderer'
+import { renderEndpointVariant } from './crud-form/endpoint-form-with-record'
+import { renderOpeningForm, type OpeningFormAction } from './crud-form/opening-form-renderer'
 import { renderStrategyAuthForm } from './enterprise-auth-form-renderer'
 import { withSessionEndedNotice } from './session-ended-notice'
 import type { AuthFormAction } from './auth-form-action'
@@ -217,23 +218,19 @@ export function renderForm(config: RenderFormConfig): ReactElement {
   const withAction = synthesized ? { ...config, action: synthesizedAction } : config
   const effectiveConfig = synthesized ? maybeApplySaveButtonDefault(withAction) : withAction
   const { props, children, action, tables, buckets, component } = effectiveConfig
-  if (action?.type === 'crud') return renderCrudFormVariant(effectiveConfig)
-  if (action?.type === 'automation') {
+  const type = action?.type
+  if (type === 'crud') return renderCrudFormVariant(effectiveConfig)
+  if (type === 'automation') {
     return renderAutomationForm(props, action as AutomationFormAction, tables, component, buckets, {
       lang: effectiveConfig.lang,
       languages: effectiveConfig.languages,
     })
   }
-  if (action?.type === 'auth') return renderAuthFormVariant(effectiveConfig)
-  // PG-04 (Consoles-as-Config): a `form.endpoint` block routes to the
-  // custom-endpoint submit renderer — a plain SSR `<form>` enhanced by the
-  // vanilla runtime, distinct from the table-bound `crud` island.
-  const endpointForm = renderEndpointForm(props, component, effectiveConfig.designStyles, {
-    lang: effectiveConfig.lang,
-    languages: effectiveConfig.languages,
-  })
-  if (endpointForm) return endpointForm
-  return renderBareFormVariant(props, children)
+  if (type === 'openOrganization') {
+    return renderOpeningForm(props, action as OpeningFormAction, effectiveConfig, effectiveConfig)
+  }
+  if (type === 'auth') return renderAuthFormVariant(effectiveConfig)
+  return renderEndpointVariant(effectiveConfig) ?? renderBareFormVariant(props, children)
 }
 
 /**

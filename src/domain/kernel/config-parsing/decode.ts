@@ -34,7 +34,7 @@ import { Result, Schema } from 'effect'
  * site would silently loosen exactly those boundaries — including the invitation
  * response gate, whose stated job is to catch a smuggled token.
  */
-const optionsFor = (schema: Schema.Top): { readonly onExcessProperty?: 'error' } => {
+export const optionsFor = (schema: Schema.Top): { readonly onExcessProperty?: 'error' } => {
   const annotations = (schema as { ast?: { annotations?: Record<string, unknown> } }).ast
     ?.annotations
   return annotations?.['strictKeys'] === true ? { onExcessProperty: 'error' } : {}

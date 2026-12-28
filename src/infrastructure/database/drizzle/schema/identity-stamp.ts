@@ -11,9 +11,10 @@ import { systemSchema } from './migration-audit'
 /**
  * The identity stamp: ONE row (`id = 1`) holding a counter the database itself
  * moves on every write to the tables a reader's access is judged from (her
- * account, her groups and their members, her assignments) and on every deleted
- * session. The triggers live in the migration that creates this table; Drizzle
- * cannot express them.
+ * account, her groups and their members, her assignments, her place in a
+ * customer organisation and whether it is closed) and on every deleted session.
+ * The triggers live in the migration that creates this table and in the one that
+ * creates `organization_closures`; Drizzle cannot express them.
  *
  * A counter ROW, never a sequence: an updated row becomes visible to other
  * readers in the same commit as the write that moved it, so a reader can never

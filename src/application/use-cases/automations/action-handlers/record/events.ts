@@ -26,8 +26,10 @@ import { withoutEngineDateValues } from '@/domain/models/app/tables/engine-date-
 import { normalizeTemplatedWriteValuesIn } from '@/domain/models/app/tables/templated-write-value-service'
 import type { buildSyntheticSession, buildSystemSession } from '../../build-guest-session'
 import type { RecordWriteEvent } from '../../run/record-event-channel'
+import type { ReplacedFile } from '../../run/run-replaced-files'
 import type { RunWriteJournalRefusal, RunWriteTarget } from '../../run/run-write-journal'
 import type { ActionOutcome, ActionRunContext } from '../shared'
+import type { FilesNamedBy } from '@/application/use-cases/buckets/files-named-by'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { App } from '@/domain/models/app'
 
@@ -78,8 +80,8 @@ const STEP_WRITE = {
   isSqlite: false,
   deliveryMode: 'background',
   // A step keeps the stored files its update replaced, as it always has: the
-  // attach step deletes one only once no record names it any more.
-  replacedAttachments: 'keep',
+  // attach step removes one only once no record names it any more.
+  replacedFiles: 'keep',
 } as const
 
 /**
@@ -115,8 +117,11 @@ export const createAndAnnounce = (input: {
   readonly app: App
   readonly tableName: string
   readonly fields: Readonly<Record<string, unknown>>
+  /** Whom the step's gate judged the files of `fields` for. */
+  readonly filesNamedBy: FilesNamedBy
   readonly runContext: ActionRunContext | undefined
 }) => {
+  const { session, app, tableName, filesNamedBy } = input
   const fields = normalizeTemplatedWriteValuesIn(
     input.app.tables,
     input.tableName,
@@ -126,7 +131,7 @@ export const createAndAnnounce = (input: {
     input.runContext,
     { tableName: input.tableName, kind: 'create', fields },
     createRecordVia(
-      { ...STEP_WRITE, session: input.session, app: input.app, tableName: input.tableName, fields },
+      { ...STEP_WRITE, session, app, tableName, fields, filesNamedBy },
       throughChannel(input.runContext)
     )
   ).pipe(Effect.withSpan('automations.create-and-announce'))
@@ -166,9 +171,14 @@ export const updateAndAnnounce = (input: {
   readonly fields: Readonly<Record<string, unknown>>
   readonly runContext: ActionRunContext | undefined
   readonly app: App
+  /** Whom the step's gate judged the files of `fields` for, or the files the step stored itself. */
+  readonly filesNamedBy: FilesNamedBy
   /** Who a cleared many-to-many field is cleared for; absent, every link goes. */
   readonly linkReader?: LinkReader
+  /** In a run that may be undone: the files the step replaces, which wait for its end. */
+  readonly filesLetGo?: readonly ReplacedFile[]
 }) => {
+  const { filesLetGo = [] } = input
   const fields = normalizeTemplatedWriteValuesIn(
     input.app.tables,
     input.tableName,
@@ -176,13 +186,13 @@ export const updateAndAnnounce = (input: {
   )
   return journalled(
     input.runContext,
-    { tableName: input.tableName, recordId: input.recordId, kind: 'update', fields },
+    { tableName: input.tableName, recordId: input.recordId, kind: 'update', fields, filesLetGo },
     Effect.asVoid(
       updateRecordWithDependencies(
         {
           ...STEP_WRITE,
           ...{ session: input.session, app: input.app, tableName: input.tableName },
-          ...{ recordId: input.recordId, fields },
+          ...{ recordId: input.recordId, fields, filesNamedBy: input.filesNamedBy },
           ...(input.linkReader === undefined ? {} : { linkReader: input.linkReader }),
         },
         throughChannel(input.runContext)
@@ -202,6 +212,8 @@ export const updateEngineValuesAndAnnounce = (input: {
   readonly tableName: string
   readonly recordId: string
   readonly fields: Readonly<Record<string, unknown>>
+  /** The files the engine stored for these values. */
+  readonly filesNamedBy: FilesNamedBy
   readonly runContext: ActionRunContext | undefined
 }) =>
   Effect.asVoid(
@@ -209,7 +221,7 @@ export const updateEngineValuesAndAnnounce = (input: {
       {
         ...STEP_WRITE,
         ...{ session: input.session, app: input.app, tableName: input.tableName },
-        ...{ recordId: input.recordId, fields: input.fields },
+        ...{ recordId: input.recordId, fields: input.fields, filesNamedBy: input.filesNamedBy },
       },
       throughChannel(input.runContext)
     )

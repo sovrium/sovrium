@@ -36,7 +36,7 @@ It lists the variables your config declares under `env`, in order, each with the
 
 ## What `push` sends
 
-- Only the file you name is read: `NAME=value` per line, with `#` comments and blank lines. No command reads a `.env` on its own.
+- Only the file you name is sent: `NAME=value` per line, with `#` comments and blank lines. A `.env` beside the config is read by the server you start there; `push` sends it only when you name it.
 - Only what your config declares under `env` is sent. Other names are ignored and listed. Names the platform sets (`PORT`, `BASE_URL`, `AUTH_SECRET`, `NODE_ENV`, every `SOVRIUM_*` and others) are skipped.
 - Add only: a variable already set is kept unless you pass `--overwrite`.
 - Secret by default, readable by the operator only. `--plain <NAME>` sends that one as a plain value; repeat it for several.

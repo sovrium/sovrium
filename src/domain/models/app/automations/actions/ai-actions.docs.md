@@ -45,7 +45,7 @@ automations:
 - The operator chooses the provider and model with `AI_PROVIDER`, `AI_MODEL` and `AI_BASE_URL`, local-first by default; a step only names a `connection` for credentials.
 - Refused at load: a step naming `provider` or `model`, the message naming `AI_PROVIDER` or `AI_MODEL`. Set those variables instead.
 - `responseFormat` is `text` by default, or `json`.
-- `classify` answers one of the labels you wrote, so a branch can test it. It is always asked with temperature 0, so the same input gets the same label.
+- `classify` answers one of the labels you wrote, so a branch can test it. It is always asked with temperature 0 (with none on a model that refuses one), so the same input gets the same label.
 - Where a model's answer has consequences (a refund, a message to a customer), put an approval step between the answer and the action.
 
 ## Constraints on failures

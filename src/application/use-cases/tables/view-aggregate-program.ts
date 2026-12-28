@@ -48,6 +48,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ValidationError } from '@/domain/errors'
 
 export interface ViewAggregateConfig extends Omit<
@@ -72,7 +73,7 @@ export function createViewAggregateProgram(
 ): Effect.Effect<
   AggregateRecordsAnswer,
   TableReadError | ValidationError | NotFoundError,
-  TableRepository | AuthRepository | DataSourceRepository
+  TableRepository | AuthRepository | DataSourceRepository | OrganizationBoundary
 > {
   return Effect.gen(function* () {
     const { app, session, userRole } = config

@@ -25,6 +25,7 @@
 
 import { Context, Data } from 'effect'
 import type { LookupReadMask, QueryFilterNode } from './table-repository'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
 import type { Effect } from 'effect'
 
@@ -130,7 +131,7 @@ export interface DynamicRecordCondition {
  */
 export class DynamicRecordRepository extends Context.Service<
   DynamicRecordRepository,
-  {
+  WithinOrganization<{
     /** Run `SELECT COUNT(*)::int AS count`, optionally filtered. */
     readonly count: (
       input: DynamicRecordCountInput
@@ -155,5 +156,5 @@ export class DynamicRecordRepository extends Context.Service<
       ReadonlyArray<Record<string, unknown>>,
       DynamicRecordError | UncompilableFilterOperatorError
     >
-  }
+  }>
 >()('DynamicRecordRepository') {}

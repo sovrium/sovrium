@@ -33,6 +33,10 @@ import {
   type SocialProviderEnv,
 } from '@/domain/models/app/auth/sso/social-provider-service'
 import { resolveLandingPath } from '@/domain/models/app/pages/landing-resolver'
+import {
+  FIRST_PAGE,
+  isLandingForNoOrganization,
+} from '@/domain/models/app/pages/page-opened-next-service'
 import { isCapabilityMet, passwordResetRequestPath } from '@/domain/models/app/pages/page-requires'
 import {
   parsePlatformSso,
@@ -293,6 +297,10 @@ export function toAccessDeniedResult(decision: AccessDecision): PageRenderResult
  * navigating to `auth.landingPath`. Returns a `redirect` result when the
  * resolver picks a different URL, or `undefined` to fall through to normal
  * page rendering (the access guard already bounced anonymous visitors).
+ *
+ * A target meant for whoever works in no organisation is not hers when she
+ * works in one: she goes to the app's first page, and stays on it when it is
+ * the landing.
  */
 async function resolveLandingRedirect(
   app: App,
@@ -308,7 +316,11 @@ async function resolveLandingRedirect(
     return undefined
   }
   const fetchAssignments = (db ?? noopDb).fetchUserAssignments
-  const target = await resolveLandingPath(app, session, fetchAssignments)
+  const resolved = await resolveLandingPath(app, session, fetchAssignments)
+  const target =
+    session.standing?.kind === 'one' && isLandingForNoOrganization(app, resolved)
+      ? FIRST_PAGE
+      : resolved
   return target === path ? undefined : { redirect: target }
 }
 

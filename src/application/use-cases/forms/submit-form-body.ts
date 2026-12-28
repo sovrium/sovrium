@@ -59,6 +59,7 @@ import { checkRepeatRows } from './submit-form-repeat-rows'
 import type { HiddenDefaultOverlay } from './submit-form-field-shaping'
 import type { SubmissionReader } from './submit-form-messages'
 import type { FormSubmitterMeta } from '@/application/use-cases/automations/trigger-form-submission'
+import type { AttachmentWriter } from '@/application/use-cases/buckets/validate-attachment-references'
 import type { FormFieldFormatError } from '@/application/use-cases/forms/submit-form-format-validation'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
@@ -145,6 +146,8 @@ export interface SubmitFormConfig {
    */
   readonly form?: Readonly<Form>
   readonly body: Readonly<Record<string, unknown>>
+  /** Who sends it, as the files her answers name are judged for her. */
+  readonly sender: AttachmentWriter
   /**
    * SHA-256(salt + raw IP) computed at the route boundary, over a salt derived
    * from the install's root secret and stable across restarts.

@@ -8,19 +8,21 @@
 import { Data, Effect } from 'effect'
 import { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
 import { RecordWriteUnit } from '@/application/ports/repositories/tables/record-write-unit'
+import { noteWriteKeptOnCommit } from '@/application/ports/services/files-stored-for-write'
 import {
   buildSyntheticSession,
   buildSystemSession,
 } from '@/application/use-cases/automations/build-guest-session'
+import { signedInWriter } from '@/application/use-cases/buckets/files-named-by'
 import { updateRecordWithSideEffects } from '@/application/use-cases/tables/record-write-roads'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
-import { ledgerAnswersOf } from '@/domain/models/app/app-form-ledger-answers-service'
 import {
   answersFromLedgerData,
   keptFileAnswers,
 } from '@/domain/models/app/forms/form-access-link-service'
 import { chosenEndingOf } from '@/domain/models/app/forms/form-endings-service'
 import { formTimeQuestions } from '@/domain/models/app/forms/form-field-helpers'
+import { storedAnswerName } from '@/domain/models/app/forms/form-file-column-service'
 import {
   chosenLimitedOptions,
   firstSoldOutChoice,
@@ -37,6 +39,12 @@ import {
 } from '@/domain/models/app/forms/form-quiz-service'
 import { coerceScalarsForArrayColumns } from './coerce-array-columns'
 import { coerceEmptySelectToNull } from './coerce-empty-select'
+import {
+  answersAsStored,
+  judgedLedgerData,
+  judgeFormFiles,
+  withoutAnswers,
+} from './judge-form-files'
 import { openEditableSubmissionProgram } from './open-form-access-link'
 import { findFormByName } from './submit-form'
 import { processSubmissionBody } from './submit-form-body'
@@ -48,7 +56,9 @@ import { columnSentenceForReader } from './submit-form-messages'
 import { findUnofferedLinkField, submittedKeysOf } from './submit-form-offered-links'
 import { pinStoredHiddenValues } from './submit-form-prefetch-pins'
 import { passwordHashesOf } from './submit-form-server-writes'
+import { withoutGoneFiles } from './untouched-files'
 import type { AccessibleFormSubmissionRow } from '@/application/ports/repositories/forms/form-submission-repository'
+import type { JudgedAnswers } from '@/application/ports/repositories/forms/judged-answers'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -111,6 +121,7 @@ const updateBoundRow = (input: {
   readonly lang?: string | undefined
   readonly isSqlite?: boolean
   readonly forgetDerivedVariants: EditConfig['forgetDerivedVariants']
+  readonly editor: EditConfig['editor']
   /** Columns the server writes itself: a quiz graded again. */
   readonly gradedColumns: Readonly<Record<string, unknown>>
 }) => {
@@ -138,6 +149,9 @@ const updateBoundRow = (input: {
     // Recorded as a form edit: the form, the submission, the fields it changed.
     auditContext: { form: form.name, submission: row.id },
     ...(input.isSqlite === undefined ? {} : { isSqlite: input.isSqlite }),
+    // Whoever holds the link acts here, not the person the row is written as.
+    filesNamedBy: { asks: 'writer', writer: signedInWriter(input.editor) },
+    replacedFiles: { asks: 'person', userId: input.editor?.userId },
     forgetDerivedVariants: input.forgetDerivedVariants,
   }).pipe(
     // A value refused by a unique, CHECK or NOT NULL rule is reported against its field.
@@ -163,10 +177,13 @@ const saveEdit = (input: {
   readonly app: App
   readonly form: Readonly<Form>
   readonly row: AccessibleFormSubmissionRow
-  readonly mapped: Readonly<Record<string, unknown>>
+  readonly mapped: JudgedAnswers
+  /** The file questions the edit left alone, under their stored names. */
+  readonly untouched: ReadonlySet<string>
   readonly lang?: string | undefined
   readonly isSqlite?: boolean
   readonly forgetDerivedVariants: EditConfig['forgetDerivedVariants']
+  readonly editor: EditConfig['editor']
   readonly gradedColumns: Readonly<Record<string, unknown>>
   readonly quizVariables: Readonly<Record<string, unknown>>
 }) =>
@@ -179,17 +196,21 @@ const saveEdit = (input: {
     }
     yield* repo.updateData({
       id: row.id,
-      data: {
-        // A password left empty keeps the mark of the hash it keeps.
-        ...passwordMarksOf(form, row.data),
-        ...ledgerAnswersOf(app, form, mapped),
-        ...input.quizVariables,
-      },
+      // A password left empty keeps the mark of the hash it keeps.
+      data: judgedLedgerData(app, form, mapped, {
+        ...{ under: passwordMarksOf(form, row.data), over: input.quizVariables },
+      }),
     })
     const tableName = form.submitTo.table
     if (tableName !== undefined && row.linkedRecordId !== null) {
-      yield* updateBoundRow({ ...input, tableName })
+      yield* updateBoundRow({
+        ...input,
+        mapped: withoutAnswers(mapped, input.untouched),
+        tableName,
+      })
     }
+    // The files picked on the edit page are the submission's own once it is committed.
+    yield* noteWriteKeptOnCommit
   }).pipe(Effect.withSpan('forms.save-edit', { attributes: { form: input.form.name } }))
 
 /**
@@ -225,6 +246,46 @@ const refuseUnofferedEdit = Effect.fn('forms.refuse-unoffered-edit')(function* (
 })
 
 /**
+ * An edit's answers, read through the first submission's pipeline and ready to
+ * store: every file they name judged for whoever holds the link, a password
+ * typed again hashed. `untouched` names the file questions she left alone,
+ * which write nothing to the record; the submission lists what is left of them.
+ */
+const editedAnswers = Effect.fn('forms.edited-answers')(function* (
+  config: EditConfig,
+  form: Readonly<Form>,
+  given: {
+    readonly posted: Readonly<Record<string, unknown>>
+    readonly stored: Readonly<Record<string, unknown>>
+  }
+) {
+  const { app, lang } = config
+  const { posted, stored } = given
+  const kept = keptFileAnswers(form, app.tables, stored, posted)
+  // A hidden question filled from her record keeps its stored value; nothing is written yet.
+  const body = yield* pinStoredHiddenValues({ app, lang }, form, {
+    stored,
+    body: { ...kept, ...posted },
+  })
+  // An edit reads no query string for `$query` defaults; only its language is passed on.
+  // A duration kept untouched is accepted against the value stored with the submission.
+  const answered = yield* processSubmissionBody(app, form, body, {
+    query: {},
+    lang,
+    starting: stored,
+  })
+  // A password typed again replaces the stored hash; left empty, the stored hash stays.
+  const hashes = yield* passwordHashesOf(form, answered)
+  const untouched = new Set(Object.keys(kept).map((name) => storedAnswerName(form, name)))
+  const mapped = yield* judgeFormFiles({
+    ...{ app, form, sender: signedInWriter(config.editor) },
+    answers: yield* withoutGoneFiles(withPasswordsMasked(form, answered), untouched),
+    held: answersAsStored(form, stored),
+  })
+  return { mapped, hashes, untouched }
+})
+
+/**
  * Save an edit made through a submission's private edit link.
  *
  * The answers go through the same body pipeline as the first submission
@@ -246,31 +307,20 @@ export const editFormSubmissionProgram = (config: {
   /** Whether the write merges the AI-compute baseline itself; the engine answers when absent. */
   readonly isSqlite?: boolean
   readonly forgetDerivedVariants: (key: string) => void
+  /** The signed-in account sending the edit; `undefined` when nobody is signed in. */
+  readonly editor: { readonly userId: string; readonly role: string } | undefined
 }) =>
   Effect.gen(function* () {
     const { app, formName, tokenHash } = config
     const declared = findFormByName(app, formName)
     if (declared === undefined) return yield* new FormEditLinkNotFoundError({ formName })
-    const row = yield* openEditableSubmissionProgram({ form: declared, tokenHash })
+    const row = yield* openEditableSubmissionProgram({ form: declared, tokenHash, toWrite: true })
     if (row === undefined) return yield* new FormEditLinkNotFoundError({ formName })
     const form = config.form ?? declared
-    const posted = withoutWithheldAnswers(config.body, declared, form)
-    const answers = answersFromLedgerData(form, row.data)
-    // A hidden question filled from her record keeps its stored value; nothing is written yet.
-    const body = yield* pinStoredHiddenValues({ app, lang: config.lang }, form, {
-      stored: answers,
-      body: { ...keptFileAnswers(form, app.tables, answers, posted), ...posted },
+    const { mapped, hashes, untouched } = yield* editedAnswers(config, form, {
+      posted: withoutWithheldAnswers(config.body, declared, form),
+      stored: answersFromLedgerData(form, row.data),
     })
-    // An edit reads no query string for `$query` defaults; only its language is passed on.
-    // A duration kept untouched is accepted against the value stored with the submission.
-    const answered = yield* processSubmissionBody(app, form, body, {
-      query: {},
-      lang: config.lang,
-      starting: answers,
-    })
-    // A password typed again replaces the stored hash; left empty, the stored hash stays.
-    const hashes = yield* passwordHashesOf(form, answered)
-    const mapped = withPasswordsMasked(form, answered)
     // Compared column by column with what the ledger stored, an answer the mapping renames included.
     yield* refuseUnofferedEdit({ app, form, row, mapped, stored: row.data, lang: config.lang })
     // A quiz is graded again, from the edited answers.
@@ -282,7 +332,9 @@ export const editFormSubmissionProgram = (config: {
     }
     const unit = yield* RecordWriteUnit
     yield* unit.inOneTransaction(
-      saveEdit({ ...config, form, row, mapped, gradedColumns, quizVariables })
+      // Written as the person who sent the first answers, whoever holds the link.
+      row.submitterUserId ?? undefined,
+      saveEdit({ ...config, form, row, mapped, untouched, gradedColumns, quizVariables })
     )
     // The edited answers choose the ending, as a first submission's do.
     const ending = chosenEndingOf(

@@ -10,9 +10,10 @@ import {
   readChatAttachment,
   storeChatAttachment,
   type ChatAttachmentRefused,
+  type IncomingChatFile,
 } from '@/application/use-cases/ai/chat-attachments'
 import { chargePersonAiCall } from '@/application/use-cases/ai/person-ai-rate-limit'
-import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
+import { writeOwnerGoneIn } from '@/domain/errors/organization-erasing-error'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import { servedDisposition } from '@/domain/kernel/identity/mime-types'
 import { buildContentDisposition } from '@/domain/kernel/url/content-disposition'
@@ -22,7 +23,6 @@ import {
 } from '@/domain/models/api/ai/chat'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import {
-  findChatAttachmentPolicy,
   tooLargeMessage,
   UNSUPPORTED_TYPE_MESSAGE,
   type ChatAttachmentPolicy,
@@ -32,7 +32,7 @@ import { acceptsFormBody } from '@/presentation/api/middleware/json-body'
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
-import { readMultipartFile, readUploadedBytes } from '@/presentation/api/runtime/multipart-file'
+import { readCappedMultipartFile } from '@/presentation/api/runtime/multipart-file'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
 import {
   answerFailures,
@@ -40,6 +40,7 @@ import {
   toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
 import { UNTRUSTED_FILE_CSP } from '@/presentation/api/runtime/untrusted-file-headers'
+import { chatUploadPolicyFor, type ChatUploadDoors, type ChatUploadAsk } from './attachment-gate'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
 
@@ -56,7 +57,8 @@ import type { Context, Hono } from 'hono'
  *    it and to nobody else.
  *
  * Every other caller gets the same `404`: a signed-out caller, another user, an
- * unknown chat, a chat without an `attachments` block, an unknown id (S1).
+ * unknown chat, a chat without an `attachments` block, a chat no page draws for
+ * her or whose agent does not answer her, an unknown id (S1).
  * The storage key never leaves the server, so the file is reachable through no
  * public address.
  */
@@ -84,6 +86,7 @@ const refusedResponse = (c: Context, refused: ChatAttachmentRefused): Response =
 }
 
 const failed = (c: Context, label: string, failure: unknown): Response => {
+  if (writeOwnerGoneIn(failure)) return toErrorResponse(c, failure)
   logError(label, failure)
   return c.json(
     errorBody({ error: 'The file could not be stored.', code: ApiErrorCode.STORAGE_ERROR }),
@@ -91,20 +94,23 @@ const failed = (c: Context, label: string, failure: unknown): Response => {
   )
 }
 
-/** The chat an upload is for and its rules, or `undefined` when the query names none that takes uploads. */
-const resolveTarget = (
-  c: Context,
-  app: App
-): { readonly chatId: string; readonly policy: ChatAttachmentPolicy } | undefined => {
-  const query = decodeSafe(chatAttachmentUploadQuerySchema)({ chat: c.req.query('chat') })
-  if (!query.success) return undefined
-  const { chat: chatId } = query.data
-  const policy = findChatAttachmentPolicy(app, chatId)
-  if (policy === undefined || resolveUploadBucket(app, policy.bucket) === undefined) {
-    return undefined
-  }
-  return { chatId, policy }
+interface UploadTarget {
+  readonly userId: string
+  readonly chatId: string
+  readonly policy: ChatAttachmentPolicy
 }
+
+/** The chat an upload is for and its rules for this person, or `undefined` when she may send it none. */
+const resolveTarget = (c: Context, app: App, by: Omit<ChatUploadAsk, 'chatId'>) =>
+  Effect.gen(function* () {
+    const query = decodeSafe(chatAttachmentUploadQuerySchema)({ chat: c.req.query('chat') })
+    if (!query.success) return undefined
+    const { chat: chatId } = query.data
+    const policy = yield* chatUploadPolicyFor(c, app, { ...by, chatId })
+    if (policy === undefined) return undefined
+    const target: UploadTarget = { userId: by.userId, chatId, policy }
+    return target
+  })
 
 /** True when the request DECLARES a body no acceptable file fits in. */
 const declaresOversizedBody = (c: Context, policy: ChatAttachmentPolicy): boolean => {
@@ -115,37 +121,30 @@ const declaresOversizedBody = (c: Context, policy: ChatAttachmentPolicy): boolea
   )
 }
 
-interface UploadTarget {
-  readonly userId: string
-  readonly chatId: string
-  readonly policy: ChatAttachmentPolicy
-}
-
 /**
  * The gates an upload passes before its body is read, in order: a session, a
- * chat that takes uploads, the rate limit, a declared size that could fit.
+ * chat a page draws for her whose agent answers her (`attachment-gate.ts`), the
+ * rate limit, a declared size that could fit. A refusal of the first two costs
+ * her none of her limit.
  */
-const gateUpload = (c: Context, app: App) =>
+const gateUpload = (c: Context, app: App, doors: ChatUploadDoors) =>
   Effect.gen(function* () {
     const userId = getSessionContext(c)?.userId
     if (userId === undefined) return notFound(c)
-    const target = resolveTarget(c, app)
+    const target = yield* resolveTarget(c, app, { userId, doors })
     if (target === undefined) return notFound(c)
     const rate = yield* chargePersonAiCall('attachments', userId)
     if (rate.limited) return rateLimitedResponse(c, rate.retryAfter)
     if (declaresOversizedBody(c, target.policy)) {
       return refusal(c, 413, tooLargeMessage(target.policy.maxSizeMb))
     }
-    const admitted: UploadTarget = { userId, ...target }
-    return admitted
+    return target
   })
 
 /** Store an admitted file and answer its 201, or the refusal. */
-const storeUpload = (c: Context, target: UploadTarget, file: File) =>
+const storeUpload = (c: Context, target: UploadTarget, file: IncomingChatFile) =>
   Effect.gen(function* () {
-    const bytes = yield* readUploadedBytes(file)
-    const incoming = { name: file.name, declaredType: file.type, bytes }
-    const result = yield* storeChatAttachment({ ...target, file: incoming }).pipe(Effect.result)
+    const result = yield* storeChatAttachment({ ...target, file }).pipe(Effect.result)
     if (result._tag === 'Failure') {
       const { failure } = result
       if (failure._tag === 'ChatAttachmentRefused') return refusedResponse(c, failure)
@@ -163,17 +162,21 @@ const storeUpload = (c: Context, target: UploadTarget, file: File) =>
     return c.json(shaped.data, 201)
   })
 
-const handleUpload = (c: Context, app: App) =>
+const handleUpload = (c: Context, app: App, doors: ChatUploadDoors) =>
   runHandlerEffect(
     c,
     answerFailures(
       c,
       Effect.gen(function* () {
-        const target = yield* gateUpload(c, app)
+        const target = yield* gateUpload(c, app, doors)
         if (target instanceof Response) return target
-        // effect-promise: total -- a body that does not parse reads as no file.
-        const file = yield* Effect.promise(() => readMultipartFile(c, 'file'))
-        if (file === undefined) {
+        const { maxSizeMb } = target.policy
+        // effect-promise: total -- a body that does not parse, or breaks off, reads as no file.
+        const read = yield* Effect.promise(() =>
+          readCappedMultipartFile(c, 'file', maxSizeMb * BYTES_PER_MB)
+        )
+        if (read.kind === 'too-large') return refusal(c, 413, tooLargeMessage(maxSizeMb))
+        if (read.kind === 'none') {
           return c.json(
             errorBody({
               error: 'Send the file in the "file" field.',
@@ -182,7 +185,7 @@ const handleUpload = (c: Context, app: App) =>
             400
           )
         }
-        return yield* storeUpload(c, target, file)
+        return yield* storeUpload(c, target, read)
       })
     )
   )
@@ -227,12 +230,12 @@ const handleRead = (c: Context) =>
   )
 
 /** Chain the chat attachment routes onto the app. Always registered. */
-export function chainAiChatAttachmentRoutes(honoApp: Hono, app: App): Hono {
+export function chainAiChatAttachmentRoutes(honoApp: Hono, app: App, doors: ChatUploadDoors): Hono {
   return honoApp
     .post(
       '/api/ai/chat/attachments',
       // A file, as multipart form data: the one body this AI route takes that is not JSON.
-      acceptsFormBody(acceptsUploadBody((c: Context) => handleUpload(c, app)))
+      acceptsFormBody(acceptsUploadBody((c: Context) => handleUpload(c, app, doors)))
     )
     .get('/api/ai/chat/attachments/:attachmentId', (c) => handleRead(c))
 }

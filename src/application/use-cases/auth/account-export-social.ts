@@ -38,6 +38,7 @@ import type {
   ReadStateDatabaseError,
   ReadStateRepository,
 } from '@/application/ports/repositories/tables/read-state-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** What reading the social sections can fail with. */
 export type SocialErrors =
@@ -52,6 +53,7 @@ export type SocialServices =
   | ReadStateRepository
   | UserPresenceRepository
   | NotificationRepository
+  | OrganizationBoundary
   | FormClockRepository
   | AccessRequestRepository
 

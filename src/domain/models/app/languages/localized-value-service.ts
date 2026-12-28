@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { parseSentJson } from '@/domain/kernel/format/sent-json-text'
 import { parseAcceptLanguage } from '@/domain/kernel/url/accept-language-parser'
 import { findDeclaredLanguageCode } from './language-detection'
 import { normalizeLanguageCode } from './translation-resolver'
@@ -108,7 +108,7 @@ export const storedLanguageMap = (
 /** `text` parsed as a JSON object, or `undefined` when it is not one. */
 const parseJsonObject = (text: string): Readonly<Record<string, unknown>> | undefined => {
   if (!text.trimStart().startsWith('{')) return undefined
-  const parsed = parseJsonText(text)
+  const parsed = parseSentJson(text)
   return isMapShape(parsed) ? parsed : undefined
 }
 

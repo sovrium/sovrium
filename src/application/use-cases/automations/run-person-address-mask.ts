@@ -30,6 +30,7 @@ import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { redactEmail } from '@/domain/kernel/sanitize/email-redaction'
 import { hasTriggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { singleUserFieldNames } from './hydrated-field-reference'
+import { maskPasswords } from './run/account-passwords'
 import { outputWithAttemptErrors, type AttemptClientErrorsField } from './run/client-error'
 import { maskValues, runValuesToMask } from './run/write-only-values'
 import { lastOutputWithoutAdminOnlyLines } from './run-admin-only-output'
@@ -224,26 +225,21 @@ export const lastOutputWithMaskedAddresses = (
   return maskPersonAddresses(input.output, names)
 }
 
-/**
- * A run's last output as a reader may see it: never a write-only value a
- * record step read; whole otherwise when she reads every run
- * (an admin-equivalent); otherwise each expanded person's address masked, and
- * without the journal lines a health or a logs step keeps for an admin
- * (`run-admin-only-output.ts`), and with each attempt of a retried step reading
- * as the run's detail shows it to her (`run/client-error.ts`).
- */
-export const lastOutputAsSeenBy = (
-  app: App,
-  input: {
-    readonly automationName: string
-    readonly readsWhole: boolean
-    readonly result: {
-      readonly actions: Readonly<Record<string, unknown>>
-      readonly lastOutput?: unknown
-      readonly calledWriteOnly?: readonly string[]
-    } & AttemptClientErrorsField
-  }
-): unknown => {
+/** A finished run's last output, and who asks for it. */
+type LastOutputInput = {
+  readonly automationName: string
+  readonly readsWhole: boolean
+  readonly result: {
+    readonly actions: Readonly<Record<string, unknown>>
+    readonly lastOutput?: unknown
+    readonly calledWriteOnly?: readonly string[]
+    readonly carriedPasswords?: ReadonlySet<string>
+    readonly asItsPageShows?: (value: unknown) => unknown
+  } & AttemptClientErrorsField
+}
+
+/** What {@link lastOutputAsSeenBy} answers, before the passwords the run carries are taken out. */
+const outputAsSeenBy = (app: App, input: LastOutputInput): unknown => {
   const { automationName, readsWhole, result } = input
   // A write-only value a record step read — or a run it called — is masked for
   // every reader, the admin included. What the run produced for its caller (a
@@ -264,4 +260,19 @@ export const lastOutputAsSeenBy = (
       output: outputWithAttemptErrors(lastOutput, result.attemptClientErrors),
     }),
   })
+}
+
+/**
+ * A run's last output as a reader may see it: never a write-only value a
+ * record step read, nor a password an account was opened with; whole otherwise when she reads every run
+ * (an admin-equivalent); otherwise each expanded person's address masked, and
+ * without the journal lines a health or a logs step keeps for an admin
+ * (`run-admin-only-output.ts`), and with each attempt of a retried step reading
+ * as the run's detail shows it to her (`run/client-error.ts`). One of a run that failed
+ * hides what the page of the run hides (`run/told-run.ts`).
+ */
+export const lastOutputAsSeenBy = (app: App, input: LastOutputInput): unknown => {
+  const { carriedPasswords = new Set<string>(), asItsPageShows } = input.result
+  const seen = maskPasswords(outputAsSeenBy(app, input), carriedPasswords)
+  return asItsPageShows === undefined ? seen : asItsPageShows(seen)
 }

@@ -15,6 +15,7 @@
  * status is an admin-plane read: any admin tier, the read-only one included
  * ({@link isAdminTier}). Both need a session opened with a passkey where the
  * app requires one for admins (`adminPlaneAdmits`), as every admin door does.
+ * A key naming one customer organisation changes nothing the others work with.
  *
  * Everyone else gets the same `404` as a connection that does not exist (S1,
  * anti-enumeration). A `user`-scoped connection and a non-OAuth2 one are open
@@ -29,6 +30,7 @@ import {
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { canEditOperations, isAdminTier } from '@/domain/models/app'
 import { adminPlaneAdmits } from '@/domain/models/app/auth/passkeys-service'
+import { sharedChangeIsWithheld } from '@/presentation/api/middleware/caller-reach'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import type { App } from '@/domain/models/app'
@@ -45,13 +47,14 @@ export const isAppScopedOAuth2 = (conn: ConnectionDef | undefined): conn is Conn
 
 /**
  * Whether the account `userId`, on the session `c` carries, holds `power` over
- * an app-scoped connection: its role, and a passkey session where the app
- * requires one for admins.
+ * an app-scoped connection: its role, a passkey session where the app requires
+ * one for admins, and, to change it, no key naming one organisation.
  */
 export const holdsAppScopePower = (c: Context, userId: string, app: App, power: AppScopePower) =>
   Effect.gen(function* () {
     const role = yield* getUserRole(userId, app)
     const roleAdmits = power === 'edit' ? canEditOperations(role, app) : isAdminTier(role, app)
+    if (power === 'edit' && (yield* sharedChangeIsWithheld(c))) return false
     return adminPlaneAdmits(roleAdmits, app, getSessionContext(c)?.signInMethod)
   })
 

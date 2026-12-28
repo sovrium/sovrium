@@ -23,7 +23,7 @@ import {
   executionOfOutcome,
   settledApproval,
 } from '@/domain/models/app/agents/approval-execution-service'
-import { answerUnanswered } from './agent-approval-resume'
+import { answerUnanswered, letOnFrom } from './agent-approval-resume'
 import {
   runAgentTurn,
   type AgentTurnEvent,
@@ -32,6 +32,7 @@ import {
 } from './agent-runtime'
 import { runAgentAction, type AgentToolResult } from './agent-tool-call'
 import type { AiError, ChatToolCall } from '@/application/ports/services/ai-service'
+import type { PersonStanding } from '@/domain/models/app/agents/administrator-act-validation'
 
 /** What the person the turn answered decided about its held call. */
 export type HeldCallDecision = 'approve' | 'reject'
@@ -59,11 +60,16 @@ const lastStepDone: AgentTurnEvent = {
 /**
  * The rest of the turn `approvalId` paused: the held call's result, then the
  * turn's remaining steps. `spec` is the paused turn's own — its tools, its
- * agent, its model settings — so the turn goes on as it started.
+ * agent, its model settings — so the turn goes on as it started, with the
+ * powers of the session that decided.
  */
 export const resumeDecidedTurn = <R>(input: {
   readonly approvalId: string
   readonly decision: HeldCallDecision
+  /** The session she decided from. */
+  readonly session: Pick<PersonStanding, 'signInMethod'>
+  /** The turn ends with the decision: its agent is closed to that session. */
+  readonly endsHere: boolean
   readonly spec: AgentTurnSpec<R>
 }): Stream.Stream<AgentTurnEvent, AiError, R | AgentTurnRequirements> =>
   Stream.unwrap(
@@ -72,7 +78,8 @@ export const resumeDecidedTurn = <R>(input: {
       const store = yield* AgentApprovalStore
       const continuation = yield* store.takeContinuation(approvalId)
       if (Option.isNone(continuation) || spec.agent === undefined) return Stream.empty
-      const { call, caller, messages, tools, remainingSteps } = continuation.value
+      const { call, messages, tools, remainingSteps } = continuation.value
+      const caller = letOnFrom(continuation.value.caller, input.session)
       const result =
         input.decision === 'approve'
           ? yield* runAgentAction(spec.agent, call, { ...spec, caller }).pipe(
@@ -89,7 +96,7 @@ export const resumeDecidedTurn = <R>(input: {
             )
           : deniedResult(call)
       const answered: AgentTurnEvent = { type: 'tool_result', ...result }
-      if (remainingSteps <= 0) return Stream.make(answered, lastStepDone)
+      if (input.endsHere || remainingSteps <= 0) return Stream.make(answered, lastStepDone)
       const rest = runAgentTurn({
         ...spec,
         caller,

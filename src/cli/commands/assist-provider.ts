@@ -27,10 +27,6 @@
  */
 
 import { Effect, Layer, Scope } from 'effect'
-import { AiActivityLogRepository } from '@/application/ports/repositories/ai/ai-activity-log-repository'
-import { ApprovalRepository } from '@/application/ports/repositories/ai/approval-repository'
-import { AgentGuard } from '@/application/ports/services/agent-guard'
-import { McpClient } from '@/application/ports/services/mcp-client'
 import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { resolveBaseUrl } from '@/domain/models/process-env/ai/ai-providers'
 import { AgentApprovalStoreLive } from '@/infrastructure/ai/agents/agent-approval-store-live'
@@ -45,6 +41,7 @@ import {
   type ListenerOwner,
 } from '@/infrastructure/ai/local-model-endpoint'
 import { EmbeddedManualLive } from '@/infrastructure/assets/embedded-manual-live'
+import { ServicesNoBuilderHolds } from './assist-turn-services'
 import type { AiProviderFailure } from '@/application/ports/services/ai-service'
 
 /**
@@ -335,30 +332,11 @@ export const checkLocalEndpoint = (
     return { kind: 'ok', version, baseUrl: call.baseUrl } as const
   })
 
-/** A service a builder turn never reaches: a defect, never a silent answer. */
-const unheld = <S extends object>(what: string): S =>
-  new Proxy(
-    {},
-    {
-      get: (_target, property) => () =>
-        Effect.die(new Error(`${what}.${String(property)} is not held by the builder`)),
-    }
-  ) as S
-
 /** The agent runtime's requirements, as a builder turn holds them. */
 export const BuilderTurnServices = Layer.mergeAll(
   EmbeddedManualLive,
   AgentApprovalStoreLive,
-  Layer.succeed(AgentGuard, unheld<(typeof AgentGuard)['Service']>('AgentGuard')),
-  Layer.succeed(
-    ApprovalRepository,
-    unheld<(typeof ApprovalRepository)['Service']>('ApprovalRepository')
-  ),
-  Layer.succeed(
-    AiActivityLogRepository,
-    unheld<(typeof AiActivityLogRepository)['Service']>('AiActivityLogRepository')
-  ),
-  Layer.succeed(McpClient, unheld<(typeof McpClient)['Service']>('McpClient'))
+  ServicesNoBuilderHolds
 )
 
 /**

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { sql } from 'drizzle-orm'
 import { text, integer, blob, index, primaryKey } from 'drizzle-orm/sqlite-core'
 import { users } from './auth-tables'
 import { systemTable } from './table-helpers'
@@ -67,12 +68,17 @@ export const fileStorageMetadata = systemTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('file_storage_metadata_key_idx').on(table.key),
     index('file_storage_metadata_table_record_idx').on(table.tableName, table.recordId),
     index('file_storage_metadata_uploadedById_idx').on(table.uploadedById),
     index('file_storage_metadata_bucket_idx').on(table.bucket),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('file_storage_metadata_organization_idx')
+      .on(table.organizationId)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 
@@ -117,6 +123,7 @@ export const owedObjectDeletes = systemTable(
       .notNull()
       .$defaultFn(() => new Date()),
     notBefore: integer('not_before', { mode: 'timestamp_ms' }),
+    organizationId: text('organization_id'),
   },
   (table) => [primaryKey({ columns: [table.store, table.key] })]
 )
@@ -136,6 +143,7 @@ export const replaceHolds = systemTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [index('replace_holds_key_idx').on(table.key)]
 )

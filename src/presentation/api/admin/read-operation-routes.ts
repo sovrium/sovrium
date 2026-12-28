@@ -76,8 +76,8 @@ function readRawParameters(
   ])
 }
 
-/** The browser's remembered language preference, for a read phrasing a value. */
-function preferredLanguageOf(c: Context): { readonly preferredLanguage?: string } {
+/** The browser's remembered language preference, for an answer phrasing a value. */
+export function preferredLanguageOf(c: Context): { readonly preferredLanguage?: string } {
   const preferredLanguage = getCookie(c, LANGUAGE_PREFERENCE_COOKIE)
   return preferredLanguage === undefined ? {} : { preferredLanguage }
 }
@@ -177,7 +177,7 @@ function answerInvalidInput(c: Context, outcome: AdminReadInvalidInput): Respons
 // ─── Route registration ──────────────────────────────────────────────────────
 
 /**
- * Chain one `GET` per operation onto a Hono app, in registry order.
+ * Chain one `GET` per operation `app` serves onto a Hono app, in registry order.
  */
 export function chainAdminReadRoutes<T extends Hono>(
   honoApp: T,
@@ -185,6 +185,7 @@ export function chainAdminReadRoutes<T extends Hono>(
   operations: ReadonlyArray<AdminReadOperation>
 ): T {
   return operations.reduce<T>((chained, operation) => {
+    if (operation.servedWhen?.(app) === false) return chained
     const handler = (c: Context) => handleAdminRead(c, operation, app)
     const conditional = operation.http?.conditional
     if (conditional === undefined) return chained.get(operation.path, handler) as T

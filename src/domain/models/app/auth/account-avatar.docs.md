@@ -42,7 +42,7 @@ A signed-in user sets her picture with `POST /api/account/avatar` (a `file` fiel
 ## Constraints
 
 - Accepted: PNG, JPEG and WebP, up to 5 MB or the `avatars` bucket's `maxFileSize`. Sovrium reads the file's real format and ignores the filename and the declared content type.
-- No session: `401`. No `file` field in the body: `400`. Not a decodable PNG, JPEG or WebP: `400`. Over the bucket's cap, or over 5 MB: `413`. A refused upload leaves the current avatar in place.
+- No session: `401`. No `file` field in the body: `400`. Not a decodable PNG, JPEG or WebP: `400`. Over the bucket's cap, or over 5 MB: `413`, as it arrives. A refused upload leaves the current avatar in place.
 - With no `avatars` bucket, Sovrium keeps avatars in a private store of its own and serves them to any signed-in caller; an anonymous caller gets `404`. A bucket named `avatars` replaces those rules with its own (**Buckets Overview**).
 - `image` cannot be set by hand. A non-null `image` sent to the update-user endpoint, sign-up or the admin user endpoints answers `400`, even a URL into your own bucket. Upload through the avatar endpoint instead.
 - `image: null` clears the picture. Leaving `image` out leaves it alone.

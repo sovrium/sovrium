@@ -32,6 +32,7 @@ import { relationalFilterAsOfRead } from './relational-filter-clock'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 /** A lookup through a many-to-many relationship, and what it copies. */
@@ -99,7 +100,7 @@ const passingLookupFilters = (
   lookup: ManyToManyLookup,
   keys: readonly string[],
   reader: LinkReader
-): Effect.Effect<ReadonlySet<string>, TableReadError, TableRepository> =>
+): Effect.Effect<ReadonlySet<string>, TableReadError, TableRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     if (lookup.filters === undefined || keys.length === 0) return new Set(keys)
     const repo = yield* TableRepository
@@ -122,7 +123,11 @@ const linkedKeysOf = (
   lookup: ManyToManyLookup,
   ids: readonly string[],
   reader: LinkReader
-): Effect.Effect<ReadonlyMap<string, readonly string[]>, TableReadError, TableRepository> =>
+): Effect.Effect<
+  ReadonlyMap<string, readonly string[]>,
+  TableReadError,
+  TableRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* TableRepository
     const { backLink } = lookup
@@ -156,7 +161,7 @@ const linkedKeysOf = (
     )
   })
 
-type Requirements = TableRepository | DataSourceRepository | AuthRepository
+type Requirements = TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 
 /**
  * How a lookup of a lookup through a link to many records is judged: the
@@ -189,7 +194,7 @@ const linkedRowsOf = (
 ): Effect.Effect<
   ReadonlyMap<string, Readonly<Record<string, unknown>>>,
   TableReadError,
-  TableRepository
+  TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     if (keys.length === 0) return new Map()
@@ -261,7 +266,7 @@ const linkedAsRead = (scope: NarrowingScope, lookup: ManyToManyLookup, keys: rea
 const patchOf = (
   scope: NarrowingScope,
   lookup: ManyToManyLookup
-): Effect.Effect<Patch, TableReadError, TableRepository | DataSourceRepository | AuthRepository> =>
+): Effect.Effect<Patch, TableReadError, Requirements> =>
   Effect.gen(function* () {
     const { app, tableName, entries, reader } = scope
     // A record carrying a formula over the lookup is judged too: the formula
@@ -327,7 +332,7 @@ export const narrowManyToManyLookups = (input: {
 }): Effect.Effect<
   readonly Readonly<Record<string, unknown>>[],
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, tableName, entries, lookups, reader, judge } = input

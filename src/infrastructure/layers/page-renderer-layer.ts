@@ -7,25 +7,20 @@
 
 import { deserialize, serialize } from 'node:v8'
 import { Context, Effect, Layer, Tracer } from 'effect'
-import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import { ViewStateRepository } from '@/application/ports/repositories/tables/view-state-repository'
 import { PageRenderer, type ReadQueryMasks } from '@/application/ports/services/page-renderer'
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
+import {
+  reachKeyOf,
+  reachOfNobody,
+  reachOfSession,
+} from '@/domain/models/app/auth/organization-reach-service'
 import { SPECIMEN_INSTANT } from '@/domain/models/app/pages/specimen-sample-service'
-import { commentTableKeysOf } from '@/domain/models/app/tables/comment-address-service'
 import {
   resolveClientRuntimePreloads,
   resolveClientScriptPaths,
 } from '@/infrastructure/assets/client-entries'
-import { readInvitationFactsIn } from '@/infrastructure/auth/better-auth/invitation-page-reader'
-import { readTwoFactorAttemptIn } from '@/infrastructure/auth/better-auth/two-factor-attempt-reader'
-import { Database } from '@/infrastructure/database/drizzle/layer'
-import { readCommentSummaries } from '@/infrastructure/database/table-queries/query-helpers/comment-summary-queries'
-import { cachedLinkPreviews } from '@/infrastructure/egress/link-preview-cache'
 import { getSovriumVersion } from '@/infrastructure/process/version'
 import { keptPageRowsOfRequest } from '@/infrastructure/server/cache/kept-reads-scope'
-import { rememberedForPageReader } from '@/infrastructure/server/cache/page-reader-memory'
 import { buildIslands } from '@/infrastructure/server/route-setup/island-assets'
 import {
   timedPageReader,
@@ -44,98 +39,16 @@ import { renderPage } from '@/presentation/render/page/render-page'
 import { renderRssFeed } from '@/presentation/render/page/render-rss-feed'
 import { asSpecimenDrawing } from '@/presentation/render/page/specimen-drawing'
 import { type OutsideReadingDb } from '@/presentation/render/resolve/outside-rows-guard'
-import { signedOutReaderRows } from '@/presentation/render/resolve/reader-row-admission'
 import {
   specimenDbOf,
   specimenSessionOf,
   specimenSystemRows,
 } from '@/presentation/render/resolve/specimen-sample-db'
+import { pageDataSourceDb } from './page-data-source-layer'
 import type { KeptPageRead, KeptRowsCodec } from '@/application/ports/services/read-set-cache'
+import type { App } from '@/domain/models/app'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 import type { DataSourceDb } from '@/presentation/render/resolve/data-source-contracts'
-
-/** Run a repository read from the render's async code, on the services the Layer was built with. */
-type RunRead = <A, E>(effect: Effect.Effect<A, E>) => Promise<A>
-
-/**
- * Creates a DataSourceDb adapter from the Effect DataSourceRepository, the
- * auth repository and the `Database` service the Layer is built over.
- *
- * Bridges the Effect-based repository to the plain async interface the
- * presentation rendering layer expects. The render is Promise code with no
- * fiber of its own, so every read goes through ONE bridge, `run`: the
- * Layer's captured services (its tracer, logger and references), the way
- * `database/transaction.ts` runs a body on its caller's, rather than a fresh
- * root fiber with an empty context per call.
- */
-const dataSourceDbAdapter = (run: RunRead) =>
-  Effect.gen(function* () {
-    const repo = yield* DataSourceRepository
-    const auth = yield* AuthRepository
-    const viewStates = yield* ViewStateRepository
-    const { client } = yield* Database
-    return {
-      ...createDataSourceDbAdapter(repo, auth, run, client),
-      // A signed-in reader's kept grid arrangements for the page, in one read.
-      readViewStates: (userId: string, keys: readonly string[]) =>
-        run(
-          viewStates
-            .readMany(userId, keys)
-            .pipe(Effect.map((kept) => new Map(kept.map((row) => [row.key, row.state] as const))))
-        ),
-      // Her assignment roles and those arrangements, in one read: the page's role overlay.
-      readReaderPageFacts: (userId: string, keys: readonly string[]) =>
-        run(
-          viewStates.readManyWithAccessRoles(userId, keys).pipe(
-            Effect.map(({ roles, kept }) => ({
-              roles,
-              kept: new Map(kept.map((row) => [row.key, row.state] as const)),
-            }))
-          )
-        ),
-    } satisfies DataSourceDb
-  })
-
-/** The adapter itself, over the services {@link dataSourceDbAdapter} read. */
-function createDataSourceDbAdapter(
-  repo: DataSourceRepository['Service'],
-  auth: AuthRepository['Service'],
-  run: RunRead,
-  client: Database['Service']['client']
-): DataSourceDb {
-  return {
-    fetchRecords: (tableName, options) => run(repo.fetchRecords(tableName, options)),
-    countRecords: (tableName, filter, options) =>
-      run(repo.countRecords(tableName, filter, options)),
-    fetchSingleRecord: (tableName, paramField, paramValue, options) =>
-      run(repo.fetchSingleRecord(tableName, paramField, paramValue, options)),
-    fetchManyToManyLinks: (tableName, recordId, fields) =>
-      run(repo.fetchManyToManyLinks(tableName, recordId, fields)),
-    fetchOneToManyLinks: (input) => run(repo.fetchOneToManyLinks(input)),
-    fetchUserAssignments: (userId, tableSlug, role) =>
-      run(repo.fetchUserAssignments(userId, tableSlug, role)),
-    // Her `user_access` roles, overlaid on her session role for the page's access
-    // checks; answered from what the stamp vouched for her when it did.
-    fetchUserAccessRoles: (userId) =>
-      run(
-        rememberedForPageReader({ kind: 'accessRoles' }, userId, repo.fetchUserAccessRoles(userId))
-      ),
-    // The accounts an embedded form's `user` picker offers a signed-in visitor.
-    fetchAccountChoices: (limit, roles) => run(auth.listAccountChoices(limit, roles)),
-    // A `page.invitation` page's lookup of the token in its address.
-    readInvitation: readInvitationFactsIn(client),
-    // A code page's lookup of the sign-in waiting for its code.
-    readTwoFactorAttempt: readTwoFactorAttemptIn(client),
-    // The rows a render bringing no reader of its own may list — a feed, a
-    // mounted console surface: a signed-out visitor's. The page route folds its
-    // request's own reader over it.
-    readReaderRows: signedOutReaderRows,
-    // The link-preview cards already read for a stored message; reads nothing.
-    readLinkPreviews: async (addresses) => cachedLinkPreviews(addresses),
-    // A conversation turn's reply summary: approved comments only.
-    readCommentSummaries: (table, recordIds, read) =>
-      readCommentSummaries(client, commentTableKeysOf(table), recordIds, read),
-  }
-}
 
 /**
  * Live implementation of PageRenderer using React SSR
@@ -160,6 +73,26 @@ function createDataSourceDbAdapter(
 /** What a route hands a render: everything it knows of the request and its caller. */
 type RenderRequestContext = Parameters<PageRenderer['Service']['renderPage']>[2]
 
+/** Only the readers the route supplied: an absent one keeps the adapter's own. */
+const suppliedOnly = (readers: Partial<OutsideReadingDb>): Partial<OutsideReadingDb> =>
+  Object.fromEntries(Object.entries(readers).filter(([, reader]) => reader !== undefined))
+
+/**
+ * What draws a page's planned reads, which its context keeps too: a view-bound
+ * list reads its first page and total through the view's own route, a KPI its
+ * figure from the aggregate its island asks, and a read the budget did not
+ * admit is drawn loading.
+ */
+const plannedReadersOf = ({
+  fetchSystemPage,
+  fetchSystemAnswer,
+  plannedReadMade,
+}: NonNullable<RenderRequestContext>): Partial<OutsideReadingDb> => ({
+  fetchSystemPage,
+  fetchSystemAnswer,
+  plannedReadMade,
+})
+
 /**
  * A render's request context, its caller's own readers taken out and folded
  * onto `db`. The route's table reader travels on `db`, beside the other readers
@@ -175,7 +108,9 @@ const splitCallerReaders = (db: DataSourceDb, requestContext: RenderRequestConte
     viewerIdentity,
     readRecordLabels,
     readReadPosition,
+    readOrganizationPages,
     readAnsweredForms,
+    readOrganizationFacts,
     loadRowRuleContext,
     readReaderRows,
     readQueryMasks,
@@ -188,22 +123,20 @@ const splitCallerReaders = (db: DataSourceDb, requestContext: RenderRequestConte
     specimenSeed,
     drawnAt,
     readInTurn,
+    reach: _reach,
     ...context
   } = requestContext ?? {}
   const readers: Partial<OutsideReadingDb> = {
-    // A view-bound list reads its first page and total through the view's own route.
-    fetchSystemPage: requestContext?.fetchSystemPage,
-    // A KPI draws its figure from the aggregate its island's planned read answers.
-    fetchSystemAnswer: requestContext?.fetchSystemAnswer,
-    // Which planned reads the budget admitted: one it did not is drawn loading.
-    plannedReadMade: requestContext?.plannedReadMade,
+    ...plannedReadersOf(requestContext ?? {}),
     readTableAsCaller,
     readOutsideRows,
     callerFieldReader,
     viewerIdentity,
     readRecordLabels,
     readReadPosition,
+    readOrganizationPages,
     readAnsweredForms,
+    readOrganizationFacts,
     loadRowRuleContext,
     readReaderRows,
     readQueryMasks,
@@ -213,13 +146,13 @@ const splitCallerReaders = (db: DataSourceDb, requestContext: RenderRequestConte
     boundRecordOperator,
     unlockedReadPasswords,
   }
-  // Only the readers the route supplied: an absent one keeps the adapter's own.
-  const callerDb: DataSourceDb = {
-    ...db,
-    ...Object.fromEntries(Object.entries(readers).filter(([, reader]) => reader !== undefined)),
-  }
+  const callerDb: DataSourceDb = { ...db, ...suppliedOnly(readers) }
   return { specimen, specimenSeed, drawnAt, context, callerDb, readPublicFile, readInTurn }
 }
+
+/** Whose records a render reads: what its route settled, or its reader's own in the app. */
+const reachOfRender = (app: App, requestContext: RenderRequestContext): OrganizationReach =>
+  requestContext?.reach ?? reachOfSession(app, requestContext?.session, 'app')
 
 /** The rows of a page read are kept as the engine serialises a value, so a date stays a date. */
 const ROWS_CODEC: KeptRowsCodec = {
@@ -237,6 +170,12 @@ const keepRows = <A>(read: KeptPageRead, rows: () => Promise<A>): Promise<A> => 
   return keep === undefined ? rows() : keep(read, rows, ROWS_CODEC)
 }
 
+/** Who a page is drawn for, and whose records its reads reach. */
+interface PageReader {
+  readonly session: ReturnType<typeof splitCallerReaders>['context']['session']
+  readonly reach: OrganizationReach
+}
+
 /**
  * `db` with its three reads of a table (a list, a count, one record) answered
  * from memory when nothing they read has changed since (`kept-answer.ts`), for
@@ -247,11 +186,12 @@ const keepRows = <A>(read: KeptPageRead, rows: () => Promise<A>): Promise<A> => 
 const keepingTableReads = (
   db: DataSourceDb,
   app: Parameters<typeof renderPage>[0],
-  session: ReturnType<typeof splitCallerReaders>['context']['session'],
+  { session, reach }: PageReader,
   keep: typeof keepRows
 ): DataSourceDb => {
   if (session === undefined) return db
-  const reader = [session.userId, session.role, session.groups ?? [], session.effectiveRoles ?? []]
+  const { userId, role, groups = [], effectiveRoles = [] } = session
+  const reader = [userId, role, groups, effectiveRoles, reachKeyOf(reach)]
   const kept =
     (method: string) =>
     <A>(tableName: string, args: readonly unknown[], rows: () => Promise<A>): Promise<A> =>
@@ -301,9 +241,11 @@ const renderTimed = (
     context,
     callerDb,
     readInTurn,
+    reach,
     islandBuilder,
     engineVersion,
   }: {
+    readonly reach: OrganizationReach
     readonly context: ReturnType<typeof splitCallerReaders>['context']
     readonly callerDb: DataSourceDb
     readonly readInTurn: ReadInTurn | undefined
@@ -314,13 +256,49 @@ const renderTimed = (
   // Each direct read takes its place in the request's read width, a kept answer
   // included: no read waiting for its place is ever shared with another request.
   const kept = withReadsInTurn(
-    keepingTableReads(callerDb, app, context.session, keepRows),
+    keepingTableReads(callerDb, app, { session: context.session, reach }, keepRows),
     readInTurn
   )
   const guarded = pageDataReaderFor(kept, app, overlaidOnce(kept, context.session))
   const db = timedPageReader(guarded)
   return timeServerTimingPhase('page', () =>
     renderPage(app, path, { ...context, db, islandBuilder, engineVersion })
+  )
+}
+
+/**
+ * A specimen reads nothing of the instance: sample readers (or a seed folder's
+ * rows) only, none of the caller's own readers, and the sample person (or the
+ * seeded account) as its viewer, at the specimen instant (or the one it is
+ * drawn at) rather than at whatever the clock says.
+ */
+const renderSpecimen = (
+  app: App,
+  path: string,
+  drawing: Pick<
+    ReturnType<typeof splitCallerReaders>,
+    'context' | 'specimenSeed' | 'drawnAt' | 'readPublicFile'
+  > & {
+    readonly islandBuilder: NonNullable<Parameters<typeof renderPage>[2]>['islandBuilder']
+    readonly engineVersion: string
+  }
+) => {
+  const { context, specimenSeed, drawnAt, readPublicFile, islandBuilder, engineVersion } = drawing
+  return atRenderInstant(drawnAt ?? SPECIMEN_INSTANT, () =>
+    asSpecimenDrawing(() =>
+      renderPage(app, path, {
+        ...context,
+        session: specimenSessionOf(specimenSeed),
+        db: { ...specimenDbOf(app, specimenSeed), readPublicFile },
+        fetchSystemRows: specimenSystemRows,
+        islandBuilder,
+        engineVersion,
+        // Nor anything the hosting environment adds around a page: no dev-mode notice.
+        devNotice: false,
+        // The address is the caller's sample, never a visitor's request.
+        sampleAddress: true,
+      })
+    )
   )
 }
 
@@ -337,7 +315,7 @@ export const PageRendererLive = Layer.effect(
     // render's reads belong to no boot span, which would otherwise parent every
     // one of them for the life of the process.
     const services = Context.omit(Tracer.ParentSpan)(yield* Effect.context<never>())
-    const db = yield* dataSourceDbAdapter(Effect.runPromiseWith(services))
+    const dbWithin = yield* pageDataSourceDb(Effect.runPromiseWith(services))
     const islandBuilder = {
       buildIslands,
       clientScriptPaths: resolveClientScriptPaths,
@@ -364,39 +342,29 @@ export const PageRendererLive = Layer.effect(
     return {
       renderPage: (app, path, requestContext) =>
         inEnv(() => {
+          const reach = reachOfRender(app, requestContext)
           const { specimen, specimenSeed, drawnAt, context, callerDb, readPublicFile, readInTurn } =
-            splitCallerReaders(db, requestContext)
-          // A specimen reads nothing of the instance: sample readers (or a seed
-          // folder's rows) only, none of the caller's own readers, and the sample
-          // person (or the seeded account) as its viewer, at the specimen instant
-          // (or the one it is drawn at) rather than at whatever the clock says.
+            splitCallerReaders(dbWithin(reach), requestContext)
           if (specimen === true) {
-            return atRenderInstant(drawnAt ?? SPECIMEN_INSTANT, () =>
-              asSpecimenDrawing(() =>
-                renderPage(app, path, {
-                  ...context,
-                  session: specimenSessionOf(specimenSeed),
-                  db: { ...specimenDbOf(app, specimenSeed), readPublicFile },
-                  fetchSystemRows: specimenSystemRows,
-                  islandBuilder,
-                  engineVersion,
-                  // Nor anything the hosting environment adds around a page: no dev-mode notice.
-                  devNotice: false,
-                  // The address is the caller's sample, never a visitor's request.
-                  sampleAddress: true,
-                })
-              )
-            )
+            return renderSpecimen(app, path, {
+              ...{ context, specimenSeed, drawnAt, readPublicFile },
+              ...{ islandBuilder, engineVersion },
+            })
           }
           const render = () =>
-            renderTimed(app, path, { context, callerDb, readInTurn, islandBuilder, engineVersion })
+            renderTimed(app, path, {
+              ...{ context, callerDb, readInTurn, reach },
+              ...{ islandBuilder, engineVersion },
+            })
           return drawnAt === undefined ? render() : atRenderInstant(drawnAt, render)
         }),
       // The `/404` page is a page: it gets the same process facts a page render
       // does, so `$app.engineVersion` resolves and `$session.*` text is filled.
       renderNotFound: (app, detectedLanguage, requestPath, session) =>
-        inEnv(() =>
-          renderNotFoundPage(app, detectedLanguage, requestPath, {
+        inEnv(() => {
+          // With no app there is no organisation either.
+          const db = dbWithin(reachOfSession(app ?? {}, session, 'app'))
+          return renderNotFoundPage(app, detectedLanguage, requestPath, {
             // A custom not-found page draws data like any page: the same reader.
             // With no app there is no custom page, only the default, which reads nothing.
             db: app === undefined ? db : pageDataReaderFor(db, app, overlaidOnce(db, session)),
@@ -404,13 +372,17 @@ export const PageRendererLive = Layer.effect(
             engineVersion,
             ...(session === undefined ? {} : { session }),
           })
-        ),
+        }),
       renderError: (...args) => inEnv(() => renderErrorPage(...args)),
       // The route's masks reader steers the feed's filter as a signed-out
       // reader's records list steers it, on the counts and lookups it names.
       renderRssFeed: (app, baseUrl, readQueryMasks, feedPath) =>
-        inEnv(() => renderRssFeed(app, baseUrl, withQueryMasks(db, readQueryMasks), feedPath)),
-      fetchSitemapRecords: (tableName, options) => db.fetchRecords(tableName, options),
+        inEnv(() => {
+          const db = withQueryMasks(dbWithin(reachOfNobody(app)), readQueryMasks)
+          return renderRssFeed(app, baseUrl, db, feedPath)
+        }),
+      fetchSitemapRecords: (tableName, options, app) =>
+        dbWithin(reachOfNobody(app)).fetchRecords(tableName, options),
     }
   })
 )

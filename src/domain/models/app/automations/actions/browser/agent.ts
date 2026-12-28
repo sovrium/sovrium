@@ -164,7 +164,7 @@ export const BrowserAgentActionSchema = Schema.Struct({
     allowedHosts: Schema.Array(BrowserAllowedHostSchema).pipe(
       Schema.annotate({
         description:
-          'The hosts the agent works on, whatever the model asks for or a page tells it. The pages a run opens and the requests they make while open go only to these hosts, checked again after each redirect; a private-network address is refused to them unless the operator allows private outbound calls.',
+          'The hosts the agent works on, whatever the model asks for or a page tells it. With a Chrome Sovrium starts, every request the browser makes goes only to these hosts, checked again after each redirect; with a separate Chrome, the list holds the pages a run opens and the requests they make while open. A private-network address is refused unless the operator allows private outbound calls.',
       }),
       Schema.check(Schema.isMinLength(1), Schema.isMaxLength(50))
     ),
@@ -172,7 +172,7 @@ export const BrowserAgentActionSchema = Schema.Struct({
       Schema.String.pipe(
         Schema.annotate({
           description:
-            'Name of a stored browser session to start from and save back to, shared with every `browser/run` naming it. Saved only when the agent reports the goal done.',
+            "Name of a stored browser session to start from and save back to, shared with every `browser/run` naming it. In an app serving customer organisations, each has its own under the name, the operator's runs another, and any other run of no organisation none. Saved only when the agent reports the goal done.",
         }),
         Schema.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,63}$/))
       )

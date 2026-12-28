@@ -19,9 +19,12 @@ type Automation = NonNullable<App['automations']>[number]
  */
 export const automationsListedTo = (
   app: App,
-  userRole: string | undefined
+  userRole: string | undefined,
+  held: readonly string[] = []
 ): readonly Automation[] => {
   const automations = app.automations ?? []
   if (userRole !== undefined && isAdminEquivalent(userRole, app)) return automations
-  return automations.filter((automation) => mayStartAutomationByName(automation, app, userRole))
+  return automations.filter((automation) =>
+    mayStartAutomationByName(automation, app, userRole, held)
+  )
 }

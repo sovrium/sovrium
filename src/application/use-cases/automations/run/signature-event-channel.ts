@@ -16,6 +16,7 @@
  */
 
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { triggersOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { logError } from '@/infrastructure/logging/logger'
 import {
@@ -24,6 +25,7 @@ import {
 } from '../trigger-signature-event'
 import type { StepContext } from './types'
 import type { App } from '@/domain/models/app'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 
 /** A move a step made, as the signature triggers read it. */
 export type StepSignatureEvent = Omit<TriggerSignatureEventInput, 'app' | 'depth'>
@@ -31,6 +33,8 @@ export type StepSignatureEvent = Omit<TriggerSignatureEventInput, 'app' | 'depth
 /** How the request moves a step makes reach the signature triggers. */
 export interface SignatureEventChannel {
   readonly dispatch: (move: StepSignatureEvent) => void
+  /** `dispatch` for a step working inside one organisation: what its move starts works there too. */
+  readonly dispatchWithin?: (reach: OrganizationReach) => (move: StepSignatureEvent) => void
 }
 
 /** True when some automation of `app` listens to a request of `flow`. */
@@ -42,9 +46,10 @@ const hasSignatureAutomations = (app: App, flow: string): boolean =>
 /** What the channel reads from the run it belongs to. */
 type ChannelContext = Pick<StepContext, 'app' | 'recordEventDepth' | 'runProgram'>
 
-/** Build the signature channel for one run. */
-export const buildSignatureEventChannel = (ctx: ChannelContext): SignatureEventChannel => ({
-  dispatch: (move) => {
+/** Start a move's automations in the background, in the reach of the run, or in the step's own. */
+const dispatchIn =
+  (ctx: ChannelContext, reach?: OrganizationReach) =>
+  (move: StepSignatureEvent): void => {
     if (!hasSignatureAutomations(ctx.app, move.flow.name)) return
     const program = triggerSignatureEventAutomations({
       ...move,
@@ -54,7 +59,12 @@ export const buildSignatureEventChannel = (ctx: ChannelContext): SignatureEventC
     // eslint-disable-next-line functional/no-expression-statements -- background dispatch; see the module doc for why the step does not wait
     ctx
       .runProgram(
-        AutomationFiberBridge.use((bridge) => bridge.trackBackground('signature-event', program))
+        AutomationFiberBridge.use((bridge) =>
+          bridge.trackBackground(
+            'signature-event',
+            reach === undefined ? program : program.pipe(withinReach(reach))
+          )
+        )
       )
       .then(
         () => undefined,
@@ -62,5 +72,10 @@ export const buildSignatureEventChannel = (ctx: ChannelContext): SignatureEventC
           logError('[automation:signature] background dispatch from a step rejected', error)
         }
       )
-  },
+  }
+
+/** Build the signature channel for one run. */
+export const buildSignatureEventChannel = (ctx: ChannelContext): SignatureEventChannel => ({
+  dispatch: dispatchIn(ctx),
+  dispatchWithin: (reach) => dispatchIn(ctx, reach),
 })

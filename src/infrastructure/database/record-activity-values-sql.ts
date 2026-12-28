@@ -31,13 +31,13 @@
 
 import { sql, type SQL } from 'drizzle-orm'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
-import { FORGET_SLICE } from '@/infrastructure/database/ai-compute-status-sql'
 import {
   readCascadeClosure,
   type RecordSet,
   type RemovedRows,
 } from '@/infrastructure/database/record-cascade-closure-sql'
 import { executeRawOn, type RawSqlRunner } from '@/infrastructure/database/sql/dialect-execute'
+import { chunksOf, inList, inTurn } from '@/infrastructure/database/sql/statement-slices'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /**
@@ -66,9 +66,8 @@ const clearLedgerCalls = (dialect: Dialect, where: SQL): SQL =>
 
 /**
  * Blank the values the activity entries and the ledger calls of records removed for good hold, on
- * the transaction that removed them. The ids go in slices of
- * {@link FORGET_SLICE}, as the AI-field statuses do, so an erasure's sweep
- * stays under the drivers' parameter limits.
+ * the transaction that removed them. The ids go in slices, so an erasure's
+ * sweep stays under the drivers' parameter limits.
  */
 export const forgetRecordActivityValues = async (
   tx: Readonly<RawSqlRunner>,
@@ -76,19 +75,12 @@ export const forgetRecordActivityValues = async (
   scope: { readonly tableName: string },
   recordIds: readonly unknown[]
 ): Promise<void> => {
-  const slices = Array.from({ length: Math.ceil(recordIds.length / FORGET_SLICE) }, (_, i) =>
-    recordIds.slice(i * FORGET_SLICE, (i + 1) * FORGET_SLICE)
-  )
-  await slices.reduce<Promise<void>>(async (previous, slice) => {
-    await previous
+  await inTurn(chunksOf(recordIds.map(String)), async (slice) => {
     const records = sql`table_name = ${scope.tableName}
-            AND record_id IN (${sql.join(
-              slice.map((id) => sql`${String(id)}`),
-              sql`, `
-            )})`
+            AND record_id IN (${inList(slice)})`
     await executeRawOn(dialect.kind, tx, blankValueSides(dialect, records))
     await executeRawOn(dialect.kind, tx, clearLedgerCalls(dialect, records))
-  }, Promise.resolve())
+  })
 }
 
 /**

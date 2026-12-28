@@ -129,6 +129,14 @@ const describeFailure = (error: unknown): string =>
 const fail = (headline: string, detail: readonly string[], guidance: string): never =>
   refuseCommand({ headline, detail, guidance })
 
+/** What `--check` says of a database that cannot be upgraded. */
+const failUnsafe = (rows: readonly string[]): never =>
+  fail(
+    'This database is not safe to migrate.',
+    rows,
+    'Resolve what is named above, then run sovrium migrate --check again.'
+  )
+
 /**
  * `--check`: report where the database stands, and refuse if it cannot be
  * upgraded.
@@ -163,6 +171,8 @@ const runCheck = async (app: App, options: MigrateRunOptions): Promise<void> => 
   const state = await readFolderState()
   // A Promise step, like every mode: the handler rewords any failure but a refusal.
   const findings = await Effect.runPromise(readMigrationPreflight(config))
+  // A server the start refuses: nothing else was read of it, so nothing else is said.
+  if (findings.versionRefusal !== undefined) return failUnsafe(checkFindingRows(findings))
   // Read-only: `planConfigTableChanges` introspects and, for a changing column,
   // SELECTs its rows. It emits no DDL, which is what keeps `--check`'s
   // "writes nothing" contract true.
@@ -173,13 +183,7 @@ const runCheck = async (app: App, options: MigrateRunOptions): Promise<void> => 
   printDocument(checkBlocks(state, findings, changes))
 
   const rows = [...checkFindingRows(findings), ...configTableRefusalRows(changes)]
-  if (rows.length > 0) {
-    return fail(
-      'This database is not safe to migrate.',
-      rows,
-      'Resolve what is named above, then run sovrium migrate --check again.'
-    )
-  }
+  if (rows.length > 0) return failUnsafe(rows)
 }
 
 /** `--dry-run`: name what would change, on both machines, and write nothing. */

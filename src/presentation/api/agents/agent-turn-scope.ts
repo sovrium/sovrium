@@ -13,12 +13,22 @@
 
 import { Effect } from 'effect'
 import { ProcessEnv } from '@/application/ports/services/process-env'
+import { isSystemAgentName } from '@/domain/models/app/agents/agent-identity'
 import { mayTriggerAgentNamed } from '@/presentation/api/agents/agent-trigger-guard'
 import { findDeclaredAgent, resolveAgentTurnBinding, type AgentTurnBinding } from './agent-chat'
 import { resolveUserPrincipal, type ChatReader } from './chat-read-scope'
 import { toToolCallTables } from './chat-tool-calling'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
+
+/**
+ * Whether the caller may talk to the agent a chat names: the question every road
+ * into that chat asks, its messages and its files alike. The built-in System
+ * Agent answers whoever its chat is drawn for, reading as the caller; a declared
+ * agent answers whom its trigger grant admits (`mayTriggerAgentNamed`).
+ */
+export const mayTalkToAgent = (c: Context, app: App, agentName: string) =>
+  isSystemAgentName(agentName) ? Effect.succeed(true) : mayTriggerAgentNamed(c, app, agentName)
 
 /** The binding of an agent-bound turn and the principal its tools read as. */
 export interface AgentTurnScope {
@@ -50,7 +60,7 @@ export const resolveDeclaredAgentTurnScope = (c: Context, app: App, agentName: s
   Effect.gen(function* () {
     const agent = findDeclaredAgent(app, agentName)
     // Its trigger grant, as on every road into an agent; refused as undeclared.
-    if (agent === undefined || !(yield* mayTriggerAgentNamed(c, app, agentName))) return undefined
+    if (agent === undefined || !(yield* mayTalkToAgent(c, app, agentName))) return undefined
     const person = yield* resolveUserPrincipal(c, app)
     const tables = yield* toToolCallTables(app, person.reader)
     const scope: AgentTurnScope = {

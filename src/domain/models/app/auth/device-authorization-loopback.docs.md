@@ -21,11 +21,11 @@ auth:
 
 1. The CLI: `POST /api/auth/device/code` with `{ "client_id": "sovrium-cli", "redirect_uri": "http://127.0.0.1:53682/callback", "device_name": "…" }` answers the grant, plus the header `Sovrium-Device-Return: loopback`.
 2. The person, signed in: `GET /api/auth/device?user_code=<code>` also answers `mode` (`loopback` or `code`), `requested_at` and `device_name`.
-3. The person: `POST /api/auth/device/decide` with `{ "userCode": "<code>", "decision": "approve" }` (or `"deny"`) answers `{ "redirectTo": "http://127.0.0.1:53682/callback?code=…" }`.
+3. The person: `POST /api/auth/device/decide` with `{ "userCode": "<code>", "decision": "approve" }` (or `"deny"`, and `"organization": "<id>"` in an app serving several) answers `{ "redirectTo": "http://127.0.0.1:53682/callback?code=…" }`.
 4. The browser follows `redirectTo` to the CLI's listener.
 5. The CLI: `POST /api/auth/device/api-key` with `{ "device_code": "…", "client_id": "sovrium-cli", "code": "…" }` answers `{ "key", "keyId", "name" }`, once.
 
-On a `loopback` request, show when and from which machine it came, with a line such as « Only approve if you just ran `sovrium login` on your computer ».
+Sovrium's own page does steps 2 to 4. It shows when and from which machine the request came, and says to approve only one she just made. A page your app declares at `/device` replaces it, and must do the same.
 
 ## Constraints
 

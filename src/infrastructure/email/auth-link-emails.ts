@@ -6,6 +6,7 @@
  */
 
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
+import { invitationLifetime } from '@/domain/models/app/auth/invitation-expiry-service'
 import { ENGLISH_WORDS, greetingsOf, minutesIn, type EmailWords } from './email-words'
 import { resolveBrand } from './templates'
 
@@ -77,6 +78,80 @@ export const buildInvitationDefaultEmail = ({
     subject: words.t('invitation.subject', { app: brand }),
     html: `<p>${words.t('greeting', { name: escapeHtmlAttribute(name) })}</p><p>${words.t('invitation.invited', { inviter: escapeHtmlAttribute(inviterName), app: escapeHtmlAttribute(brand) })} ${words.t('invitation.htmlCta', { link })}</p><p>${words.t('invitation.singleUse')}</p>`,
     text: `${words.t('greeting', { name })}\n\n${words.t('invitation.invited', { inviter: inviterName, app: brand })} ${words.t('invitation.textCta')}\n\n${url}\n\n${words.t('invitation.singleUse')}`,
+  }
+}
+
+/**
+ * The look of the invitation to a customer organisation, on each element: many
+ * mail readers drop a stylesheet. The order says it all without any of it.
+ */
+const ORGANIZATION_INVITATION_STYLES = {
+  ground: 'margin:0;padding:24px 16px;background-color:#f5f5f5',
+  card: "max-width:440px;margin:0 auto;padding:24px;border:1px solid #e5e5e5;border-radius:12px;background-color:#ffffff;color:#0a0a0a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+  app: 'margin:0 0 16px;font-size:14px;line-height:20px;font-weight:600',
+  sentence: 'margin:0 0 16px;font-size:16px;line-height:24px;word-break:break-word',
+  action: 'margin:0 0 16px',
+  button:
+    'display:inline-block;padding:10px 16px;border-radius:8px;background-color:#171717;color:#ffffff;font-size:14px;line-height:20px;font-weight:500;text-decoration:none',
+  note: 'margin:0;font-size:13px;line-height:20px;color:#666666',
+} as const
+
+/**
+ * The default invitation to a customer organisation: the app, who invites and
+ * to which organisation, the link, and how long it works. An inviter with no
+ * name to show is left out of the sentence. The names are escaped in the HTML
+ * part and left raw in the text part. Sent the same whether or not the address
+ * has an account, so the app's default language decides.
+ */
+export const buildOrganizationInvitationEmail = ({
+  organizationName,
+  inviterName,
+  url,
+  lastsMs,
+  appName,
+  words = ENGLISH_WORDS,
+}: Readonly<{
+  organizationName: string
+  inviterName: string | undefined
+  url: string
+  /** How long the link works, in milliseconds. */
+  lastsMs: number
+}> &
+  DefaultEmailContext): Readonly<{
+  subject: string
+  html: string
+  text: string
+}> => {
+  const brand = resolveBrand(appName)
+  const say = (key: string, slots?: Readonly<Record<string, string>>) =>
+    words.t(`organizationInvitation.${key}`, slots)
+  const names = { inviter: inviterName ?? '', organization: organizationName, app: brand }
+  const shown = {
+    inviter: escapeHtmlAttribute(names.inviter),
+    organization: escapeHtmlAttribute(organizationName),
+    app: escapeHtmlAttribute(brand),
+  }
+  const invited = inviterName === undefined ? 'invitedUnnamed' : 'invited'
+  const { count, unit } = invitationLifetime(lastsMs)
+  // Nothing lasts one day: under two of them the lifetime is said in hours.
+  const duration = say(count === 1 ? unit : `${unit}s`, { count: String(count) })
+  const note = say('ignore', { duration })
+  const look = ORGANIZATION_INVITATION_STYLES
+  return {
+    subject: say('subject', names),
+    html: `<!DOCTYPE html>
+<html lang="${escapeHtmlAttribute(words.lang)}">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="${look.ground}">
+<div style="${look.card}">
+<p style="${look.app}">${shown.app}</p>
+<p style="${look.sentence}">${say(invited, shown)}</p>
+<p style="${look.action}"><a href="${escapeHtmlAttribute(url)}" style="${look.button}">${say('button')}</a></p>
+<p style="${look.note}">${note}</p>
+</div>
+</body>
+</html>`,
+    text: `${brand}\n\n${say(invited, names)}\n\n${say('open')}\n\n${url}\n\n${note}`,
   }
 }
 

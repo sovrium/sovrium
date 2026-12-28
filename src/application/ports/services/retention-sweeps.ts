@@ -17,6 +17,9 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { AccountRemovalRefusal } from '@/application/ports/contracts/account-removal-refusal'
+import type { AuthDatabaseError } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationMemberDatabaseError } from '@/application/ports/repositories/auth/organization-member-repository'
 import type { App } from '@/domain/models/app'
 
 /** A sweep that could not finish. `sweep` names it; `cause` is its own error. */
@@ -27,13 +30,13 @@ export class RetentionSweepError extends Data.TaggedError('RetentionSweepError')
 
 /**
  * What erasing one account's rows held in outside databases came to: every row
- * erased; the erasure deferred on the first connection that failed, with the
- * kind of failure (never a value); or no row read nor touched because her
- * account never verified the address that would find them, naming the tables
- * left (her account is erased all the same).
+ * erased, and whether there was any (`rows`); the erasure deferred on the first
+ * connection that failed, with the kind of failure (never a value); or no row
+ * read nor touched because her account never verified the address that would
+ * find them, naming the tables left (her account is erased all the same).
  */
 export type ElsewhereErasureOutcome =
-  | { readonly status: 'erased' }
+  | { readonly status: 'erased'; readonly rows: boolean }
   | { readonly status: 'deferred'; readonly connection: string; readonly kind: string }
   | {
       readonly status: 'skipped'
@@ -41,13 +44,36 @@ export type ElsewhereErasureOutcome =
       readonly tables: readonly string[]
     }
 
-/** Erase one account's rows held in outside databases; a deferral keeps her account for a later sweep. */
-export type HeldElsewhereErasure = (userId: string) => Effect.Effect<ElsewhereErasureOutcome>
+/**
+ * What the outside step of an erasure came to, at once or on its date: what
+ * erasing her rows there came to, or why her account may not go, asked before
+ * any outside row was read.
+ */
+export type ElsewhereStepOutcome =
+  ElsewhereErasureOutcome | { readonly status: 'refused'; readonly refusal: AccountRemovalRefusal }
+
+/**
+ * Erase one account's rows held in outside databases; a deferral keeps her
+ * account for a later sweep. It fails when the app's own database could not be
+ * read, which it is before the first of those rows: none was touched then.
+ */
+export type HeldElsewhereErasure = (
+  userId: string
+) => Effect.Effect<ElsewhereErasureOutcome, AuthDatabaseError>
+
+/** {@link HeldElsewhereErasure}, once the account was found free to go; it fails for the same cause alone. */
+export type ElsewhereStep = (
+  userId: string
+) => Effect.Effect<ElsewhereStepOutcome, AuthDatabaseError | OrganizationMemberDatabaseError>
 
 export class RetentionSweeps extends Context.Service<
   RetentionSweeps,
   {
-    /** Delete the automation runs that ended before the run-history window; answers how many. */
+    /**
+     * Delete the automation runs that ended before the run-history window, then
+     * empty those that still name a person whose account was erased; answers how
+     * many it deleted.
+     */
     readonly pruneAutomationRuns: Effect.Effect<number, RetentionSweepError>
     /** Delete every table's rows past its declared retention window; answers the count per table. */
     readonly purgeExpiredTableRows: (
@@ -70,14 +96,15 @@ export class RetentionSweeps extends Context.Service<
     readonly purgeExpiredActivityLogs: Effect.Effect<number, RetentionSweepError>
     /**
      * Erase every account whose scheduled erasure is due, with its rows in the
-     * app's tables; answers how many were erased (a deferred last admin is not).
+     * app's tables; answers how many were erased (a deferred one is not).
      * `eraseElsewhere`, when given, runs first for each due account: her rows in
-     * the tables whose rows live in an outside database. A deferral keeps her
-     * account for a later sweep, so her address is still known to find them.
+     * the tables whose rows live in an outside database, unless her account may
+     * not go. A deferral keeps her account for a later sweep, so her address is
+     * still known to find them.
      */
     readonly purgeDueAccounts: (
       app: App,
-      eraseElsewhere?: HeldElsewhereErasure
+      eraseElsewhere?: ElsewhereStep
     ) => Effect.Effect<number, RetentionSweepError>
     /**
      * Delete the device codes and verification rows (passkey challenges,

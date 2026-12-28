@@ -14,6 +14,7 @@ import {
 import { WriteContext } from '@/application/ports/services/write-context'
 import { echoOf } from './record-change-announcement'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 
 /**
@@ -37,7 +38,7 @@ export const commentAudienceProgram = (
 ): Effect.Effect<
   Pick<CommentChange, 'status' | 'authorId'> | undefined,
   DatabaseError,
-  CommentRepository
+  CommentRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const comments = yield* CommentRepository

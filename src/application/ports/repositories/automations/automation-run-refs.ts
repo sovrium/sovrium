@@ -11,6 +11,11 @@ import type { RunRecordRef } from './automation-run-repository'
 export interface RunRefsToIndex {
   readonly refs?: readonly RunRecordRef[]
   readonly refsFromRuns?: readonly string[]
+  /**
+   * The app serves customer organisations: when one the run read, itself or
+   * through those runs, is being erased or is gone, the run is emptied as it is written.
+   */
+  readonly forgetsErased?: true
 }
 
 /**

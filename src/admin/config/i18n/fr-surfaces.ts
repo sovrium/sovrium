@@ -166,6 +166,8 @@ export default {
   'admin.templates.previewOf': 'Aperçu de',
   'admin.agents.none': 'Aucun agent',
   'admin.users.deleted': 'Compte supprimé',
+  'admin.users.refused': 'Rien n’a changé. $response.message',
+  'admin.users.deleteUnconfirmed': 'Le serveur n’a pas confirmé la suppression. $response.message',
   'admin.users.delete': 'Supprimer le compte',
   'admin.users.deleteConfirm': 'Supprimer le compte de $record.name ?',
   'admin.users.endAll': 'Fermer toutes les sessions',
@@ -178,7 +180,7 @@ export default {
   'admin.users.noAccount': 'Aucun compte avec cette adresse',
   'admin.users.sessionsEnded': 'Sessions fermées',
   'admin.users.deleteMessage':
-    'Le compte et ses sessions sont supprimés. Les enregistrements créés gardent leur auteur. Action irréversible.',
+    'Le compte est supprimé tout de suite et pour de bon, avec ses sessions, ses fichiers et les enregistrements qu’il a créés, sauf ceux d’une organisation. Action irréversible.',
   'admin.users.endMessage':
     'La personne est déconnectée de tous ses appareils dès maintenant. Elle peut se reconnecter.',
   'admin.users.noRoles': 'Cette app ne déclare aucun rôle',

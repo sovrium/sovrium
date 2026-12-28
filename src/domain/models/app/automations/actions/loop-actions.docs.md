@@ -73,6 +73,7 @@ tables:
 
 - It runs its actions once per item. The item is at `{{loop.item}}`, its position at `{{loop.index}}`. A bare `{{item.*}}` does not resolve.
 - `{{loop.item}}` is always the innermost loop. A surrounding loop reads by its name, at `{{loops.<name>.item}}` and `{{loops.<name>.index}}`, so no step may be named `loop` or `loops`.
+- A `code` step reads its item through `inputData` (`{ email: '{{loop.item.email}}' }`), never in its code; top comment lines are not read.
 - `maxIterations` cuts silently: a loop over 1,800 rows processes the first 1,000 and reports success. Raise it, or page the source.
 - Without `continueOnItemError`, the first failed item aborts the loop. With it, the item counts in `failed`, its `results` entry holds an `error`, and the run ends `completed-with-errors`.
 - A nested action with `continueOnError: true` does not fail its item. A `flow/stop` reached for one item ends the run.

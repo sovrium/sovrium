@@ -13,7 +13,6 @@ import {
 import {
   deleteUserConversation,
   listUserConversations,
-  loadConversationTree,
 } from '@/application/use-cases/ai/conversation-memory'
 import {
   conversationDeletedResponseSchema,
@@ -30,6 +29,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { respondWith, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
+import { conversationsWithheldHere, loadShownConversation } from './conversation-standing'
 import { toWireMessages } from './conversation-wire'
 import type {
   ConversationDetailResponse,
@@ -51,7 +51,8 @@ import type { Hono, Context } from 'hono'
  *    ON DELETE CASCADE) all its messages, and hard-delete the files sent in it.
  *
  * All three are scoped by the acting user's id, so a caller can only ever
- * see or delete their own conversations. Auth is enforced by the
+ * see or delete their own conversations. One her session is not shown
+ * (`conversation-standing.ts`) is neither listed nor read; it can be deleted. Auth is enforced by the
  * `authMiddleware + requireAuth` chain installed in `middleware/api-auth-guards.ts`.
  */
 
@@ -76,7 +77,7 @@ const intParam = (raw: string | undefined, fallback: number): number => {
 }
 
 /** GET /api/ai/conversations — list the user's conversation threads. */
-const handleListConversations = async (c: Context): Promise<Response> => {
+const handleListConversations = async (c: Context, app: App | undefined): Promise<Response> => {
   const userId = resolveUserId(c)
   if (userId === undefined) {
     return c.json(
@@ -87,12 +88,15 @@ const handleListConversations = async (c: Context): Promise<Response> => {
   const agent = c.req.query('agent')
   const limit = Math.min(Math.max(intParam(c.req.query('limit'), DEFAULT_PAGE), 1), MAX_PAGE)
   const offset = intParam(c.req.query('offset'), 0)
-  const listed = listUserConversations({
-    userId,
-    limit,
-    offset,
-    ...(agent !== undefined && agent !== '' && { agentName: agent }),
-  })
+  const listed = Effect.flatMap(conversationsWithheldHere(c, app), (withheld) =>
+    listUserConversations({
+      userId,
+      withheld,
+      limit,
+      offset,
+      ...(agent !== undefined && agent !== '' && { agentName: agent }),
+    })
+  )
   return runHandlerEffect(
     c,
     Effect.match(listed, {
@@ -144,7 +148,7 @@ const conversationBranch = (c: Context, userId: string, sessionId: string, app: 
   Effect.gen(function* () {
     const result = yield* Effect.result(
       Effect.gen(function* () {
-        const thread = yield* loadConversationTree({ userId, sessionId })
+        const thread = yield* loadShownConversation(c, app, { userId, sessionId })
         const tree = thread?.messages ?? []
         // The caller's own uploads its messages name, to give each its name and type.
         const ids = tree.flatMap((message) =>
@@ -217,7 +221,7 @@ const handleDeleteConversation = async (c: Context): Promise<Response> => {
  */
 export function chainAiConversationRoutes(honoApp: Hono, app?: App): Hono {
   return honoApp
-    .get('/api/ai/conversations', (c) => handleListConversations(c))
+    .get('/api/ai/conversations', (c) => handleListConversations(c, app))
     .get('/api/ai/conversations/:sessionId', (c) => handleGetConversation(c, app))
     .delete('/api/ai/conversations/:sessionId', (c) => handleDeleteConversation(c))
 }

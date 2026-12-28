@@ -6,13 +6,15 @@
  */
 
 import { Context, Data } from 'effect'
+import type { WithinOrganization } from './organization-boundary'
+import type { FiledStorage, StoredFileFacts } from './stored-file-owner'
 import type { Effect, Option } from 'effect'
 
 /**
- * Error for storage operations. `cause` is the failure it wraps, kept as the
- * OBJECT the driver or the file system raised, never as its text: the code on
- * it is what tells a failure the operator fixes (an unreachable database) from
- * an engine defect. A wrapper with something to add for a human uses `message`.
+ * Error for storage operations. `cause` is the failure it wraps, kept as the OBJECT the driver or
+ * the file system raised, never as its text: the code on it is what tells a failure the operator
+ * fixes (an unreachable database) from an engine defect. A wrapper with something to add for a
+ * human uses `message`.
  */
 export class StorageError extends Data.TaggedError('StorageError')<{
   readonly cause: unknown
@@ -20,10 +22,9 @@ export class StorageError extends Data.TaggedError('StorageError')<{
 }> {}
 
 /**
- * The catalog has no object answering this key under the named bucket (absent,
- * another bucket's, or none's), shaped alike so a caller never tells them apart
- * (S1); carried as a `StorageError` `cause`. A typed marker, so "no such object"
- * is told from an outage by {@link isStorageObjectNotFound}, never by wording;
+ * The catalog has no object answering this key under the named bucket (absent, another bucket's, or
+ * none's), shaped alike so a caller never tells them apart (S1); carried as a `StorageError`
+ * `cause`. A typed marker ({@link isStorageObjectNotFound}), never told from an outage by wording;
  * the message keeps `File not found: <key>`, which `isNotFoundError` still reads.
  */
 export class StorageObjectNotFound extends Data.TaggedError('StorageObjectNotFound')<{
@@ -40,8 +41,8 @@ export const isStorageObjectNotFound = (error: Readonly<StorageError>): boolean 
   error.cause instanceof StorageObjectNotFound
 
 /**
- * A bounded read found more bytes at the key than the caller's cap: it stopped
- * there, holding nothing past it. A `StorageError` `cause` naming key and cap.
+ * A bounded read found more bytes at the key than the caller's cap: it stopped there, holding
+ * nothing past it. A `StorageError` `cause` naming key and cap.
  */
 export class StorageObjectTooLarge extends Data.TaggedError('StorageObjectTooLarge')<{
   readonly key: string
@@ -61,8 +62,8 @@ export const storageObjectTooLarge = (
   })
 
 /**
- * The most bytes one read of a stored file holds when nothing smaller bounds
- * it (100 MiB, the default upload cap): a file past it is refused, never read.
+ * The most bytes one read of a stored file holds when nothing smaller bounds it (100 MiB, the
+ * default upload cap): a file past it is refused, never read.
  */
 export const FILE_SOURCE_MAX_BYTES = 104_857_600
 
@@ -71,11 +72,10 @@ export const isStorageObjectTooLarge = (error: Readonly<StorageError>): boolean 
   error.cause instanceof StorageObjectTooLarge
 
 /**
- * A key the store would resolve onto an object another stored key already
- * names: the same text after Unicode normalisation, or after letter case too on
- * a store that folds it. Keys are compared, never rewritten, so the write is
- * refused rather than redirected. Carried as a `StorageError` `cause`; the
- * message names the caller's key only, never the stored spelling.
+ * A key the store would resolve onto an object another stored key already names: the same text
+ * after Unicode normalisation, or after letter case too on a store that folds it. Keys are
+ * compared, never rewritten, so the write is refused rather than redirected. Carried as a
+ * `StorageError` `cause`; the message names the caller's key only, never the stored spelling.
  */
 export class StorageKeySpellingTaken extends Data.TaggedError('StorageKeySpellingTaken')<{
   readonly key: string
@@ -90,9 +90,9 @@ export const storageKeySpellingTaken = (key: string): Readonly<StorageKeySpellin
   })
 
 /**
- * A create-only write found something already stored at its key: an object in
- * the store, catalogued or not, or a catalog row. It replaced nothing. Carried
- * as a `StorageError` `cause`; the message names the caller's key only.
+ * A create-only write found something already stored at its key: an object in the store, catalogued
+ * or not, or a catalog row. It replaced nothing. Carried as a `StorageError` `cause`; the message
+ * names the caller's key only.
  */
 export class StorageKeyTaken extends Data.TaggedError('StorageKeyTaken')<{
   readonly key: string
@@ -103,15 +103,14 @@ export class StorageKeyTaken extends Data.TaggedError('StorageKeyTaken')<{
 export const storageKeyTaken = (key: string): Readonly<StorageKeyTaken> =>
   new StorageKeyTaken({ key, message: `A file is already stored at ${key}` })
 
-/** Whether a storage failure is a create-only write refused because its key holds something. */
+/** Whether a storage failure is a create-only write refused because its key is held. */
 export const isStorageKeyTaken = (error: Readonly<StorageError>): boolean =>
   error.cause instanceof StorageKeyTaken
 
 /**
- * A replacing write whose file went (deleted, or its uploader's account
- * erased) while its bytes were on their way: it replaced nothing, and the
- * bytes it sent are owed a delete with the file. It carries no key and no file
- * name, so neither an answer nor a log line built from it can echo one.
+ * A replacing write whose file went (deleted, or its uploader's account erased) while its bytes
+ * were on their way: it replaced nothing, and the bytes it sent are owed a delete with the file. It
+ * carries no key and no file name, so neither an answer nor a log line built from it can echo one.
  */
 export class StorageFileRemovedDuringReplace extends Data.TaggedError(
   'StorageFileRemovedDuringReplace'
@@ -139,8 +138,8 @@ export const storageFileBusy = (): Readonly<StorageFileBusy> =>
   new StorageFileBusy({ message: 'Another change to this file is in progress; try again.' })
 
 /**
- * Whether a failed `create-only` write found its key held: taken, or held by
- * another bucket's object, which every write is answered as not-found.
+ * Whether a failed `create-only` write found its key held: taken, or held by another bucket's
+ * object, which every write is answered as not-found.
  */
 export const isCreateOnlyRefusal = (error: Readonly<StorageError>): boolean =>
   isStorageKeyTaken(error) || isStorageObjectNotFound(error)
@@ -153,9 +152,9 @@ export const uploadContentSize = (content: UploadContent): number =>
   content instanceof Uint8Array ? content.length : content.size
 
 /**
- * How `upload` treats a key that already holds something: `replace` (the
- * default) writes over it; `create-only` writes only when nothing is stored at
- * it, failing with {@link StorageKeyTaken} and leaving what is there unchanged.
+ * How `upload` treats a key that already holds something: `replace` (the default) writes over it;
+ * `create-only` writes only when nothing is stored at it, failing with {@link StorageKeyTaken} and
+ * leaving what is there unchanged.
  */
 export type UploadMode = 'replace' | 'create-only'
 
@@ -187,9 +186,8 @@ export interface StoredSpelling {
  *   and which address literal operator-authored keys, and
  * - the temp-storage sweep, an internal janitor that walks keys by prefix.
  *
- * It is deliberately NOT `'default'`. Stamping automation output with a
- * nameable bucket would re-expose those objects through that bucket's route,
- * which is the very hole this binding closes. An unattributed write records
+ * It is deliberately NOT `'default'`: a nameable bucket would serve automation
+ * output through that bucket's route. An unattributed write records
  * NULL, and an unattributed read performs no comparison. One HTTP path reaches
  * it, and only with the operator's say-so: a download link a `file.signUrl`
  * step minted, whose token binds the `automation` scope (`signed-download.ts`)
@@ -221,29 +219,158 @@ export interface AttributedUpload {
   readonly bucket: BucketBinding
   readonly uploadedById: string | undefined
   /**
-   * The automation that generated the object (its name), recorded when the
-   * key is new: what lets a document output overwrite only its own files.
+   * The automation that generated the object (its name), recorded when the key is new: what lets a
+   * document output overwrite only its own files. A signing completion leaves its own mark there.
    */
   readonly generatedBy?: string
   /** How the write treats a key that already holds something; `replace` when absent. */
   readonly mode?: UploadMode
+  /** The customer organisation the file is filed under, filled where the caller's is known. */
+  readonly organizationId?: string
   /** The catalog's name when the key carries none (a comment's file); else its last segment. */
   readonly filename?: string
 }
 
 /**
- * Where an upload lands: a bare {@link BucketBinding} for a road with nobody
- * behind it (an anonymous form, an automation, `sovrium seed`), or an
- * {@link AttributedUpload} naming the uploader too.
+ * Where an upload lands: a bare {@link BucketBinding} for a road with nobody behind it (an
+ * anonymous form, an automation, `sovrium seed`), or an {@link AttributedUpload} naming the
+ * uploader too.
  */
 export type UploadTarget = BucketBinding | AttributedUpload
-
-/** What the catalog records about one stored file, as a bucket's file condition reads it. */
-export type StoredFileFacts = { readonly contentType: string; readonly uploadedBy?: string }
 
 /** The bucket and the uploader an {@link UploadTarget} names. */
 export const uploadTargetParts = (target: UploadTarget): AttributedUpload =>
   typeof target === 'object' ? target : { bucket: target, uploadedById: undefined }
+
+/** What a store of files answers, on the keys as they are: what each provider builds. */
+export interface StorageMembers {
+  /**
+   * Store `content` at `key`. A target in `create-only` mode ({@link UploadMode}) asks the object
+   * store not to replace anything (S3 `If-None-Match: *`, an exclusive create on local storage, an
+   * insert that does not replace on the database provider), and its catalog row is inserted, never
+   * upserted. A store that may ignore the condition is checked again just before the bytes are
+   * sent.
+   */
+  readonly upload: (
+    key: string,
+    content: UploadContent,
+    mimeType: string,
+    target: UploadTarget
+  ) => Effect.Effect<void, StorageError>
+  /**
+   * The bytes stored under `key`, read up to `maxBytes`: the object is read piece by piece and the
+   * read stops at the first byte past the cap, failing with a {@link StorageObjectTooLarge} cause,
+   * so an object larger than the cap is never held in memory whole. It is the only read of an
+   * object's bytes the port offers: every read names the most it will hold, even one whose size the
+   * catalog already records, because the store can grow past the recorded size on its own.
+   */
+  readonly downloadBounded: (
+    key: string,
+    bucket: BucketBinding,
+    maxBytes: number
+  ) => Effect.Effect<Uint8Array, StorageError>
+  readonly delete: (key: string, bucket: BucketBinding) => Effect.Effect<void, StorageError>
+  /**
+   * Remove the stored BYTES of an object whose catalog row has already been deleted — erasure
+   * deletes the rows inside its transaction and calls this after the commit, so a rolled-back
+   * erasure never destroys a file. Idempotent: an absent object is not a failure. Bytes a catalog
+   * row owns again (the key, or a spelling of it the store lands on the same object) are kept, and
+   * a write in flight to the key fails the call so the delete stays owed. A no-op for the bytea
+   * provider, whose payload cascades with the row.
+   */
+  readonly deleteUncataloguedBytes: (key: string) => Effect.Effect<void, StorageError>
+  readonly getSignedUrl: (key: string, expiresIn: number) => Effect.Effect<string, StorageError>
+  /**
+   * File metadata from the storage catalog (`system.file_storage_metadata`), which every provider
+   * keeps in sync. Fails with `StorageError` when no file is stored under `key`. `bucket` is the
+   * binding the catalog records for the object, absent when it belongs to none — what a copy
+   * carries to its destination so the object stays reachable where it was. `uploadedBy` is the id
+   * of the person who uploaded it, absent when nobody is recorded; `generatedBy` the automation
+   * that generated it, absent when none did.
+   */
+  readonly getMetadata: (
+    key: string,
+    bucket: BucketBinding
+  ) => Effect.Effect<
+    StoredFileFacts & {
+      readonly key: string
+      readonly lastModified: string
+      readonly bucket?: string
+      readonly generatedBy?: string
+    },
+    StorageError
+  >
+  /**
+   * The size of the object stored under `key`, answered by the OBJECT STORE itself — an S3 `HEAD`,
+   * a `stat` on local storage, the payload length on bytea — and never by the catalog. It requires
+   * no catalog row, so it sizes an object another app wrote into a shared store, which is why it
+   * takes no bucket: it is the unattributed size lookup, and a caller naming a bucket reads {@link
+   * getMetadata} instead, where the binding is checked. Fails with the not-found marker when
+   * nothing is stored under `key`, and with a `StorageError` naming `key` when the store reports no
+   * usable size.
+   */
+  readonly statObject: (key: string) => Effect.Effect<{ readonly size: number }, StorageError>
+  /**
+   * The object store's own identity of the object at `key`, read with one metadata call and no
+   * download: a text that changes whenever the bytes there may have changed, including by a write
+   * that did not go through Sovrium. `absent` when nothing is stored there; `none` when this store,
+   * or this mount, cannot give such an identity (the caller then hashes the bytes). Fails when the
+   * store cannot answer. Every store answers it, so "this store gives no identity" is the store's
+   * own `none`, never a missing member a caller has to guess at.
+   */
+  readonly objectIdentity: (key: string) => Effect.Effect<StoredObjectIdentity, StorageError>
+  /**
+   * The length and SHA-256 of the object stored under `key`, computed while the object is read as a
+   * stream (or by the database itself), so memory stays constant whatever its size. Like {@link
+   * statObject} it takes no bucket and needs no catalog row. Fails when nothing is stored there or
+   * the store cannot be read.
+   */
+  readonly hashObject: (key: string) => Effect.Effect<StoredObjectHash, StorageError>
+  /**
+   * The stored object, other than `key` itself and in any bucket, that a write at `key` would land
+   * on: a key equal to it after Unicode NFC normalisation on every provider, and after letter case
+   * too where the store folds it (a local directory on a case-insensitive disk, measured when the
+   * provider starts). `None` when there is none. Every provider's `upload` already refuses such a
+   * write; this read lets a caller judge the refusal (who may replace the stored object) before it
+   * writes.
+   */
+  readonly findOtherSpelling: (
+    key: string
+  ) => Effect.Effect<Option.Option<StoredSpelling>, StorageError>
+  readonly list: (prefix: string) => Effect.Effect<readonly string[], StorageError>
+  /**
+   * One page of the keys under `prefix`, in key order, starting after `after` (`undefined`: the
+   * first page), at most `size` keys. A caller that stops early reads only the pages it needs;
+   * {@link list} reads them all.
+   */
+  readonly listPage: (input: {
+    readonly prefix: string
+    readonly after: string | undefined
+    readonly size: number
+  }) => Effect.Effect<StorageListPage, StorageError>
+  /**
+   * The bucket the catalog records for each of `keys` that has a row, in one read: a key with a row
+   * maps to its bucket (`undefined`: in none), a key with no row is absent from the map.
+   */
+  readonly catalogBuckets: (
+    keys: readonly string[]
+  ) => Effect.Effect<ReadonlyMap<string, string | undefined>, StorageError>
+  /** The type, size and uploader the catalog records for each of `keys` `bucket` holds, in one read; absent as {@link getMetadata} answers. */
+  readonly catalogFacts: (
+    keys: readonly string[],
+    bucket: string
+  ) => Effect.Effect<ReadonlyMap<string, StoredFileFacts>, StorageError>
+  /** Total bytes used across all keys for the active provider — used for quota enforcement. */
+  readonly getTotalBytes: Effect.Effect<number, StorageError>
+}
+
+/**
+ * What measures the store, acts on bytes no row names, or says that a key is held, whoever's
+ * file it is. Every other member reads or changes a recorded file, which belongs to a customer
+ * organisation or to none, and is answered within the caller's.
+ */
+type StoreMember =
+  'deleteUncataloguedBytes' | 'getSignedUrl' | 'findOtherSpelling' | 'getTotalBytes'
 
 /**
  * Storage Service Port
@@ -264,137 +391,7 @@ export const uploadTargetParts = (target: UploadTarget): AttributedUpload =>
  */
 export class StorageService extends Context.Service<
   StorageService,
-  {
-    /**
-     * Store `content` at `key`. A target in `create-only` mode
-     * ({@link UploadMode}) asks the object store not to replace anything (S3
-     * `If-None-Match: *`, an exclusive create on local storage, an insert that
-     * does not replace on the database provider), and its catalog row is
-     * inserted, never upserted. A store that may ignore the condition is
-     * checked again just before the bytes are sent.
-     */
-    readonly upload: (
-      key: string,
-      content: UploadContent,
-      mimeType: string,
-      target: UploadTarget
-    ) => Effect.Effect<void, StorageError>
-    /**
-     * The bytes stored under `key`, read up to `maxBytes`: the object is read
-     * piece by piece and the read stops at the first byte past the cap, failing
-     * with a {@link StorageObjectTooLarge} cause, so an object larger than the
-     * cap is never held in memory whole. It is the only read of an object's
-     * bytes the port offers: every read names the most it will hold, even one
-     * whose size the catalog already records, because the store can grow past
-     * the recorded size behind the catalog's back.
-     */
-    readonly downloadBounded: (
-      key: string,
-      bucket: BucketBinding,
-      maxBytes: number
-    ) => Effect.Effect<Uint8Array, StorageError>
-    readonly delete: (key: string, bucket: BucketBinding) => Effect.Effect<void, StorageError>
-    /**
-     * Remove the stored BYTES of an object whose catalog row has already been
-     * deleted — erasure deletes the rows inside its transaction and calls this
-     * after the commit, so a rolled-back erasure never destroys a file.
-     * Idempotent: an absent object is not a failure. Bytes a catalog row owns
-     * again (the key, or a spelling of it the store lands on the same object)
-     * are kept, and a write in flight to the key fails the call so the delete
-     * stays owed. A no-op for the bytea provider, whose payload cascades with
-     * the row.
-     */
-    readonly deleteUncataloguedBytes: (key: string) => Effect.Effect<void, StorageError>
-    readonly getSignedUrl: (key: string, expiresIn: number) => Effect.Effect<string, StorageError>
-    /**
-     * File metadata from the storage catalog (`system.file_storage_metadata`), which every provider
-     * keeps in sync. Fails with `StorageError` when no file is stored under `key`. `bucket` is the
-     * binding the catalog records for the object, absent when it belongs to none — what a copy
-     * carries to its destination so the object stays reachable where it was. `uploadedBy` is the id
-     * of the person who uploaded it, absent when nobody is recorded; `generatedBy` the automation
-     * that generated it, absent when none did.
-     */
-    readonly getMetadata: (
-      key: string,
-      bucket: BucketBinding
-    ) => Effect.Effect<
-      {
-        readonly key: string
-        readonly contentType: string
-        readonly size: number
-        readonly lastModified: string
-        readonly bucket?: string
-        readonly uploadedBy?: string
-        readonly generatedBy?: string
-      },
-      StorageError
-    >
-    /**
-     * The size of the object stored under `key`, answered by the OBJECT STORE itself — an S3
-     * `HEAD`, a `stat` on local storage, the payload length on bytea — and never by the catalog. It
-     * requires no catalog row, so it sizes an object another app wrote into a shared store, which
-     * is why it takes no bucket: it is the unattributed size lookup, and a caller naming a bucket
-     * reads {@link getMetadata} instead, where the binding is checked. Fails with the not-found
-     * marker when nothing is stored under `key`, and with a `StorageError` naming `key` when the
-     * store reports no usable size.
-     */
-    readonly statObject: (key: string) => Effect.Effect<{ readonly size: number }, StorageError>
-    /**
-     * The object store's own identity of the object at `key`, read with one
-     * metadata call and no download: a text that changes whenever the bytes
-     * there may have changed, including by a write that did not go through
-     * Sovrium. `absent` when nothing is stored there; `none` when this store,
-     * or this mount, cannot give such an identity (the caller then hashes the
-     * bytes). Fails when the store cannot answer. Every store answers it, so
-     * "this store gives no identity" is the store's own `none`, never a
-     * missing member a caller has to guess at.
-     */
-    readonly objectIdentity: (key: string) => Effect.Effect<StoredObjectIdentity, StorageError>
-    /**
-     * The length and SHA-256 of the object stored under `key`, computed while
-     * the object is read as a stream (or by the database itself), so memory
-     * stays constant whatever its size. Like {@link statObject} it takes no
-     * bucket and needs no catalog row. Fails when nothing is stored there or
-     * the store cannot be read.
-     */
-    readonly hashObject: (key: string) => Effect.Effect<StoredObjectHash, StorageError>
-    /**
-     * The stored object, other than `key` itself and in any bucket, that a
-     * write at `key` would land on: a key equal to it after Unicode NFC
-     * normalisation on every provider, and after letter case too where the
-     * store folds it (a local directory on a case-insensitive disk, measured
-     * when the provider starts). `None` when there is none. Every
-     * provider's `upload` already refuses such a write; this read lets a caller
-     * judge the refusal (who may replace the stored object) before it writes.
-     */
-    readonly findOtherSpelling: (
-      key: string
-    ) => Effect.Effect<Option.Option<StoredSpelling>, StorageError>
-    readonly list: (prefix: string) => Effect.Effect<readonly string[], StorageError>
-    /**
-     * One page of the keys under `prefix`, in key order, starting after `after`
-     * (`undefined`: the first page), at most `size` keys. A caller that stops
-     * early reads only the pages it needs; {@link list} reads them all.
-     */
-    readonly listPage: (input: {
-      readonly prefix: string
-      readonly after: string | undefined
-      readonly size: number
-    }) => Effect.Effect<StorageListPage, StorageError>
-    /**
-     * The bucket the catalog records for each of `keys` that has a row, in one
-     * read: a key with a row maps to its bucket (`undefined`: in none), a key
-     * with no row is absent from the map.
-     */
-    readonly catalogBuckets: (
-      keys: readonly string[]
-    ) => Effect.Effect<ReadonlyMap<string, string | undefined>, StorageError>
-    /** The type and uploader the catalog records for each of `keys` `bucket` holds, in one read; absent as {@link getMetadata} answers. */
-    readonly catalogFacts: (
-      keys: readonly string[],
-      bucket: string
-    ) => Effect.Effect<ReadonlyMap<string, StoredFileFacts>, StorageError>
-    /** Total bytes used across all keys for the active provider — used for quota enforcement. */
-    readonly getTotalBytes: Effect.Effect<number, StorageError>
-  }
+  Pick<StorageMembers, StoreMember> &
+    WithinOrganization<Omit<StorageMembers, StoreMember>> &
+    FiledStorage
 >()('StorageService') {}

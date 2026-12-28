@@ -28,9 +28,9 @@
  * answers her copy of the signed document or of the proof file. Any token
  * that is not hers, live, on a completed request, gets the same 404.
  *
- * The evidence routes, all for administrators; the evidence and the export
- * answer an administrator who is not admin-equivalent exactly when the
- * request's own page opens for her:
+ * The evidence routes, all for administrators; they answer an administrator who
+ * is not admin-equivalent, or who is held to one organisation and asks about a
+ * request sent in another, exactly when the request's own page opens for her:
  *
  * - `GET /api/signatures/requests/:requestId/evidence` — the evidence file
  *   (`evidence.json`): the chain of events, the signers by identity kind and
@@ -57,6 +57,7 @@ import {
   readSignatureRequestStatus,
   signatureEvidenceTheReaderOpens,
 } from '@/application/use-cases/signatures/read-signature-request'
+import { inRequestOrganization } from '@/application/use-cases/signatures/request-organization'
 import { DELIVERY_ROUTE_PATH } from '@/domain/models/api/signatures/deliveries'
 import {
   erasureRequestSchema,
@@ -126,8 +127,9 @@ function handleExport(c: Context, app: App): Promise<Response> {
 
 /**
  * Erases one signer. An admin-equivalent caller erases on any request, its
- * record kept or not; anyone else only on a request whose page opens for her,
- * else the uniform not-found and nothing is erased.
+ * record kept or not, or on those of the organisation she is held to; anyone
+ * else only on a request whose page opens for her, else the uniform not-found
+ * and nothing is erased.
  */
 async function handleErasure(c: Context, app: App): Promise<Response> {
   const { decoded } = await decodeJsonBody(c, erasureRequestSchema)
@@ -141,7 +143,10 @@ async function handleErasure(c: Context, app: App): Promise<Response> {
       c,
       openedRequest(c, app).pipe(
         Effect.andThen(
-          eraseSignatureSigner({ appId: app.name, requestId: requestIdOf(c), signer })
+          eraseSignatureSigner({ appId: app.name, requestId: requestIdOf(c), signer }).pipe(
+            // Her marks are files of the organisation the request was sent in.
+            inRequestOrganization(app, { requestId: requestIdOf(c) })
+          )
         ),
         Effect.as({ erased: true as const, signer })
       ),
@@ -154,17 +159,16 @@ async function handleErasure(c: Context, app: App): Promise<Response> {
  * A signer's copy of a completed request: the PDF itself, never cached, never
  * handing its URL (which carries her token) to another site as a referrer.
  */
-function handleDelivery(c: Context): Promise<Response> {
-  const read = readDeliveredDocument({
-    token: c.req.param('token') ?? '',
-    file: c.req.param('file') ?? '',
-  }).pipe(
+function handleDelivery(c: Context, app: App): Promise<Response> {
+  const token = c.req.param('token') ?? ''
+  const file = c.req.param('file') ?? ''
+  const read = readDeliveredDocument({ app, token, file }).pipe(
     Effect.map(
-      ({ bytes, file }) =>
+      ({ bytes, file: name }) =>
         new Response(new Uint8Array(bytes), {
           headers: {
             'Content-Type': 'application/pdf',
-            'Content-Disposition': `attachment; filename="${file}"`,
+            'Content-Disposition': `attachment; filename="${name}"`,
             'Cache-Control': 'no-store',
             'Referrer-Policy': 'no-referrer',
             'X-Content-Type-Options': 'nosniff',
@@ -192,7 +196,7 @@ export function chainSignatureRoutes(honoApp: Hono, app: App): void {
     .use(SIGN_PATH, signBodyLimit)
     .post(SIGN_PATH, (c) => handleSign(c, app))
     .post(DECLINE_PATH, (c) => handleDecline(c, app))
-    .get(DELIVERY_ROUTE_PATH, (c) => handleDelivery(c))
+    .get(DELIVERY_ROUTE_PATH, (c) => handleDelivery(c, app))
     .use(EVIDENCE_PATH, requireAdminTier(app))
     .use(EXPORT_PATH, requireAdminTier(app))
     .use(ERASURES_PATH, requireAdminEditor(app))

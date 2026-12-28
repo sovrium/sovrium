@@ -6,15 +6,17 @@
  */
 
 import { Effect } from 'effect'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { StorageService } from '@/application/ports/services/storage-service'
-import { judgeStoredBucketFiles } from '@/application/use-cases/buckets/file-rule-judgement'
+import { bucketAdmitsStoredFiles } from '@/application/use-cases/buckets/file-rule-judgement'
+import { isHeldToOrganization } from '@/domain/models/app/auth/organization-reach-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { decodedHandler, type DecodedAction } from './decoded-handler'
 import { listFilesUnder } from './file/ops'
 import { FileListSettings } from './file/settings'
 import { actionAttributes } from './shared'
-import { ruledBucketOf } from './starter-file-condition'
+import { isAskedOfItsFeature, ruledBucketOf } from './starter-file-condition'
 import {
   starterMayReach,
   starterStanding,
@@ -45,7 +47,9 @@ export const STARTER_LIST_PAGE = 1000
 /**
  * The keys among one page the starter may reach, in order, judged with one
  * catalog read, then narrowed by each bucket's download condition with one
- * more read per bucket that states one ({@link conditionAdmitted}). A page
+ * more read per bucket that states one ({@link conditionAdmitted}). A file a
+ * feature of the engine keeps is left out: it is found from its record, never
+ * by asking that feature about each key of a page. A page
  * whose catalog rows cannot be read is left out whole: an unjudged key is never
  * shown.
  */
@@ -60,6 +64,7 @@ const reachableInPage = (
     const env = yield* ProcessEnv
     const reached = keys
       .map((key) => ({ key, bucket: rows.get(key), recorded: rows.has(key) }))
+      .filter((entry) => !isAskedOfItsFeature(judge.automation, entry))
       .filter((entry) => starterMayReach({ ...judge, env }, entry, standing))
     const admitted = yield* conditionAdmitted(judge, standing, reached)
     return reached.filter((entry) => admitted.has(entry.key)).map((entry) => entry.key)
@@ -85,14 +90,15 @@ const conditionAdmitted = (
 ) =>
   Effect.gen(function* () {
     const { app, automation } = judge
+    const ofOrganizations = isHeldToOrganization(yield* OrganizationBoundary)
     const ruled = (entry: { readonly key: string; readonly bucket: string | undefined }) =>
-      ruledBucketOf(app, automation, entry, 'download')
+      ruledBucketOf(app, automation, entry, { action: 'download', ofOrganizations })
     const free = entries.filter((entry) => ruled(entry) === undefined).map((entry) => entry.key)
     const buckets = [...new Set(entries.map(ruled).filter((bucket) => bucket !== undefined))]
     const verdicts = yield* Effect.forEach(buckets, (bucket) => {
       const keys = entries.filter((entry) => ruled(entry) === bucket).map((entry) => entry.key)
       const caller = { app, bucket, userId: automation.userId, role: standing.caller?.role }
-      return Effect.map(judgeStoredBucketFiles(caller, 'download', keys), (judged) =>
+      return Effect.map(bucketAdmitsStoredFiles(caller, 'download', keys), (judged) =>
         keys.filter((key) => judged.get(key) === true)
       )
     })

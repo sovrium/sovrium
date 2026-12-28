@@ -179,6 +179,10 @@
                   "user.anonymous.expired": "$t:admin.auditLog.action.user.anonymous.expired",
                   "user.phone.confirmed": "$t:admin.auditLog.action.user.phone.confirmed",
                   "auth.sms.limit_reached": "$t:admin.auditLog.action.auth.sms.limit_reached",
+                  "organization.member.role_changed": "$t:admin.auditLog.action.organization.member.role_changed",
+                  "organization.created": "$t:admin.auditLog.action.organization.created",
+                  "organization.closed": "$t:admin.auditLog.action.organization.closed",
+                  "organization.erased": "$t:admin.auditLog.action.organization.erased",
                   "access_request.created": "$t:admin.auditLog.action.access_request.created",
                   "access_request.approved": "$t:admin.auditLog.action.access_request.approved",
                   "access_request.declined": "$t:admin.auditLog.action.access_request.declined",
@@ -361,6 +365,10 @@
                   "label": "$t:admin.auditLog.resource.sms"
                 },
                 {
+                  "value": "organization",
+                  "label": "$t:admin.auditLog.resource.organization"
+                },
+                {
                   "value": "access_request",
                   "label": "$t:admin.auditLog.resource.accessRequest"
                 },
@@ -535,6 +543,10 @@
                   "user.anonymous.expired": "$t:admin.auditLog.action.user.anonymous.expired",
                   "user.phone.confirmed": "$t:admin.auditLog.action.user.phone.confirmed",
                   "auth.sms.limit_reached": "$t:admin.auditLog.action.auth.sms.limit_reached",
+                  "organization.member.role_changed": "$t:admin.auditLog.action.organization.member.role_changed",
+                  "organization.created": "$t:admin.auditLog.action.organization.created",
+                  "organization.closed": "$t:admin.auditLog.action.organization.closed",
+                  "organization.erased": "$t:admin.auditLog.action.organization.erased",
                   "access_request.created": "$t:admin.auditLog.action.access_request.created",
                   "access_request.approved": "$t:admin.auditLog.action.access_request.approved",
                   "access_request.declined": "$t:admin.auditLog.action.access_request.declined",
@@ -609,6 +621,7 @@
                   "storage.store": "$t:admin.auditLog.resource.storageStore",
                   "audit": "$t:admin.auditLog.resource.auditLog",
                   "auth.sms": "$t:admin.auditLog.resource.sms",
+                  "organization": "$t:admin.auditLog.resource.organization",
                   "access_request": "$t:admin.auditLog.resource.accessRequest",
                   "inbound_mail": "$t:admin.auditLog.resource.inboundMail",
                   "email.suppression": "$t:admin.auditLog.resource.emailSuppression",

@@ -10,18 +10,18 @@ import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-
 import {
   aiActivityLogs as activityPg,
   aiConversations as conversationsPg,
-  aiFacts as factsPg,
   aiMessages as messagesPg,
   aiToolCalls as toolCallsPg,
 } from '@/infrastructure/database/drizzle/schema/ai'
+import { aiFacts as factsPg } from '@/infrastructure/database/drizzle/schema/ai-facts'
 import { aiMemberUsage as usagePg } from '@/infrastructure/database/drizzle/schema/ai-member-usage'
 import {
   aiActivityLogs as activitySqlite,
   aiConversations as conversationsSqlite,
-  aiFacts as factsSqlite,
   aiMessages as messagesSqlite,
   aiToolCalls as toolCallsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/ai'
+import { aiFacts as factsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/ai-facts'
 import { aiMemberUsage as usageSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/ai-member-usage'
 import type { AccountAiFootprint } from '@/application/ports/repositories/auth/account-repository'
 import type { PortableDb } from '@/infrastructure/database'

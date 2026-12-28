@@ -35,6 +35,8 @@ import { idOfKey } from './resolve'
 import type { SeedKeyIndex } from './resolve'
 import type { SeedTableConfig } from '@/application/use-cases/seed/seed-config'
 import type { PlannedSeedTable } from '@/application/use-cases/seed/seed-plan'
+import type { App } from '@/domain/models/app'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 
 /** A row's linked ids, by many-to-many field. */
 type LinkSet = Readonly<Record<string, readonly (string | number)[]>>
@@ -106,6 +108,8 @@ export type WriteRowLinks = (
 
 /** Everything a link replacement needs from the run. */
 export interface ReplaceSeededLinksInput {
+  readonly app: App
+  readonly reach?: OrganizationReach
   readonly table: PlannedSeedTable
   readonly config: SeedTableConfig | undefined
   readonly index: SeedKeyIndex
@@ -139,7 +143,9 @@ export const replaceSeededLinks = async (
         sourceIds: targets.map((target) => target.id),
         fields,
       })
-    })
+    }),
+    input.app,
+    input.reach
   )
   if (read._tag === 'Failure') {
     throw new SeedLinkError(

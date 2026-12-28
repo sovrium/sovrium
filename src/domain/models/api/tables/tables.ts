@@ -19,7 +19,9 @@ import {
   disabledControlsSchema,
   displayLabelsSchema,
   hiddenControlsSchema,
+  listOrganizationNamesField,
   recordLocksSchema,
+  recordOrganizationNameField,
   writeOnlyPresenceSchema,
 } from './record-blocks'
 import {
@@ -430,6 +432,7 @@ export const listRecordsResponseSchema = Schema.Struct({
   ),
   groupTotal: optionalField(groupTotalSchema),
   days: optionalField(dayFiguresSchema),
+  organizations: listOrganizationNamesField,
 })
 
 /**
@@ -457,12 +460,7 @@ export const emptyListRecordsResponseSchema = Schema.Struct({
   appliedQuery: appliedQuerySchema,
 })
 
-/**
- * Get record response schema
- *
- * Returns record in flattened format (id, fields, timestamps, authorship at root level)
- * to match test expectations and provide consistent API response structure.
- */
+/** The answer of a one-record read: id, fields, timestamps and authorship at its root. */
 export const getRecordResponseSchema = Schema.StructWithRest(
   Schema.Struct({
     ...Schema.Struct({
@@ -482,6 +480,7 @@ export const getRecordResponseSchema = Schema.StructWithRest(
         Schema.String.annotate({ description: 'User who deleted the record' })
       ),
       _expanded: optionalField(expandedRecordsSchema),
+      organizations: recordOrganizationNameField,
     }).fields,
     ...recordTimestampFields,
   }),

@@ -19,8 +19,13 @@
  * What cannot be told precisely is recorded as the whole table (`'*'`), and so
  * is every table of a run past {@link MAX_RUN_REFS} refs: erasure then scrubs
  * the run whatever record of that table it removes.
+ *
+ * Beside them, under names no table can take, a run records the people its
+ * trigger names (`run-named-people-service.ts`). They travel to the runs it
+ * feeds as its records do, and never collapse to `'*'`.
  */
 
+import { isNamingRef, namingRefsOf, personFieldsOfRun } from './run-named-people-service'
 import { classifyStepRead, flattenActions, recordedReadsOf } from './step-read-service'
 import { hasTriggerOfType, recordedTrigger, triggerNamedOrFirst } from './trigger-entries-service'
 import type { StepAction, StepRead } from './step-read-service'
@@ -168,21 +173,26 @@ const capturedRefs = (
   })
 }
 
-/** Distinct refs, every table of which collapses to `'*'` past {@link MAX_RUN_REFS}. */
+/**
+ * Distinct refs, every table of which collapses to `'*'` past {@link MAX_RUN_REFS}.
+ * The people named are kept one by one: no entry stands for « everybody ».
+ */
 const capped = (refs: readonly RecordRef[]): readonly RecordRef[] => {
   const distinct = [
     ...new Map(refs.map((ref) => [`${ref.table}\u0000${ref.record}`, ref])).values(),
   ]
-  if (distinct.length <= MAX_RUN_REFS) return distinct
-  return [...new Set(distinct.map((ref) => ref.table))].map((table) => ({
-    table,
-    record: WHOLE_TABLE,
-  }))
+  const people = distinct.filter((ref) => isNamingRef(ref.table))
+  const records = distinct.filter((ref) => !isNamingRef(ref.table))
+  if (records.length <= MAX_RUN_REFS) return distinct
+  const tables = [...new Set(records.map((ref) => ref.table))]
+  return [...tables.map((table) => ({ table, record: WHOLE_TABLE })), ...people]
 }
 
 /**
  * The records a run read — its trigger's captured record and each step's —
- * and the runs its synchronous calls started, whose own refs it inherits.
+ * the people its trigger names, and the runs its synchronous calls started,
+ * whose own refs it inherits. Only the trigger names people: a step's read
+ * that gives a table one of their names is no read of a table.
  */
 export const runRecordRefs = (input: {
   readonly app: App
@@ -209,7 +219,11 @@ export const runRecordRefs = (input: {
     )
   )
   return {
-    refs: capped([...capturedRefs(app, trigger?.table, input.triggerData), ...steps.refs]),
+    refs: capped([
+      ...capturedRefs(app, trigger?.table, input.triggerData),
+      ...steps.refs.filter((ref) => !isNamingRef(ref.table)),
+      ...namingRefsOf(input.triggerData, personFieldsOfRun(app, input)),
+    ]),
     calledRuns: [...new Set(steps.calledRuns)],
   }
 }
@@ -266,7 +280,7 @@ export const readStoredRecords = (input: {
   if (hasTriggerOfType(automation, 'automation-call')) return true
   if (hasTriggerOfType(automation, 'automation-failure')) return true
   const { refs } = runRecordRefs(input)
-  if (refs.length > 0) return true
+  if (refs.some((ref) => !isNamingRef(ref.table))) return true
   const actions = flattenActions((automation.actions ?? []) as ReadonlyArray<StepAction>)
   return input.steps.some((step) => {
     if (step.status === 'skipped') return false

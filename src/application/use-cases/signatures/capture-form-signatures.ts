@@ -31,6 +31,7 @@
 
 import { Effect } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import { noteFileStoredForWrite } from '@/application/ports/services/files-stored-for-write'
 import { StorageService, type StorageError } from '@/application/ports/services/storage-service'
 import { FormFieldFormatError } from '@/application/use-cases/forms/submit-form-format-validation'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
@@ -48,12 +49,13 @@ import {
 } from './form-signature-columns'
 import { nowInstant } from './signature-request-effects'
 import type { AuthDatabaseError } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
 type Body = Readonly<Record<string, unknown>>
 
-type Requirements = AuthRepository | StorageService
+type Requirements = AuthRepository | StorageService | OrganizationBoundary
 
 interface SignatureQuestion {
   readonly name: string
@@ -139,10 +141,14 @@ const storedDrawing = (
     }
     const key = signatureEvidenceImageKey(id)
     if (stored.keep) {
-      yield* (yield* StorageService).upload(key, bytes, 'image/png', {
-        ...{ bucket, uploadedById: submitter?.userId },
-        mode: 'create-only',
-      })
+      const storage = yield* StorageService
+      // Removed again, as any file of the submission, if the submission is not kept.
+      yield* storage
+        .upload(key, bytes, 'image/png', {
+          ...{ bucket, uploadedById: submitter?.userId },
+          mode: 'create-only',
+        })
+        .pipe(Effect.andThen(noteFileStoredForWrite({ key, bucket })), Effect.uninterruptible)
     }
     return { key, markSha256: sha256Hex(bytes) }
   })

@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { AccountChoiceReads } from './account-choices'
 import type { EndedOAuthConnections } from './oauth-connection-repository'
 import type { UserStanding } from './user-standing'
 import type { Effect } from 'effect'
@@ -39,7 +40,7 @@ export type UserBanState = {
  */
 export class AuthRepository extends Context.Service<
   AuthRepository,
-  {
+  AccountChoiceReads & {
     readonly verifyUserEmail: (userId: string) => Effect.Effect<void, AuthDatabaseError>
     /**
      * Resolve a user's email by id from the Better Auth `user` table. Resolves
@@ -162,21 +163,6 @@ export class AuthRepository extends Context.Service<
     readonly getUserDisplayLabels: (
       userIds: readonly string[]
     ) => Effect.Effect<ReadonlyMap<string, string>, AuthDatabaseError>
-    /**
-     * The accounts a `user` picker offers, each labelled by its name — or, for
-     * an account with none, by its email with the mailbox masked, since the
-     * directory reaches every signed-in visitor — ordered by that label, at
-     * most `limit` of them, in ONE query. A banned account is not offered; given
-     * `roles` (a field's `candidates`), only the accounts holding one, in the
-     * query. The role is read for the server alone and never reaches a page.
-     */
-    readonly listAccountChoices: (
-      limit: number,
-      roles?: readonly string[]
-    ) => Effect.Effect<
-      ReadonlyArray<{ readonly id: string; readonly label: string; readonly role?: string }>,
-      AuthDatabaseError
-    >
     readonly updateUserRole: (
       userId: string,
       role: string
@@ -387,10 +373,12 @@ export class AuthRepository extends Context.Service<
     /**
      * The accounts holding ANY of `roles`, not banned, with an email: who an
      * approval request naming those roles is emailed to. Ordered by email, at
-     * most `limit`. An empty `roles` reads nothing.
+     * most `limit`. An empty `roles` reads nothing. `inside` adds those holding
+     * one of its roles who belong to its organisation, in the same read.
      */
     readonly findActiveAccountsWithRoles: (input: {
       readonly roles: readonly string[]
+      readonly inside?: { readonly organizationId: string; readonly roles: readonly string[] }
       readonly limit: number
     }) => Effect.Effect<
       readonly { readonly id: string; readonly email: string }[],

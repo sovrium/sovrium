@@ -24,8 +24,8 @@ import type {
  *    the whole answer so far rendered from Markdown and sanitized server-side;
  *  - `reasoning { text }` — a delta of the model's reasoning;
  *  - `tool_call { id, name, input }`, then
- *    `tool_result { id, name, outcome, approvalId?, output }` — the previews the
- *    reader may read of what the call was given and what it returned, each with
+ *    `tool_result { id, name, outcome, approvalId?, rejectOnly?, output }` — the
+ *    previews the reader may read of what the call was given and what it returned, each with
  *    a `…Truncated` flag when it was cut;
  *  - `elicit { elicitationId, message, requestedSchema }` — a question the
  *    agent asks the reader, the turn then waiting on her answer;
@@ -49,7 +49,7 @@ export type ChatStreamEvent =
       readonly name: string
       readonly outcome: string
       readonly approvalId?: string
-    } & Pick<ChatToolLine, 'output' | 'outputTruncated'>)
+    } & Pick<ChatToolLine, 'rejectOnly' | 'output' | 'outputTruncated'>)
   | {
       readonly type: 'done'
       readonly stopReason: string
@@ -127,6 +127,7 @@ const EVENT_READERS: Readonly<
       name: str(p['name']),
       outcome: str(p['outcome']),
       ...(approvalId !== undefined && { approvalId }),
+      ...(p['rejectOnly'] === true && { rejectOnly: true }),
       ...previewOf(p, 'output'),
     }
   },
@@ -253,6 +254,14 @@ const withCall = (
         }),
       }
 
+/** The decision a held call waits for, and whether the reader may only deny it. */
+const heldOf = (
+  event: Pick<ChatToolLine, 'approvalId' | 'rejectOnly'>
+): Pick<ChatToolLine, 'approvalId' | 'rejectOnly'> => ({
+  ...(event.approvalId !== undefined && { approvalId: event.approvalId }),
+  ...(event.rejectOnly === true && { rejectOnly: true }),
+})
+
 /** A tool's line once its result arrived. */
 const withResult = (
   message: ChatMessage,
@@ -265,7 +274,7 @@ const withResult = (
       id: event.id,
       name: event.name,
       state: STATE_BY_OUTCOME[event.outcome] ?? 'failed',
-      ...(event.approvalId !== undefined && { approvalId: event.approvalId }),
+      ...heldOf(event),
       ...(called?.input !== undefined && { input: called.input }),
       ...(called?.inputTruncated === true && { inputTruncated: true }),
       ...(event.output !== undefined && { output: event.output }),

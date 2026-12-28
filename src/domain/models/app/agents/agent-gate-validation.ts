@@ -22,6 +22,11 @@ import {
 } from '@/domain/models/app/auth/permission-evaluator-service'
 import { checkPermissionWithAdminOverride } from '@/domain/models/app/auth/permissions'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
+import {
+  isAdministratorAct,
+  isAdministratorActRefused,
+  type PersonStanding,
+} from './administrator-act-validation'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type { AgentAction } from '@/domain/models/app/agents/tools'
@@ -238,11 +243,10 @@ export const isRoleDeniedTableAction = (
 
 /**
  * The person a chat agent answers, as the gates judge her: her account role,
- * the records route's effective roles on the table the call names, and
- * whether she is signed in at all.
+ * how she signed in, the records route's effective roles on the table the call
+ * names, and whether she is signed in at all.
  */
-export interface AgentCallerGrant {
-  readonly role: string
+export interface AgentCallerGrant extends PersonStanding {
   readonly effectiveRoles: readonly string[]
   readonly signedOut: boolean
 }
@@ -266,9 +270,9 @@ const recordsApiAdmits = (
  * Does the person a chat agent answers lack the standing to make this call
  * herself? An agent's reach is a ceiling on her, never a grant: a record action
  * passes only where the records API would let HER perform it on that table, an
- * `auth.*` action only for an admin-equivalent caller (the admin API's own
- * bar), and a visitor signed in to nothing makes no record or `auth.*` action
- * through an agent at all — there is no one to judge her rows for — and a
+ * `auth.*` or `computer.*` action only for a caller who administers the app
+ * here (the admin API's own bar), and a visitor signed in to nothing makes no
+ * record or `auth.*` action through an agent at all — there is no one to judge her rows for — and a
  * record action on a table the app does not declare is refused as the records
  * API refuses it. Code
  * ({@link isActionRefusedToCaller}) never runs for anyone.
@@ -286,8 +290,8 @@ export const isCallerDeniedAgentAction = (
 ): boolean => {
   const { action, caller } = input
   if (isActionRefusedToCaller(action)) return true
-  if (action.startsWith('auth.')) {
-    return caller.signedOut || !isAdminEquivalent(caller.role, app ?? {})
+  if (isAdministratorAct(action)) {
+    return isAdministratorActRefused(action, { caller, setGoingBy: undefined }, app)
   }
   return isCallerDeniedRecordAction(input, app)
 }

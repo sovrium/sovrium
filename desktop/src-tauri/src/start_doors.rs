@@ -28,7 +28,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::process::Child;
+use std::process::{Child, Command};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -737,6 +737,30 @@ pub struct StartRun {
     pub dir: Mutex<Option<PathBuf>>,
 }
 
+/// Make `command` the head of a process group of its own, so a stop reaches
+/// every program it starts and nothing else.
+#[cfg(unix)]
+fn in_own_group(command: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    command.process_group(0);
+}
+
+/// End an engine run and any program it started that is still in its group.
+/// Ending the engine alone would leave such a helper at work, and
+/// [`StartRun::run`] waiting for as long as it holds the output. No run made
+/// here starts one today (LibreOffice, which reads an old Excel file, is given
+/// a group of its own and no output). On Windows only the engine is ended.
+fn end_run(child: &mut Child) {
+    #[cfg(unix)]
+    // SAFETY: `kill` on the group `in_own_group` made for this child, whose id
+    // is the child's pid. The child is not reaped while this value is held, so
+    // neither its pid nor its group can have been reused.
+    unsafe {
+        libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
+    }
+    let _ = child.kill();
+}
+
 impl StartRun {
     /// Whether the person stopped it.
     pub fn is_cancelled(&self) -> bool {
@@ -752,19 +776,21 @@ impl StartRun {
             .unwrap_or_else(|e| e.into_inner())
             .as_mut()
         {
-            let _ = child.kill();
+            end_run(child);
         }
     }
 
     /// Run `command` to its end, stoppable by [`StartRun::cancel`]. Answers
     /// whether it succeeded and its standard output; its standard error is
     /// read and dropped, never logged (an import's could name a record).
-    pub fn run(&self, mut command: std::process::Command) -> Result<(bool, String), String> {
+    pub fn run(&self, mut command: Command) -> Result<(bool, String), String> {
         use std::io::Read;
         use std::process::Stdio;
         if self.is_cancelled() {
             return Err("stopped".into());
         }
+        #[cfg(unix)]
+        in_own_group(&mut command);
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())

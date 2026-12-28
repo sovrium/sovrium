@@ -52,6 +52,11 @@ export const putApproval = (record: ApprovalRecord): void => {
 /** Resolve a single approval record by id. */
 export const getApproval = (id: string): ApprovalRecord | undefined => approvals.get(id)
 
+/** Drop an approval; an unknown id is no matter. */
+export const dropApproval = (id: string): void => {
+  approvals.delete(id)
+}
+
 /** All approvals belonging to a given agent. */
 export const listApprovalsForAgent = (agentName: string): ReadonlyArray<ApprovalRecord> =>
   [...approvals.values()].filter((record) => record.agentName === agentName)

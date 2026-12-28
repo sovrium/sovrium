@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import {
   BootLedgerDatabaseError,
@@ -213,6 +213,41 @@ const members: MembersOverDatabase<typeof BootLedgerRepository> = {
           : decodeRowWithSnapshot(earlier as Record<string, unknown>)
       })
     ),
+
+  listStarts: (db) =>
+    wrap(() =>
+      db
+        .select({
+          id: bootLedger.id,
+          appName: bootLedger.appName,
+          configHash: bootLedger.configHash,
+          bootedAt: bootLedger.bootedAt,
+        })
+        .from(bootLedger)
+        .orderBy(desc(bootLedger.bootedAt))
+    ).pipe(
+      Effect.map((rows) =>
+        rows.map((row) => ({
+          id: String(row.id),
+          appName: row.appName,
+          configHash: row.configHash,
+          bootedAt: new Date(decodeInstant(row.bootedAt).getTime()),
+        }))
+      )
+    ),
+
+  readSnapshotTexts: (db) => (ids: readonly string[]) =>
+    ids.length === 0
+      ? Effect.succeed(new Map<string, string>())
+      : wrap(() =>
+          db
+            .select({
+              id: bootLedger.id,
+              text: sql<string>`CAST(${bootLedger.snapshot} AS TEXT)`,
+            })
+            .from(bootLedger)
+            .where(inArray(bootLedger.id, [...ids]))
+        ).pipe(Effect.map((rows) => new Map(rows.map((row) => [String(row.id), row.text])))),
 
   insert: (db) => (entry) =>
     wrap(async () => {

@@ -19,6 +19,10 @@ import {
   type ConnectionClaims,
   type OAuthConnectionReading,
 } from '@/application/use-cases/auth/oauth-caller-standing'
+import {
+  connectionNamesItsOrganization,
+  connectionOrganizationOf,
+} from '@/domain/models/app/auth/oauth-connection-organization-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
@@ -40,23 +44,27 @@ export type OAuthConnectionState = OAuthConnectionReading | { readonly standing:
  * `auth/oauth-token-standing.ts`), in one
  * read of her consents. Read on every MCP call, so the person's change to the
  * access applies to the token the client already holds, and a refresh keeps
- * it. A token missing `sub`, `azp` or `iat` stands on nothing (`ended`); a
+ * it. A token missing `sub`, `azp` or `iat`, or naming no organisation in an app
+ * that serves them, stands on nothing (`ended`); a
  * consent that cannot be read is `unread` (logged).
  */
 export const oauthConnectionStateFor = (
   c: Context,
-  claims: ConnectionClaims
+  app: Parameters<typeof connectionNamesItsOrganization>[0],
+  claims: Readonly<Record<string, unknown>> & ConnectionClaims
 ): Promise<OAuthConnectionState> =>
-  runDomainPromise(
-    c,
-    readOAuthConnection(claims).pipe(
-      Effect.tapCause((cause) =>
-        Effect.sync(() => logError('[oauth-standing] the connection read failed', cause))
-      ),
-      // effect-swallow: an unreadable connection refuses the token, the closed answer; the cause is logged above.
-      Effect.orElseSucceed((): OAuthConnectionState => ({ standing: 'unread' }))
-    )
-  )
+  !connectionNamesItsOrganization(app, connectionOrganizationOf(claims))
+    ? Promise.resolve({ standing: 'ended' })
+    : runDomainPromise(
+        c,
+        readOAuthConnection(claims).pipe(
+          Effect.tapCause((cause) =>
+            Effect.sync(() => logError('[oauth-standing] the connection read failed', cause))
+          ),
+          // effect-swallow: an unreadable connection refuses the token, the closed answer; the cause is logged above.
+          Effect.orElseSucceed((): OAuthConnectionState => ({ standing: 'unread' }))
+        )
+      )
 
 /**
  * The stored row id of the OAuth client an access token was issued to (its

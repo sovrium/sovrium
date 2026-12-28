@@ -16,6 +16,10 @@
  * since the table is shared, but may each admit one start at the threshold at
  * the same instant.
  *
+ * In an app serving several organisations the runs of each are counted, held
+ * and asked about apart, and those working in none together: what one sends
+ * holds up nothing of another.
+ *
  * A held run is recorded `held` with its whole trigger data, whatever the
  * trigger's `history`, runs no step and sends nothing. The first held run of a
  * burst (none held in the window before it) writes the `automation.flood.held`
@@ -37,7 +41,7 @@ import {
   judgeStart,
   type FloodPlan,
 } from '@/domain/models/app/automations/flood-protection-service'
-import { runRecordRefs } from '@/domain/models/app/automations/run-record-refs-service'
+import { withoutUnkeptMarks } from '@/domain/models/app/automations/replaced-values-service'
 import { boundStoredTriggerBody } from '@/domain/models/app/automations/stored-trigger-body-service'
 import { triggerEntryName } from '@/domain/models/app/automations/trigger-list-validation'
 import { resolveAutomationApprovalEmailsPerHour } from '@/domain/models/process-env/automation-run-ceilings'
@@ -47,7 +51,11 @@ import { devTimelineCreatedAt } from '@/infrastructure/process/server-boot-insta
 import { insertApprovalRequest, pinRequestApprovers } from '../action-handlers/approval'
 import { emailApprovalRequest } from '../approval-email'
 import { startInTrackedBackground } from '../tracked-background'
+import { withheldOf } from './handed-values'
+import { organizationOfRun } from './run-organization-reach'
+import { forgetsErasedOverlay, readsOfRun, refsOverlay } from './run-refs-hand-over'
 import { persistQueuedRun } from './run-row-start'
+import { wordAtStart } from './run-word'
 import type { ExecuteAutomationRunInput, RunRequirements } from './types'
 
 /** The flood gate of an automation: a scheduler slot of one under its own key. */
@@ -84,22 +92,25 @@ const persistHeldRun = (input: ExecuteAutomationRunInput) =>
     const repo = yield* AutomationRunRepository
     const triggerName = triggerEntryName(input.trigger)
     const starter = resolveActorUserId(input.userId)
-    const { refs } = runRecordRefs({
-      app: input.app,
-      automationName: input.name,
-      triggerName,
-      triggerData: input.triggerData,
-      steps: [],
-    })
+    const { refs = [] } = refsOverlay(
+      readsOfRun({ source: input, triggerData: input.triggerData, steps: [] })
+    )
     const created = yield* repo.create({
       automationId: input.automationId,
+      ...(yield* organizationOfRun),
       status: 'held',
       triggerName,
       // Whole, as every row of a run that may go on (`handed-values.ts`); a call is never held.
-      triggerData: boundStoredTriggerBody(input.triggerData),
-      ...(input.writeOnly?.handed === undefined ? {} : { handedValues: input.writeOnly.handed }),
+      triggerData: boundStoredTriggerBody(withoutUnkeptMarks(input.triggerData)),
+      ...withheldOf(
+        input.triggerData,
+        input.writeOnly,
+        [],
+        wordAtStart(input.app, input.name, input.writeOnly)
+      ),
       ...(starter === undefined ? {} : { triggeredByUserId: starter }),
       refs,
+      ...forgetsErasedOverlay({ source: input }),
       ...devTimelineCreatedAt(),
     })
     return created.id

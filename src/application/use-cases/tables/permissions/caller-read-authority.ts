@@ -42,6 +42,7 @@ import type {
   QueryFilterNode,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
 
@@ -104,7 +105,7 @@ export const callerReadScope = (
 ): Effect.Effect<
   CallerReadScope | undefined,
   never,
-  AuthRepository | DataSourceRepository | TableRepository
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const table = findTableByName(app.tables, tableName)

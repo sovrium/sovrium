@@ -23,7 +23,7 @@ Every scaffold writes a config, `AGENTS.md` (the brief every AI tool reads first
 ## Flags
 
 - `--name` sets the app name, by default the directory name.
-- `--template` takes a bundled template (see `sovrium templates`) or a GitHub repository as `owner/repo`, `gh:owner/repo` or `https://github.com/owner/repo`, with an optional `#ref`. A tool template is named `<tool>-alternative`; its former name (`airtable`) still scaffolds it, with a notice saying to pass the new name, until the next minor release (0.52). A tool template writes a "Coming from <tool>" section into `PRODUCT.md`.
+- `--template` takes a bundled template (see `sovrium templates`) or a GitHub repository as `owner/repo`, `gh:owner/repo` or `https://github.com/owner/repo`, with an optional `#ref`. A tool template is named `<tool>-alternative`; its former name (`airtable`) still scaffolds it, with a notice saying to pass the new name, until a later release. A tool template writes a "Coming from <tool>" section into `PRODUCT.md`.
 - `--no-demo` leaves out exactly what the template's `template.yaml` declares as demo: its sample `seed/` data and demo-only files. The notes and `.env.example` follow. A template with no demo is scaffolded unchanged, and `init` says so. It needs `--template`.
 - `--typescript` writes `app.ts` with `sovrium.d.ts` and `tsconfig.json`, instead of YAML.
 - `--language <code>` (`en` or `fr`) writes the blank starter's description in that language and makes it the app's only language, so the engine's first home page reads in it. A template keeps its own words. Any other code is refused, naming the two.
@@ -38,12 +38,21 @@ Every scaffold writes a config, `AGENTS.md` (the brief every AI tool reads first
 
 ## Constraints
 
+- From a GitHub repository or a bundle, an environment file (`.env`, or any name starting with `.env.` other than `.env.example`, `.env.sample` and `.env.template`) is never written, in any folder: the output names each one left out. Write your own `.env`; one already in the folder is kept, `--force` included.
+- From a GitHub repository or a bundle, a `.sovrium` folder is never written: the output names it. Put example rows in `seed/` and load them with `sovrium seed`. In a folder `SOVRIUM_DATA_DIR` names inside the project, and at the place `DATABASE_URL` names there, only a server's own files are left out; everything else is written.
+- From a GitHub repository or a bundle, a version control folder (`.git`, `.hg`) is never written, under any name or letter case its tool opens it by: the output names it. Start your own history with `--git` or `git init`.
+- From a GitHub repository, links are left out and named; replace each with the file itself. A copy that cannot finish exits 1, names the file that stopped it, and leaves the files already written.
+- The template's `.gitignore` is kept, with `.sovrium/`, `.env` and `.env.local` added when missing.
 - An unknown template name exits 1 and prints the list.
 - An old `sovrium/<name>-template` repository address scaffolds the bundled template of that name, or the one it was renamed to, with no download, and says which `--template` to pass. A template name retired since 0.48 is an unknown name.
 - A GitHub repository holding code (an `app.ts`, or an automation `code` step) is refused until you read it and rerun with `--allow-code`. From a document or a bundle, the code is named and the project created.
 - `--typescript` with `--template` is refused: a template ships `app.yaml`, which would shadow `app.ts`. Scaffold the template, then convert its config by hand.
 - From a repository, document or bundle, `PRODUCT.md` is drawn from what the config states as data, since the config is not run.
 - Only `github.com` is supported for repositories.
+
+## A project someone else made
+
+A project made from a source you do not control is that author's work. `sovrium init` and `sovrium restore` run nothing it holds while they create it, and never write its secrets, its server data or a version control folder. Everything else is written as its author made it, files that tell an editor or a tool what to run included. Read the project before you start it, install its dependencies, or open it in an editor or an AI coding tool.
 
 ## Prove it live
 

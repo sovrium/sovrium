@@ -470,7 +470,7 @@ impl Writer {
 pub struct BuilderHost {
     key: ChannelKey,
     writer: Arc<Writer>,
-    child: Mutex<Child>,
+    child: Arc<Mutex<Child>>,
     consents: Arc<Mutex<ConsentBook>>,
     stderr: Arc<Mutex<VecDeque<String>>>,
     /// What the panel is waiting on: a request was sent and no frame has
@@ -487,14 +487,28 @@ pub struct BuilderHost {
 pub struct RequestWatch {
     open: AtomicBool,
     stopping: AtomicBool,
+    /// The builder's output ended and [`RequestWatch::ended`] was asked.
+    over: AtomicBool,
 }
 
 impl RequestWatch {
-    /// A `message` was written: a request is under way.
-    pub fn sent(&self, kind: &str) {
-        if kind == "message" {
-            self.open.store(true, Ordering::SeqCst);
-        }
+    /// A `message` is about to be written: a request is under way. Said before
+    /// the write, so a builder that ends on it is never taken for an idle one.
+    /// Answers whether this frame opened the request.
+    pub fn sent(&self, kind: &str) -> bool {
+        kind == "message" && !self.open.swap(true, Ordering::SeqCst)
+    }
+
+    /// The frame that opened the request was refused: there is none, and its
+    /// sender tells the panel.
+    pub fn refused(&self) {
+        self.open.store(false, Ordering::SeqCst);
+    }
+
+    /// Whether the request just sent came after the builder's end was looked
+    /// at, so nobody will tell the panel of it: its sender does. Once.
+    pub fn missed(&self) -> bool {
+        self.over.load(Ordering::SeqCst) && self.open.swap(false, Ordering::SeqCst)
     }
 
     /// The builder wrote a frame: `done`, `stopped` and `error` end the request.
@@ -512,6 +526,7 @@ impl RequestWatch {
     /// The builder's output ended: whether the panel is to be told, once. Only
     /// when a request was under way and the shell did not stop it.
     pub fn ended(&self) -> bool {
+        self.over.store(true, Ordering::SeqCst);
         !self.stopping.load(Ordering::SeqCst) && self.open.swap(false, Ordering::SeqCst)
     }
 }
@@ -586,7 +601,7 @@ impl BuilderHost {
         let host = Arc::new(Self {
             key: key.clone(),
             writer,
-            child: Mutex::new(child),
+            child: Arc::new(Mutex::new(child)),
             consents: Arc::new(Mutex::new(ConsentBook::default())),
             stderr: Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_RING))),
             watch: Arc::new(RequestWatch::default()),
@@ -595,9 +610,14 @@ impl BuilderHost {
 
         let consents = host.consents.clone();
         let watch = host.watch.clone();
+        let child = host.child.clone();
         let locale = hello.locale.clone();
         std::thread::spawn(move || {
             pump_stdout(stdout, &key, &consents, &watch, &sink);
+            // The output ends a moment before the process does. The panel is
+            // told once it has: its next message then finds a builder that
+            // ended, and starts a new one, instead of being written to it.
+            wait_for_exit(&child, STOP_GRACE);
             if watch.ended() {
                 sink("error", ended_frame(&locale));
             }
@@ -628,8 +648,16 @@ impl BuilderHost {
             return Err("provider is not a frame the panel sends".into());
         }
         let line = zeroize::Zeroizing::new(builder_channel::inbound_line(&self.key, kind, fields)?);
-        self.writer.push(line)?;
-        self.watch.sent(kind);
+        let opened = self.watch.sent(kind);
+        if let Err(error) = self.writer.push(line) {
+            if opened {
+                self.watch.refused();
+            }
+            return Err(error);
+        }
+        if self.watch.missed() {
+            return Err("the assistant has ended".into());
+        }
         Ok(())
     }
 
@@ -683,12 +711,7 @@ impl BuilderHost {
 
     /// Whether the process has exited.
     pub fn exited(&self) -> bool {
-        self.child
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .try_wait()
-            .map(|status| status.is_some())
-            .unwrap_or(true)
+        has_exited(&self.child)
     }
 
     /// Close stdin (the builder's stop), wait up to [`STOP_GRACE`], then kill.
@@ -697,12 +720,8 @@ impl BuilderHost {
     pub fn stop(&self) {
         self.watch.stopping();
         self.writer.close();
-        let deadline = Instant::now() + STOP_GRACE;
-        while Instant::now() < deadline {
-            if self.exited() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(25));
+        if wait_for_exit(&self.child, STOP_GRACE) {
+            return;
         }
         let mut child = self.child.lock().unwrap_or_else(|e| e.into_inner());
         let _ = child.kill();
@@ -718,6 +737,29 @@ impl BuilderHost {
             .cloned()
             .collect()
     }
+}
+
+/// Whether the builder's process has exited.
+fn has_exited(child: &Mutex<Child>) -> bool {
+    child
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .try_wait()
+        .map(|status| status.is_some())
+        .unwrap_or(true)
+}
+
+/// Wait up to `grace` for the builder's process to exit. Answers whether it
+/// did. The lock is not held between two looks.
+fn wait_for_exit(child: &Mutex<Child>, grace: Duration) -> bool {
+    let deadline = Instant::now() + grace;
+    while Instant::now() < deadline {
+        if has_exited(child) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    false
 }
 
 /// Read the builder's stdout: relay keyed frames, drop the rest.

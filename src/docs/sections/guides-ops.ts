@@ -94,9 +94,9 @@ export const section = defineSection({
       slug: 'upgrade-0-51-refused',
       title: 'Upgrade to 0.51: refused configs',
       description:
-        'The thirteen config shapes Sovrium 0.51 refuses, each with the fix, and the three it warns about before refusing them in 0.52.',
+        'The thirteen config shapes Sovrium 0.51 refuses, each with the fix, and the seven it warns about, refused from 0.53.0.',
       keywords: ['sovrium', 'upgrade', '0.51', 'breaking changes', 'sovrium validate'],
-      order: 10_612,
+      order: 10_613,
       sidebarLabel: '0.51: refused configs',
       body: upgrade051RefusedBody,
       documents: [],
@@ -108,7 +108,7 @@ export const section = defineSection({
       description:
         'What Sovrium 0.51 changes in how the server listens, behind a proxy, in sign-in links and codes, in `sovrium init` and `sovrium dev`, with no config refused.',
       keywords: ['sovrium', 'upgrade', '0.51', 'SOVRIUM_BIND_HOST', 'HOSTNAME', 'sovrium dev'],
-      order: 10_613,
+      order: 10_614,
       sidebarLabel: '0.51: server & sign-in',
       body: upgrade051ServerBody,
       documents: [],
@@ -120,7 +120,7 @@ export const section = defineSection({
       description:
         'What Sovrium 0.51 draws or runs differently with the same config: selected states, date pickers, graphs, sliders, row actions, paging, search, browser agents.',
       keywords: ['sovrium', 'upgrade', '0.51', 'weekStartsOn', 'browser agent', 'credentials'],
-      order: 10_614,
+      order: 10_615,
       sidebarLabel: '0.51: components & agents',
       body: upgrade051ComponentsBody,
       documents: [],
@@ -132,7 +132,7 @@ export const section = defineSection({
       description:
         'What Sovrium 0.51 does differently with the same config: page files, assets in hidden folders, filters on fields holding several values, permanent deletes.',
       keywords: ['sovrium', 'upgrade', '0.51', 'htmlSrc', 'hidden folder', 'multi-select'],
-      order: 10_614.5,
+      order: 10_615.3,
       sidebarLabel: '0.51: files & filters',
       body: upgrade051FilesBody,
       documents: [],
@@ -144,7 +144,7 @@ export const section = defineSection({
       description:
         'What Sovrium 0.51 answers differently with the same config: organisation reads, the admin passkey, account erasure, agent runs, webhooks and retried forms.',
       keywords: ['sovrium', 'upgrade', '0.51', 'requireForAdmin', 'erasure', 'Idempotency-Key'],
-      order: 10_615,
+      order: 10_615.6,
       sidebarLabel: '0.51: accounts & API',
       body: upgrade051AccountsBody,
       documents: [],

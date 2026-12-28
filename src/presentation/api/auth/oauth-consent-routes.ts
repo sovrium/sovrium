@@ -67,9 +67,17 @@
  */
 
 import { Data, Effect } from 'effect'
+import {
+  OrganizationBoundary,
+  withinReach,
+} from '@/application/ports/services/organization-boundary'
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { findOAuthServerClient } from '@/application/use-cases/auth/oauth-caller-standing'
-import { listOAuthConnections } from '@/application/use-cases/auth/oauth-connections'
+import {
+  listOAuthConnections,
+  oauthConnectionAccessIn,
+} from '@/application/use-cases/auth/oauth-connections'
+import { reachApprovedFor } from '@/application/use-cases/auth/program-approval'
 import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
 import { loginPageOf, signInRedirectPath } from '@/domain/models/app/auth/login-page-service'
 import {
@@ -91,7 +99,9 @@ import {
   type AiChangeJudge,
   type AiReach,
 } from './connected-app-rows'
+import { CONSENT_ORGANIZATION_HEADER, consentOrganizationsOf } from './oauth-consent-organization'
 import { failurePageResponse } from './oauth-failure-doors'
+import { personOnPage } from './organization-caller'
 import type {
   OAuthConsentColors,
   OAuthConsentWords,
@@ -151,6 +161,18 @@ export const signInRedirectFor = (requestUrl: string, loginPage: string): string
   return signInRedirectPath(loginPage, `${pathname}${search}`)
 }
 
+/** What her standing connection to the client may do, in the organisation the screen speaks of. */
+const standingAccessOf = (userId: string, clientId: string) =>
+  Effect.gen(function* () {
+    const spokenOf = yield* OrganizationBoundary
+    if (spokenOf.kind === 'one') {
+      const { organizationId } = spokenOf
+      return yield* oauthConnectionAccessIn({ userId, clientId, organizationId })
+    }
+    const connections = yield* listOAuthConnections(userId)
+    return connections.find((connection) => connection.clientId === clientId)?.access
+  })
+
 /**
  * What the screen says the client will reach as her (the tables and the
  * manual automations, named only while the AI tools exist, MCP on: the whole
@@ -158,7 +180,9 @@ export const signInRedirectFor = (requestUrl: string, loginPage: string): string
  * may do:
  * an account the AI tools let change nothing is told it will only read. A
  * person already connected to the client is asked starting from the access
- * that connection has, so Allow keeps it unless she changes it.
+ * that connection has, so Allow keeps it unless she changes it. All of it is
+ * judged in the reach the program runs in, which is the organisation the screen
+ * speaks of in an app serving several.
  */
 const reachAndAccessOf = (
   app: App,
@@ -170,13 +194,11 @@ const reachAndAccessOf = (
     if (yield* aiChangesNothingFor(asked.judge, session)) {
       return { reach, access: 'read-only' as const }
     }
-    const standing = (yield* listOAuthConnections(session.userId)).find(
-      (connection) => connection.clientId === asked.clientId
-    )
+    const currentAccess = yield* standingAccessOf(session.userId, asked.clientId)
     return {
       reach,
       access: 'ask' as const,
-      ...(standing === undefined ? {} : { currentAccess: standing.access }),
+      ...(currentAccess === undefined ? {} : { currentAccess }),
     }
     // A failed read is a defect: on a page, the error boundary answers it.
   }).pipe(Effect.orDie)
@@ -217,6 +239,38 @@ const consentClientOf = (client: OAuthClientRecord) => ({
   redirectUris: client.redirectUris,
   identifiedBy: identifyingHost(client),
 })
+
+/**
+ * What the screen says of her organisations and of what the client may do, in
+ * an app serving several, judged in the one it speaks of; of the account as a
+ * whole elsewhere. `undefined` when the page asked of one that is not hers.
+ */
+const grantOf = (
+  app: App,
+  session: SessionInfo,
+  asked: {
+    readonly clientId: string
+    readonly judge: AiChangeJudge | undefined
+    readonly organization: string | undefined
+  }
+) =>
+  Effect.gen(function* () {
+    const hers = yield* Effect.orDie(consentOrganizationsOf(app, session, asked.organization))
+    if (hers === 'unknown') return undefined
+    const judged = Effect.map(reachAndAccessOf(app, session, asked), ({ reach, ...access }) => ({
+      ...reachField(reach),
+      ...access,
+    }))
+    if (hers === undefined) return yield* judged
+    const { organizations, shown } = hers
+    return shown === undefined
+      ? { organizations }
+      : {
+          organizations,
+          shownOrganization: shown.id,
+          ...(yield* judged.pipe(withinReach(reachApprovedFor(app, session.userId, shown)))),
+        }
+  })
 
 /** The session reader's failure is a defect: on a page, the error boundary answers it. */
 const readConsentSession = (
@@ -269,8 +323,8 @@ const consentResponse = (
   Effect.gen(function* () {
     const { getSession, loginPage } = input
     // The session check comes FIRST, before the client_id is even read: a
-    // signed-out visitor gets the same redirect whatever the query names.
-    const session = yield* readConsentSession(getSession, c.req.raw.headers)
+    // visitor, or a key, gets the same redirect whatever the query names.
+    const session = personOnPage(yield* readConsentSession(getSession, c.req.raw.headers))
     if (session === undefined) return c.redirect(signInRedirectFor(c.req.url, loginPage), 302)
 
     const clientId = c.req.query('client_id')
@@ -290,10 +344,12 @@ const consentResponse = (
       return noAccessPage(c, app, { session, clientName, oauthQuery, loginPage })
     }
     const scopes = (c.req.query('scope') ?? '').split(' ').filter((scope) => scope.length > 0)
-    const { reach, ...access } = yield* reachAndAccessOf(app, session, {
+    const grant = yield* grantOf(app, session, {
       clientId,
       judge: input.judge,
+      organization: c.req.header(CONSENT_ORGANIZATION_HEADER),
     })
+    if (grant === undefined) return yield* answerNotFound(c)
 
     return c.html(
       renderOAuthConsentDocument(
@@ -303,8 +359,7 @@ const consentResponse = (
           oauthQuery,
           loginPage,
           account: consentAccountOf(app, session),
-          ...reachField(reach),
-          ...access,
+          ...grant,
         },
         { appName: app.name, lang, word: consentWords(app, lang), colors: consentColors(app) }
       ),

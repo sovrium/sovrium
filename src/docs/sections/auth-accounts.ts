@@ -98,7 +98,7 @@ export const authAccounts = defineSection({
       sidebarLabel: 'Device Authorization',
       body: deviceAuthorizationBody,
       documents: [],
-      stories: ['US-AUTH-DEVICE-AUTHORIZATION'],
+      stories: ['US-AUTH-DEVICE-AUTHORIZATION', 'US-AUTH-DEVICE-APPROVAL-PAGE'],
     }),
     defineArticle({
       slug: 'user-management',
@@ -125,6 +125,7 @@ export const authAccounts = defineSection({
         'US-ACCOUNT-ACCOUNT-DELETION',
         'US-ACCOUNT-DATA-EXPORT',
         'US-ACCOUNT-ERASURE-COVERAGE',
+        'US-ACCOUNT-ERASURE-FAILURES',
         'US-ACCOUNT-ERASURE-FILES',
         'US-ACCOUNT-IMMEDIATE-DELETION',
         'US-ACCOUNT-PENDING-ERASURE',

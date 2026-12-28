@@ -15,9 +15,13 @@ import {
   insertAndResolveRow,
   POSTGRES_INSERT_RETURNING,
 } from '../mutation-helpers/create-record-helpers'
-import { tableIdentifier } from '../statement/validation'
+import {
+  tenantRelation,
+  tenantTarget,
+  type TenantDialect,
+  type TenantTransactionOn,
+} from '../statement/tenant-relation'
 import type { InsertEncoding } from './batch-helpers'
-import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 import type { PerEngine } from '@/infrastructure/database/sql/dialect-sql-strategy'
 
 /**
@@ -88,13 +92,13 @@ export const insertGroups = (rows: readonly Row[]): readonly InsertGroup[] =>
 
 /** `(v1, v2, …)` for one row, its values in the group's column order. */
 const valuesOf = (
-  on: TransactionOn,
+  target: { readonly dialect: TenantDialect; readonly tableName: string },
   columns: readonly string[],
   row: Row,
   { arrayColumnTypes, encrypted }: InsertEncoding
 ): Readonly<SQL> => {
   const ordered = Object.fromEntries(columns.map((column) => [column, row[column]] as const))
-  const { valuesClause } = buildInsertClauses(on.dialect.kind, ordered, arrayColumnTypes, encrypted)
+  const { valuesClause } = buildInsertClauses(target, ordered, arrayColumnTypes, encrypted)
   return sql`(${valuesClause as SQL})`
 }
 
@@ -114,7 +118,7 @@ const idList = (rows: readonly Row[]): Readonly<SQL> =>
  * A row the read does not find stays `undefined`, as one that was not created.
  */
 const readByIds = async (
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   returned: readonly Row[]
 ): Promise<readonly (Row | undefined)[]> => {
@@ -122,7 +126,7 @@ const readByIds = async (
     await executeRawOn(
       dialect.kind,
       tx,
-      sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE id IN (${idList(returned)})`
+      sql`SELECT * FROM ${tenantRelation(dialect, tableName)} WHERE id IN (${idList(returned)})`
     )
   )
   return returned.map((row) => read.get(String(row['id'])))
@@ -146,7 +150,7 @@ const readByIds = async (
  * missing never shifts the rows after it onto another position.
  */
 const readLastInserted = async (
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   stored: { readonly ids: readonly Row[] | undefined; readonly count: number }
 ): Promise<readonly (Row | undefined)[]> => {
@@ -154,11 +158,11 @@ const readLastInserted = async (
   const among = stored.ids === undefined ? sql`` : sql` WHERE id IN (${idList(stored.ids)})`
   const insertedId = sql.identifier('inserted_id')
   const insertedOrder = sql.identifier('inserted_order')
-  const inserted = sql`SELECT id AS ${insertedId}, rowid AS ${insertedOrder} FROM ${tableIdentifier(storedIn)}${among} ORDER BY rowid DESC LIMIT ${stored.count}`
+  const inserted = sql`SELECT id AS ${insertedId}, rowid AS ${insertedOrder} FROM ${tenantTarget(dialect, storedIn)}${among} ORDER BY rowid DESC LIMIT ${stored.count}`
   const rows = await executeRawOn(
     dialect.kind,
     tx,
-    sql`SELECT v.* FROM (${inserted}) b LEFT JOIN ${tableIdentifier(tableName)} v ON v.id = b.${insertedId} ORDER BY b.${insertedOrder}`
+    sql`SELECT v.* FROM (${inserted}) b LEFT JOIN ${tenantRelation(dialect, tableName, sql.raw('v'))} ON v.id = b.${insertedId} ORDER BY b.${insertedOrder}`
   )
   return rows.map((row) => (row['id'] === null || row['id'] === undefined ? undefined : row))
 }
@@ -173,7 +177,7 @@ const readLastInserted = async (
  * columns blank, so the rows are read once by id.
  */
 const postgresRowsAsWritten = async (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   returned: readonly Row[]
 ): Promise<readonly (Row | undefined)[]> => {
@@ -194,7 +198,7 @@ const postgresRowsAsWritten = async (
  * composite key) keeps the returned rows.
  */
 const sqliteRowsAsWritten = async (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   returned: readonly Row[]
 ): Promise<readonly (Row | undefined)[]> => {
@@ -210,7 +214,7 @@ const sqliteRowsAsWritten = async (
 interface EngineInsert {
   readonly returning: Readonly<SQL>
   readonly rowsAsWritten: (
-    on: TransactionOn,
+    on: TenantTransactionOn,
     tableName: string,
     returned: readonly Row[]
   ) => Promise<readonly (Row | undefined)[]>
@@ -238,19 +242,24 @@ const ENGINE_INSERT: PerEngine<EngineInsert> = {
 
 /** One row's own INSERT, as a single create writes it. */
 const insertOne = async (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   row: Row,
   { arrayColumnTypes, encrypted }: InsertEncoding
 ): Promise<Row | undefined> => {
-  const clauses = buildInsertClauses(on.dialect.kind, row, arrayColumnTypes, encrypted)
+  const clauses = buildInsertClauses(
+    { dialect: on.dialect, tableName },
+    row,
+    arrayColumnTypes,
+    encrypted
+  )
   const written = await insertAndResolveRow(on, tableName, clauses)
   return Object.keys(written).length === 0 ? undefined : written
 }
 
 /** One group's multi-row INSERT and its rows as written, in the group's order. */
 const insertGroup = async (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   group: InsertGroup,
   encoding: InsertEncoding
@@ -263,19 +272,21 @@ const insertGroup = async (
     )
   }
   const { columnsClause } = buildInsertClauses(
-    on.dialect.kind,
+    { dialect: on.dialect, tableName },
     Object.fromEntries(group.columns.map((column) => [column, group.rows[0]?.[column]] as const)),
     encoding.arrayColumnTypes,
     encoding.encrypted
   )
   const values = sql.join(
-    group.rows.map((row) => valuesOf(on, group.columns, row, encoding)),
+    group.rows.map((row) =>
+      valuesOf({ dialect: on.dialect, tableName }, group.columns, row, encoding)
+    ),
     sql.raw(', ')
   )
   const returned = await executeRawOn(
     on.dialect.kind,
     on.tx,
-    sql`INSERT INTO ${tableIdentifier(tableName)} (${columnsClause as SQL}) VALUES ${values} RETURNING ${engine.returning}`
+    sql`INSERT INTO ${tenantTarget(on.dialect, tableName)} (${columnsClause as SQL}) VALUES ${values} RETURNING ${engine.returning}`
   )
   return engine.rowsAsWritten(on, tableName, returned)
 }
@@ -286,7 +297,7 @@ const insertGroup = async (
  * Groups run one after another on the transaction's one connection.
  */
 export const insertBatchRows = async (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   rows: readonly Row[],
   encoding: InsertEncoding

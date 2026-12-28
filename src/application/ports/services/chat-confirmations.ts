@@ -38,7 +38,6 @@ export interface StoredConfirmation {
   readonly userGroups: readonly string[]
   /** Assignment roles as they stood when the token was issued. */
   readonly userAccessRoles: readonly string[]
-  readonly userEmail: string
   readonly tables: ReadonlyArray<MutationTable & { readonly permissions?: unknown }>
   /** The app as it stood when the token was issued, frozen beside `tables`. */
   readonly app: App

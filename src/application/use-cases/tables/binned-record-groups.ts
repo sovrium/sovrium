@@ -38,6 +38,7 @@ import type {
   QueryFilter,
   TableReadError,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** A group of a binned read: a range named by its lower bound, or the records without a value. */
@@ -173,7 +174,7 @@ export const readBinnedGroups = (
 ): Effect.Effect<
   { readonly groups: readonly BinnedGroup[]; readonly bins: BinsAnswer },
   TableReadError | ValidationError,
-  TableRepository
+  TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { cut } = query

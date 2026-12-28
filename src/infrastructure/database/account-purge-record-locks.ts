@@ -20,8 +20,10 @@
 import { sql } from 'drizzle-orm'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { chunksOf, inList, inTurn, type ErasedRecords } from './account-purge-runs'
+import { lockRuns } from './account-purge-run-locks'
 import { nowEpochMsSqlLiteralOn } from './sql/dialect-ddl'
+import { chunksOf, inList, inTurn } from './sql/statement-slices'
+import type { ErasedRecords } from './account-purge-runs'
 import type { TransactionOn } from './drizzle/layer'
 
 /** The error a run waiting on a request an erasure closed ends with. */
@@ -108,6 +110,8 @@ export const closeRequestsOnErasedRecords = async (
     records
   )
   if (reached.length === 0) return 0
+  const runIds = reached.flatMap((row) => (row.runId === null ? [] : [row.runId]))
+  await lockRuns({ tx, dialect }, runIds)
   await inTurn(chunksOf(reached.map((row) => row.id)), (chunk) =>
     executeRawOn(
       dialect.kind,
@@ -116,9 +120,6 @@ export const closeRequestsOnErasedRecords = async (
       sql`UPDATE ${requests} SET status = ${'cancelled'}, approved_by_id = NULL, next_reminder_at = NULL, responded_at = ${sql.raw(nowEpochMsSqlLiteralOn(dialect.kind))} WHERE id IN (${inList(chunk)})`
     )
   )
-  await cancelWaitingRuns(
-    { tx, dialect },
-    reached.flatMap((row) => (row.runId === null ? [] : [row.runId]))
-  )
+  await cancelWaitingRuns({ tx, dialect }, runIds)
   return reached.length
 }

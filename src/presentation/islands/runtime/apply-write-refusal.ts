@@ -13,9 +13,18 @@ import type { WriteIntent } from './apply-write'
 
 /** Why a write was refused, said where the person acted (`apply-write.ts`, on a refusal). */
 
-/** Whether the caller says this refusal itself: always when quiet, a refused value when inline. */
-const saidByCaller = (intent: WriteIntent, status: number | undefined): boolean =>
-  intent.quiet === true || (status === 400 && intent.inline === true)
+/**
+ * Whether the caller says this refusal itself: always when quiet, a refused
+ * value when inline. Too many writes is how long to wait, whoever else would
+ * speak, unless the answer says what there were too many of (`reason`) to a
+ * quiet caller.
+ */
+const saidByCaller = (
+  { quiet, inline }: WriteIntent,
+  status: number | undefined,
+  reason: unknown
+): boolean | undefined =>
+  status === 429 ? quiet && reason !== undefined : quiet || (status === 400 && inline)
 
 /** Say why a write was refused: at the field the person typed in, else in an alert. */
 export function reportRefusal(
@@ -23,19 +32,22 @@ export function reportRefusal(
   answer: WriteAnswer,
   ids: readonly string[]
 ): void {
-  const body = (answer.body ?? {}) as { readonly message?: unknown; readonly field?: unknown }
+  const body = (answer.body ?? {}) as {
+    readonly message?: unknown
+    readonly field?: unknown
+    readonly reason?: unknown
+  }
   const message = typeof body.message === 'string' ? body.message : undefined
   const { field } = intent
   if (answer.status === 400 && field !== undefined && body.field === field) {
     ids.forEach((id) => setFieldRefusal(intent.table, id, field, message))
     return
   }
-  // Too many writes: how long to wait, whoever else would speak.
+  if (saidByCaller(intent, answer.status, body.reason)) return
   if (answer.status === 429) {
     renderToast(retryInWords(answer.retryAfter, intent.strings), 'warning')
     return
   }
-  if (saidByCaller(intent, answer.status)) return
   const words = refusalWord(answer.status, message)
   // A server too busy to take it (`503`): not saved, the app is busy, and how long to
   // wait. It is never sent again by itself: the person sends it again, or not.

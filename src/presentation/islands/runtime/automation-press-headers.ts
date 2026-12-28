@@ -11,7 +11,7 @@ import { MUTATION_ID_HEADER, announceWrite, randomToken, sendMutationId } from '
  * Every island module sending a write outside the write entry point reaches
  * `write-sent.ts` through here, so the two share one chunk rather than two.
  */
-export { MUTATION_ID_HEADER, announceWrite, sendMutationId } from './write-sent'
+export { MUTATION_ID_HEADER, announceWrite, randomToken, sendMutationId } from './write-sent'
 
 /** What a press's success does besides its toast: the page drawn again (when set). */
 export interface PressFollowUp {

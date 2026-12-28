@@ -27,6 +27,8 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { FilesNamedBy } from '@/application/use-cases/buckets/files-named-by'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -50,6 +52,8 @@ export interface ChildRecordWriter {
   /** Absent for a write no person made (a repeating template): its echo is not judged. */
   readonly userRole?: string
   readonly userGroups?: readonly string[]
+  /** Who names the files of the record and of its children, judged before the transaction. */
+  readonly filesNamedBy: FilesNamedBy
   readonly linkReader?: LinkReader
   readonly origin?: string
 }
@@ -78,7 +82,7 @@ export interface RecordWithChildren {
   ) => Effect.Effect<
     readonly Readonly<Record<string, unknown>>[],
     TableReadError,
-    TableRepository | DataSourceRepository | AuthRepository
+    TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
   >
 }
 
@@ -113,6 +117,7 @@ export const writeRecordWithChildrenSteps = (
   const create = (tableName: string, fields: Readonly<Record<string, unknown>>) =>
     createRecordWithSideEffects({
       ...{ session: writer.session, app: writer.app, tableName, fields: { ...fields } },
+      filesNamedBy: writer.filesNamedBy,
       ...(writer.writer === undefined ? {} : { writer: writer.writer }),
       ...(writer.userRole === undefined ? {} : { userRole: writer.userRole }),
       ...(writer.userGroups === undefined ? {} : { userGroups: writer.userGroups }),
@@ -143,7 +148,10 @@ export const writeRecordWithChildrenSteps = (
 /** {@link writeRecordWithChildrenSteps} as ONE transaction: a row refused anywhere leaves nothing behind. */
 export const writeRecordWithChildren = (writer: ChildRecordWriter, input: RecordWithChildren) =>
   Effect.flatMap(RecordWriteUnit, (unit) =>
-    unit.inOneTransaction(writeRecordWithChildrenSteps(writer, input))
+    unit.inOneTransaction(
+      (writer.writer ?? writer.session).userId,
+      writeRecordWithChildrenSteps(writer, input)
+    )
   ).pipe(
     Effect.withSpan('tables.write-record-with-children', {
       attributes: { tableName: input.tableName },

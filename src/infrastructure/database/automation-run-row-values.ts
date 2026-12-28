@@ -7,14 +7,18 @@
 
 /** The column values a run's insert and its steps' inserts write (`automation-run-repository-live.ts`). */
 
+import {
+  storedWithheldOf,
+  type RunWithheldValues,
+} from '@/domain/models/app/automations/run-withheld-values-service'
 import type {
   CreateRunInput,
   CreateStepInput,
 } from '@/application/ports/repositories/automations/automation-run-repository'
 
-/** The values an in-process start handed the run, kept while it may go on; none, no column. */
-const handedColumn = (handed: readonly string[] | undefined) =>
-  handed === undefined || handed.length === 0 ? {} : { handedValues: [...handed] }
+/** What a run's row withholds of the data that started it, when a write says so. */
+export const withheldColumn = (withheld: RunWithheldValues | undefined) =>
+  withheld === undefined ? {} : { handedValues: storedWithheldOf(withheld) ?? null }
 
 /** The optional-column overlay for a run insert, out of `create` for its complexity. */
 export const runInsertOptionals = (input: Readonly<CreateRunInput>) => ({
@@ -25,10 +29,11 @@ export const runInsertOptionals = (input: Readonly<CreateRunInput>) => ({
   confidential: input.confidential === true,
   ...(input.triggerName !== undefined ? { triggerName: input.triggerName } : {}),
   ...(input.relay !== undefined ? { relay: input.relay as object } : {}),
+  organizationId: input.organizationId, // undefined leaves NULL: a run of no organisation
   origin: input.origin, // undefined leaves the column NULL
   rootRunId: input.rootRunId,
   id: input.id, // a mail chain's root, minted beforehand; undefined takes the default
-  ...handedColumn(input.handedValues),
+  ...withheldColumn(input.withheld),
   writeMark: input.writeMark, // its mutation id while it may go on; undefined leaves NULL
   ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
   ...(input.completedAt !== undefined ? { completedAt: input.completedAt } : {}),

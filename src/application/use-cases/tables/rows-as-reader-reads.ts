@@ -6,6 +6,8 @@
  */
 
 import { Effect } from 'effect'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import { organizationShownOn } from '@/domain/models/app/auth/organization-reach-service'
 import {
   rowAsReaderReads,
   type RowGrants,
@@ -78,6 +80,24 @@ export const asReaderRow = (reading: RowReading, stored: Row): ReaderRow => {
 }
 
 /**
+ * Each row naming the organisation its record belongs to, where its reader
+ * reads every organisation's (`organizationShownOn`): staff, and an automation
+ * serving them all. The rows as they are for anyone else.
+ */
+export const withRecordOrganizations = (
+  tableName: string,
+  rows: readonly ReaderRow[]
+): Effect.Effect<readonly ReaderRow[], never, OrganizationBoundary> =>
+  Effect.map(OrganizationBoundary, (reach) =>
+    reach.kind !== 'staff' && reach.kind !== 'job'
+      ? rows
+      : rows.map((row) => ({
+          ...row,
+          readable: { ...row.readable, ...organizationShownOn(reach, tableName, row.stored) },
+        }))
+  ).pipe(Effect.withSpan('tables.with-record-organizations'))
+
+/**
  * Raw rows as the records API serves them to `reading.reader`: the lookups
  * through a key column to a row she may not read dropped first (on the RAW
  * rows, before a field rule can drop the key a lookup is judged by), then the
@@ -93,13 +113,14 @@ export const rowsAsReaderReads = (
 ): Effect.Effect<
   readonly ReaderRow[],
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   (options.everyRoad === true
     ? omitHiddenLookups(reading.app, reading.tableName, rows, reading.reader)
     : omitHiddenColumnLookups(reading.app, reading.tableName, rows, reading.reader)
   ).pipe(
     Effect.map((judged) => judged.map((stored) => asReaderRow(reading, stored))),
+    Effect.flatMap((read) => withRecordOrganizations(reading.tableName, read)),
     Effect.withSpan('tables.rows-as-reader-reads', {
       attributes: { 'table.name': reading.tableName, rows: rows.length },
     })

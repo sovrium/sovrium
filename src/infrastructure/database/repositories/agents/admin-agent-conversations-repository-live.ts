@@ -20,10 +20,6 @@ import {
   resolveDialectSchema,
 } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
-  layerOverDatabase,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
-import {
   aiConversations as aiConversationsPg,
   aiMessages as aiMessagesPg,
 } from '@/infrastructure/database/drizzle/schema/ai'
@@ -33,6 +29,12 @@ import {
 } from '@/infrastructure/database/drizzle/schema-sqlite/ai'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { searchAnyColumn } from '@/infrastructure/database/sql/dialect-sql-helpers'
+import { ownedWithinReach } from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 /** Wrap a DB promise, adapting failures to AdminAgentConversationsDatabaseError. */
@@ -67,6 +69,13 @@ const agentScopeCondition = (agentName: string): SQL =>
   isSystemAgentName(agentName)
     ? isNull(aiConversations.agentName)
     : eq(aiConversations.agentName, agentName)
+
+/**
+ * The conversations of one agent the caller reads: every organisation's for
+ * staff signed in, and one organisation's for a key naming it.
+ */
+const agentConversations = (dialect: TenantDialect, agentName: string): SQL | undefined =>
+  and(agentScopeCondition(agentName), ownedWithinReach(dialect, aiConversations.organizationId))
 
 /**
  * Build the optional `from`/`to` date-window conditions on the conversation
@@ -193,6 +202,7 @@ const toConversationRow = (row: {
  */
 const listConversationsImpl = async (
   db: PortableDb,
+  dialect: TenantDialect,
   filters: AdminAgentConversationsListFilters
 ): Promise<ReadonlyArray<AdminAgentConversationRow>> => {
   // Every knob ANDs. The search sits INSIDE the same WHERE as the agent scope,
@@ -200,7 +210,7 @@ const listConversationsImpl = async (
   // overfetch an overfetch of MATCHES — so `nextCursor` walks the match stream
   // and terminates on it, and search can never widen past the agent in the path.
   const conditions = [
-    agentScopeCondition(filters.agentName),
+    agentConversations(dialect, filters.agentName),
     ...buildDateWindowConditions(filters),
     ...buildSearchConditions(filters),
     ...buildOwnerConditions(filters),
@@ -237,6 +247,7 @@ const listConversationsImpl = async (
  */
 const getConversationImpl = async (
   db: PortableDb,
+  dialect: TenantDialect,
   agentName: string,
   conversationId: string
 ): Promise<AdminAgentConversationRow | undefined> => {
@@ -245,7 +256,7 @@ const getConversationImpl = async (
     .from(aiConversations)
     .leftJoin(users, eq(users.id, aiConversations.userId))
     .leftJoin(aiMessages, eq(aiMessages.conversationId, aiConversations.id))
-    .where(and(agentScopeCondition(agentName), eq(aiConversations.id, conversationId)))
+    .where(and(agentConversations(dialect, agentName), eq(aiConversations.id, conversationId)))
     .groupBy(...conversationGroupBy)
     .limit(1)
 
@@ -287,17 +298,18 @@ const listMessagesImpl = async (
   return rows as ReadonlyArray<AdminAgentMessageRow>
 }
 
-const members: MembersOverDatabase<typeof AdminAgentConversationsRepository> = {
-  listConversations: (db) => (filters) => wrap(async () => listConversationsImpl(db, filters)),
-  getConversation: (db) => (agentName, conversationId) =>
-    wrap(async () => getConversationImpl(db, agentName, conversationId)),
+const members: MembersWithinBoundary<typeof AdminAgentConversationsRepository> = {
+  listConversations: (db, dialect) => (filters) =>
+    wrap(async () => listConversationsImpl(db, dialect, filters)),
+  getConversation: (db, dialect) => (agentName, conversationId) =>
+    wrap(async () => getConversationImpl(db, dialect, agentName, conversationId)),
   listMessages: (db) => (conversationId) => wrap(async () => listMessagesImpl(db, conversationId)),
-  countConversations: (db) => (agentName) =>
+  countConversations: (db, dialect) => (agentName) =>
     wrap(async () => {
       const [row] = await db
         .select({ total: count() })
         .from(aiConversations)
-        .where(agentScopeCondition(agentName))
+        .where(agentConversations(dialect, agentName))
       return toFiniteCount(row?.total ?? 0)
     }),
 }
@@ -315,7 +327,7 @@ const members: MembersOverDatabase<typeof AdminAgentConversationsRepository> = {
  * `agent_name`). `user_id`, `agent_id`, and `metadata` are deliberately NOT
  * projected so the use case cannot leak them (S4).
  */
-export const AdminAgentConversationsRepositoryLive = layerOverDatabase(
+export const AdminAgentConversationsRepositoryLive = layerWithinOrganization(
   AdminAgentConversationsRepository,
   members
 )

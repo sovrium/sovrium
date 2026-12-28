@@ -28,6 +28,9 @@
  * A start, end or title read through a lookup or a relationship comes from a
  * related row, under her rules on that row: a row whose related row she may
  * not read places no event, so its date and title never reach her calendar.
+ *
+ * In an app serving organisations an address is made in one of them, and shows
+ * the records of that one alone, for as long as its owner belongs to it.
  */
 
 import { createHash, randomBytes } from 'node:crypto'
@@ -51,17 +54,26 @@ import { readCalendarFeedField } from '@/domain/models/app/tables/calendar-feed-
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
 import { recordTitleFields } from '@/domain/models/app/tables/record-title-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { asCaller } from './caller-reach'
 import { readableKeys } from './linked-row-visibility'
 import { listRecordsAsCaller, synthesizeCallerSession } from './list-records-as-caller'
 import { loadCallerIdentity, type CallerIdentity } from './permissions/caller-write-authority'
 import { buildReadListFilter } from './permissions/row-level-read-filter'
 import type { LinkReader } from './linked-row-visibility'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type {
+  AuthDatabaseError,
+  AuthRepository,
+} from '@/application/ports/repositories/auth/auth-repository'
+import type {
+  OrganizationDatabaseError,
+  OrganizationRepository,
+} from '@/application/ports/repositories/auth/organization-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { AiComputeProjectionServices } from '@/application/use-cases/ai/status-projection'
 import type { App, Table } from '@/domain/models/app'
 
@@ -78,7 +90,8 @@ const TOKEN_SHAPE = /^[0-9a-f]{64}$/
 export const calendarFeedPath = (tableName: string, token: string): string =>
   `/api/tables/${encodeURIComponent(tableName)}/calendar-feed/${token}.ics`
 
-type ReaderRequirements = AuthRepository | DataSourceRepository | TableRepository
+type ReaderRequirements =
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 
 /** A table that publishes a feed, by name. */
 const feedTableOf = (app: App, tableName: string): Table | undefined => {
@@ -136,7 +149,11 @@ export interface MintedCalendarFeed {
 export const mintCalendarFeedToken = (
   userId: string,
   tableName: string
-): Effect.Effect<MintedCalendarFeed, CalendarFeedTokenDatabaseError, CalendarFeedTokenRepository> =>
+): Effect.Effect<
+  MintedCalendarFeed,
+  CalendarFeedTokenDatabaseError,
+  CalendarFeedTokenRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repository = yield* CalendarFeedTokenRepository
     const token = generateToken()
@@ -151,7 +168,7 @@ export const readCalendarFeedToken = (
 ): Effect.Effect<
   CalendarFeedTokenRecord | undefined,
   CalendarFeedTokenDatabaseError,
-  CalendarFeedTokenRepository
+  CalendarFeedTokenRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repository = yield* CalendarFeedTokenRepository
@@ -162,7 +179,11 @@ export const readCalendarFeedToken = (
 export const revokeCalendarFeedToken = (
   userId: string,
   tableName: string
-): Effect.Effect<boolean, CalendarFeedTokenDatabaseError, CalendarFeedTokenRepository> =>
+): Effect.Effect<
+  boolean,
+  CalendarFeedTokenDatabaseError,
+  CalendarFeedTokenRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repository = yield* CalendarFeedTokenRepository
     return yield* repository.revoke(userId, tableName)
@@ -180,7 +201,11 @@ export const tablesDeclaringFeed = (app: App): ReadonlySet<string> =>
  */
 export const purgeCalendarFeedAddresses = (
   app: App
-): Effect.Effect<number, CalendarFeedTokenDatabaseError, CalendarFeedTokenRepository> =>
+): Effect.Effect<
+  number,
+  CalendarFeedTokenDatabaseError,
+  CalendarFeedTokenRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repository = yield* CalendarFeedTokenRepository
     return yield* repository.purgeTablesWithoutFeed(tablesDeclaringFeed(app))
@@ -233,7 +258,7 @@ const toFeedRows = (
 ): Effect.Effect<
   readonly CalendarFeedRow[],
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { link } = title
@@ -301,6 +326,15 @@ const readFeedRows = (
     })
   })
 
+/** What `userId` may place on her calendar now, `undefined` when she may no longer hold the feed. */
+const readOwnRows = (app: App, table: Table, userId: string) =>
+  Effect.gen(function* () {
+    const identity = yield* readerOf(app, table, userId)
+    return identity === undefined
+      ? undefined
+      : yield* readFeedRows(app, table, { userId, identity })
+  })
+
 /** The events `rows` stand for, on the calendar of `table`. */
 const eventsOf = (
   app: App,
@@ -333,8 +367,11 @@ export const readCalendarFeed = (input: {
   readonly host: string
 }): Effect.Effect<
   string | undefined,
-  CalendarFeedTokenDatabaseError | TableReadError,
-  CalendarFeedTokenRepository | ReaderRequirements | AiComputeProjectionServices
+  CalendarFeedTokenDatabaseError | AuthDatabaseError | OrganizationDatabaseError | TableReadError,
+  | CalendarFeedTokenRepository
+  | OrganizationRepository
+  | ReaderRequirements
+  | AiComputeProjectionServices
 > =>
   Effect.gen(function* () {
     const { app, tableName, token, host } = input
@@ -343,9 +380,10 @@ export const readCalendarFeed = (input: {
     const repository = yield* CalendarFeedTokenRepository
     const address = yield* repository.findByDigest(digestOf(token))
     if (address === undefined || address.tableName !== tableName) return undefined
-    const identity = yield* readerOf(app, table, address.userId)
-    if (identity === undefined) return undefined
-    const rows = yield* readFeedRows(app, table, { userId: address.userId, identity })
+    const { userId, organizationId } = address
+    const rows = yield* readOwnRows(app, table, userId).pipe(
+      asCaller(app, { userId, activeOrganizationId: organizationId })
+    )
     if (rows === undefined) return undefined
     return writeICalendar({
       name: table.labelPlural ?? table.label ?? table.name,

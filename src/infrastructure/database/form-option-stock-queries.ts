@@ -6,7 +6,12 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm'
+import {
+  andOwned,
+  ownedTowardsLimit,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
+import type { TenantDialect } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /**
  * The SQL that counts the units of an option that runs out: the counted rows
@@ -43,21 +48,32 @@ export const namesOption = (dialect: Dialect, data: SQL, option: ChosenOption): 
   return sql`((${data} -> ${option.key}::text) = to_jsonb(${option.value}::text) OR (${data} -> ${option.key}::text) @> jsonb_build_array(${option.value}::text))`
 }
 
-/** The counted rows of `formName` (the ledger aliased `alias`), as a WHERE fragment. */
-const countedRows = (alias: SQL, formName: string, statuses: readonly string[]): SQL =>
-  sql`${alias}.form_name = ${formName}
-      AND ${alias}.status IN (${statusListFragment(statuses)})
-      AND ${alias}.deleted_at IS NULL`
+/** Which rows of a form's ledger count towards a limit, whoever's the limit is. */
+export interface CountedRows {
+  readonly formName: string
+  readonly statuses: readonly string[]
+  /** The table the form files into, if any. */
+  readonly table?: string | undefined
+}
+
+/** The counted rows of a form (the ledger aliased `alias`), as a WHERE fragment. */
+const countedRows = (dialect: TenantDialect, alias: SQL, counted: CountedRows): SQL => {
+  const owned = ownedTowardsLimit(dialect, counted.table, sql`${alias}.organization_id`)
+  return sql`${alias}.form_name = ${counted.formName}
+      AND ${alias}.status IN (${statusListFragment(counted.statuses)})
+      AND ${alias}.deleted_at IS NULL${andOwned(owned)}`
+}
 
 /**
  * The guard an accepting insert carries for each limited option it chooses:
  * fewer counted rows name the option than its limit. `1 = 1` with none.
  */
 export const optionLimitsGuard = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   input: {
     readonly formName: string
     readonly countStatuses: readonly string[]
+    readonly linkedRecordTable?: string
     readonly optionLimits?: ReadonlyArray<ChosenOption & { readonly limit: number }>
   }
 ): SQL => {
@@ -65,11 +81,12 @@ export const optionLimitsGuard = (
   if (limits.length === 0) return sql.raw('1 = 1')
   const ledger = dialect.sql.systemTableRef('form_submissions')
   const alias = sql.raw('taken_units')
+  const { formName, countStatuses: statuses, linkedRecordTable: table } = input
   return sql.join(
     limits.map(
       (option) => sql`(
           SELECT COUNT(*) FROM ${ledger} AS ${alias}
-          WHERE ${countedRows(alias, input.formName, input.countStatuses)}
+          WHERE ${countedRows(dialect, alias, { formName, statuses, table })}
             AND ${namesOption(dialect, sql`${alias}.data`, option)}
         ) < ${option.limit}`
     ),
@@ -82,12 +99,8 @@ export const optionLimitsGuard = (
  * order given: a column per option, `c0`, `c1`, and so on.
  */
 export const chosenOptionsCountSql = (
-  dialect: Dialect,
-  input: {
-    readonly formName: string
-    readonly statuses: readonly string[]
-    readonly options: ReadonlyArray<ChosenOption>
-  }
+  dialect: TenantDialect,
+  input: CountedRows & { readonly options: ReadonlyArray<ChosenOption> }
 ): SQL => {
   const ledger = dialect.sql.systemTableRef('form_submissions')
   const alias = sql.raw('ledger_rows')
@@ -100,5 +113,5 @@ export const chosenOptionsCountSql = (
     sql.raw(', ')
   )
   return sql`SELECT ${columns} FROM ${ledger} AS ${alias}
-    WHERE ${countedRows(alias, input.formName, input.statuses)}`
+    WHERE ${countedRows(dialect, alias, input)}`
 }

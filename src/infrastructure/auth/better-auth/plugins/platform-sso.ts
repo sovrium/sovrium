@@ -8,7 +8,7 @@
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
 import { genericOAuth } from 'better-auth/plugins/generic-oauth'
 import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyOptions } from 'jose'
-import { isAdminTier } from '@/domain/models/app/auth/roles'
+import { consoleAdmits } from '@/domain/models/app/auth/passkeys-service'
 import {
   PLATFORM_SSO_PROVIDER_ID,
   PLATFORM_SSO_SCOPES,
@@ -240,14 +240,20 @@ const baseUrlFromLoopbackHost = createAuthMiddleware(async (ctx) => {
 
 /**
  * Before `link-social` starts a link to the Cloud: only an admin-tier user may
- * bind their account, and an account binds one Cloud user at most. Anyone else
- * is answered 404, as if the provider did not exist.
+ * bind their account, on a session opened with a passkey where the app requires
+ * one of its admins, and an account binds one Cloud user at most. Anyone else is
+ * answered 404, as if the provider did not exist.
  */
 const guardPlatformLink = (authConfig: Auth | undefined) =>
   createAuthMiddleware(async (ctx) => {
     const session = await getSessionFromCtx(ctx)
     const role = (session?.user as { readonly role?: unknown } | undefined)?.role
-    if (session === null || typeof role !== 'string' || !isAdminTier(role, { auth: authConfig })) {
+    const app = { auth: authConfig }
+    if (
+      session === null ||
+      typeof role !== 'string' ||
+      !consoleAdmits({ role, signInMethod: session.session.signInMethod }, app)
+    ) {
       throw new APIError('NOT_FOUND', { message: 'No provider found for this link' })
     }
     const held = await ctx.context.internalAdapter.findAccounts(session.user.id)

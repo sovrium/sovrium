@@ -25,7 +25,7 @@ Tell the operator, before launch, so the privacy notice is true:
 - **Kept on purpose**: the audit trail, with the actor's id and email removed; the deletion event keeps the erased address as proof the erasure happened.
 - **Shed, not deleted**: rows that belong to someone else lose her identifier and stay (grants she issued, links she published, fields naming her in other people's records).
 - **Kept until a signing flow's retention ends**: the signed document and the proof file still carry the name she signed with. Her contact details, a decline reason and what ties her to the log are erased on request (`POST /api/signatures/requests/<id>/erasures`, an admin call) or with her account; the log still verifies.
-- **Out of reach**: files stored with no uploader (an anonymous form, an automation, `sovrium seed`); webhook delivery payloads; content embeddings of records she wrote; values typed into free text that name her; log lines already written.
+- **Out of reach**: files stored with no uploader (an anonymous form, an automation, `sovrium seed`); webhook deliveries that name her only in typed text, kept until seven days after they settle, and any the receiver was already sent; AI index entries of a knowledge document, or of a record that stays (those of the records erased with her go with them); values typed into free text that name her; log lines already written.
 
 ## Retention you can declare
 

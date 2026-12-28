@@ -51,6 +51,12 @@ export const pagePasswordDoor = (
   return password === undefined ? undefined : { key: `page:${pageIdentityOf(page)}`, password }
 }
 
+/** Whether a request may use `page` as far as its password goes: it asks none, or this request unlocked it. */
+export const isPageUnlocked = (c: Context, app: App, page: Readonly<Page>): boolean => {
+  const door = pagePasswordDoor(page)
+  return door === undefined || isDoorUnlocked(c, app, door)
+}
+
 /** The unlock route of a page, naming the page so the door is known before the body is read. */
 const unlockActionOf = (page: Readonly<Page>): string =>
   `/api/pages/unlock?page=${encodeURIComponent(pageIdentityOf(page))}`
@@ -69,9 +75,8 @@ const lockPasswordPages =
   async (c: Context, next: Next): Promise<Response | void> => {
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next()
     const page = passwordPageAt(app, c.req.path)
-    const door = pagePasswordDoor(page)
-    if (page === undefined || door === undefined) return next()
-    if (isDoorUnlocked(c, app, door)) {
+    if (page === undefined || pagePasswordDoor(page) === undefined) return next()
+    if (isPageUnlocked(c, app, page)) {
       // The unlocked page is this visitor's alone: no cache may keep it for another.
       await next()
       c.res.headers.set('Cache-Control', 'private, no-store')

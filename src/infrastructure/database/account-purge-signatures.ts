@@ -21,11 +21,13 @@
  * address, phone, network address, browser, a decline's reason and the salts
  * that open the chain's commitments to them — are deleted, and an `erased` event is
  * appended to each request's chain, while the account row still exists (the
- * signer row's account link is cleared by its FK when the account goes).
+ * signer row's account link is cleared by its FK when the account goes). The
+ * automation runs her signature or her refusal started lose every value.
  */
 
 import { sql } from 'drizzle-orm'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { signerKey } from '@/domain/models/app/automations/run-named-people-service'
 import { parseCanonicalEvent } from '@/domain/models/app/signatures/signature-evidence-chain-service'
 import { erasedSignature } from '@/domain/models/app/tables/fields/field-types/media/signature-erasure-service'
 import { deleteChallengesOfSignerOn } from '@/infrastructure/database/signature-challenge-queries'
@@ -36,6 +38,7 @@ import {
   readChainOn,
 } from '@/infrastructure/database/signature-evidence-queries'
 import { executeRawOn, executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
+import { emptyRunsOfSigners } from './account-purge-run-people'
 import { getExistingColumnNames } from './sql/dialect-introspection'
 import { isUniqueConstraintViolation } from './table-queries/mutation-helpers/create-record-helpers'
 import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
@@ -191,6 +194,11 @@ export async function eraseSignatureSubjectsOf(
         WHERE s.user_id = ${userId} AND EXISTS (
           SELECT 1 FROM ${evidenceTable(dialect, 'signature_subjects')} AS p WHERE p.signer_id = s.id
         )`
+  )
+  // The runs her signature or her refusal started, her reason with them.
+  await emptyRunsOfSigners(
+    { tx, dialect },
+    signers.map((signer) => signerKey(String(signer.request_id), String(signer.signer_name)))
   )
   const now = Date.now()
   for (const signer of signers) {

@@ -46,7 +46,7 @@ It needs SMTP. With no SMTP configured, the app boots with email disabled, the m
 ## Two-factor and passkeys
 
 - `auth.twoFactor` enables TOTP for the `emailAndPassword` strategy; `backupCodes: true` gives recovery codes, without which a lost phone locks a person out of their own account.
-- `auth.passkeys` adds WebAuthn sign-in. `requireForAdmin: true` admits an admin-tier account to the admin plane only from a session opened with a passkey; everything behind the admin plane answers `404` to its password session until it signs in again with the passkey. Over the app's MCP server, an admin then reaches the admin-only tools only with an OAuth token from a passkey session, never an API key.
+- `auth.passkeys` adds WebAuthn sign-in. `requireForAdmin: true` admits an admin-tier account to the admin plane only from a session opened with a passkey; the console, the admin API and every admin-only route answer `404` to its password session and to any API key until it signs in again with the passkey. Over the app's MCP server, an admin then reaches the admin-only tools only with an OAuth token from a passkey session, never an API key.
 - A page can tell a reader whether her account is protected: `visibility.condition` on `$user.twoFactorEnabled`.
 
 ## Single sign-on and SCIM

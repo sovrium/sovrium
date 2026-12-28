@@ -22,7 +22,7 @@ import {
   type ViewStateResponse,
 } from '@/domain/models/api/tables/view-state'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
-import { requestSessionMark } from '@/presentation/api/middleware/session-mark'
+import { drawnForAnotherSession } from '@/presentation/api/middleware/session-mark'
 import {
   badRequest,
   notFound,
@@ -54,8 +54,8 @@ import type { Context, Hono } from 'hono'
  * `filter` under a grid's included. Every answer is `Cache-Control: private, no-store`.
  *
  * A page keeps a reader's view state only for the account it was drawn for: its
- * `PUT` and `DELETE` name the session mark the page was drawn under in
- * {@link DRAWN_FOR_HEADER}, and a mark that is not the caller's session's stores
+ * `PUT` and `DELETE` name the session mark the page was drawn under
+ * (`DRAWN_FOR_HEADER`, `middleware/session-mark.ts`), and a mark that is not the caller's session's stores
  * or forgets nothing and answers 404, as for a key she keeps nothing under. A
  * page left open from a previous reader thus writes nothing into the next
  * reader's account. A request naming no mark is the caller's own, made outside
@@ -73,19 +73,6 @@ export type ViewStateSessionReader = (headers: Headers) => Promise<SessionInfo |
 class ViewStateSessionReadError extends Data.TaggedError('ViewStateSessionReadError')<{
   readonly cause: unknown
 }> {}
-
-/**
- * The header a page's `PUT` and `DELETE` name the session mark it was drawn
- * under with (`session-mark.ts`); spelled again in the browser's
- * `islands/runtime/drawn-session-mark.ts`.
- */
-export const DRAWN_FOR_HEADER = 'X-Sovrium-Drawn-For'
-
-/** Whether the request names a page drawn for another session than the caller's. */
-const drawnForAnother = (c: Context): boolean => {
-  const drawnFor = c.req.header(DRAWN_FOR_HEADER)
-  return drawnFor !== undefined && drawnFor !== requestSessionMark(c)
-}
 
 /** Decode a `PUT` body strictly: any other member, type or bound is refused. */
 const decodePutBody = Schema.decodeUnknownExit(viewStatePutRequestSchema, {
@@ -164,7 +151,7 @@ const handleStore = (c: Context, app: App, readSession: ViewStateSessionReader |
       Effect.gen(function* () {
         const caller = callerAndKey(c)
         if (caller instanceof Response) return caller
-        if (drawnForAnother(c)) return notFound(c)
+        if (drawnForAnotherSession(c)) return notFound(c)
         if (declaresOversizedBody(c)) return payloadTooLarge(c, 'The arrangement is too large')
         const text = yield* readBody(c)
         if (text === undefined) return payloadTooLarge(c, 'The arrangement is too large')
@@ -198,7 +185,7 @@ const handleForget = (c: Context) =>
       Effect.gen(function* () {
         const caller = callerAndKey(c)
         if (caller instanceof Response) return caller
-        if (drawnForAnother(c)) return notFound(c)
+        if (drawnForAnotherSession(c)) return notFound(c)
         const forgotten = yield* forgetViewStateProgram(caller)
         return forgotten ? c.body(null, 204) : notFound(c)
       })

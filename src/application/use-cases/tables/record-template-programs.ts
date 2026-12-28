@@ -18,10 +18,21 @@
  */
 
 import { Clock, Effect } from 'effect'
+import {
+  OrganizationRepository,
+  type OrganizationDatabaseError,
+} from '@/application/ports/repositories/auth/organization-repository'
 import { RecordWriteUnit } from '@/application/ports/repositories/tables/record-write-unit'
 import { TemplateRunRepository } from '@/application/ports/repositories/tables/template-run-repository'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { buildSystemSession } from '@/application/use-cases/automations/build-guest-session'
+import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import {
+  organizationTablesOf,
+  reachOfInstanceJob,
+  reachOfOrganization,
+} from '@/domain/models/app/auth/organization-reach-service'
 import {
   minuteOf,
   repeatingTemplatesOf,
@@ -58,6 +69,13 @@ export const templateChildGroups = (
     payloads: group.records.map((values) => resolveTemplateValues(values, moment)),
   }))
 
+/** A template due at a minute, and the organisation this run of it is for. */
+interface DueRun extends RepeatingTemplate {
+  readonly scheduled: Readonly<Date>
+  /** Absent in an app serving no organisation, and for a table they all share. */
+  readonly organizationId?: string
+}
+
 /**
  * One run of a repeating template at `minute`, due for the local minute
  * `scheduled`: its slot (keyed by that local minute) claimed, then its record
@@ -65,23 +83,23 @@ export const templateChildGroups = (
  * transaction. The id of the record, or `undefined` when the slot was already
  * run.
  */
-const runRepeatingTemplate = (
-  app: App,
-  entry: RepeatingTemplate & { readonly scheduled: Readonly<Date> },
-  minute: Readonly<Date>,
-  timeZone: string
-) =>
+const runRepeatingTemplate = (app: App, entry: DueRun, minute: Readonly<Date>, timeZone: string) =>
   Effect.gen(function* () {
     const ledger = yield* TemplateRunRepository
     const slot = {
       tableName: entry.tableName,
       templateName: entry.template.name,
       scheduledAt: entry.scheduled,
+      ...(entry.organizationId === undefined ? {} : { organizationId: entry.organizationId }),
     }
     if (!(yield* ledger.claim(slot))) return undefined
     const moment: TemplateMoment = { userId: undefined, now: minute, timeZone }
     const { record } = yield* writeRecordWithChildrenSteps(
-      { app, session: buildSystemSession() },
+      // Every value is the template's own: the app's configuration names its files.
+      {
+        ...{ app, session: buildSystemSession() },
+        filesNamedBy: { asks: 'nobody', because: 'configured' },
+      },
       {
         tableName: entry.tableName,
         record: resolveTemplateValues(entry.template.values, moment),
@@ -91,14 +109,46 @@ const runRepeatingTemplate = (
     const recordId = String(record.id)
     yield* ledger.attach({ ...slot, recordId })
     return recordId
-  })
+  }).pipe(
+    withinReach(
+      entry.organizationId === undefined
+        ? reachOfInstanceJob(app)
+        : reachOfOrganization(app, { id: entry.organizationId })
+    )
+  )
+
+/**
+ * The runs `due` asks for: a template of an organisation's own table runs once
+ * in each organisation still open, any other once. The organisations are read
+ * only when a due template needs them.
+ */
+const runsOf = (
+  app: App,
+  due: readonly DueRun[]
+): Effect.Effect<readonly DueRun[], OrganizationDatabaseError, OrganizationRepository> => {
+  const owned = organizationTablesOf(app)
+  const isOwned = (entry: DueRun) => owned.has(sanitizeTableName(entry.tableName))
+  if (app.auth?.organizations === undefined || !due.some(isOwned)) return Effect.succeed(due)
+  return Effect.map(
+    OrganizationRepository.use((repository) => repository.listOpenIds),
+    (ids) =>
+      due.flatMap((entry) =>
+        isOwned(entry) ? ids.map((organizationId) => ({ ...entry, organizationId })) : [entry]
+      )
+  )
+}
+
+/** The name of a run in the answer: `<table>.<template>`, and its organisation when it has one. */
+const keyOfRun = (run: DueRun): string =>
+  [run.tableName, run.template.name, ...(run.organizationId ? [run.organizationId] : [])].join('.')
 
 /**
  * Run every repeating template whose cron names the minute of `at`, each in a
  * transaction of its own. Answers the record each created, keyed
- * `<table>.<template>`; a slot already run is absent. A run that fails is
- * logged with its cause and left out: it never stops the others, and the next
- * tick of that minute (the route, a second server) may run it again.
+ * `<table>.<template>`, followed by the organisation when each has its own; a
+ * slot already run is absent. A run that fails is logged with its cause and
+ * left out: it never stops the others, and the next tick of that minute (the
+ * route, a second server) may run it again.
  */
 export const runDueTemplates = Effect.fn('tables.run-due-templates')(function* (
   app: App,
@@ -111,14 +161,11 @@ export const runDueTemplates = Effect.fn('tables.run-due-templates')(function* (
     return scheduled === undefined ? [] : [{ ...entry, scheduled }]
   })
   const unit = yield* RecordWriteUnit
-  const runs = yield* Effect.forEach(due, (entry) =>
-    unit.inOneTransaction(runRepeatingTemplate(app, entry, minute, timeZone)).pipe(
-      Effect.map((recordId) => ({ key: `${entry.tableName}.${entry.template.name}`, recordId })),
+  const runs = yield* Effect.forEach(yield* runsOf(app, due), (run) =>
+    unit.inOneTransaction(undefined, runRepeatingTemplate(app, run, minute, timeZone)).pipe(
+      Effect.map((recordId) => ({ key: keyOfRun(run), recordId })),
       Effect.tapCause((cause) =>
-        Effect.logError(
-          `[record-templates] the run of ${entry.tableName}.${entry.template.name} failed`,
-          cause
-        )
+        Effect.logError(`[record-templates] the run of ${keyOfRun(run)} failed`, cause)
       ),
       // effect-swallow: one template's failed run never stops the others; it is logged above.
       Effect.catchCause(() => Effect.void)

@@ -58,7 +58,7 @@ const dotenvOf = async (projectDir: string): Promise<Env> => {
 const FOLDER_KEYS = ['SOVRIUM_DATA_DIR', 'SOVRIUM_LOCK_DIR'] as const
 
 /** A `.env` value with the `$NAME` and `${NAME}` it holds filled in, as the runtime fills them. */
-const filledIn = (value: string, from: Env): string =>
+export const filledIn = (value: string, from: Env): string =>
   value.replace(/\$(?:\{(\w+)\}|(\w+))/g, (_, braced?: string, bare?: string) => {
     return from[braced ?? bare ?? ''] ?? ''
   })

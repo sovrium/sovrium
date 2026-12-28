@@ -228,6 +228,17 @@ export const buildAddressRateRefusal = (retryAfterSec: number): Response =>
     { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil(retryAfterSec))) } }
   )
 
+/** The endpoint's answer to a body refused ahead of it, before anything in it is read. */
+export const buildBodyRefusal = (): Response =>
+  Response.json(
+    {
+      jsonrpc: '2.0',
+      id: JSONRPC_NULL_ID,
+      error: { code: -32_600, message: 'Payload too large' },
+    },
+    { status: 413 }
+  )
+
 /**
  * An account's MCP budget, as the endpoint's door spends it for a token this
  * server signed, before and around the full credential check (`request-gate.ts`).

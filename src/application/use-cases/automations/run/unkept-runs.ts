@@ -12,8 +12,9 @@
  * steps is what a code step called, so the run keeps a cell of the actions its
  * scripts dispatched ({@link RunCalledActions}). When the run ends, its kind of
  * end decides: a counted run's row is deleted, and the run is added to its
- * automation's hour. Should the row not delete, the run is finalised and kept
- * as any other, never left `running` for the stuck-run sweep to fail.
+ * automation's hour. Should the row not delete, or its agent hold a call for
+ * approval, the run is finalised and kept as any other, never left `running` for
+ * the stuck-run sweep to fail.
  */
 
 import { Effect, MutableRef } from 'effect'
@@ -28,8 +29,8 @@ import {
 import { logError } from '@/infrastructure/logging/logger'
 import { finalisePausableRun } from './run-persistence'
 import { refsToIndexOf } from './run-refs-hand-over'
+import { endingRun } from './run-replaced-files'
 import type { ExecuteAutomationRunInput, RunAccumulator } from './types'
-import type { StorageService } from '@/application/ports/services/storage-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 
 /** The actions a run's scripts dispatched, as `type/operator`, in call order. */
@@ -129,6 +130,7 @@ const countedInsteadOfKept = (
       )
       return false
     }
+    if (!deleted.success) return false
     const tally = yield* AutomationUnkeptRunRepository
     yield* tally
       .count({
@@ -152,14 +154,10 @@ const countedInsteadOfKept = (
  * drop its row when it is counted rather than kept. Answers the run's id as
  * finalisation does.
  */
-export const finaliseOrCount = (
-  ended: EndedRun,
-  finalise: FinaliseInput
-): Effect.Effect<
-  string | undefined,
-  never,
-  AutomationRunRepository | AutomationUnkeptRunRepository | StorageService
-> =>
-  Effect.flatMap(countedInsteadOfKept(ended, finalise), (counted) =>
-    counted ? Effect.succeed(finalise.runId) : finalisePausableRun(finalise)
+export const finaliseOrCount = (ended: EndedRun, finalise: FinaliseInput) =>
+  endingRun(
+    { app: ended.run.app, finalise },
+    Effect.flatMap(countedInsteadOfKept(ended, finalise), (counted) =>
+      counted ? Effect.succeed(finalise.runId) : finalisePausableRun(finalise)
+    )
   ).pipe(Effect.withSpan('automations.finalise-or-count'))

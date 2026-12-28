@@ -32,7 +32,7 @@ forms:
 
 ## Constraints
 
-- A table-bound field uploads into the bucket its column declares; otherwise files land in the app's first bucket, or the built-in `system` bucket. A field cannot name its own bucket: bind it to a column that does, or use two forms.
+- A field bound or mapped to a table column uploads into the bucket that column declares; otherwise files land in the app's first bucket, or the built-in `system` bucket. A field cannot name its own bucket: bind it to a column that does, or use two forms.
 - Each file reaches the table, the submit automation and the submission as `{ url, name, size, mimeType }`: `url` into the bucket (signed when private), the original name, bytes, and the type detected from content.
 - A `single-attachment` column referenced by a form switches from a bare storage key to that object; on PostgreSQL it becomes a JSON column on the next boot, each stored key becoming `{ "key": <key> }`.
 - The picker's words follow the page language; rename them under `sovrium.form.chooseFile`, `sovrium.form.chooseFiles`, `sovrium.form.noFile`, `sovrium.form.fileCount`.

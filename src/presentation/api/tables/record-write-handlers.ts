@@ -8,8 +8,10 @@
 import { Effect } from 'effect'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { buildSystemSession } from '@/application/use-cases/automations/build-guest-session'
-import { removingFilesOfStoppedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
+import { namedByPerson } from '@/application/use-cases/buckets/files-named-by'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import { createRecordWithSideEffects } from '@/application/use-cases/tables/record-write-roads'
+import { formValuesLeaveOutTooMany } from '@/domain/kernel/format/form-left-out-numbers'
 import { resolveRedirectAgainst } from '@/domain/kernel/url/redirect-resolution'
 import {
   createRecordRequestSchema,
@@ -25,7 +27,7 @@ import { templateChoiceOf } from '@/domain/models/app/tables/templates/record-te
 import { inWriteLanguage } from '@/domain/models/app/tables/translatable-write-service'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { validateRequest } from '@/presentation/api/runtime'
-import { notFound } from '@/presentation/api/runtime/auth-helpers'
+import { notFound, payloadTooLarge } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { flashDeclaredToast } from '@/presentation/api/runtime/form-flash'
 import { pageWriteLanguage } from '@/presentation/api/runtime/page-write-language'
@@ -40,6 +42,7 @@ import {
 import { limitAnonymousCreate } from './anonymous-create-rate-limit'
 import { refuseEngineKeptColumns } from './engine-column-guard'
 import { collapseRepeatedKeys, normalizeFormUpdateFields } from './form-update-fields'
+import { getLinkReader } from './link-reader'
 import { templatedCreateResponse } from './record-template-create'
 import {
   checkedUpdateValues,
@@ -55,7 +58,6 @@ import {
   formUpdateAuth,
   updateGates,
 } from './record-write-gates'
-import { getLinkReader } from './relationship-rules'
 import { guardForTable } from './row-level-guard'
 import { checkGetReadGate } from './row-level-read-helpers'
 import { maskUnreadableUniqueConflict } from './unique-conflict-mask'
@@ -137,6 +139,7 @@ const createResponse = (request: CreateRequest) =>
     const create = createRecordWithSideEffects({
       ...{ session, writer: authored.writer, tableName, app, userRole, userGroups },
       fields: validated.success,
+      filesNamedBy: namedByPerson(session.userId, userRole),
       linkReader: getLinkReader(c),
       origin: resolveRequestBaseUrl(c),
     }).pipe(withWebhookReceipt(c))
@@ -161,8 +164,8 @@ export async function handleCreateRecord(c: Context, app: App) {
   // A template's create masks its own unique conflicts, a child's on the child's table.
   return runHandlerEffect(
     c,
-    // An inline attachment stored for a create stopped before its commit is removed.
-    removingFilesOfStoppedWrite(
+    // An inline attachment stored for a create that wrote no record is removed.
+    removingFilesOfRefusedWrite(
       createResponse({
         ...{ c, app, tableName, table, session, userRole, userGroups, authored },
         template: result.data.template,
@@ -254,7 +257,9 @@ export async function handleFormUpdateRecord(c: Context, app: App) {
   const { tableName } = getTableContext(c)
   const table = app.tables?.find((t) => t.name === tableName)
   // Every value a list field was posted with, one per repeated key; any other key, its last.
-  const body = collapseRepeatedKeys(table, await c.req.parseBody({ all: true }))
+  const sent = await c.req.parseBody({ all: true })
+  if (formValuesLeaveOutTooMany(sent)) return payloadTooLarge(c)
+  const body = collapseRepeatedKeys(table, sent)
   // Field values from the form body, less `_redirect`, as the write should see them
   const { _redirect: redirect, ...posted } = body
   // A plain string fills the language of the page the form was served on.
@@ -270,7 +275,8 @@ export async function handleFormUpdateRecord(c: Context, app: App) {
   const write = { written: [fields], excludeIds: [c.req.param('recordId')!] }
   return runHandlerEffect(
     c,
-    removingFilesOfStoppedWrite(
+    // An inline attachment stored for an update that wrote nothing is removed.
+    removingFilesOfRefusedWrite(
       Effect.flatMap(formUpdateResponse({ c, app, fields, redirectPath }), (response) =>
         maskUnreadableUniqueConflict(c, app, write, response)
       )
@@ -342,12 +348,12 @@ const jsonUpdateResponse = (request: {
     })
   })
 
-/** `PATCH /records/{id}`, as the program answering it (the colour wrapper runs it in its transaction). */
+/**
+ * `PATCH /records/{id}`, as the program answering it. The colour wrapper runs
+ * it, in its transaction when a colour comes with the fields, and removes the
+ * inline attachments of an update it turned away once that transaction ended.
+ */
 export const updateRecordAnswer = (c: Context, app: App) =>
-  removingFilesOfStoppedWrite(updateRecordProgram(c, app))
-
-/** {@link updateRecordAnswer}'s program, before an inline attachment of a stopped write is removed. */
-const updateRecordProgram = (c: Context, app: App) =>
   Effect.gen(function* () {
     const result = yield* validatedBody(c, updateRecordRequestSchema)
     if (!result.success) return result.response

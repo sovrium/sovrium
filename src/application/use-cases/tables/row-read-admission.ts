@@ -31,12 +31,14 @@ import {
   type RowReadAdmission,
 } from '@/domain/models/app/tables/row-read-admission-service'
 import { logError } from '@/infrastructure/logging/logger'
+import { withinPresentedKey } from './key-record-reach'
 import { getUserAccessRoles } from './user-groups'
 import type { LinkReader } from './linked-row-visibility'
 import type {
   QueryFilter,
   QueryFilterNode,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** What a read of `tableName` admits its reader, and the grants behind it. */
@@ -55,7 +57,7 @@ const EVERY_ROW: ReaderRows = { admission: { kind: 'every-row' }, grants: new Ma
 const loadRowGrants = (
   tableName: string,
   userId: string
-): Effect.Effect<RowGrants, never, DataSourceRepository> =>
+): Effect.Effect<RowGrants, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const repo = yield* DataSourceRepository
     const roles = yield* getUserAccessRoles(userId)
@@ -78,12 +80,9 @@ const loadRowGrants = (
         Effect.map((ids) => ids.map((id) => [String(id), role] as const))
       )
     )
-    return byRole
-      .flat()
-      .reduce<ReadonlyMap<string, readonly string[]>>(
-        (grants, [id, role]) => new Map([...grants, [id, [...(grants.get(id) ?? []), role]]]),
-        new Map()
-      )
+    // One pass: a grant may name many thousands of records.
+    const byRecord = Map.groupBy(byRole.flat(), ([id]) => id)
+    return new Map([...byRecord].map(([id, held]) => [id, held.map(([, role]) => role)] as const))
   })
 
 /**
@@ -94,7 +93,7 @@ export const readerRowsOf = (
   app: App | undefined,
   tableName: string,
   reader: LinkReader
-): Effect.Effect<ReaderRows, never, DataSourceRepository> =>
+): Effect.Effect<ReaderRows, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     if (app?.auth === undefined) return EVERY_ROW
     // A visitor who is not signed in holds no grant and reads as the one
@@ -108,7 +107,11 @@ export const readerRowsOf = (
     const grants = scoped ? yield* loadRowGrants(tableName, reader.session.userId) : new Map()
     const related = { role: reader.role, groups: reader.groups ?? [], signedOut: false }
     return { admission: rowReadAdmission(app, tableName, related, grants), grants }
-  }).pipe(Effect.withSpan('tables.reader-rows-of'))
+  }).pipe(
+    // An API key limited to some records reads no other row, whoever its owner is.
+    Effect.flatMap((rows) => withinPresentedKey(app, tableName, rows)),
+    Effect.withSpan('tables.reader-rows-of')
+  )
 
 const isIn = (ids: readonly string[]): QueryFilterNode => ({
   field: 'id',
@@ -159,7 +162,7 @@ export const grantsForReadableRow = (
   tableName: string,
   reader: LinkReader,
   id: unknown
-): Effect.Effect<RowGrants, NotFoundError, DataSourceRepository> =>
+): Effect.Effect<RowGrants, NotFoundError, DataSourceRepository | OrganizationBoundary> =>
   readerRowsOf(app, tableName, reader).pipe(
     Effect.flatMap(({ admission, grants }) =>
       admitsRow(admission, String(id))
@@ -187,6 +190,24 @@ export const readerListsEveryRow = (
   })
 
 /**
+ * The rows a reader's list admits her, her grants left unread when it admits
+ * every row whatever they are ({@link readerListsEveryRow}); narrowed all the
+ * same to what the API key the work answers to reaches.
+ */
+export const listedRowsOf = (
+  app: App | undefined,
+  tableName: string,
+  reader: LinkReader
+): Effect.Effect<RowReadAdmission, never, DataSourceRepository | OrganizationBoundary> =>
+  (readerListsEveryRow(app, tableName, reader)
+    ? withinPresentedKey(app, tableName, EVERY_ROW)
+    : readerRowsOf(app, tableName, reader)
+  ).pipe(
+    Effect.map(({ admission }) => admission),
+    Effect.withSpan('tables.listed-rows-of')
+  )
+
+/**
  * The ids among `ids` that `reader`'s list of `tableName` does not admit. To
  * every write — an update, a delete, a batch of either, an upsert, a locked
  * form prefill — such a row is a row that does not exist: it is refused or
@@ -197,13 +218,10 @@ export const rowsReaderMayNotList = (
   tableName: string,
   reader: LinkReader,
   ids: readonly (string | number)[]
-): Effect.Effect<readonly string[], never, DataSourceRepository> =>
+): Effect.Effect<readonly string[], never, DataSourceRepository | OrganizationBoundary> =>
   // A reader whose list admits every row lists every id, at no query.
-  (readerListsEveryRow(app, tableName, reader)
-    ? Effect.succeed(EVERY_ROW)
-    : readerRowsOf(app, tableName, reader)
-  ).pipe(
-    Effect.map(({ admission }) => ids.map(String).filter((id) => !admitsRow(admission, id))),
+  listedRowsOf(app, tableName, reader).pipe(
+    Effect.map((admission) => ids.map(String).filter((id) => !admitsRow(admission, id))),
     Effect.withSpan('tables.rows-reader-may-not-list')
   )
 
@@ -215,10 +233,10 @@ export interface RowPerson {
 }
 
 /** A grant lookup that fails CLOSED — no grant — and says so in the log. */
-const orNoGrant = <E>(
-  lookup: Effect.Effect<ReadonlyMap<string, readonly string[]>, E>,
+const orNoGrant = <E, R>(
+  lookup: Effect.Effect<ReadonlyMap<string, readonly string[]>, E, R>,
   tableName: string
-): Effect.Effect<ReadonlyMap<string, readonly string[]>> =>
+): Effect.Effect<ReadonlyMap<string, readonly string[]>, never, R> =>
   lookup.pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() =>
@@ -240,7 +258,11 @@ const loadPeopleRowGrants = (
   tableName: string,
   people: readonly RowPerson[],
   id: string
-): Effect.Effect<ReadonlyMap<string, readonly string[]>, never, DataSourceRepository> =>
+): Effect.Effect<
+  ReadonlyMap<string, readonly string[]>,
+  never,
+  DataSourceRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* DataSourceRepository
     const userIds = people.map((person) => person.id)
@@ -275,7 +297,7 @@ export const peopleAdmittedToRow = (
   tableName: string,
   people: readonly RowPerson[],
   id: string
-): Effect.Effect<ReadonlySet<string>, never, DataSourceRepository> =>
+): Effect.Effect<ReadonlySet<string>, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     if (app.auth === undefined) return new Set(people.map((person) => person.id))
     const unrestricted = (person: RowPerson): boolean =>

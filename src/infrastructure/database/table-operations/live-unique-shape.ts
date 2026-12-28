@@ -54,7 +54,11 @@ import {
   type DeclaredLanguageIndex,
 } from '../sql/sql-language-unique-indexes'
 import { liveUniqueIndexNameOf } from '../sql/sql-shared-unique-names'
-import { uniqueIndexesOf } from '../sql/sql-unique-indexes'
+import {
+  organizationKeyOf,
+  organizationKeyOfField,
+  uniqueIndexesOf,
+} from '../sql/sql-unique-indexes'
 import { sqliteCheckClausesCurrent } from './sqlite-check-drift'
 import type { Table } from '@/domain/models/app/tables'
 
@@ -108,7 +112,8 @@ export interface UniqueShapeDrift {
 interface CatalogIndex {
   readonly name: string
   readonly col: string | undefined
-  readonly single: boolean
+  /** How many columns the index covers. */
+  readonly columns: number
   readonly origin: string
   readonly partial: boolean
 }
@@ -116,7 +121,7 @@ interface CatalogIndex {
 const toCatalogIndex = (row: LiveUniqueIndex): CatalogIndex => ({
   name: String(row.name),
   col: row.col === null || row.col === undefined ? undefined : String(row.col),
-  single: Number(row.ncols) === 1,
+  columns: Number(row.ncols),
   origin: String(row.origin),
   partial: Number(row.partial) === 1,
 })
@@ -156,6 +161,36 @@ const partialIndexNames = (table: Table): ReadonlySet<string> =>
   )
 
 /**
+ * The unique indexes held over other columns than their rule's: the app started
+ * or stopped serving organisations, shared the table, or a rule now holds over
+ * all of them. Dropped, so the index sync builds each again over the right ones.
+ */
+const rekeyedIndexes = (
+  table: Table,
+  indexes: readonly CatalogIndex[],
+  isRekeyedField: (index: CatalogIndex) => boolean
+): readonly string[] => {
+  const rules = new Map(uniqueIndexesOf(table).map((rule) => [rule.name, rule] as const))
+  return named(
+    indexes.filter((index) => {
+      const rule = rules.get(index.name)
+      if (rule === undefined) return index.columns <= 2 && isRekeyedField(index)
+      const plain = rule.fields.length
+      const declared = plain + organizationKeyOf(table, rule.across === true).length
+      return (
+        index.origin === 'c' &&
+        index.columns !== declared &&
+        (index.columns === plain || index.columns === plain + 1)
+      )
+    })
+  )
+}
+
+/** How many columns a unique index on `index`'s field has: its own, and the organisation when the rule holds inside each one. */
+const keyLengthOf = (table: Table, index: CatalogIndex): number =>
+  1 + organizationKeyOfField(table, String(index.col)).length
+
+/**
  * Compare one table's unique indexes, as the catalog lists them, with the shape
  * its definition declares.
  *
@@ -173,19 +208,17 @@ export const uniqueShapeDrift = (
       .map((field) => field.name)
   )
   const indexes = rows.filter((row) => !isOrdinary(row)).map(toCatalogIndex)
-  const singles = indexes.filter((index) => index.single && index.col !== undefined)
+  const columned = indexes.filter((index) => index.col !== undefined)
+  const singles = columned.filter((index) => index.columns === 1)
+  const own = columned.filter((index) => index.columns <= keyLengthOf(table, index))
   const isLiveIndex = (index: CatalogIndex): boolean =>
     index.origin === 'c' &&
     index.partial &&
     index.name === liveUniqueIndexNameOf(table, relation, String(index.col))
   const enforced = (col: string): boolean =>
-    singles.some((index) =>
-      index.col !== col
-        ? false
-        : live.has(col)
-          ? isLiveIndex(index)
-          : index.origin === 'u' || index.origin === 'pk'
-    )
+    live.has(col)
+      ? columned.some((i) => i.col === col && isLiveIndex(i) && i.columns === keyLengthOf(table, i))
+      : singles.some((i) => i.col === col && (i.origin === 'u' || i.origin === 'pk'))
   const partial = partialIndexNames(table)
   // A live-rows index whose name no longer matches its column: the field was
   // renamed (both engines keep the index, under its old name, on the new column).
@@ -200,7 +233,12 @@ export const uniqueShapeDrift = (
   return {
     legacy: named(singles.filter((i) => i.origin === 'u' && !keyed.has(String(i.col)))),
     stray: [
-      ...named(singles.filter((i) => (isLiveIndex(i) && !live.has(String(i.col))) || renamed(i))),
+      ...named(own.filter((i) => (isLiveIndex(i) && !live.has(String(i.col))) || renamed(i))),
+      ...rekeyedIndexes(
+        table,
+        columned,
+        (i) => isLiveIndex(i) && live.has(String(i.col)) && i.columns !== keyLengthOf(table, i)
+      ),
       ...named(indexes.filter((i) => i.origin === 'c' && !i.partial && partial.has(i.name))),
       ...languages.stray,
       ...ordinaryHoldingUniqueNames(table, rows),
@@ -223,17 +261,19 @@ const languageIndexDrift = (
 ): { readonly missing: readonly DeclaredLanguageIndex[]; readonly stray: readonly string[] } => {
   const declared = declaredLanguageIndexes(table, relation)
   const expressions = indexes.filter((index) => index.origin === 'c' && index.col === undefined)
-  const held = new Set(expressions.map((index) => index.name))
+  const held = new Map(expressions.map((index) => [index.name, index.columns] as const))
   const textFields = table.fields
     .filter((field) => TRANSLATABLE_FIELD_TYPES.has(field.type))
     .map((field) => field.name)
-  const wanted = new Set(declared.map((index) => index.name))
+  const wanted = new Map(
+    declared.map((index) => [index.name, 1 + (index.closing?.length ?? 0)] as const)
+  )
   return {
-    missing: declared.filter((index) => !held.has(index.name)),
+    missing: declared.filter((index) => held.get(index.name) !== wanted.get(index.name)),
     stray: named(
       expressions.filter(
         (index) =>
-          !wanted.has(index.name) &&
+          wanted.get(index.name) !== index.columns &&
           !uniqueIndexNames(table).has(index.name) &&
           languageUniqueTargetOf(index.name, relation, textFields) !== undefined
       )

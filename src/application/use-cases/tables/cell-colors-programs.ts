@@ -67,6 +67,8 @@ class WriteNotAccepted<A> extends Data.TaggedError('WriteNotAccepted')<{ readonl
 export const writeWithCellColorsProgram = <A, E, R>(
   colours: {
     readonly app: App
+    /** Whose write it is: the account the unit holds. */
+    readonly author: string
     readonly table: Table
     readonly entries: readonly CellColorsEntry[]
     readonly alone: ReadonlySet<string>
@@ -76,6 +78,7 @@ export const writeWithCellColorsProgram = <A, E, R>(
 ) =>
   Effect.flatMap(RecordWriteUnit, (unit) =>
     unit.inOneTransaction(
+      colours.author,
       Effect.gen(function* () {
         yield* writeCellColorsProgram(colours.app, colours.table, colours.entries, colours.alone)
         const answer = yield* write

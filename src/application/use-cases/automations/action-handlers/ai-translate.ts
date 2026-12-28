@@ -61,7 +61,7 @@ import {
   translationJobFor,
   translatePlanOf,
 } from './ai-translate-request'
-import { runReadAccess } from './record/caller-gate'
+import { runReadAccess, writerActorOf } from './record/caller-gate'
 import { failureFromError } from './record/filters'
 import { READ_REFUSAL, readableRows } from './record/read-scope'
 import { handleRecordUpdate } from './record/record'
@@ -318,6 +318,7 @@ const writeWithMemory = (
     const key = { tableName: input.plan.table, recordId: input.plan.recordId }
     const inner = withoutJournal(context.runContext)
     const transaction = unit.inOneTransaction(
+      writerActorOf(input.automation),
       Effect.gen(function* () {
         const outcome = yield* writeTranslations(input, props, tally.writes, inner)
         if (outcome.status !== 'success') return yield* new TranslationWriteRefused({ outcome })

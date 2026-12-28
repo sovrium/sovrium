@@ -6,7 +6,7 @@
  */
 
 /**
- * `sovrium automations test <automation> [config] [--step <name>] (--from-run <id> | --input <file>) [--as <email>] [--json]`
+ * `sovrium automations test <automation> [config] [--step <name>] (--from-run <id> | --input <file>) [--as <email>] [--organization <id>] [--json]`
  *
  * Runs an automation, or one top-level step of it, on the host, on data the
  * developer chooses, and records the run under the trigger name `test`. It is
@@ -15,6 +15,8 @@
  * database can run this. The rules are the `testAutomationRun` use-case's.
  * `--as <email>` makes the test a run that account started by hand; it is a
  * host command's flag, and no HTTP route takes an identity to act as.
+ * `--organization <id>` names the customer organisation a test of an input file
+ * works in.
  *
  * The database is brought forward first, as `sovrium reindex` does, then the
  * run executes on the same services a server would give it. Every import that
@@ -36,7 +38,7 @@ import type {
 import type { App } from '@/domain/models/app'
 
 const USAGE = [
-  'Usage: sovrium automations test <automation> [config] [--step <name>] (--from-run <id> | --input <file>) [--as <email>] [--json]',
+  'Usage: sovrium automations test <automation> [config] [--step <name>] (--from-run <id> | --input <file>) [--as <email>] [--organization <id>] [--json]',
   '       sovrium automations held <automation> [config] [--release | --discard] [--run <id>] [--json]',
 ].join('\n')
 
@@ -46,6 +48,7 @@ export const automationsFlags = defineFlags({
   fromRun: flag.value('--from-run'),
   input: flag.path('--input'),
   as: flag.value('--as'),
+  organization: flag.value('--organization'),
   json: flag.switch('--json'),
   release: flag.switch('--release'),
   discard: flag.switch('--discard'),
@@ -117,14 +120,15 @@ const runTest = async (input: {
   readonly step: string | undefined
   readonly source: TestDataSource
   readonly as: string | undefined
+  readonly organization: string | undefined
 }): Promise<TestReport> => {
-  const { createDomainRuntime, runOnDomain } =
-    await import('@/infrastructure/server/domain-runtime')
+  const { createDomainRuntime } = await import('@/infrastructure/server/domain-runtime')
+  const { runOnDomain, servicesOfNobody } = await import('@/infrastructure/server/request-services')
   const { testAutomationRun } =
     await import('@/application/use-cases/automations/test-automation-run')
   const runtime = createDomainRuntime(input.app)
   try {
-    const context = await runtime.context()
+    const context = servicesOfNobody(await runtime.context(), input.app)
     // A test run writes what its steps write: a server on the same database is
     // told, before this runtime and its connections are let go.
     const outcome = await asNotifyingCommand(() =>
@@ -194,7 +198,14 @@ export const handleAutomationsCommand = withFlags(
       const source = yield* fromAsyncValue(() => dataSourceOf(flags))
       const app = yield* fromAsyncValue(() => preparedApp(configFile))
       const report = yield* fromAsyncValue(() =>
-        runTest({ app, automation, step: flags.step, source, as: flags.as })
+        runTest({
+          app,
+          automation,
+          step: flags.step,
+          source,
+          as: flags.as,
+          organization: flags.organization,
+        })
       )
       yield* Effect.sync(() =>
         flags.json

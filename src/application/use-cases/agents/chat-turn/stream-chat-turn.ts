@@ -41,6 +41,7 @@ import type {
   AiMessagePart,
 } from '@/application/ports/repositories/ai/ai-memory-repository'
 import type { AiError } from '@/application/ports/services/ai-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { AgentToolResult } from '@/application/use-cases/agents/agent-tool-call'
 import type { StepRequirements } from '@/application/use-cases/automations/run/types'
 import type { KnowledgePassage } from '@/domain/models/app/agents/knowledge-citation-service'
@@ -178,7 +179,7 @@ const peelFirstEvent = <R>(
 const saveForwardedTurn = (
   turn: StreamedTurn,
   ended: { readonly reason: TurnStreamEnd; readonly tally: TurnTally; readonly ids: TurnMessageIds }
-): Effect.Effect<void, never, AiMemoryRepository> => {
+): Effect.Effect<void, never, AiMemoryRepository | OrganizationBoundary> => {
   const { reason, tally, ids } = ended
   // A paused turn is saved once its person decided, with the answer that followed.
   if (reason !== 'completed' || !tally.sawDone || tally.paused) return Effect.void
@@ -205,7 +206,11 @@ const saveForwardedTurn = (
 export const forwardChatTurnStream = Effect.fn('agents.chat.forward-turn-stream')(function* (
   turn: StreamedTurn,
   wire: ChatTurnWire
-): Effect.fn.Return<void, ChatStreamOpenError, StreamedTurnRequirements | AiMemoryRepository> {
+): Effect.fn.Return<
+  void,
+  ChatStreamOpenError,
+  StreamedTurnRequirements | AiMemoryRepository | OrganizationBoundary
+> {
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const timeoutMs = resolveChatStreamTimeoutMs(yield* ProcessEnv)

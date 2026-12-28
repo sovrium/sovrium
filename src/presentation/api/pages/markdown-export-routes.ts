@@ -48,6 +48,7 @@ import { isNoindexPage } from '@/domain/models/app/pages/sitemap-builder'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { varyOnAccept } from '@/presentation/api/runtime/vary'
 import { PRIVATE_CACHE_CONTROL } from './page-cache-decision'
+import { extractSession } from './page-request-session'
 import type { HonoAppConfig } from '../../../application/ports/contracts/hono-app-config'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -241,7 +242,7 @@ export function setupMarkdownExportRoutes(
 
     // S1: the `.md` twin inherits the article's page-level access. A denied
     // page 404s (anti-enumeration) instead of leaking the raw markdown.
-    const session = config.getSession ? await config.getSession(c.req.raw.headers) : undefined
+    const session = await extractSession(config, c)
     if (!isTwinAnswered(app, match.page, session, articlePath)) {
       return c.html(await config.renderNotFoundPage(app), 404)
     }

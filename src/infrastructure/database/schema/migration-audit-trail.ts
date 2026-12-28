@@ -44,6 +44,7 @@ import {
 import { FORMULA_ENGINE_VERSION } from '../formula/formula-engine-version'
 import { qualifiedSystemTable, systemObjectExistsSql, nowSqlLiteral } from '../sql/dialect-ddl'
 import { executeSQL, SQLExecutionError, type TransactionLike } from '../sql/sql-execution'
+import { withOrganizationSnapshot } from '../sql/sql-organization-column'
 import { upgradeFormReferencedAttachments } from './apply-schema-defaults'
 import type { App } from '@/domain/models/app'
 import type { AuthoredTableIds } from '@/domain/models/app/tables/authored-table-ids-service'
@@ -74,7 +75,7 @@ const checksumExistsSql = (tx: TransactionLike) =>
  * schema migrations correctly. Form-referenced attachment columns are resolved in.
  */
 const createSchemaSnapshot = (app: App): { readonly tables: readonly object[] } => ({
-  tables: upgradeFormReferencedAttachments(app.tables ?? [], app),
+  tables: withOrganizationSnapshot(upgradeFormReferencedAttachments(app.tables ?? [], app), app),
 })
 
 /**

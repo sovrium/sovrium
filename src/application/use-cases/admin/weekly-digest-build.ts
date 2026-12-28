@@ -21,6 +21,7 @@
  */
 
 import { Effect } from 'effect'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import {
   buildAdminAttention,
   type AdminAttentionServices,
@@ -42,6 +43,7 @@ import {
   type DigestWindow,
   type TableFigures,
 } from '@/application/use-cases/admin/weekly-digest-blocks'
+import { reachOfStaff } from '@/domain/models/app/auth/organization-reach-service'
 import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
 import type { BootLedgerRepository } from '@/application/ports/repositories/admin/boot-ledger-repository'
 import type { StorageFootprintRepository } from '@/application/ports/repositories/admin/storage-footprint-repository'
@@ -49,6 +51,7 @@ import type { AutomationRunOutcomeRepository } from '@/application/ports/reposit
 import type { AdminBucketFilesRepository } from '@/application/ports/repositories/buckets/admin-bucket-files-repository'
 import type { TablesOverviewRepository } from '@/application/ports/repositories/tables/tables-overview-repository'
 import type { UsersOverviewRepository } from '@/application/ports/repositories/tables/users-overview-repository'
+import type { RunHistoryJudge } from '@/application/ports/services/run-history-judge'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { WeeklyDigest } from '@/domain/models/api/admin/notifications/weekly-digest'
 import type { App } from '@/domain/models/app'
@@ -57,6 +60,7 @@ import type { App } from '@/domain/models/app'
 export type WeeklyDigestServices =
   | AdminAttentionServices
   | AutomationRunOutcomeRepository
+  | RunHistoryJudge
   | TablesOverviewRepository
   | UsersOverviewRepository
   | AdminBucketFilesRepository
@@ -200,7 +204,7 @@ const readFigures = (
     }))
     const [automations, paused, tables, users, submissions, uploads] = yield* Effect.all(
       [
-        bounded(automationsBlock(window), AUTOMATIONS_ZERO),
+        bounded(automationsBlock(app, window), AUTOMATIONS_ZERO),
         bounded(pausedBlock(app), []),
         bounded(tablesBlock(app, window), zeroTables),
         bounded(usersBlock(window), { newUsers: 0, activeUsers: 0 }),
@@ -239,13 +243,15 @@ const readFigures = (
 
 /**
  * Compute the weekly summary for `[from, to)`. Cannot fail and cannot hang:
- * every source degrades to its zero value, logged.
+ * every source degrades to its zero value, logged. It is written for the
+ * operator's staff, so it reads every organisation, whatever starts it.
  */
 export const buildWeeklyDigest = (
   app: App,
   input: WeeklyDigestInput
 ): Effect.Effect<WeeklyDigest, never, WeeklyDigestServices> =>
   readFigures(app, input).pipe(
+    withinReach(reachOfStaff(app)),
     Effect.map((figures) => assembleWeeklyDigest(app, input, figures)),
     Effect.withSpan('notifications.build-weekly-digest')
   )

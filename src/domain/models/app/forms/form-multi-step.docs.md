@@ -45,7 +45,7 @@ forms:
 ## Constraints
 
 - A step's `fields` names a standalone field's `name` or a table field's `column`. Next checks only that step's answers.
-- The server keeps earlier steps' answers until the form is sent, and forgets an unfinished draft 30 minutes after its last step.
+- The server keeps earlier steps' answers until the form is sent, and forgets an unfinished draft 30 minutes after its last step. Somebody working for several customer organisations has one draft in each.
 - A step-level `visibleWhen` takes the step out of the sequence; without a matching `goToWhen` rule, the next step follows. When no visible step follows, the step shows the send button.
 - Refused when the config is read: a `goTo` naming a step the form lacks.
 - Every step's rules reach the browser with the values they compare: never put a secret in one; gate with `access` or `access.password`.

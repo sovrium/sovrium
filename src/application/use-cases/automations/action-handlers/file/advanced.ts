@@ -33,6 +33,7 @@ import {
 } from './support'
 import { buildStoredZip } from './zip'
 import type { ActionOutcome } from '../shared'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /**
  * Advanced `file:*` action handlers — `compress`, `extractText`,
@@ -79,7 +80,7 @@ const COMPRESS_TOTAL_TOO_LARGE = 'the files to compress are larger than 100 MiB 
 const reportedTotal = (
   storage: Effect.Success<typeof StorageService>,
   keys: readonly string[]
-): Effect.Effect<number> =>
+): Effect.Effect<number, never, OrganizationBoundary> =>
   Effect.reduce(
     keys,
     () => 0,
@@ -115,7 +116,7 @@ interface CompressRead {
  */
 const readWithinTotal = (
   keys: readonly string[]
-): Effect.Effect<CompressRead, never, StorageService> =>
+): Effect.Effect<CompressRead, never, StorageService | OrganizationBoundary> =>
   Effect.reduce(
     keys,
     (): CompressRead => ({ total: 0, entries: [] }),

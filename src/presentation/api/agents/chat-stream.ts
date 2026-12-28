@@ -38,7 +38,9 @@ import { Deferred, Effect, Stream } from 'effect'
 import { EmptyProviderStream } from '@/application/use-cases/agents/chat-turn/stream-chat-turn'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { logError } from '@/infrastructure/logging/logger'
-import { holdChatElicitation } from '@/presentation/api/agents/chat-elicitations'
+import { publishedReach } from '@/infrastructure/logging/request-effect'
+import { readerMayOnlyReject } from '@/presentation/api/agents/approval-decision'
+import { askingPlaceOf, holdChatElicitation } from '@/presentation/api/agents/chat-elicitations'
 import {
   createTurnEncoder,
   holdChatTurn,
@@ -53,6 +55,9 @@ import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
 import { runEffectSse } from '@/presentation/api/runtime/effect-sse'
 import { toErrorResponse, type HandlerAnswer } from '@/presentation/api/runtime/run-effect'
+import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { AgentApprovalStore } from '@/application/ports/services/agent-approval-store'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ChatTurnStepError } from '@/application/use-cases/agents/chat-turn/run-chat-turn'
 import type {
   ChatStreamOpenError,
@@ -144,15 +149,17 @@ const heldTurn = (turn: StreamedTurn): HeldChatTurn => ({
   parentId: turn.parentId,
 })
 
-/** Remember a turn paused on a call held for approval, or on a question to the person. */
-const holdPausedTurn: ChatTurnWire['pause'] = (result, turn) =>
-  Effect.suspend(() => {
-    if (result.approvalId !== undefined) holdChatTurn(result.approvalId, heldTurn(turn))
-    else if (result.elicitation !== undefined) {
-      return holdChatElicitation({ ...heldTurn(turn), elicitation: result.elicitation })
-    }
-    return Effect.void
-  })
+/** Remember a turn paused on a call held for approval, or on a question to the person, asked at `place`. */
+const holdPausedTurn =
+  (place: string): ChatTurnWire['pause'] =>
+  (result, turn) =>
+    Effect.suspend(() => {
+      if (result.approvalId !== undefined) holdChatTurn(result.approvalId, heldTurn(turn))
+      else if (result.elicitation !== undefined) {
+        return holdChatElicitation({ ...heldTurn(turn), elicitation: result.elicitation, place })
+      }
+      return Effect.void
+    })
 
 /**
  * Run a streamed turn's program, inside the handler's own program, and answer
@@ -174,32 +181,35 @@ export const respondWithTurnStream = <R>(
   forward: (
     wire: ChatTurnWire
   ) => Effect.Effect<unknown, ChatStreamOpenError | ChatTurnStepError, R>
-): Effect.Effect<Response, never, R> =>
+): Effect.Effect<Response, never, R | AgentApprovalStore | AuthRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
+    // What the encoder asks of each held call: may the person reading approve it?
+    const services = yield* Effect.context<
+      AgentApprovalStore | AuthRepository | OrganizationBoundary
+    >()
     // The stop signal, registered before anything runs so a pre-flight stop is not lost.
     const { stop, release } = registerStop(c, thread)
     const answered: { response?: Response } = {}
     const wire: ChatTurnWire = {
       frame: stoppableTurn(stop),
-      pause: holdPausedTurn,
+      pause: holdPausedTurn(askingPlaceOf(publishedReach(c))),
       open: (opened) =>
         Effect.gen(function* () {
           const meta = turnMeta(opened.turn)
           const events = Stream.concat(Stream.succeed(opened.head), opened.events)
+          const { app } = opened.turn.spec
+          const encode = createTurnEncoder(meta, (approvalId) =>
+            readerMayOnlyReject(c, app, approvalId).pipe(Effect.provideContext(services))
+          )
           // Encoding renders the answer, which highlights its code asynchronously,
           // so it is mapped onto the stream as an Effect, one event at a time, in order.
-          const response = runEffectSse(
-            c,
-            Stream.mapEffect(events, createTurnEncoder(meta)),
-            (chunk) => chunk,
-            {
-              onTerminate: async (reason) => {
-                release()
-                opened.end(reason)
-                await handle.ended
-              },
-            }
-          )
+          const response = runEffectSse(c, Stream.mapEffect(events, encode), (chunk) => chunk, {
+            onTerminate: async (reason) => {
+              release()
+              opened.end(reason)
+              await handle.ended
+            },
+          })
           answered.response = response
           yield* handle.answer(response)
           return meta.ids

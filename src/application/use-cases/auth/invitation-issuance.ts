@@ -11,7 +11,7 @@ import {
   invitationCall,
   type InvitationServiceError,
 } from '@/application/ports/services/invitations'
-import { parseDuration } from '@/domain/kernel/time/parse-duration'
+import { resolveInvitationExpiryMs } from '@/domain/models/app/auth/invitation-expiry-service'
 import { unreachableAddressRefusal } from '@/domain/models/app/auth/strategies/oauth/provider-address-service'
 import { logError } from '@/infrastructure/logging/logger'
 import type {
@@ -27,31 +27,6 @@ import type { Auth } from '@/domain/models/app/auth'
  * prints. Effect programs over the {@link InvitationIssuer} port: the store and
  * the engine's `createUser`.
  */
-
-/**
- * Default invitation token lifetime: 72 hours.
- *
- * Production B2B onboarding: customers may not check their email
- * immediately, so a generous default keeps the experience friendly. Apps
- * that need shorter lifetimes set `auth.invitationTokenExpiry`.
- */
-const DEFAULT_EXPIRY_MS = 72 * 60 * 60 * 1000
-
-/**
- * Resolve the invitation token expiry (in milliseconds) from auth config.
- *
- * Accepts either a duration string (`'72h'`, `'7d'`, ...) or a number of
- * milliseconds. Falls back to 72h on missing or malformed input — invalid
- * values were already filtered out by the AppSchema validator at startup,
- * so this is purely defensive.
- */
-export const resolveInvitationExpiryMs = (authConfig?: Auth): number => {
-  const raw = authConfig?.invitationTokenExpiry
-  if (raw === undefined) return DEFAULT_EXPIRY_MS
-  if (typeof raw === 'number') return raw
-  const parsed = parseDuration(raw)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_EXPIRY_MS
-}
 
 /**
  * Generate an opaque, URL-safe single-use invitation token.

@@ -33,7 +33,8 @@
  * sets again on a restore cannot be set back: the undo answers what it holds
  * now, and rewrites, in the same transaction, the older entries of the run on
  * that record to expect it where they left the stamp the undone write replaced
- * (`run-write-restamp-service.ts`).
+ * (`run-write-restamp-service.ts`). A person whose account was erased since is
+ * not given back, and reads as such a stamp (`automation-run-write-people.ts`).
  *
  * The journal entry is deleted first, in the same transaction, and the record
  * restored only when that deletion took it: an undo interrupted and run again,
@@ -44,7 +45,11 @@
 
 import { sql } from 'drizzle-orm'
 import { journalValueText } from '@/domain/models/app/automations/run-write-restamp-service'
-import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
+import { isWithinRun } from '@/infrastructure/database/automation-run-write-organization'
+import {
+  peopleToGiveBack,
+  type GiveBack,
+} from '@/infrastructure/database/automation-run-write-people'
 import {
   isRecordReferenced,
   isRestorableColumn,
@@ -58,20 +63,15 @@ import {
   type RunWriteTables,
 } from '@/infrastructure/database/automation-run-write-relation'
 import { restampOlderEntries } from '@/infrastructure/database/automation-run-write-restamp'
-import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import { activityLogs as activityLogsPg } from '@/infrastructure/database/drizzle/schema/activity-log'
 import { activityLogs as activityLogsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/activity-log'
-import {
-  forgetCascadedActivityValues,
-  forgetRecordActivityValues,
-} from '@/infrastructure/database/record-activity-values-sql'
-import { forgetRecordComments } from '@/infrastructure/database/record-comments-memory-sql'
-import {
-  forgetRecordTranslations,
-  restoreRecordTranslations,
-} from '@/infrastructure/database/record-translation-memory-sql'
+import { holdFilesGivenBack } from '@/infrastructure/database/files-runs-may-give-back'
+import { forgetCascadedActivityValues } from '@/infrastructure/database/record-activity-values-sql'
+import { restoreRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
+import { forgetRemovedRecords } from '@/infrastructure/database/removed-records-memory'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { organizationReadIn } from '@/infrastructure/database/table-queries/statement/owned-rows'
 import type { RunWriteTranslationMemory } from '@/application/ports/repositories/automations/run-write-journal-methods'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
 import type { PortableTx } from '@/infrastructure/database/drizzle/db'
@@ -119,6 +119,8 @@ export interface UndoWriteInput {
   readonly seq: number
   /** The app the record belongs to, which keys its AI-field statuses. */
   readonly appId: string
+  /** Whether each record belongs to one of the organisations the app serves. */
+  readonly servesOrganizations?: boolean
   readonly tables: RunWriteTables
   readonly tableName: string
   readonly tableId?: string
@@ -155,14 +157,14 @@ const lockStoredRow = async (
   return rows.length > 0
 }
 
-/** Delete a created record nobody depends on, with its AI-field statuses, translation memory and comments. */
+/** Delete a created record nobody depends on, with what the engine keeps beside it. */
 const undoCreate = async (
   tx: Readonly<PortableTx>,
   dialect: Dialect,
   relation: RunWriteRelation,
   input: Pick<UndoWriteInput, 'appId' | 'recordId' | 'tables'>
 ): Promise<UndoWriteResult> => {
-  const { recordId } = input
+  const { recordId, appId, tables } = input
   if (await isRecordReferenced(tx, dialect, relation.physical, recordId)) return LEFT
   const previous = await readTypedRecord(tx, dialect, relation, recordId)
   const removed = { ids: [recordId] }
@@ -173,12 +175,8 @@ const undoCreate = async (
     sql`DELETE FROM ${sql.identifier(relation.physical)} WHERE id = ${recordId}`
   )
   const { tableName } = relation
-  await forgetAiComputeStatuses(tx, dialect, { appId: input.appId, tableName }, [recordId])
-  await forgetRecordTranslations(tx, dialect, { tableName }, [recordId])
-  await forgetRecordActivityValues(tx, dialect, { tableName }, [recordId])
-  await forgetBookingLinks(tx, dialect, { tableName }, [recordId])
-  const comments = { tables: input.tables, tableName, cascaded }
-  const commentFiles = await forgetRecordComments({ tx, dialect }, comments, [recordId])
+  const from = { appId, tables, tableName, cascaded }
+  const commentFiles = await forgetRemovedRecords({ tx, dialect }, from, [recordId])
   return {
     outcome: 'undone',
     changes: [{ tableName, event: 'delete', recordId, previous }],
@@ -278,13 +276,13 @@ const undoDelete = async (
   tx: Readonly<PortableTx>,
   dialect: Dialect,
   relation: RunWriteRelation,
-  input: UndoWriteInput
+  input: UndoWriteInput & { readonly giveBack: GiveBack }
 ): Promise<UndoWriteResult> => {
   const restored = { ...OUT_OF_TRASH, ...input.before }
   const { recordId } = input
   const own = await writeBack(tx, dialect, relation, {
     recordId,
-    values: restored,
+    values: input.giveBack(restored),
     event: 'insert',
   })
   if (own.length === 0) return LEFT
@@ -305,13 +303,14 @@ const undoDelete = async (
 const restoreRecordIn = async (
   tx: Readonly<PortableTx>,
   dialect: Dialect,
-  input: UndoWriteInput
+  input: UndoWriteInput & { readonly giveBack: GiveBack }
 ): Promise<UndoWriteResult> => {
   const relation = resolveRunWriteRelation(input.tables, input.tableName)
   if (relation === undefined) return LEFT
   if (!(await lockStoredRow(tx, dialect, relation, input.recordId))) return LEFT
   const row = await readFaithfulRecord(tx, dialect, relation, input.recordId)
   if (row === undefined || !holdsWritten(row, input.after)) return LEFT
+  if (!(await isWithinRun({ tx, dialect }, input, row))) return LEFT
   if (input.kind === 'create') return undoCreate(tx, dialect, relation, input)
   if (input.kind === 'delete') return undoDelete(tx, dialect, relation, input)
   const restored = Object.fromEntries(
@@ -319,7 +318,7 @@ const restoreRecordIn = async (
   )
   const changes = await writeBack(tx, dialect, relation, {
     recordId: input.recordId,
-    values: restored,
+    values: input.giveBack(restored),
     event: 'update',
   })
   if (input.translationMemory !== undefined)
@@ -354,6 +353,9 @@ const recordActivity = async (
         tableId: own ? (input.tableId ?? null) : null,
         recordId: change.recordId,
         changes: {},
+        ...(input.servesOrganizations === true
+          ? organizationReadIn(change.row ?? change.previous ?? {})
+          : {}),
       }
     })
   )
@@ -375,13 +377,16 @@ export const undoRecordWriteIn = async (
   dialect: Dialect,
   input: UndoWriteInput
 ): Promise<UndoWriteResult> => {
+  // The accounts, then the files, before any row: as a write that names both holds them.
+  const giveBack = await peopleToGiveBack(tx, dialect, input)
+  await holdFilesGivenBack(tx, dialect, input)
   const taken = await executeRawOn(
     dialect.kind,
     tx,
     sql`DELETE FROM ${dialect.sql.systemTableRef('automation_run_writes')} WHERE id = ${input.entryId} RETURNING id`
   )
   if (taken.length === 0) return GONE
-  const result = await restoreRecordIn(tx, dialect, input)
+  const result = await restoreRecordIn(tx, dialect, { ...input, giveBack })
   if (result.restamped !== undefined)
     await restampOlderEntries(tx, dialect, input, result.restamped)
   await recordActivity(tx, input, result.changes)

@@ -18,6 +18,7 @@ sovrium start app.yaml
 
 - `restore --force` replaces a database that already holds the app. Before 0.45 it could not: to roll back to 0.44 or earlier, run `restore` with the newer version first, then install the older one.
 - No downtime: run the new version as a second instance behind your proxy, check it, then switch traffic, keeping the old instance until you are sure. On PostgreSQL both must run 0.48 or later; from an earlier version, stop the old server first.
+- In Docker, run `backup` and `restore` from the `tools` service of **Deploy Sovrium with Docker Compose and PostgreSQL**: the Sovrium image has no PostgreSQL client tools.
 
 ## Constraints on S3 storage
 

@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { Effect, Option } from 'effect'
 
 /** Any failure reading or writing `system.ai_chat_attachments`. */
@@ -41,7 +42,7 @@ export type NewChatAttachment = Omit<ChatAttachmentRecord, 'sessionId' | 'create
  */
 export class ChatAttachmentRepository extends Context.Service<
   ChatAttachmentRepository,
-  {
+  WithinOrganization<{
     readonly insert: (row: NewChatAttachment) => Effect.Effect<void, ChatAttachmentDatabaseError>
     /** The caller's attachment by id; none when absent or another person's. */
     readonly findOwned: (input: {
@@ -73,5 +74,5 @@ export class ChatAttachmentRepository extends Context.Service<
       readonly ids: readonly string[]
       readonly userId: string
     }) => Effect.Effect<void, ChatAttachmentDatabaseError>
-  }
+  }>
 >()('ChatAttachmentRepository') {}

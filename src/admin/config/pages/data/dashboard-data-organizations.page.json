@@ -1,0 +1,306 @@
+{
+  "id": "dashboard-data-organizations",
+  "name": "dashboard-data-organizations",
+  "path": "/organizations",
+  "meta": {
+    "title": "$t:admin.meta.organizations"
+  },
+  "requires": ["auth.organizations"],
+  "components": [
+    {
+      "component": "console-shell",
+      "key": "container-1",
+      "vars": {
+        "bodyClass": "flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 md:min-h-0"
+      },
+      "slots": {
+        "trail": [
+          {
+            "type": "breadcrumb",
+            "separator": "›",
+            "props": {
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "data-testid": "breadcrumb"
+            },
+            "derive": "path",
+            "home": {
+              "label": "$app.label"
+            },
+            "labels": {
+              "organizations": "$t:admin.crumb.organizations"
+            }
+          },
+          {
+            "component": "console-header-end",
+            "key": "chrome-end"
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "container",
+          "key": "header",
+          "element": "header",
+          "props": {
+            "className": "flex flex-col gap-1"
+          },
+          "children": [
+            {
+              "type": "text",
+              "element": "h1",
+              "props": {
+                "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
+              },
+              "content": "$t:admin.organizations.heading"
+            },
+            {
+              "type": "text",
+              "element": "p",
+              "props": {
+                "className": "text-muted-foreground max-w-3xl text-sm"
+              },
+              "content": "$t:admin.organizations.blurb"
+            }
+          ]
+        },
+        {
+          "type": "container",
+          "key": "organizations-toolbar",
+          "element": "div",
+          "props": {
+            "className": "flex min-h-10 shrink-0 flex-wrap items-center gap-2",
+            "role": "toolbar",
+            "aria-label": "$t:admin.common.gridControls"
+          },
+          "children": [
+            {
+              "component": "console-toolbar-search",
+              "key": "toolbar-search",
+              "vars": {
+                "ariaLabel": "$t:admin.organizations.search",
+                "placeholder": "$t:admin.organizations.search",
+                "publishes": {
+                  "bindTo": "organizations-filter",
+                  "param": "search",
+                  "url": true
+                }
+              }
+            },
+            {
+              "type": "native-select",
+              "props": {
+                "id": "organizations-state-filter",
+                "label": "$t:admin.organizations.filter.state",
+                "className": "flex w-fit items-center [&>[data-slot=label]]:sr-only [&_[data-slot=native-select]]:border-dashed [&_[data-slot=native-select]]:font-medium"
+              },
+              "emptyOption": {
+                "label": "$t:admin.organizations.filter.allStates"
+              },
+              "publishes": {
+                "bindTo": "organizations-filter",
+                "param": "status",
+                "url": true
+              },
+              "options": [
+                {
+                  "value": "open",
+                  "label": "$t:admin.organizations.state.open"
+                },
+                {
+                  "value": "closed",
+                  "label": "$t:admin.organizations.state.closed"
+                },
+                {
+                  "value": "erased",
+                  "label": "$t:admin.organizations.state.erased"
+                }
+              ]
+            },
+            {
+              "type": "button",
+              "label": "$t:admin.organizations.open",
+              "visibility": {
+                "when": "authenticated",
+                "capability": "administer-accounts"
+              },
+              "props": {
+                "className": "sm:ml-auto",
+                "interactions": {
+                  "click": {
+                    "modal": "admin-open-organization-dialog"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "container",
+          "key": "organizations-list",
+          "element": "div",
+          "props": {
+            "className": "flex min-h-0 flex-col [&_[data-field=ownersLabel]]:whitespace-normal [&_[data-field=ownersLabel]]:wrap-anywhere"
+          },
+          "children": [
+            {
+              "component": "console-grid",
+              "key": "grid",
+              "vars": {
+                "id": "admin-organizations-grid",
+                "ariaLabel": "$t:admin.organizations.heading",
+                "dataSource": {
+                  "system": {
+                    "endpoint": "/api/admin/organizations",
+                    "rowsKey": "organizations",
+                    "idKey": "id",
+                    "totalKey": "total",
+                    "bindTo": "organizations-filter",
+                    "sharedFilter": {}
+                  }
+                },
+                "columns": [
+                  {
+                    "field": "nameLabel",
+                    "label": "$t:admin.organizations.col.organization",
+                    "truncate": true,
+                    "width": 230
+                  },
+                  {
+                    "field": "status",
+                    "label": "$t:admin.organizations.state",
+                    "width": 110,
+                    "valueLabels": {
+                      "open": "$t:admin.organizations.state.open",
+                      "closed": "$t:admin.organizations.state.closed",
+                      "erased": "$t:admin.organizations.state.erased"
+                    },
+                    "cellStyle": [
+                      {
+                        "when": {
+                          "eq": "open"
+                        },
+                        "className": "[&:is(span)]:inline-flex [&:is(span)]:items-center [&:is(span)]:gap-1.5 [&:is(span)]:rounded-md [&:is(span)]:border [&:is(span)]:border-border [&:is(span)]:px-1.5 [&:is(span)]:py-0.5 [&:is(span)]:text-xs [&:is(span)]:font-medium [&:is(span)]:before:size-1.5 [&:is(span)]:before:shrink-0 [&:is(span)]:before:rounded-full [&:is(span)]:before:content-[''] [&:is(span)]:text-muted-foreground [&:is(span)]:before:bg-success-solid"
+                      },
+                      {
+                        "when": {
+                          "eq": "closed"
+                        },
+                        "className": "[&:is(span)]:inline-flex [&:is(span)]:items-center [&:is(span)]:gap-1.5 [&:is(span)]:rounded-md [&:is(span)]:border [&:is(span)]:border-border [&:is(span)]:px-1.5 [&:is(span)]:py-0.5 [&:is(span)]:text-xs [&:is(span)]:font-medium [&:is(span)]:before:size-1.5 [&:is(span)]:before:shrink-0 [&:is(span)]:before:rounded-full [&:is(span)]:before:content-[''] [&:is(span)]:text-muted-foreground [&:is(span)]:before:bg-muted-foreground/50"
+                      },
+                      {
+                        "when": {
+                          "eq": "erased"
+                        },
+                        "className": "[&:is(span)]:inline-flex [&:is(span)]:items-center [&:is(span)]:gap-1.5 [&:is(span)]:rounded-md [&:is(span)]:border [&:is(span)]:border-border [&:is(span)]:px-1.5 [&:is(span)]:py-0.5 [&:is(span)]:text-xs [&:is(span)]:font-medium [&:is(span)]:before:size-1.5 [&:is(span)]:before:shrink-0 [&:is(span)]:before:rounded-full [&:is(span)]:before:content-[''] [&:is(span)]:text-muted-foreground [&:is(span)]:before:bg-destructive"
+                      }
+                    ]
+                  },
+                  {
+                    "field": "ownersLabel",
+                    "label": "$t:admin.organizations.owners",
+                    "cellStyle": [
+                      {
+                        "when": {
+                          "eq": "$t:admin.organizations.noOwner"
+                        },
+                        "tone": "error"
+                      }
+                    ],
+                    "width": 240
+                  },
+                  {
+                    "field": "memberCount",
+                    "label": "$t:admin.organizations.people",
+                    "width": 80
+                  },
+                  {
+                    "field": "createdAt",
+                    "label": "$t:admin.organizations.opened",
+                    "format": "long-date",
+                    "width": 150
+                  },
+                  {
+                    "field": "closedAt",
+                    "label": "$t:admin.organizations.closed",
+                    "format": "long-date",
+                    "width": 150
+                  }
+                ],
+                "emptyMessage": "$t:admin.organizations.empty",
+                "emptyDescription": "$t:admin.organizations.empty.guidance",
+                "noMatchMessage": "$t:admin.organizations.noMatch",
+                "pagination": {
+                  "pageSize": 25
+                },
+                "onRowClick": {
+                  "type": "navigate",
+                  "path": "/organizations/$record.id"
+                },
+                "viewOptions": "toolbar",
+                "countLabel": {
+                  "one": "$t:admin.count.organizations.one",
+                  "other": "$t:admin.count.organizations.other"
+                },
+                "phoneLayout": "rows"
+              }
+            }
+          ]
+        },
+        {
+          "type": "dialog",
+          "title": "$t:admin.organizations.open",
+          "description": "$t:admin.organizations.open.blurb",
+          "visibility": {
+            "when": "authenticated",
+            "capability": "administer-accounts"
+          },
+          "props": {
+            "id": "admin-open-organization-dialog",
+            "className": "max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          },
+          "children": [
+            {
+              "type": "form",
+              "props": {
+                "aria-label": "$t:admin.organizations.open",
+                "className": "border-0 bg-transparent p-0"
+              },
+              "endpoint": {
+                "url": "/api/organizations",
+                "method": "POST",
+                "submitLabel": "$t:admin.organizations.open.submit",
+                "onSuccess": {
+                  "type": "toast",
+                  "variant": "success",
+                  "message": "$t:admin.organizations.open.done",
+                  "close": true,
+                  "reset": true
+                },
+                "onError": {
+                  "type": "toast",
+                  "variant": "destructive",
+                  "message": "$t:admin.organizations.open.failed"
+                }
+              },
+              "fields": [
+                {
+                  "field": "name",
+                  "control": "text",
+                  "label": "$t:admin.organizations.open.name",
+                  "required": true
+                },
+                {
+                  "field": "owner",
+                  "control": "email",
+                  "label": "$t:admin.organizations.open.owner",
+                  "description": "$t:admin.organizations.open.owner.help",
+                  "required": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

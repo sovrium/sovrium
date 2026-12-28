@@ -45,17 +45,22 @@ import { writeStdout } from '@/cli/commands/document-output'
 import { scaffoldSupportFiles } from '@/cli/commands/init'
 import { RECEIVED_PROJECT } from '@/cli/commands/init/product-record'
 import { getCurrentVersion } from '@/cli/commands/update'
+import { leftOutNotices } from '@/cli/runtime/left-out-notice'
 import { stopCommand } from '@/cli/runtime/run-command'
+import { serverFilesOf } from '@/cli/runtime/server-files'
+import { terminalLines, terminalName } from '@/domain/kernel/sanitize/terminal-text'
 import { codeStepsOf } from '@/domain/models/app/automations/code-steps-service'
+import { serverPlacesIn } from '@/infrastructure/filesystem/server-places'
 import { printDocument } from '@/infrastructure/logging/cli-output'
 import { validatePostureFlags } from '@/infrastructure/process/security-posture'
-import { codeNoticeBlock } from './code-notice'
+import { READ_IT_FIRST, codeNoticeBlock } from './code-notice'
 import { demoDataRefusal, loadDemoData } from './from-bundle-demo'
 import { openBundle, type OpenedBundle } from './from-bundle-open'
 import { readBundleSource, refuse, type BundleSource, type Step } from './from-bundle-source'
 import { planProjectFiles, writeBundleProject } from './from-bundle-write'
 import { nextStepsBlock } from './init-summary'
 import { printInspection } from './inspection'
+import type { ServerPlaces } from '@/domain/kernel/identity/left-out-path'
 
 /** What `index.ts` hands over from the parsed command line. */
 export interface InitFromBundleOptions {
@@ -73,7 +78,8 @@ export interface InitFromBundleOptions {
 
 const SHA256 = /^[0-9a-f]{64}$/i
 
-const fail = (reason: string): never => stopCommand(1, `Error: ${reason}`)
+/** Refuse; what the bundle or a command run for it says is printed with its control characters shown. */
+const fail = (reason: string): never => stopCommand(1, terminalLines(`Error: ${reason}`))
 
 /** The flag beside `--from-bundle` that would decide the same project, if any. */
 const conflictingFlag = (options: InitFromBundleOptions): string | undefined => {
@@ -144,6 +150,10 @@ const verdictLine = (bundle: OpenedBundle): string =>
     ? `Verified publisher — bundle signed with key ${bundle.verdict.keyId}`
     : 'Unverified publisher — nobody this Sovrium trusts signed this bundle. It passed every safety check; still, open it only if you know where it came from.'
 
+/** Where a server keeps its files inside `targetDir`, which is empty: no link of its own to follow. */
+const placesIn = async (targetDir: string): Promise<ServerPlaces> =>
+  serverPlacesIn(targetDir, [], await serverFilesOf(targetDir))
+
 /** Import the bundle into `targetDir`. */
 const importInto = async (options: InitFromBundleOptions, targetDir: string): Promise<void> => {
   const occupied = await targetProblem(targetDir)
@@ -153,12 +163,12 @@ const importInto = async (options: InitFromBundleOptions, targetDir: string): Pr
   const opened = await readAndOpen(options)
   if (!opened.ok) return fail(opened.reason)
   const { source, bundle } = opened.value
-  const planned = planProjectFiles(bundle)
+  const planned = planProjectFiles(bundle, await placesIn(targetDir))
   if (!planned.ok) return fail(planned.reason)
   const written = await writeBundleProject({
     targetDir,
     bundle,
-    files: planned.value,
+    files: planned.value.files,
     host: source.host,
     finish: (root) => scaffoldSupportFiles(root, true, RECEIVED_PROJECT),
   })
@@ -171,7 +181,9 @@ const importInto = async (options: InitFromBundleOptions, targetDir: string): Pr
         'This project contains code — read it before you start it.'
       ),
     ],
-    [{ text: `Created Sovrium project ${bundle.manifest.app.name} in ${targetDir}` }],
+    [{ text: `Created Sovrium project ${terminalName(bundle.manifest.app.name)} in ${targetDir}` }],
+    leftOutNotices(planned.value.leftOut).map((text) => ({ text })),
+    [{ text: READ_IT_FIRST }],
     nextStepsBlock(targetDir, 'start'),
   ])
   if (options.withDemoData) await printDemoData(targetDir, bundle)
@@ -185,7 +197,7 @@ const importInto = async (options: InitFromBundleOptions, targetDir: string): Pr
 const printDemoData = async (targetDir: string, bundle: OpenedBundle): Promise<void> => {
   const outcome = loadDemoData(targetDir, bundle.config)
   if (!outcome.ok) return fail(outcome.reason)
-  printDocument(outcome.lines.map((text) => [{ text }]))
+  printDocument(outcome.lines.map((text) => [{ text: terminalLines(text) }]))
   if (outcome.credentials !== undefined) {
     await writeStdout(`${JSON.stringify(outcome.credentials)}\n`)
   }

@@ -5,7 +5,17 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isTableOfCustomers } from '@/domain/models/app/auth/console-table-view-service'
+import type { App } from '@/domain/models/app'
 import type { CallerCapability } from '@/domain/models/app/pages/components/visibility'
+
+/** What the gate reads of a node, and what it takes from one. */
+interface MountedNode {
+  readonly type?: unknown
+  readonly selection?: unknown
+  readonly dataSource?: { readonly table?: unknown }
+  readonly props?: Record<string, unknown>
+}
 
 /**
  * A mounted console grid, read by a caller who may not make the console's
@@ -20,18 +30,25 @@ import type { CallerCapability } from '@/domain/models/app/pages/components/visi
  * disabled control still tells a read-only operator there is something here
  * they could do. The data stays readable; only the affordances go.
  *
+ * A grid over records of the app's customers offers none either, to a caller of
+ * any tier: their own people change them. Its rows are not picked, since every
+ * action a selection offers is one on records.
+ *
  * Not a mount (`granted` absent): the node is returned untouched, and the
  * ordinary session-derived gates decide.
  */
 export function gateMountedWrites(
   node: object,
-  granted: ReadonlySet<CallerCapability> | undefined
+  { granted, app }: { readonly granted?: ReadonlySet<CallerCapability>; readonly app: App }
 ): object {
-  if (granted === undefined || granted.has('edit-operations')) return node
-  const component = node as { readonly type?: unknown; readonly props?: Record<string, unknown> }
+  if (granted === undefined) return node
+  const component = node as MountedNode
   if (component.type !== 'table') return node
+  const ofCustomers = isTableOfCustomers(app.tables, component.dataSource?.table)
+  if (granted.has('edit-operations') && !ofCustomers) return node
+  const { selection: _picked, ...unpicked } = component
   return {
-    ...component,
+    ...(ofCustomers ? unpicked : component),
     props: { ...component.props, _canCreate: false, _canUpdate: false, _canDelete: false },
   }
 }

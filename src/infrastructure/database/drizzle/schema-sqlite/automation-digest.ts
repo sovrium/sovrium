@@ -36,10 +36,16 @@ export const automationDigestBuckets = systemTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('automation_digest_buckets_automation_key_idx').on(table.automationId, table.digestKey),
     index('automation_digest_buckets_status_idx').on(table.status),
+    // The open bucket of a key, looked up in one organisation whichever automation opened it.
+    index('automation_digest_buckets_key_organization_idx').on(
+      table.digestKey,
+      table.organizationId
+    ),
   ]
 )
 

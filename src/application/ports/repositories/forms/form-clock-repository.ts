@@ -6,6 +6,7 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 
 /** Database error for the clocks of timed forms. */
 export class FormClockDatabaseError extends Data.TaggedError('FormClockDatabaseError')<{
@@ -25,7 +26,7 @@ export interface FormClock {
  */
 export class FormClockRepository extends Context.Service<
   FormClockRepository,
-  {
+  WithinOrganization<{
     /**
      * Her clock on this form: the instant already kept, else `at`, kept now.
      * Two first openings at once keep one instant: the first written.
@@ -60,5 +61,5 @@ export class FormClockRepository extends Context.Service<
     readonly listForUser: (
       userId: string
     ) => Effect.Effect<readonly FormClock[], FormClockDatabaseError>
-  }
+  }>
 >()('FormClockRepository') {}

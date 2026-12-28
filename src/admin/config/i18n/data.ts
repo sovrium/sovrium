@@ -272,12 +272,13 @@ export default {
 
   // ── Records (`/records`, `/records/:table`) ───────────────────────────────
   'admin.tables.heading': 'Records',
-  'admin.tables.blurb':
-    'Browse and edit the records in your tables. Choose a table to open its grid — search, sort, filter, then open a record to edit it.',
-  'admin.tables.blurbTable': 'Find a record, then open it to read or change it.',
+  'admin.tables.blurb': 'Choose a table to find, sort and filter its records, then open one.',
+  'admin.tables.blurbTable': 'Find a record, then open it.',
   'admin.records.backTo': 'Back to',
   'admin.records.pageBlurb': 'Everything this record holds that you may read.',
   'admin.records.openInSheet': 'Open in the sheet',
+  'admin.records.keptByLaw': 'Read only. Kept because the law asks for it.',
+  'admin.records.readOnly': 'Read only. Its people change it in the app.',
   'admin.tables.toolbar': 'Record controls',
   'admin.tables.search': 'Find a record',
   'admin.tables.export': 'Download a copy',
@@ -394,7 +395,7 @@ export default {
   'admin.users.account.danger.ban':
     'Signs them out and stops them signing in until you lift the ban.',
   'admin.users.account.danger.delete':
-    'Removes the account and its sessions. This can’t be undone.',
+    'Deletes the account at once, with its files and the records it created. This can’t be undone.',
   'admin.users.account.danger.body':
     'Banning signs this person out and stops them signing in until you lift it. Deleting removes the account and cannot be undone.',
   'admin.users.account.danger.self':

@@ -28,7 +28,8 @@ import { and, desc, eq, isNotNull, sql, type SQL } from 'drizzle-orm'
 import { auditLog } from '@/infrastructure/audit-log/audit-log-table'
 import { authUsersTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { logError } from '@/infrastructure/logging/logger'
-import { buildAuditWhere, rowToEntry } from './drizzle-store'
+import { buildAuditWhere } from './drizzle-store'
+import { rowToEntry, type AuditLogRow } from './entry-rows'
 import type {
   AuditFacets,
   AuditPage,
@@ -38,8 +39,6 @@ import type {
 import type { AuditLogEntry } from '@/domain/models/api/admin/audit-log/entry'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
-
-type AuditLogRow = typeof auditLog.$inferSelect
 
 /** The instant a page is ordered by, to the millisecond on both engines. */
 const orderInstant = (sqlite: boolean): SQL =>

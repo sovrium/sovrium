@@ -28,6 +28,7 @@ import {
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 import type { TableGateScope } from '@/domain/models/app/auth/permission-evaluator-service'
 import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
@@ -78,7 +79,7 @@ export interface FieldCaller {
   readonly groups: readonly string[]
 }
 
-type Requirements = DataSourceRepository | AuthRepository
+type Requirements = DataSourceRepository | AuthRepository | OrganizationBoundary
 
 const mergeRoles = (primary: readonly string[], extras: readonly string[]): readonly string[] => [
   ...new Set<string>([...primary, ...extras]),

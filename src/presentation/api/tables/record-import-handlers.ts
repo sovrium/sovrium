@@ -29,6 +29,8 @@
  */
 
 import { Effect } from 'effect'
+import { namedByPerson } from '@/application/use-cases/buckets/files-named-by'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import { rawListRecordsProgram } from '@/application/use-cases/tables/raw-list-program'
 import {
   batchCreateWithSideEffects,
@@ -43,7 +45,6 @@ import {
 } from '@/domain/models/api/tables/records'
 import { hasReadPermissionForRoles } from '@/domain/models/app/auth/permission-evaluator-service'
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
-import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import {
   answerFailures,
@@ -53,7 +54,7 @@ import {
 import { validateRequest } from '@/presentation/api/runtime/validate-request'
 import { checkViewerPermission } from './batch-permission-helpers'
 import { guardBatchCreate, guardUpsert, refuseMaskedMergeFields } from './batch-write-guards'
-import { getLinkReader } from './relationship-rules'
+import { getLinkReader } from './link-reader'
 import { guardForTable, projectReadPredicateClause } from './row-level-guard'
 import { maskUnreadableUniqueConflict } from './unique-conflict-mask'
 import type { UserSession } from '@/application/ports/contracts/user-session'
@@ -136,6 +137,7 @@ const importOverwrite = (
       fieldsToMergeOn: [input.mergeOn],
       hiddenIds: validation.hiddenIds,
       returnRecords: false,
+      filesNamedBy: namedByPerson(session.userId, userRole),
       linkReader: getLinkReader(c),
     }).pipe(Effect.map(({ created, updated }) => ({ created, updated, skipped: 0 })))
     const response = yield* respondWith(c, program, importRecordsResponseSchema)
@@ -179,6 +181,7 @@ const importCreate = (
       requester: recordWriteRequester(session.userId, userRole),
       userGroups,
       linkReader: getLinkReader(c),
+      filesNamedBy: namedByPerson(session.userId, userRole),
       rows: kept.map((row) => row.fields),
       returnRecords: false,
     }).pipe(Effect.map(({ created }) => ({ created, updated: 0, skipped })))
@@ -211,9 +214,8 @@ export async function handleImportRecords(c: Context, app: App) {
           fireEvents,
           ...(strategy === 'skip' && mergeOn !== undefined ? { mergeOn } : {}),
         })
-  return runHandlerEffect(c, answerFailures(c, program))
+  return runHandlerEffect(c, answerFailures(c, removingFilesOfRefusedWrite(program)))
 }
 
-/** The import route's handler: it takes a file, so it keeps the upload-sized body limit. */
-export const importRecordsRoute = (app: App) =>
-  acceptsUploadBody((c: Context) => handleImportRecords(c, app))
+/** The import route's handler: records as JSON, a chunk of a file at a time. */
+export const importRecordsRoute = (app: App) => (c: Context) => handleImportRecords(c, app)

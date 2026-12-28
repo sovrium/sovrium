@@ -19,6 +19,7 @@ curl -H "x-api-key: $SOVRIUM_API_KEY" \
 - They are generated from the definitions the routes validate with, so they never drift.
 - The document is titled, described and versioned after your app (`name`, `description`, `version`), so a generated client carries your product's name. Without a `version` it publishes `0.0.0`. The engine release is in `info.x-sovrium-version`.
 - Unauthenticated: `401`. Authenticated, not an admin: `404`. Authenticated admin: `200` and the document. Any caller, no auth configured: `404`.
+- With `auth.passkeys.requireForAdmin` on, an admin's password session or API key gets `404`: open the reference in a browser signed in with a passkey, or run `sovrium client` for a typed client.
 - `Authorization: Bearer` is not a credential here and answers `401`. Send the key as `x-api-key`.
 - The auth library's own generator, `/api/auth/open-api/generate-schema`, answers `404` to every caller. Read `/api/auth/openapi.json` instead.
 

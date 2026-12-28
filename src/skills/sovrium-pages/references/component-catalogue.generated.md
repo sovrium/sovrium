@@ -4,7 +4,7 @@
 
 > Generated from the Sovrium schema by scripts/build/generate-skill-references.ts — do not edit. It carries no version on purpose: when it and the binary you run disagree, the binary is right.
 
-Every component type a page can place (115), by category, with what it is for. Reach for the type whose purpose matches the job before composing one out of smaller parts; the article named under each category lists its options.
+Every component type a page can place (119), by category, with what it is for. Reach for the type whose purpose matches the job before composing one out of smaller parts; the article named under each category lists its options.
 
 ## Contents
 
@@ -207,6 +207,10 @@ Read: `sovrium docs form-controls/specialty-components`
 | `file-upload` | Files into a bucket, dropped or picked. |
 | `language-switcher` | Change the language of the page. |
 | `number-input` | A number, typed or stepped one unit at a time. |
+| `organization-api-keys` | The API keys that work in the reader’s organisation: all of them for an owner, her own for a member. |
+| `organization-people` | The people of the reader’s organisation: an owner invites and removes, a member reads and may leave. |
+| `organization-settings` | The settings of the reader’s organisation, for its owners: its name, its data, its closing. |
+| `organization-switcher` | The customer organisation the reader works in, and a menu to work in another of hers. |
 | `preview` | One option of one type, drawn at the value you name, so a setting can be seen rather than described. |
 | `reorderable-list` | Rows the reader can drag into a new order. |
 | `specimen` | One component drawn as an exhibit, framed and labelled for the catalogue. |

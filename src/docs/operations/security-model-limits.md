@@ -20,7 +20,8 @@ tables:
 
 ## Constraints on instances and anonymous callers
 
-- An instance serves one app, as one organisation, from one database, with no tenancy inside it. To keep two customers' data apart, run one instance and one database for each. Within one app, row rules and assignments separate people: a client portal where each customer sees only their own tickets is the common case.
+- An instance serves one app from one database. To keep several customers apart in it, declare `auth.organizations` (**Organizations**): each record belongs to one of them, and anything else answers `404`. Without it the app is one organisation. Two apps, or a customer who needs a database of her own, take one instance each.
+- Inside one organisation, row rules and assignments separate people: a client portal where each customer sees only their own tickets is the common case.
 - With no `auth` block, every visitor is the same anonymous caller. She holds exactly the operations a table declares with `all`. A table with no `permissions`, or with `authenticated` or roles, answers her `404` on every door, static export included.
 - Field `read` rules do not narrow what she sees of a readable table, but a write-only field is never returned.
 - Rebuilding the knowledge index answers `404`, since nobody can be an administrator.

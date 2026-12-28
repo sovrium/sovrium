@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { Effect } from 'effect'
 import {
   CrossDialectCopyFailure,
@@ -13,6 +13,10 @@ import {
   type ArchivedUploadsInput,
   type SchemaBuildRequest,
 } from '@/application/ports/services/backup-workspace'
+import {
+  openedPostgresAddress,
+  withoutOpenedPassword,
+} from '@/infrastructure/database/postgres-address'
 import { copySqliteIntoPostgres } from '@/infrastructure/database/sqlite-to-postgres-copy'
 import { SqliteToPostgresCopyError } from '@/infrastructure/database/sqlite-to-postgres-copy-statements'
 import { startMigrateChild, stopMigrateChild } from '@/infrastructure/process/migrate-child'
@@ -25,26 +29,35 @@ import { startMigrateChild, stopMigrateChild } from '@/infrastructure/process/mi
  * database outlives the restore that started it.
  */
 
+/** What `cause` says, the password of the database's address left out. */
+const shown = (databaseUrl: string, cause: unknown): string =>
+  withoutOpenedPassword(databaseUrl, cause instanceof Error ? cause.message : String(cause))
+
 /**
  * Run `sovrium migrate` against one database in a child process; its output on
  * failure. Interrupting the build stops the child and waits for it to exit.
+ * A PostgreSQL build is given the whole address Sovrium's own connection resolved,
+ * and starts no program of `project`.
  */
-export const buildSchemaInChild = (request: SchemaBuildRequest) =>
+export const buildSchemaInChild = (request: SchemaBuildRequest, project: string) =>
   Effect.acquireUseRelease(
     // Starting can throw — the child's directories cannot be created, or the
     // program cannot be spawned — and that is a build that did not happen.
     Effect.try({
       try: () =>
         startMigrateChild({
-          databaseUrl: request.databaseUrl,
+          databaseUrl:
+            request.dialect === 'postgres'
+              ? openedPostgresAddress(request.databaseUrl).whole
+              : request.databaseUrl,
           configPath: request.configPath,
+          project,
           dataDirectory: join(request.scratchDirectory, `${request.dialect}-data`),
-          workingDirectory: dirname(request.configPath),
         }),
       catch: (cause) =>
         new SchemaBuildFailure({
           dialect: request.dialect,
-          output: cause instanceof Error ? cause.message : String(cause),
+          output: shown(request.databaseUrl, cause),
         }),
     }),
     (child) =>
@@ -53,14 +66,17 @@ export const buildSchemaInChild = (request: SchemaBuildRequest) =>
         catch: (cause) =>
           new SchemaBuildFailure({
             dialect: request.dialect,
-            output: cause instanceof Error ? cause.message : String(cause),
+            output: shown(request.databaseUrl, cause),
           }),
       }).pipe(
         Effect.flatMap((outcome) =>
           outcome.ok
             ? Effect.void
             : Effect.fail(
-                new SchemaBuildFailure({ dialect: request.dialect, output: outcome.output })
+                new SchemaBuildFailure({
+                  dialect: request.dialect,
+                  output: shown(request.databaseUrl, outcome.output),
+                })
               )
         )
       ),
@@ -68,7 +84,7 @@ export const buildSchemaInChild = (request: SchemaBuildRequest) =>
     (child) => Effect.promise(() => stopMigrateChild(child))
   )
 
-const asCopyFailure = (cause: unknown): CrossDialectCopyFailure =>
+const asCopyFailure = (databaseUrl: string, cause: unknown): CrossDialectCopyFailure =>
   cause instanceof SqliteToPostgresCopyError
     ? new CrossDialectCopyFailure({
         table: cause.table,
@@ -80,7 +96,7 @@ const asCopyFailure = (cause: unknown): CrossDialectCopyFailure =>
         table: 'the database',
         column: undefined,
         rowId: undefined,
-        problem: cause instanceof Error ? cause.message : String(cause),
+        problem: shown(databaseUrl, cause),
       })
 
 /**
@@ -99,7 +115,10 @@ export const copyRows = (sqlitePath: string, databaseUrl: string, uploads: Archi
       return { controller, copy }
     }),
     ({ copy }) =>
-      Effect.tryPromise({ try: () => copy, catch: asCopyFailure }).pipe(
+      Effect.tryPromise({
+        try: () => copy,
+        catch: (cause) => asCopyFailure(databaseUrl, cause),
+      }).pipe(
         Effect.map(({ tables, leftBehind, undescribed, folderStore }) => ({
           rows: tables.reduce((total, table) => total + table.rows, 0),
           leftBehind,

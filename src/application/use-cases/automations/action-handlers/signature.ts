@@ -11,8 +11,10 @@ import {
   sendSignatureRequest,
   SignatureSendRefusal,
 } from '@/application/use-cases/signatures/send-signature-request'
+import { signatureFlowNamed } from '@/domain/models/app/signatures/signature-request-service'
 import { buildSystemSession } from '../build-guest-session'
 import { updateEngineValuesAndAnnounce } from './record/events'
+import { inRecordOrganization } from './record/record-organization'
 import { actionAttributes } from './shared'
 import { mailSignerRefusal } from './signature-mail-gate'
 import type { ActionOutcome, ActionRunContext, AutomationContext } from './shared'
@@ -63,7 +65,7 @@ const recordIdOf = (
 }
 
 /** A step writes the flow's status through its run's channel, as the engine. */
-const stepWriter = (runContext: ActionRunContext | undefined) => (write: FlowRecordWrite) =>
+export const stepWriter = (runContext: ActionRunContext | undefined) => (write: FlowRecordWrite) =>
   updateEngineValuesAndAnnounce({ ...write, session: buildSystemSession(), runContext })
 
 const propsOf = (action: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
@@ -76,6 +78,10 @@ const refusedStep = (code: string, message: string): ActionOutcome => ({
   output: { error: { code, message } },
   retryable: false,
 })
+
+/** The table of the records a flow signs, or `undefined` for a flow the app does not declare. */
+const tableOf = (app: App, flowName: string): string | undefined =>
+  signatureFlowNamed(app, flowName)?.table
 
 export const handleSignatureSend = (
   action: Readonly<Record<string, unknown>>,
@@ -101,7 +107,16 @@ export const handleSignatureSend = (
     })
     if (fromMail !== undefined) return refusedStep('MESSAGE_DERIVED_DESTINATION', fromMail)
     const sent = yield* Effect.result(
-      sendSignatureRequest({ app, flowName, recordId, writer: stepWriter(runContext) })
+      inRecordOrganization(
+        app,
+        { tableName: tableOf(app, flowName), recordId },
+        runContext,
+        (within) =>
+          Effect.map(
+            sendSignatureRequest({ app, flowName, recordId, writer: stepWriter(within) }),
+            (request) => ({ ...request, within })
+          )
+      )
     )
     if (sent._tag === 'Failure') {
       const { failure } = sent
@@ -109,9 +124,9 @@ export const handleSignatureSend = (
         ? refusedStep(failure.code, failure.message)
         : ({ status: 'failure', error: String(failure) } satisfies ActionOutcome)
     }
-    const { requestId, status, flow, trigger } = sent.success
+    const { requestId, status, flow, trigger, within } = sent.success
     yield* Effect.sync(() =>
-      runContext?.recordEvents?.signatures?.dispatch({ flow, recordId, signature: trigger })
+      within?.recordEvents?.signatures?.dispatch({ flow, recordId, signature: trigger })
     )
     return { status: 'success', output: { requestId, status } } satisfies ActionOutcome
   }).pipe(
@@ -130,26 +145,31 @@ export const handleSignatureCancel = (
     if (recordId === undefined) {
       return { status: 'success', output: { cancelled: false } } satisfies ActionOutcome
     }
+    const flowName = textProp(props, 'flow') ?? ''
     const outcome = yield* Effect.result(
-      cancelSignatureRequest({
-        ...{
-          app,
-          flowName: textProp(props, 'flow') ?? '',
-          recordId,
-          writer: stepWriter(runContext),
-        },
-        reason: textProp(props, 'reason'),
-      })
+      inRecordOrganization(
+        app,
+        { tableName: tableOf(app, flowName), recordId },
+        runContext,
+        (within) =>
+          Effect.map(
+            cancelSignatureRequest({
+              ...{ app, flowName, recordId, writer: stepWriter(within) },
+              reason: textProp(props, 'reason'),
+            }),
+            (ended) => ({ ended, within })
+          )
+      )
     )
     if (outcome._tag === 'Failure') {
       return { status: 'failure', error: String(outcome.failure) } satisfies ActionOutcome
     }
-    const cancelled = outcome.success
+    const { ended: cancelled, within } = outcome.success
     if (!cancelled.cancelled) {
       return { status: 'success', output: { cancelled: false } } satisfies ActionOutcome
     }
     yield* Effect.sync(() =>
-      runContext?.recordEvents?.signatures?.dispatch({
+      within?.recordEvents?.signatures?.dispatch({
         ...{ flow: cancelled.move.flow, recordId },
         signature: cancelled.move.trigger,
       })

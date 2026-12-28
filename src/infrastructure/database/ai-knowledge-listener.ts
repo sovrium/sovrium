@@ -11,6 +11,7 @@ import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { escapeSqlString, quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { filterAgentKnowledgeTables } from '@/domain/models/app/agents/rag-knowledge-access'
+import { belongsToOrganizations } from '@/domain/models/app/auth/organizations-service'
 import { partitionFieldsByReaders } from '@/domain/models/app/tables/field-readability-partition-service'
 import { parseDatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
 import { runSyncDocumentsAtStartup } from '@/infrastructure/ai/document-sync'
@@ -31,7 +32,7 @@ import {
   type PgNotifySubscription,
 } from './pg-notify-listener'
 import type { App } from '@/domain/models/app'
-import type { RagAgent } from '@/infrastructure/ai/rag-agent-input'
+import type { RagAgent, RagKnowledgeTable } from '@/infrastructure/ai/rag-agent-input'
 
 /**
  * AI Knowledge Listener — auto-embeds table-knowledge on record change.
@@ -46,12 +47,8 @@ import type { RagAgent } from '@/infrastructure/ai/rag-agent-input'
  */
 
 /** One agent's interest in a knowledge table — used to fan a change out. */
-export interface KnowledgeTableBinding {
+export interface KnowledgeTableBinding extends RagKnowledgeTable {
   readonly agentName: string
-  readonly table: string
-  readonly fields: ReadonlyArray<string>
-  readonly fieldGroups?: ReadonlyArray<ReadonlyArray<string>>
-  readonly filter?: Readonly<Record<string, unknown>>
 }
 
 interface KnowledgePayload {
@@ -134,6 +131,7 @@ export const filterRagKnowledgeByRole = (app: App): ReadonlyArray<RagAgent> =>
         tables: tables.map((entry) => ({
           ...entry,
           fieldGroups: partitionFieldsByReaders(app, entry.table, entry.fields),
+          ...(belongsToOrganizations(app, entry.table) ? { perOrganization: true } : {}),
         })),
       },
     }
@@ -181,6 +179,7 @@ const handlePayload = async (
               fields: binding.fields,
               fieldGroups: binding.fieldGroups,
               filter: binding.filter,
+              perOrganization: binding.perOrganization,
               recordId: payload.id,
               rag,
             }).catch(() => undefined)

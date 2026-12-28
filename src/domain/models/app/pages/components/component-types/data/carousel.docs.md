@@ -36,7 +36,7 @@ pages:
 - It takes the gallery's `dataSource`, `galleryCard` and `emptyMessage`; the card follows the rules of **Galleries**.
 - Refused: `layout`, `gridColumns` or `featured` on a `carousel`. Use a `gallery` for a grid.
 - Refused: `layout: carousel` on a `gallery`. Write `type: carousel`.
-- A data component in a carousel's card is left out with a warning naming where it is placed, and refused from 0.52.0.
+- A data component in a carousel's card is left out with a warning naming where it is placed, and refused from 0.53.0.
 - Reference: shadcn/ui Carousel.
 
 ## Prove it live

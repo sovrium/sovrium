@@ -19,8 +19,13 @@ import {
   type Dialect,
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
+import { organizationStillOpen } from '@/infrastructure/database/organizations/organization-hold'
 import { makeDbWrap, SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import {
+  withinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import {
   readConversations,
   readFiles,
@@ -62,19 +67,91 @@ const updatedAtValue = (dialect: Dialect, date: Date): SQL => dialect.sql.bindIn
 // is built once and read by operators in every language, so the kind travels as
 // `type` and is named at read time, in the reader's language.
 
-/** Upsert one index row (idempotent on `(type, entity_id)`). */
-const upsertRow = (db: PortableDb, dialect: Dialect, row: AdminSearchUpsertRow): Promise<unknown> =>
-  executeRawOn(
+/** What an index row is written from: its table, and the lock that holds it on PostgreSQL. */
+const sourceOf = (
+  { sql: dialectSql }: Dialect,
+  type: AdminSearchUpsertRow['type']
+): { readonly table: SQL; readonly held: SQL; readonly and?: SQL } | undefined => {
+  const byKey = sql` FOR KEY SHARE`
+  if (type === 'user') return { table: dialectSql.authTableRef('user'), held: byKey }
+  if (type === 'file')
+    return { table: dialectSql.systemTableRef('file_storage_metadata'), held: byKey }
+  if (type === 'conversation')
+    return { table: dialectSql.systemTableRef('ai_conversations'), held: byKey }
+  if (type !== 'run') return undefined
+  return {
+    table: dialectSql.systemTableRef('automation_runs'),
+    held: sql` FOR SHARE`,
+    and: sql` AND values_erased_at IS NULL`,
+  }
+}
+
+/**
+ * The values of one index row. The kinds an erasure takes out of the index are
+ * written only while their source still has something to index: the account, the
+ * file or the conversation exists, the run was not emptied. It is judged by the
+ * statement that writes, since the sources were read before it. On PostgreSQL
+ * the source row is held, so a write meeting an erasure still open waits for its
+ * end and is judged then (an erasure deletes the sources, and empties the runs,
+ * before it edits the index: `account-purge-search.ts`). `filed` adds the
+ * organisation the row is filed under, in an app of several, and `open` asks
+ * that no erasure of that organisation has begun. It stands in the condition, so
+ * the organisation's row is held as every write holds it, before the source's,
+ * and never by the source's own lock.
+ */
+const valuesOf = (
+  dialect: Dialect,
+  row: AdminSearchUpsertRow,
+  { filed, open }: { readonly filed: Readonly<SQL>; readonly open: Readonly<SQL> | undefined }
+): SQL => {
+  const values = sql`${row.type}, ${row.entityId}, ${row.title}, ${row.body}, ${row.href}, ${updatedAtValue(dialect, row.updatedAt)}${filed}`
+  const source = sourceOf(dialect, row.type)
+  const whileOpen = open === undefined ? sql`` : sql` AND (${open}) IS NOT NULL`
+  if (source === undefined) {
+    return open === undefined
+      ? sql`VALUES (${values})`
+      : sql`SELECT ${values} WHERE true${whileOpen}`
+  }
+  const held = dialect.sql.byEngine({ postgres: source.held, sqlite: sql`` })
+  return sql`SELECT ${values} FROM ${source.table} WHERE id = ${row.entityId}${source.and ?? sql``}${whileOpen}${held}`
+}
+
+/**
+ * Upsert one index row (idempotent on `(type, entity_id)`). The rows of every
+ * organisation are written by one rebuild: one filed in an organisation whose
+ * erasure has begun is left out, in the same statement, and the others go on.
+ */
+const upsertRow = (
+  db: PortableDb,
+  dialect: TenantDialect,
+  row: AdminSearchUpsertRow
+): Promise<unknown> => {
+  // Named in an app of several organisations only, so a row that changed hands is corrected too.
+  const filed =
+    dialect.reach.kind === 'neutral'
+      ? { column: sql.empty(), value: sql.empty(), set: sql.empty() }
+      : {
+          column: sql`, organization_id`,
+          value: sql`, ${row.organizationId ?? null}`,
+          set: sql`,
+              organization_id = excluded.organization_id`,
+        }
+  const open =
+    row.organizationId === undefined || dialect.reach.kind === 'neutral'
+      ? undefined
+      : organizationStillOpen(dialect, row.organizationId)
+  return executeRawOn(
     dialect.kind,
     db,
-    sql`INSERT INTO ${adminSearchContentTableRef(dialect.kind)} (type, entity_id, title, body, href, updated_at)
-        VALUES (${row.type}, ${row.entityId}, ${row.title}, ${row.body}, ${row.href}, ${updatedAtValue(dialect, row.updatedAt)})
+    sql`INSERT INTO ${adminSearchContentTableRef(dialect.kind)} (type, entity_id, title, body, href, updated_at${filed.column})
+        ${valuesOf(dialect, row, { filed: filed.value, open })}
         ON CONFLICT (type, entity_id) DO UPDATE
           SET title = excluded.title,
               body = excluded.body,
               href = excluded.href,
-              updated_at = excluded.updated_at`
+              updated_at = excluded.updated_at${filed.set}`
   )
+}
 
 // ─── Bounded rebuild fan-outs ─────────────────────────────────────────────────
 //
@@ -101,7 +178,7 @@ const upsertRow = (db: PortableDb, dialect: Dialect, row: AdminSearchUpsertRow):
  */
 const readFixedSources = (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   formTitles: Readonly<Record<string, string>>,
   now: Readonly<Date>
 ) =>
@@ -160,7 +237,11 @@ const readFixedSources = (
  * the index is never empty after a rebuild — the newest row's `updated_at` IS
  * the freshness marker `indexStaleness` reads.
  */
-const upsertAllRows = (db: PortableDb, dialect: Dialect, rows: readonly AdminSearchUpsertRow[]) =>
+const upsertAllRows = (
+  db: PortableDb,
+  dialect: TenantDialect,
+  rows: readonly AdminSearchUpsertRow[]
+) =>
   Effect.forEach(rows, (row) => wrap(() => upsertRow(db, dialect, row)), {
     concurrency: SHARED_POOL_FANOUT_CONCURRENCY,
   }).pipe(Effect.asVoid)
@@ -192,30 +273,33 @@ const members: MembersOverDatabase<typeof AdminSearchRepository> = {
   rebuildIndex:
     (db, dialect) =>
     ({ extraRows, formTitles, producedKinds, configKinds }) =>
-      Effect.gen(function* () {
-        const now = new Date()
-        const [submissions, runs, users, files, conversations] = yield* readFixedSources(
-          db,
-          dialect,
-          formTitles,
-          now
-        )
-        const allRows = [
-          ...submissions,
-          ...runs,
-          ...users,
-          ...files,
-          ...conversations,
-          ...extraRows,
-        ]
-        // On SQLite each INSERT/DELETE additionally fires the FTS5 sync triggers.
-        yield* upsertAllRows(db, dialect, allRows)
-        yield* wrap(() =>
-          pruneAdminIndex(db, dialect, { producedKinds, configKinds, configRows: extraRows })
-        )
-      }),
+      withinBoundary(dialect, (own) =>
+        Effect.gen(function* () {
+          const now = new Date()
+          const [submissions, runs, users, files, conversations] = yield* readFixedSources(
+            db,
+            own,
+            formTitles,
+            now
+          )
+          const allRows = [
+            ...submissions,
+            ...runs,
+            ...users,
+            ...files,
+            ...conversations,
+            ...extraRows,
+          ]
+          // On SQLite each INSERT/DELETE additionally fires the FTS5 sync triggers.
+          yield* upsertAllRows(db, own, allRows)
+          yield* wrap(() =>
+            pruneAdminIndex(db, dialect, { producedKinds, configKinds, configRows: extraRows })
+          )
+        })
+      ),
 
-  search: (db, dialect) => (query) => wrap(() => searchAdminIndex(db, dialect, query)),
+  search: (db, dialect) => (query) =>
+    withinBoundary(dialect, (own) => wrap(() => searchAdminIndex(db, own, query))),
 }
 
 /**

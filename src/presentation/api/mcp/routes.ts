@@ -9,7 +9,10 @@ import { createMcpHandler, type McpHttpHandler } from '@modelcontextprotocol/ser
 import { Context as EffectContext } from 'effect'
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { servesMcpHttpTools } from '@/domain/models/process-env/mcp-http-tools'
-import { publishedDomainContext, type DomainContext } from '@/infrastructure/logging/request-effect'
+import {
+  publishedDomainContext,
+  type RequestContext,
+} from '@/infrastructure/logging/request-effect'
 import {
   authenticateMcpRequest,
   readBearerToken,
@@ -18,7 +21,7 @@ import {
   type McpAuthOutcome,
   type McpCaller,
 } from '@/presentation/api/mcp/auth'
-import { loadPausedAutomations } from '@/presentation/api/mcp/automation-call'
+import { loadAutomationStanding } from '@/presentation/api/mcp/automation-call'
 import {
   announceIgnoredConfigWrite,
   parseAndValidateMcpEnv,
@@ -107,7 +110,7 @@ const servedCatalogOf = (app: App, config: ResolvedMcpEnvConfig) =>
  * place — `createHonoApp`, which owns them both.
  */
 export interface McpMountDeps {
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
   readonly authInstance?: McpAuthInstance | undefined
   /** The auth runtime's token checks over that instance; present exactly when it is. */
   readonly tokenRuntime?: McpTokenRuntime | undefined
@@ -257,13 +260,13 @@ const buildMcpServer = (caller: McpCaller, dispatch: McpDispatchContext): McpRou
   })
 
   server.setRequestHandler('tools/list', async () => {
-    const paused = await loadPausedAutomations(dispatch.domainContext)
+    const standing = await loadAutomationStanding(dispatch.domainContext, caller)
     return {
       // `CompiledTool` already IS the wire shape (`tool-compiler.ts` emits
       // `inputSchema: { type: 'object', … }` JSON Schema). The cast only bridges
       // the readonly-array variance the SDK's mutable `Tool[]` does not accept.
       // Offered under the names a client accepts (`served-tools.ts`).
-      tools: (await filterToolsForCaller(dispatch, caller, paused)).map((tool) => ({
+      tools: (await filterToolsForCaller(dispatch, caller, standing)).map((tool) => ({
         ...tool,
         name: dispatch.toolNames.servedOf(tool.name),
       })) as never,

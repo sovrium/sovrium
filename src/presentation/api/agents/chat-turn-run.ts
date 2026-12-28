@@ -22,6 +22,8 @@ import {
   type ChatTurnSteps,
   type TurnOutcome,
 } from '@/application/use-cases/agents/chat-turn/run-chat-turn'
+import { NOBODY_BEHIND } from '@/domain/models/app/agents/administrator-act-validation'
+import { conversationsWithheldFrom } from '@/domain/models/app/agents/withheld-conversation-service'
 import {
   answerFailures,
   toErrorResponse,
@@ -40,16 +42,23 @@ import type { AdmittedTurnParts } from './chat-turn-parts'
 import type { AgentTurnSpec } from '@/application/use-cases/agents/agent-runtime'
 import type { StepRequirements } from '@/application/use-cases/automations/run/types'
 import type { App } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { WithheldConversations } from '@/domain/models/app/agents/withheld-conversation-service'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
 
+/** The past conversations the person chatting is not shown from her session. */
+const withheldFromReader = (turn: ChatTurnInput): WithheldConversations | undefined =>
+  conversationsWithheldFrom(turn.reader, turn.app)
+
 /** The steps of a turn the chat routes run, for the caller its input names. */
-const chatTurnSteps = (c: Context): ChatTurnSteps<ChatTurnInput, DomainServices> => ({
+const chatTurnSteps = (c: Context): ChatTurnSteps<ChatTurnInput, RequestServices> => ({
   sessionHistory: (turn) => Effect.sync(() => getConversationHistory(c, turn.sessionId)),
+  withheld: withheldFromReader,
   keepListedExchanges: (turn, exchanges) =>
     keepListedExchanges({ app: turn.app, reader: turn.reader }, exchanges),
   replayExchanges: (turn, exchanges) => readStoredHistory(turn.actorName, exchanges),
-  carriedFiles: (turn) => readCarriedFiles(turn.actorName, turn.sessionId),
+  carriedFiles: (turn) =>
+    readCarriedFiles(turn.actorName, turn.sessionId, withheldFromReader(turn)),
   // The caller's read gate, exactly as the search route runs it.
   keepReadable: (turn, app, hits) => keepReadableHits(app, turn.reader, hits),
   buildSpec: (turn, options) => chatTurnSpec(turn, options),
@@ -72,6 +81,8 @@ export interface GenericStreamTurn {
   readonly systemPrompt: string
   readonly app?: App | undefined
   readonly parts?: AdmittedTurnParts | undefined
+  /** The past conversations the caller's session is not shown. */
+  readonly withheld: WithheldConversations | undefined
 }
 
 /** The model's answer to the question alone, with the files sent earlier in its conversation. */
@@ -80,6 +91,7 @@ const genericStreamSpec = (
   carried: Parameters<typeof questionContent>[2]
 ): AgentTurnSpec<StepRequirements> => ({
   surface: 'chat',
+  ...NOBODY_BEHIND,
   app: turn.app,
   chatActor: turn.actorName,
   tools: { runAction: () => Effect.succeed({ ok: false, error: 'no actions' }) },
@@ -93,11 +105,12 @@ const genericStreamSpec = (
  * The steps of a generic stream: it replays no history and is bound to no
  * agent, so it reads no knowledge — only the files its conversation was sent.
  */
-const genericStreamSteps: ChatTurnSteps<GenericStreamTurn, DomainServices> = {
+const genericStreamSteps: ChatTurnSteps<GenericStreamTurn, RequestServices> = {
   sessionHistory: () => Effect.succeed([]),
+  withheld: (turn) => turn.withheld,
   keepListedExchanges: () => Effect.succeed([]),
   replayExchanges: () => Effect.succeed([]),
-  carriedFiles: (turn) => readCarriedFiles(turn.actorName, turn.sessionId),
+  carriedFiles: (turn) => readCarriedFiles(turn.actorName, turn.sessionId, turn.withheld),
   keepReadable: () => Effect.succeed([]),
   buildSpec: (turn, options) => Effect.succeed(genericStreamSpec(turn, options.carried)),
 }
@@ -113,7 +126,7 @@ const respondToOutcome = (
   c: Context,
   asked: ChatTurnInput,
   outcome: TurnOutcome<ChatTurnInput>
-): Effect.Effect<Response, never, DomainServices> => {
+): Effect.Effect<Response, never, RequestServices> => {
   if (outcome.kind === 'prose')
     return answerFailures(c, finishChatTurn(c, outcome.turn, outcome.reply))
   if (outcome.kind === 'streamed')
@@ -144,7 +157,7 @@ const respondToOutcome = (
 export const answerChatTurn = (
   c: Context,
   asked: ChatTurnInput
-): Effect.Effect<Response, never, DomainServices> =>
+): Effect.Effect<Response, never, RequestServices> =>
   runChatTurn(asked, chatTurnSteps(c), { kind: 'buffered' }).pipe(
     Effect.matchEffect({
       onFailure: (failure) => answerTurnFailure(c, failure, asked.actorName),
@@ -158,10 +171,10 @@ const streamTurn = <I extends ChatTurnInput | GenericStreamTurn>(
   handle: HandlerAnswer,
   turn: I,
   run: {
-    readonly steps: ChatTurnSteps<I, DomainServices>
+    readonly steps: ChatTurnSteps<I, RequestServices>
     readonly parentId: string | undefined
   }
-): Effect.Effect<Response, never, DomainServices> =>
+): Effect.Effect<Response, never, RequestServices> =>
   respondWithTurnStream(c, handle, { userId: turn.actorName, sessionId: turn.sessionId }, (wire) =>
     runChatTurn(turn, run.steps, { kind: 'stream', wire, parentId: run.parentId })
   )
@@ -172,7 +185,7 @@ export const streamAgentChatTurn = (
   handle: HandlerAnswer,
   turn: ChatTurnInput,
   parentId: string | undefined
-): Effect.Effect<Response, never, DomainServices> =>
+): Effect.Effect<Response, never, RequestServices> =>
   streamTurn(c, handle, turn, { steps: chatTurnSteps(c), parentId })
 
 /** Stream a generic turn: the model's answer to the question alone. */
@@ -181,5 +194,5 @@ export const streamGenericChatTurn = (
   handle: HandlerAnswer,
   turn: GenericStreamTurn,
   parentId: string | undefined
-): Effect.Effect<Response, never, DomainServices> =>
+): Effect.Effect<Response, never, RequestServices> =>
   streamTurn(c, handle, turn, { steps: genericStreamSteps, parentId })

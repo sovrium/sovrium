@@ -32,6 +32,8 @@ export const AUTOMATIONS_HELP_TEXT = [
   '  --from-run <id>               Use the data of an earlier, ended run',
   '  --input <file>                Use the trigger data and step outputs of a JSON file',
   '  --as <email>                  Run as that account, as a run she started by hand',
+  '  --organization <id>           With --input: the customer organisation the run works in,',
+  '                                in an app declaring auth.organizations',
   '  --json                        Print one line: { runId, automation, step, status, output, error }',
   '  --release                     held: run the held runs',
   '  --discard                     held: cancel the held runs, running nothing',

@@ -33,6 +33,7 @@ import { chainAdminAutomationsRoutes } from '@/presentation/api/admin/automation
 import { chainAdminBucketsRoutes } from '@/presentation/api/admin/buckets-routes'
 import { chainAdminConnectionActionRoutes } from '@/presentation/api/admin/connection-action-routes'
 import { chainAdminConnectionsRoutes } from '@/presentation/api/admin/connections-routes'
+import { chainAdminCustomerOrganizationsRoutes } from '@/presentation/api/admin/customer-organizations-routes'
 import { chainAdminDesignSystemBundleRoutes } from '@/presentation/api/admin/design-system-bundle-routes'
 import { chainAdminDesignSystemShareRoutes } from '@/presentation/api/admin/design-system-share-routes'
 import { chainEmailSuppressionAdminRoutes } from '@/presentation/api/admin/email-suppression-routes'
@@ -158,8 +159,10 @@ export const chainAdminApiRoutes = <T extends Hono>(honoWithForms: T, app: App) 
   // The operator export of one person (`GET /api/admin/users/:userId/export`)
   // is chained with the account routes whose program it shares
   // (`auth/admin-user-export-routes.ts`).
-  const honoWithAdminUsers = chainAdminUserGroupsRoutes(
-    chainAdminUsersRoutes(honoWithAdminAutomations, app),
+  // The customer organisations (`GET /api/admin/organizations`) are gated by
+  // the trailing `/api/admin/*` catch-all, in an app that declares them.
+  const honoWithAdminUsers = chainAdminCustomerOrganizationsRoutes(
+    chainAdminUserGroupsRoutes(chainAdminUsersRoutes(honoWithAdminAutomations, app), app),
     app
   )
 

@@ -47,6 +47,7 @@ import { engineNameWriterOf, starterSessionOf } from './run-starter'
 import type { ActionOutcome, ActionRunContext, AutomationContext } from '../shared'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { App } from '@/domain/models/app'
 import type { RowGrants } from '@/domain/models/app/tables/row-read-admission-service'
@@ -67,7 +68,8 @@ export const unknownAccountOutcome = (
   error: automation?.startedByHand === true ? CALLER_REFUSAL : named,
 })
 
-export type GateRequirements = AuthRepository | DataSourceRepository | TableRepository
+export type GateRequirements =
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 
 /**
  * The account a record write is attributed to by default: the caller of a run
@@ -353,7 +355,7 @@ export const runReadAccess = (
 export const runLinkReader = (
   app: App,
   automation: AutomationContext
-): Effect.Effect<LinkReader | undefined, never, AuthRepository> =>
+): Effect.Effect<LinkReader | undefined, never, AuthRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { userId } = automation
     if (automation.startedByHand !== true) return undefined
@@ -371,7 +373,7 @@ export const runLinkReader = (
 export const callerLinkReader = (
   app: App,
   userId: string | undefined
-): Effect.Effect<LinkReader, never, AuthRepository> =>
+): Effect.Effect<LinkReader, never, AuthRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     if (userId === undefined) {
       return { session: buildGuestSession(), role: SIGNED_OUT_VISITOR_ROLE, groups: [] }

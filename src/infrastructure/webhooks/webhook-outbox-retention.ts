@@ -7,6 +7,7 @@
 
 import { sql } from 'drizzle-orm'
 import { Cause, Data, Effect } from 'effect'
+import { deleteDeliveriesOfGoneAccounts } from '@/infrastructure/database/account-purge-webhooks'
 import {
   describeSweepFailure,
   inReadWriteTransaction,
@@ -24,8 +25,9 @@ import type { RetentionClock } from '@/infrastructure/server/server-state'
  * then the log rows written before `cutoffMs` that no outbox row stands behind
  * (a test send, a row older than the outbox, one whose delivery is gone). A
  * log row therefore never outlives its delivery, and erasure, which finds log
- * rows through their delivery, reaches every one of them. Resolves to how many
- * deliveries went.
+ * rows through their delivery, reaches every one of them. A delivery naming an
+ * account that no longer exists goes first, whatever its state: one an erasure
+ * could not clear itself. Resolves to how many settled deliveries went.
  *
  * The transaction is opened READ WRITE (`read-write-sweep.ts`), so the purge
  * keeps freeing space on a managed PostgreSQL that has gone read-only for lack
@@ -52,6 +54,12 @@ const deleteSettledRows = async (
     // The log exists only once some table declared webhooks.
     const logged = (await listTableColumns(dialect.kind, tx, '_webhook_deliveries')).length > 0
     // One statement at a time: a transaction handle runs its statements in order.
+    const ofGone = await deleteDeliveriesOfGoneAccounts({ tx, dialect })
+    if (ofGone > 0) {
+      logInfo('[webhook-outbox] retention: deleted the deliveries naming an erased account', {
+        deliveries: String(ofGone),
+      })
+    }
     if (logged) {
       await executeRawOn(
         dialect.kind,

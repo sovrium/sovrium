@@ -161,6 +161,9 @@ const routes: readonly RouteSpec[] = [
         Schema.Struct({ error: Schema.String, status: approvalStatusSchema }),
         'Approval already decided'
       ),
+      503: errorResponse(
+        'The decision could not be saved: nothing ran and the approval still waits, so try again'
+      ),
     },
   },
   {
@@ -183,6 +186,9 @@ const routes: readonly RouteSpec[] = [
       409: effectJsonResponse(
         Schema.Struct({ error: Schema.String, status: approvalStatusSchema }),
         'Approval already decided'
+      ),
+      503: errorResponse(
+        'The decision could not be saved: nothing ran and the approval still waits, so try again'
       ),
     },
   },

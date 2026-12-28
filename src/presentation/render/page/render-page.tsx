@@ -34,6 +34,7 @@ import { retryAddressOf } from '@/presentation/render/resolve/read-failure-alert
 import { routeParamsAreServed } from '@/presentation/render/resolve/route-param-allow-list-resolver'
 import { signingPageAdmitted } from '@/presentation/render/resolve/signing-context-resolver'
 import { requestPathOf } from './head-references'
+import { resolveOrganizationPageStep } from './organization-page-step'
 import { noopDb, resolvePreRenderRedirect, toAccessDeniedResult } from './page-access-gating'
 import { resolveCollectionAndFilter } from './page-collection-resolver'
 import { type IslandBuilder } from './page-document-assembly'
@@ -148,6 +149,7 @@ async function renderDeclaredPage(
     readonly readsBegan?: number // when the page's reads began: its connection replays from there
     readonly sections?: PageSections // a request that may be answered in parts
     readonly regions?: PageRegions // a request answered with some of the page's regions alone
+    readonly askedAddress?: string // the path and query asked for, language prefix included
   }
 ): Promise<PageRenderResult> {
   const {
@@ -177,12 +179,27 @@ async function renderDeclaredPage(
     mounted: hostApp !== undefined,
     regions: options?.regions,
   })
-  const matchedPage = regions.page
 
-  const { session, db } = await readerOfPage(rawSession, matchedPage, requestDb, { app, hostApp })
+  const { session, db } = await readerOfPage(rawSession, regions.page, requestDb, { app, hostApp })
+
+  // A person working in none of her organisations is sent to choose or open one, before the
+  // page's access refuses her what only an organisation would open.
+  const step = await resolveOrganizationPageStep({
+    app,
+    page: regions.page,
+    session,
+    read: hostApp === undefined ? db?.readOrganizationPages : undefined,
+    askedAddress: options?.askedAddress ?? path,
+    requestQuery,
+    detectedLanguage,
+    urlLanguage,
+  })
+  if ('redirect' in step) return step
+  const matchedPage = step.page
 
   // Page access first, then a forms spec formRef gates (404 — S1).
-  const denied = toAccessDeniedResult(checkPageAccess(matchedPage.access, app, session, path))
+  const [judged, askedAs] = step.backTo === undefined ? [session, path] : [undefined, step.backTo]
+  const denied = toAccessDeniedResult(checkPageAccess(matchedPage.access, app, judged, askedAs))
   if (denied !== false) return denied
   //
   // The pages route params specs shares this refusal, because it is the same sentence: this

@@ -43,6 +43,7 @@ Upload each file first to `POST /api/ai/chat/attachments?chat=<chat id>` (multip
 - A PNG, JPEG, GIF or WebP reaches the model as an image once the operator sets `AI_VISION=1`; without it, a picture answers `422`. An SVG is read as text.
 - `AI_CHAT_MAX_FILE_CHARS` caps the characters quoted from one file (default 20000); `AI_CHAT_MAX_TURN_FILE_CHARS` those from all the files of a turn (default 50000). An invalid value keeps the default. Raise both for a model with a large context window.
 - A file cut short ends with `[…truncated, N more characters]`.
+- Sending a file needs what a message to the chat needs: a caller its agent's `trigger` admits, who may open a page that shows her the chat. Anyone else gets `404`, as for a chat that does not exist.
 - An upload the caller did not make: `404`. Nothing reaches the model.
 - Under `ECO_AI_PROVIDER_PRECEDENCE=local-only`, a turn with a file that would reach a cloud provider fails with `503`. The rule is checked on every turn.
 

@@ -15,6 +15,7 @@ import { DEV_HELP_TEXT } from './dev-help'
 import { HEAP_SNAPSHOT_HELP_TEXT } from './heap-snapshot-help'
 import { IMPORT_HELP_TEXT } from './import-help'
 import { ADMIN_HELP_TEXT, INIT_HELP_TEXT, getAdminHelp } from './init-admin-help'
+import { ORGANIZATIONS_HELP_TEXT } from './organizations-help'
 import { REFERENCE_HELP } from './reference-help'
 import { REFRESH_HELP_TEXT } from './refresh-help'
 import { REINDEX_HELP_TEXT } from './reindex-help'
@@ -351,8 +352,7 @@ const SKILLS_HELP_TEXT = [
  * Every command whose `--help` is answered instead of executed.
  *
  * `help` and `version` are deliberately ABSENT: they have no options of their
- * own, so `sovrium help --help` falls through to the global help — which is the
- * only sensible answer to that question.
+ * own, so `sovrium help --help` falls through to the global help.
  */
 const COMMAND_HELP: Readonly<Record<string, string>> = {
   start: START_HELP_TEXT,
@@ -385,6 +385,7 @@ const COMMAND_HELP: Readonly<Record<string, string>> = {
   reindex: REINDEX_HELP_TEXT,
   storage: STORAGE_HELP_TEXT,
   automations: AUTOMATIONS_HELP_TEXT,
+  organizations: ORGANIZATIONS_HELP_TEXT,
   translations: TRANSLATIONS_HELP_TEXT,
   ...CLOUD_COMMAND_HELP,
   restore: RESTORE_HELP_TEXT,
@@ -393,8 +394,7 @@ const COMMAND_HELP: Readonly<Record<string, string>> = {
 }
 
 /**
- * Per-command help text (per-verb for `admin`), or `undefined` when the command has none (in which
- * case the caller falls through to the global help / normal dispatch).
+ * Per-command help text (per-verb for `admin`), or `undefined`: the caller goes on to the global help.
  */
 export const getCommandHelp = (command: string, verb?: string): string | undefined =>
   command === 'admin' ? getAdminHelp(verb) : COMMAND_HELP[command]

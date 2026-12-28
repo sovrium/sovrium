@@ -31,6 +31,7 @@ import {
   type DeclaredLanguageIndex,
 } from '../sql/sql-language-unique-indexes'
 import { collapsedValueDdl, sqliteMapColumns } from '../sql/sql-translatable-columns'
+import { organizationKeyOfField } from '../sql/sql-unique-indexes'
 import type { Table } from '@/domain/models/app/tables'
 
 /**
@@ -67,10 +68,10 @@ export const liveMapColumns = (
 const probe = (
   tx: TransactionLike,
   relation: string,
-  expression: string,
+  { expression, closing }: { readonly expression: string; readonly closing: readonly string[] },
   refusal: (values: ReturnType<typeof sharedValuesOf>) => string
 ): Effect.Effect<readonly string[], SQLExecutionError> =>
-  executeSQL(tx, sharedValuesQuery(relation, expression, tx.dialect)).pipe(
+  executeSQL(tx, sharedValuesQuery(relation, expression, tx.dialect, closing)).pipe(
     Effect.map((rows) => {
       const values = sharedValuesOf(rows)
       return values.length === 0 ? [] : [refusal(values)]
@@ -98,7 +99,10 @@ export const languageUniqueRefusals = (params: {
         probe(
           tx,
           relation,
-          languageValueExpression(tx.dialect, index.field, index.code),
+          {
+            expression: languageValueExpression(tx.dialect, index.field, index.code),
+            closing: index.closing ?? [],
+          },
           (values) =>
             formatLanguageDuplicateRefusal({
               tableName: table.name,
@@ -113,8 +117,15 @@ export const languageUniqueRefusals = (params: {
         (field) => params.collapsing.includes(field.name) && mapColumns.has(field.name)
       ),
       (field) =>
-        probe(tx, relation, collapsedValueDdl(field, tx.dialect), (values) =>
-          formatLanguageDuplicateRefusal({ tableName: table.name, field: field.name, values })
+        probe(
+          tx,
+          relation,
+          {
+            expression: collapsedValueDdl(field, tx.dialect),
+            closing: organizationKeyOfField(table, field.name),
+          },
+          (values) =>
+            formatLanguageDuplicateRefusal({ tableName: table.name, field: field.name, values })
         )
     )
     return [...languages.flat(), ...collapses.flat()]

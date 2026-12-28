@@ -23,14 +23,14 @@ import { translateFormula } from '@/infrastructure/database/formula/formula-tran
 import { junctionKeyColumns } from '../sql/sql-junction-tables'
 import { buildUserFilterConditions } from './query-helpers/aggregation-helpers'
 import { bucketOf } from './read-model-bucket-sql'
-import { tableIdentifier, validateColumnName } from './statement/validation'
+import { tenantRelation, type TenantDialect } from './statement/tenant-relation'
+import { validateColumnName } from './statement/validation'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/query-filter'
 import type {
   PlannedReadModelInclude,
   PlannedReadModelMetric,
   ReadModelQueryPlan,
 } from '@/application/ports/repositories/tables/read-model-query-repository'
-import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
 const BASE: SQL = sql`${sql.identifier('__rm_base')}`
 
@@ -51,9 +51,9 @@ export const labelColumn = (index: number): string => `__rm_label${String(index)
  * field, among the linked records the reader may read, one correlated
  * subquery each (no statement more).
  */
-const labelItems = (dialect: DatabaseDialect, plan: ReadModelQueryPlan): SQL[] =>
+const labelItems = (dialect: TenantDialect, plan: ReadModelQueryPlan): SQL[] =>
   (plan.labels ?? []).map((label, index) => {
-    const source = sql`${tableIdentifier(label.table)} AS ${INNER}`
+    const source = tenantRelation(dialect, label.table, INNER)
     const scope = whereOf([
       ...rowConditions(dialect, label.rows),
       sql`${column('id')} = ${qualified(BASE, label.column)}`,
@@ -74,7 +74,7 @@ const qualified = (alias: SQL, name: string): SQL => {
 
 /** `deleted_at IS NULL` and the planned filter, as a list of conditions. */
 const rowConditions = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   rows: QueryFilterNode | undefined
 ): readonly Readonly<SQL>[] => [
   sql`${sql.identifier('deleted_at')} IS NULL`,
@@ -101,9 +101,9 @@ const PERCENTILES: Readonly<Record<string, number>> = {
  * evaluates an offset before the column it would correlate with.
  */
 const sqlitePercentile = (
+  dialect: TenantDialect,
   table: string,
-  field: string,
-  fraction: number,
+  { field, fraction }: { readonly field: string; readonly fraction: number },
   conditions: readonly Readonly<SQL>[]
 ): SQL => {
   const value = column(field)
@@ -115,7 +115,7 @@ const sqlitePercentile = (
   const lo = name('__rm_lo')
   const hi = name('__rm_hi')
   const frac = name('__rm_frac')
-  const ranked = sql`SELECT ${value} AS ${v}, ROW_NUMBER() OVER (ORDER BY ${value}) - 1 AS ${rn}, COUNT(*) OVER () AS ${n} FROM ${tableIdentifier(table)}${scope}`
+  const ranked = sql`SELECT ${value} AS ${v}, ROW_NUMBER() OVER (ORDER BY ${value}) - 1 AS ${rn}, COUNT(*) OVER () AS ${n} FROM ${tenantRelation(dialect, table)}${scope}`
   const rank = sql`((${n} - 1) * ${fraction})`
   const bounds = sql`SELECT ${v}, ${rn}, CAST(${rank} AS INTEGER) AS ${lo}, MIN(CAST(${rank} AS INTEGER) + 1, ${n} - 1) AS ${hi}, ${rank} - CAST(${rank} AS INTEGER) AS ${frac} FROM (${ranked})`
   const at = (position: SQL): SQL => sql`MAX(CASE WHEN ${rn} = ${position} THEN ${v} END)`
@@ -123,12 +123,12 @@ const sqlitePercentile = (
 }
 
 /** A figure over the rows in scope of an aggregate query. */
-const aggregateOf = (dialect: DatabaseDialect, metric: PlannedReadModelMetric): SQL => {
+const aggregateOf = (dialect: TenantDialect, metric: PlannedReadModelMetric): SQL => {
   if (metric.op === 'count') return sql`CAST(COUNT(*) AS INTEGER)`
   const value = column(metric.field ?? '')
   if (metric.op === 'avg')
     // sql-literal: keyword -- the dialect's own float type, never a caller value
-    return sql`CAST(AVG(${value}) AS ${sql.raw(dialect === 'postgres' ? 'DOUBLE PRECISION' : 'REAL')})`
+    return sql`CAST(AVG(${value}) AS ${sql.raw(dialect.kind === 'postgres' ? 'DOUBLE PRECISION' : 'REAL')})`
   if (metric.op === 'sum') return sql`SUM(${value})`
   if (metric.op === 'min') return sql`MIN(${value})`
   if (metric.op === 'max') return sql`MAX(${value})`
@@ -163,32 +163,32 @@ const rankedPercentile = (field: string, fraction: number, index: number): SQL =
 }
 
 /** A figure of the base read, over the rows of the outer group (or of the whole read). */
-const baseMetric = (
-  dialect: DatabaseDialect,
-  metric: PlannedReadModelMetric,
-  index: number
-): SQL => {
+const baseMetric = (dialect: TenantDialect, metric: PlannedReadModelMetric, index: number): SQL => {
   const fraction = PERCENTILES[metric.op]
-  if (fraction === undefined || dialect === 'postgres') return aggregateOf(dialect, metric)
+  if (fraction === undefined || dialect.kind === 'postgres') return aggregateOf(dialect, metric)
   return rankedPercentile(metric.field ?? '', fraction, index)
 }
 
 /** A group's key over the rows of `alias`. */
 const groupKey = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   alias: SQL | undefined,
   group: ReadModelQueryPlan['groups'][number]
 ): SQL => {
   const value = alias === undefined ? column(group.field) : qualified(alias, group.field)
-  return group.bucket === undefined ? value : bucketOf(dialect, value, group.bucket, group.zone)
+  return group.bucket === undefined
+    ? value
+    : bucketOf(dialect.kind, value, group.bucket, group.zone)
 }
 
 /** The json object of one linked record's answered fields. */
-const jsonObject = (dialect: DatabaseDialect, fields: readonly string[]): SQL => {
+const jsonObject = (dialect: TenantDialect, fields: readonly string[]): SQL => {
   const pairs = fields.map((field) =>
-    dialect === 'postgres' ? sql`${field}::text, ${column(field)}` : sql`${field}, ${column(field)}`
+    dialect.kind === 'postgres'
+      ? sql`${field}::text, ${column(field)}`
+      : sql`${field}, ${column(field)}`
   )
-  const name = dialect === 'postgres' ? 'json_build_object' : 'json_object'
+  const name = dialect.kind === 'postgres' ? 'json_build_object' : 'json_object'
   // sql-literal: keyword -- the dialect's own json function name, never a caller value
   return sql`${sql.raw(name)}(${sql.join(pairs, sql`, `)})`
 }
@@ -214,11 +214,11 @@ const linkCondition = (include: PlannedReadModelInclude): SQL => {
 
 /** The select-list items an include answers: its json, or each of its figures. */
 const includeItems = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   include: PlannedReadModelInclude,
   index: number
 ): SQL[] => {
-  const source = sql`${tableIdentifier(include.table)} AS ${INNER}`
+  const source = tenantRelation(dialect, include.table, INNER)
   const conditions = [...rowConditions(dialect, include.rows), linkCondition(include)]
   const scope = whereOf(conditions)
   if (include.fields !== undefined) {
@@ -231,7 +231,7 @@ const includeItems = (
     const selected = sql.join(['id', ...include.fields].map(column), sql`, `)
     const listed = sql`(SELECT ${selected} FROM ${source}${scope} ORDER BY ${column('id')} LIMIT ${MAX_LISTED_LINKS}) AS ${sql.identifier('__rm_listed')}`
     const item =
-      dialect === 'postgres'
+      dialect.kind === 'postgres'
         ? sql`(SELECT COALESCE(json_agg(${object} ORDER BY ${column('id')}), '[]'::json) FROM ${listed})`
         : sql`(SELECT json_group_array(${object} ORDER BY ${column('id')}) FROM ${listed})`
     return [sql`${item} AS ${sql.identifier(includeFieldsColumn(index))}`]
@@ -239,28 +239,33 @@ const includeItems = (
   return (include.metrics ?? []).map((metric, position) => {
     const fraction = PERCENTILES[metric.op]
     const figure =
-      fraction !== undefined && dialect === 'sqlite'
-        ? sqlitePercentile(include.table, metric.field ?? '', fraction, conditions)
+      fraction !== undefined && dialect.kind === 'sqlite'
+        ? sqlitePercentile(
+            dialect,
+            include.table,
+            { field: metric.field ?? '', fraction },
+            conditions
+          )
         : sql`(SELECT ${aggregateOf(dialect, metric)} FROM ${source}${scope})`
     return sql`${figure} AS ${sql.identifier(includeMetricColumn(index, position))}`
   })
 }
 
 /** The select list of a read that answers one row per base record. */
-const recordItems = (dialect: DatabaseDialect, plan: ReadModelQueryPlan): SQL[] => [
+const recordItems = (dialect: TenantDialect, plan: ReadModelQueryPlan): SQL[] => [
   sql`${qualified(BASE, 'id')} AS ${sql.identifier('id')}`,
   ...plan.fields.map((field) => sql`${qualified(BASE, field)} AS ${sql.identifier(field)}`),
   ...plan.includes.flatMap((include, index) => includeItems(dialect, include, index)),
   ...plan.computed.map(
     (computed) =>
       // sql-literal: ddl -- a config formula the config check proved reads only its record's fields, translated as a formula field's DDL is
-      sql`(${sql.raw(translateFormula(dialect, computed.formula, plan.baseFields))}) AS ${sql.identifier(computed.name)}`
+      sql`(${sql.raw(translateFormula(dialect.kind, computed.formula, plan.baseFields))}) AS ${sql.identifier(computed.name)}`
   ),
   ...labelItems(dialect, plan),
 ]
 
 /** The select list of a read that answers groups, or one row of totals. */
-const groupItems = (dialect: DatabaseDialect, plan: ReadModelQueryPlan): SQL[] => [
+const groupItems = (dialect: TenantDialect, plan: ReadModelQueryPlan): SQL[] => [
   ...plan.groups.map(
     (group) => sql`${groupKey(dialect, BASE, group)} AS ${sql.identifier(group.field)}`
   ),
@@ -300,11 +305,12 @@ const orderClause = (plan: ReadModelQueryPlan): SQL => {
   return all.length === 0 ? sql`` : sql` ORDER BY ${sql.join(all, sql`, `)}`
 }
 
-const baseSource = (plan: ReadModelQueryPlan): SQL => sql`${tableIdentifier(plan.table)} AS ${BASE}`
+const baseSource = (dialect: TenantDialect, plan: ReadModelQueryPlan): Readonly<SQL> =>
+  tenantRelation(dialect, plan.table, BASE)
 
 /** Whether the read is a SQLite figure needing the ranks of its rows within each group. */
-const ranksRows = (dialect: DatabaseDialect, plan: ReadModelQueryPlan): boolean =>
-  dialect === 'sqlite' &&
+const ranksRows = (dialect: TenantDialect, plan: ReadModelQueryPlan): boolean =>
+  dialect.kind === 'sqlite' &&
   isAggregatePlan(plan) &&
   plan.metrics.some((metric) => PERCENTILES[metric.op] !== undefined)
 
@@ -313,7 +319,7 @@ const ranksRows = (dialect: DatabaseDialect, plan: ReadModelQueryPlan): boolean 
  * in order within its group (NULLs last) and the count of values in that
  * group: windows partitioned by the group keys, so one pass ranks every group.
  */
-const windowedSource = (dialect: DatabaseDialect, plan: ReadModelQueryPlan): SQL => {
+const windowedSource = (dialect: TenantDialect, plan: ReadModelQueryPlan): SQL => {
   const rows = sql`${sql.identifier('__rm_rows')}`
   const keys = [...plan.groups, ...plan.fields.map((field) => ({ field }))].map((group) =>
     groupKey(dialect, rows, group)
@@ -328,34 +334,31 @@ const windowedSource = (dialect: DatabaseDialect, plan: ReadModelQueryPlan): SQL
     ]
   })
   const where = whereOf(rowConditions(dialect, plan.rows))
-  return sql`(SELECT ${rows}.*, ${sql.join(windows, sql`, `)} FROM ${tableIdentifier(plan.table)} AS ${rows}${where}) AS ${BASE}`
+  return sql`(SELECT ${rows}.*, ${sql.join(windows, sql`, `)} FROM ${tenantRelation(dialect, plan.table, rows)}${where}) AS ${BASE}`
 }
 
 /** The rows of the page asked: `count` rows from `offset`. */
 export const readModelRowsStatement = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   plan: ReadModelQueryPlan,
   page: { readonly count: number; readonly offset: number }
 ): SQL => {
   const items = isAggregatePlan(plan) ? groupItems(dialect, plan) : recordItems(dialect, plan)
   const ranked = ranksRows(dialect, plan)
-  const source = ranked ? windowedSource(dialect, plan) : baseSource(plan)
+  const source = ranked ? windowedSource(dialect, plan) : baseSource(dialect, plan)
   const where = ranked ? sql`` : whereOf(rowConditions(dialect, plan.rows))
   return sql`SELECT ${sql.join(items, sql`, `)} FROM ${source}${where}${groupByClause(plan)}${orderClause(plan)} LIMIT ${page.count} OFFSET ${page.offset}`
 }
 
 /** How many rows the whole answer holds: records, or groups (grouped by position, as the rows are). */
-export const readModelTotalStatement = (
-  dialect: DatabaseDialect,
-  plan: ReadModelQueryPlan
-): SQL => {
+export const readModelTotalStatement = (dialect: TenantDialect, plan: ReadModelQueryPlan): SQL => {
   const where = whereOf(rowConditions(dialect, plan.rows))
   if (groupCount(plan) === 0) {
-    return sql`SELECT CAST(COUNT(*) AS INTEGER) AS ${sql.identifier('total')} FROM ${baseSource(plan)}${where}`
+    return sql`SELECT CAST(COUNT(*) AS INTEGER) AS ${sql.identifier('total')} FROM ${baseSource(dialect, plan)}${where}`
   }
   const keys = [
     ...plan.groups.map((group) => groupKey(dialect, BASE, group)),
     ...plan.fields.map((field) => qualified(BASE, field)),
   ]
-  return sql`SELECT CAST(COUNT(*) AS INTEGER) AS ${sql.identifier('total')} FROM (SELECT ${sql.join(keys, sql`, `)} FROM ${baseSource(plan)}${where}${groupByClause(plan)}) AS ${sql.identifier('__rm_groups')}`
+  return sql`SELECT CAST(COUNT(*) AS INTEGER) AS ${sql.identifier('total')} FROM (SELECT ${sql.join(keys, sql`, `)} FROM ${baseSource(dialect, plan)}${where}${groupByClause(plan)}) AS ${sql.identifier('__rm_groups')}`
 }

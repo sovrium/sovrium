@@ -6,6 +6,8 @@
  */
 
 import { Context, Data } from 'effect'
+import type { JudgedAnswers } from './judged-answers'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 /**
@@ -77,7 +79,7 @@ export interface EarlierSubmissionRow {
 
 export class FormSubmissionRepository extends Context.Service<
   FormSubmissionRepository,
-  {
+  WithinOrganization<{
     readonly create: (input: {
       readonly pageName: string
       readonly shareToken: string
@@ -95,7 +97,7 @@ export class FormSubmissionRepository extends Context.Service<
       readonly formId: number
       readonly status: string
       readonly statusReason?: string
-      readonly data: Record<string, unknown>
+      readonly data: JudgedAnswers
       readonly linkedRecordTable?: string
       readonly linkedRecordId?: string
       /**
@@ -148,6 +150,8 @@ export class FormSubmissionRepository extends Context.Service<
     readonly countByFormNameAndStatus: (input: {
       readonly formName: string
       readonly statuses: readonly string[]
+      /** The table the form files into, if any: a shared one is one stock for every organisation. */
+      readonly table?: string | undefined
       /** Count only the rows this account submitted (one answer per account). */
       readonly submitterUserId?: string
     }) => Effect.Effect<number, FormSubmissionDatabaseError>
@@ -170,7 +174,7 @@ export class FormSubmissionRepository extends Context.Service<
       readonly formName: string
       readonly formId: number
       readonly status: string
-      readonly data: Record<string, unknown>
+      readonly data: JudgedAnswers
       readonly maxSubmissions?: number
       readonly countStatuses: readonly string[]
       readonly onePerSubmitter?: boolean
@@ -217,6 +221,8 @@ export class FormSubmissionRepository extends Context.Service<
     readonly countChosenOptions: (input: {
       readonly formName: string
       readonly statuses: readonly string[]
+      /** The table the form files into, if any: a shared one is one stock for every organisation. */
+      readonly table?: string | undefined
       readonly options: ReadonlyArray<{ readonly key: string; readonly value: string }>
     }) => Effect.Effect<readonly number[], FormSubmissionDatabaseError>
     /**
@@ -256,10 +262,15 @@ export class FormSubmissionRepository extends Context.Service<
       readonly id: string
       readonly accessTokenHash: string
     }) => Effect.Effect<void, FormSubmissionDatabaseError>
-    /** The live row of `formName` stored under `accessTokenHash`, if any. */
+    /**
+     * The live row of `formName` stored under `accessTokenHash`, if any.
+     * `toWrite` asks for a row the caller may change: staff, who open the links
+     * of every organisation, find none of an organisation's.
+     */
     readonly findByAccessToken: (input: {
       readonly formName: string
       readonly accessTokenHash: string
+      readonly toWrite?: true
     }) => Effect.Effect<AccessibleFormSubmissionRow | undefined, FormSubmissionDatabaseError>
     /** Attach the digest of a quiz respondent's result-page token to her row. */
     readonly setResultTokenHash: (input: {
@@ -317,7 +328,7 @@ export class FormSubmissionRepository extends Context.Service<
       readonly formName: string
       readonly formId: number
       readonly submitterUserId: string
-      readonly data: Record<string, unknown>
+      readonly data: JudgedAnswers
     }) => Effect.Effect<void, FormSubmissionDatabaseError>
     /** Hard-delete every autosaved draft of `formName` kept under `submitterUserId`. */
     readonly deleteAutosavedDrafts: (input: {
@@ -327,7 +338,7 @@ export class FormSubmissionRepository extends Context.Service<
     /** Replace a row's stored answers (an edit through the edit link). */
     readonly updateData: (input: {
       readonly id: string
-      readonly data: Record<string, unknown>
+      readonly data: JudgedAnswers
     }) => Effect.Effect<void, FormSubmissionDatabaseError>
     /**
      * Hold the per-form lock a reservation takes until the enclosing
@@ -349,5 +360,5 @@ export class FormSubmissionRepository extends Context.Service<
       readonly id: string
       readonly linkedRecordId: string
     }) => Effect.Effect<void, FormSubmissionDatabaseError>
-  }
+  }>
 >()('FormSubmissionRepository') {}

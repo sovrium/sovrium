@@ -7,7 +7,7 @@
 
 import { Effect } from 'effect'
 import { CronTickClaimRepository } from '@/application/ports/repositories/automations/cron-tick-claim-repository'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { administratorAdmits } from '@/domain/models/app/auth/passkeys-service'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
 import {
   hasTriggerOfType,
@@ -17,6 +17,8 @@ import { triggerEntryName } from '@/domain/models/app/automations/trigger-list-v
 import { logError } from '@/infrastructure/logging/logger'
 import { defaultActionHandlers, type ActionHandler, type ActionKey } from './action-handlers'
 import { loadPausedAutomationNames } from './paused-automation-names'
+import { startedWithKey } from './run/key-started-run'
+import { asOperatorsStart } from './run/run-organization-reach'
 import {
   executeAutomationRun,
   resolveAutomationId,
@@ -152,9 +154,10 @@ export const runCronAutomation = ({
       trigger,
       automationId,
       app,
-      triggerData,
       handlers,
       userId: undefined,
+      // A schedule starts with no key; a run on demand may be asked for with one.
+      ...(yield* startedWithKey(triggerData)),
       ...(onPersisted === undefined ? {} : { onPersisted }),
       ...(onAdmitted === undefined ? {} : { onAdmitted }),
       ...(onUnrecorded === undefined ? {} : { onUnrecorded }),
@@ -207,7 +210,8 @@ export const runScheduledCronTick = (
       Effect.orElseSucceed((): 'skipped' => 'skipped')
     )
     if (claimed !== 'granted') return { _tag: claimed } satisfies ScheduledTickOutcome
-    return { _tag: 'ran', result: yield* runCronAutomation(options) } satisfies ScheduledTickOutcome
+    const result = yield* asOperatorsStart(runCronAutomation(options))
+    return { _tag: 'ran', result } satisfies ScheduledTickOutcome
   }).pipe(Effect.withSpan('automations.run-scheduled-cron-tick'))
 
 /**
@@ -224,6 +228,8 @@ export interface RunCronAutomationOnDemandOptions {
    * matching the manual trigger gate).
    */
   readonly userRole: string | undefined
+  /** How the caller's session was opened, for an app that requires a passkey of its administrators. */
+  readonly signInMethod?: string | null | undefined
   readonly triggerData?: TriggerData
   readonly handlers?: ReadonlyMap<ActionKey, ActionHandler>
   readonly userId?: string
@@ -263,8 +269,8 @@ const handedOn = ({
  *     `AutomationNotManualTriggered` (the manual route already serves manual
  *     triggers; this entry point only handles the cron case).
  *  2. The caller must satisfy the operator gate. Cron triggers have no
- *     `requiredRole` field, so the required role is `'admin'`; an `admin`
- *     caller always satisfies it. Anonymous / under-privileged callers are
+ *     `requiredRole` field, so only an administrator starts one, on a session
+ *     a passkey opened where the app requires it. Anonymous / under-privileged callers are
  *     rejected with `AutomationManualRoleRequired`, which the route maps to a
  *     404 (anti-enumeration), keeping the gate identical to the manual path.
  *
@@ -281,6 +287,7 @@ export const runCronAutomationOnDemand = ({
   name,
   app,
   userRole,
+  signInMethod,
   triggerData,
   handlers = defaultActionHandlers,
   onPersisted,
@@ -310,11 +317,10 @@ export const runCronAutomationOnDemand = ({
     }
 
     // Operator gate — cron triggers carry no `requiredRole`, so the implicit
-    // requirement is 'admin', which every admin-equivalent caller satisfies:
-    // the built-in `admin` and the app's top role.
+    // requirement is 'admin': whoever administers the app, the built-in `admin`
+    // and the app's top role, with a passkey where the app requires one.
     const requiredRole = 'admin'
-    const callerSatisfiesRole = userRole !== undefined && isAdminEquivalent(userRole, app)
-    if (!callerSatisfiesRole) {
+    if (!administratorAdmits({ role: userRole, signInMethod }, app)) {
       return yield* Effect.fail({
         _tag: 'AutomationManualRoleRequired' as const,
         name,

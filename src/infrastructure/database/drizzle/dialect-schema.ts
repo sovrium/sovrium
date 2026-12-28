@@ -24,6 +24,7 @@ import {
 import { activeDialectKind } from './active-dialect'
 import { formSubmissions as formSubmissionsPg } from './schema/form-submissions'
 import { identityStamp as identityStampPg } from './schema/identity-stamp'
+import { organizationClosures as organizationClosuresPg } from './schema/organization-closures'
 import {
   fileStorageMetadata as fileStorageMetadataPg,
   owedObjectDeletes as owedObjectDeletesPg,
@@ -48,6 +49,7 @@ import {
 } from './schema-sqlite/auth-tables'
 import { formSubmissions as formSubmissionsSqlite } from './schema-sqlite/form-submissions'
 import { identityStamp as identityStampSqlite } from './schema-sqlite/identity-stamp'
+import { organizationClosures as organizationClosuresSqlite } from './schema-sqlite/organization-closures'
 import {
   fileStorageMetadata as fileStorageMetadataSqlite,
   owedObjectDeletes as owedObjectDeletesSqlite,
@@ -256,6 +258,10 @@ export const authTeamMembersTable = (): typeof authTeamMembersPg =>
  */
 export const authOrganizationsTable = (): typeof authOrganizationsPg =>
   resolveDialectSchema(authOrganizationsPg, authOrganizationsSqlite)
+
+/** The organisations that closed, and when, for the active dialect. */
+export const organizationClosuresTable = (): typeof organizationClosuresPg =>
+  resolveDialectSchema(organizationClosuresPg, organizationClosuresSqlite)
 
 /**
  * The Better Auth `oauth_client` (`auth.oauth_client` / `auth_oauth_client`)

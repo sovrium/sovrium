@@ -21,7 +21,7 @@ import {
 import { reportRequestFailure } from '@/infrastructure/logging/request-failure-report'
 import { sanitizeError, statusOf } from './error-sanitizer'
 import { DEFAULT_SANITIZER_LOG, type SanitizerLog } from './error-sanitizer-log'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Result, Schema } from 'effect'
 import type { Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
@@ -237,7 +237,7 @@ const unshapedJson = (c: Context, value: unknown, status: ContentfulStatusCode):
  */
 export async function runHandlerEffect(
   c: Context,
-  program: Effect.Effect<Response, never, DomainServices>
+  program: Effect.Effect<Response, never, RequestServices>
 ): Promise<Response> {
   try {
     return await runRequestEffect(c, provideDomain(c, program))
@@ -312,7 +312,7 @@ export const answerBeforeEnd = async (
  */
 export async function runHandlerStream(
   c: Context,
-  program: (handle: HandlerAnswer) => Effect.Effect<Response, never, DomainServices>
+  program: (handle: HandlerAnswer) => Effect.Effect<Response, never, RequestServices>
 ): Promise<Response> {
   return answerBeforeEnd((handle) => runHandlerEffect(c, program(handle)))
 }
@@ -326,7 +326,7 @@ export async function runHandlerStream(
  */
 export async function runOnRequest<A, E>(
   c: Context,
-  program: Effect.Effect<A, E, DomainServices>
+  program: Effect.Effect<A, E, RequestServices>
 ): Promise<Result.Result<A, E>> {
   return runRequestEffect(c, provideDomain(c, Effect.result(program)))
 }

@@ -7,12 +7,18 @@
 
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { FormSubmissionDatabaseError } from '@/application/ports/repositories/forms/form-submission-repository'
+import { holdAuthor } from '@/infrastructure/database/account-hold'
 import { formSubmissionsTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { buildTopLevelInsertValues } from '@/infrastructure/database/form-submission-reserve-queries'
+import { organizationWrittenIn } from '@/infrastructure/database/organizations/organization-hold'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { ownedWhereFiled } from '@/infrastructure/database/table-queries/statement/owned-rows'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import type { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
-import type { MembersOverDatabase } from '@/infrastructure/database/drizzle/layer'
+import type {
+  MembersWithinBoundary,
+  TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /** Adapt a database failure to FormSubmissionDatabaseError. */
 const toError = (cause: unknown) => new FormSubmissionDatabaseError({ cause })
@@ -33,25 +39,29 @@ const readStoredData = (value: unknown): Record<string, unknown> => {
  * ledger row in status `draft` that names its account in `submitter_user_id`
  * and carries no token, so nothing but that account's session reaches it. The
  * same column the account export reads and account erasure deletes by, so the
- * draft goes with the account.
+ * draft goes with the account. She keeps one in each organisation she answers from.
  */
-const autosavedDraftOf = (formName: string, submitterUserId: string) => {
+const autosavedDraftOf = (
+  dialect: TenantDialect,
+  { formName, submitterUserId }: { readonly formName: string; readonly submitterUserId: string }
+) => {
   const submissions = formSubmissionsTable()
   return and(
     eq(submissions.formName, formName),
     eq(submissions.status, 'draft'),
     eq(submissions.submitterUserId, submitterUserId),
     isNull(submissions.accessTokenHash),
-    isNull(submissions.deletedAt)
+    isNull(submissions.deletedAt),
+    ownedWhereFiled(dialect, submissions.organizationId)
   )
 }
 
 export const FormSubmissionAutosaveQueries: Pick<
-  MembersOverDatabase<typeof FormSubmissionRepository>,
+  MembersWithinBoundary<typeof FormSubmissionRepository>,
   'findAutosavedDraft' | 'replaceAutosavedDraft' | 'deleteAutosavedDrafts'
 > = {
   findAutosavedDraft:
-    (db) =>
+    (db, dialect) =>
     ({ formName, submitterUserId }) =>
       wrap(async () => {
         const submissions = formSubmissionsTable()
@@ -62,7 +72,7 @@ export const FormSubmissionAutosaveQueries: Pick<
             submittedAt: submissions.submittedAt,
           })
           .from(submissions)
-          .where(autosavedDraftOf(formName, submitterUserId))
+          .where(autosavedDraftOf(dialect, { formName, submitterUserId }))
           .orderBy(desc(submissions.submittedAt))
           .limit(1)
         if (row === undefined) return undefined
@@ -79,7 +89,11 @@ export const FormSubmissionAutosaveQueries: Pick<
       withPromiseTransaction(
         db,
         async (tx) => {
-          await tx.delete(formSubmissionsTable()).where(autosavedDraftOf(formName, submitterUserId))
+          const organization = organizationWrittenIn(dialect)
+          await holdAuthor({ tx, dialect }, { author: submitterUserId, organization })
+          await tx
+            .delete(formSubmissionsTable())
+            .where(autosavedDraftOf(dialect, { formName, submitterUserId }))
           await tx.insert(formSubmissionsTable()).values(
             buildTopLevelInsertValues(dialect, {
               formName,
@@ -94,12 +108,12 @@ export const FormSubmissionAutosaveQueries: Pick<
       ),
 
   deleteAutosavedDrafts:
-    (db) =>
+    (db, dialect) =>
     ({ formName, submitterUserId }) =>
       wrap(() =>
         db
           .delete(formSubmissionsTable())
-          .where(autosavedDraftOf(formName, submitterUserId))
+          .where(autosavedDraftOf(dialect, { formName, submitterUserId }))
           .then(() => undefined)
       ),
 }

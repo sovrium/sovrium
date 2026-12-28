@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
+import { administratorAdmits } from '@/domain/models/app/auth/passkeys-service'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import { formAnswerColumns } from '@/domain/models/app/pages/components/component-types/data/table/form-answer-columns-service'
 import { normalizeRouteParamRef } from '@/domain/models/app/pages/route-param-ref'
@@ -48,8 +48,8 @@ interface FormResolutionContext extends Omit<
 
 /**
  * Whether a caller could be shown submitted answers: the instance allows body
- * capture (`ADMIN_DETAIL_CAPTURE_BODIES_ALLOWED=true`) and her account role is
- * admin-equivalent — the submissions list's own reveal gate, so a grid never
+ * capture (`ADMIN_DETAIL_CAPTURE_BODIES_ALLOWED=true`) and she
+ * administers the app, with a passkey where the app requires one — the submissions list's own reveal gate, so a grid never
  * draws an answer column its rows could not fill. On a mounted console, which
  * renders session-less, the role arrives as the `administer-accounts` power.
  */
@@ -61,7 +61,7 @@ export const canReadFormAnswers = (
   isFormBodyCaptureAllowed(renderEnv()) &&
   (session === undefined
     ? capabilities?.includes('administer-accounts') === true
-    : isAdminEquivalent(session.role, app))
+    : administratorAdmits(session, app))
 
 /**
  * Resolve each grid deriving its answer columns from a form

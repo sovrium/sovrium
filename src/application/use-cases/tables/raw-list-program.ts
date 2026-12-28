@@ -27,6 +27,7 @@ import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 export function rawListRecordsProgram(
   session: Readonly<UserSession>,
@@ -36,7 +37,11 @@ export function rawListRecordsProgram(
     readonly includeDeleted?: boolean | undefined
     readonly omitColumns?: readonly string[]
   } = {}
-): Effect.Effect<readonly Record<string, unknown>[], TableReadError, TableRepository> {
+): Effect.Effect<
+  readonly Record<string, unknown>[],
+  TableReadError,
+  TableRepository | OrganizationBoundary
+> {
   return Effect.gen(function* () {
     const repo = yield* TableRepository
     return yield* repo.listRecords({ session, tableName, filter, ...options })

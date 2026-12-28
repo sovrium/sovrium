@@ -61,6 +61,7 @@ import { callerLinkReader } from './action-handlers/record/caller-gate'
 import { buildGuestSession, buildSyntheticSession, buildSystemSession } from './build-guest-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { PressReference } from '@/domain/models/api/automations/automations'
 import type { App } from '@/domain/models/app'
 
@@ -173,7 +174,7 @@ export const judgePress = Effect.fn('automations.judge-press')(function* (input:
 }): Effect.fn.Return<
   PressInput,
   PressRefusal,
-  TableRepository | AuthRepository | DataSourceRepository
+  TableRepository | AuthRepository | DataSourceRepository | OrganizationBoundary
 > {
   const { app, name, press, userId } = input
   const unknown = { _tag: 'AutomationNotFound' as const, name }

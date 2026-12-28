@@ -32,6 +32,7 @@ import {
 } from '@/domain/models/app/pages/components/component-types/ai/ai-chat-attachments-validation'
 import { logError } from '@/infrastructure/logging/logger'
 import type { AiMessagePart } from '@/application/ports/repositories/ai/ai-memory-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /**
  * What a chat does with a file a person attaches: store it in the bucket the
@@ -84,7 +85,7 @@ export const storeChatAttachment = (input: {
 }): Effect.Effect<
   ChatAttachmentRecord,
   ChatAttachmentRefused | StorageError | ChatAttachmentDatabaseError,
-  StorageService | ChatAttachmentRepository
+  StorageService | OrganizationBoundary | ChatAttachmentRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { file, policy } = input
@@ -131,7 +132,7 @@ export const storeChatAttachment = (input: {
 const deleteStoredObject = (
   key: string,
   bucket: string
-): Effect.Effect<void, StorageError, StorageService> =>
+): Effect.Effect<void, StorageError, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     yield* storage['delete'](key, bucket).pipe(
@@ -148,7 +149,7 @@ const deleteStoredObject = (
 const removeStoredObject = (
   key: string,
   bucket: string
-): Effect.Effect<void, never, StorageService> =>
+): Effect.Effect<void, never, StorageService | OrganizationBoundary> =>
   deleteStoredObject(key, bucket).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => logError('[ai] could not delete a chat attachment', cause, { bucket }))
@@ -164,7 +165,7 @@ export const readChatAttachment = (input: {
 }): Effect.Effect<
   { readonly record: ChatAttachmentRecord; readonly bytes: Uint8Array },
   ChatAttachmentNotFound | StorageError | ChatAttachmentDatabaseError,
-  StorageService | ChatAttachmentRepository
+  StorageService | OrganizationBoundary | ChatAttachmentRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* ChatAttachmentRepository
@@ -221,7 +222,7 @@ export const claimChatAttachments = (input: {
 }): Effect.Effect<
   readonly ChatAttachmentPartRef[],
   ChatAttachmentNotFound | ChatAttachmentImageUnreadable | ChatAttachmentDatabaseError,
-  ChatAttachmentRepository
+  ChatAttachmentRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* ChatAttachmentRepository
@@ -257,7 +258,7 @@ export const findOwnedChatAttachments = (input: {
 }): Effect.Effect<
   ReadonlyMap<string, ChatAttachmentRecord>,
   ChatAttachmentDatabaseError,
-  ChatAttachmentRepository
+  ChatAttachmentRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     if (input.ids.length === 0) return new Map<string, ChatAttachmentRecord>()
@@ -280,7 +281,7 @@ export const replayStoredParts = (input: {
 }): Effect.Effect<
   readonly ReplayedChatPart[],
   ChatAttachmentDatabaseError,
-  ChatAttachmentRepository
+  ChatAttachmentRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const ids = input.parts.flatMap((part) => (part.type === 'text' ? [] : [part.attachmentId]))
@@ -306,7 +307,7 @@ export const deleteConversationAttachments = (input: {
 }): Effect.Effect<
   number,
   StorageError | ChatAttachmentDatabaseError,
-  StorageService | ChatAttachmentRepository
+  StorageService | OrganizationBoundary | ChatAttachmentRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* ChatAttachmentRepository

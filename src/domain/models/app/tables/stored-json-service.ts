@@ -17,11 +17,12 @@
  * stored JSON text on one engine and as its values on the other.
  *
  * Only a string in one of {@link TEXT_STORED_JSON_FIELD_TYPES} (or a `user`
- * field holding several people) is decoded; a value that is not valid JSON
- * stays the string it was, and every other column passes unchanged.
+ * field holding several people) is decoded; a value that is not valid JSON, or
+ * was stored past the bound a write is held to since, stays the string it was,
+ * and every other column passes unchanged.
  */
 
-import { parseJsonOr } from '@/domain/kernel/format/json-text'
+import { parseSentJsonOr } from '@/domain/kernel/format/sent-json-text'
 import { isUserListField } from './user-list-field-service'
 
 /**
@@ -64,7 +65,7 @@ export const decodeStoredJsonColumns = (
   return {
     ...row,
     ...Object.fromEntries(
-      textColumns.map((column) => [column, parseJsonOr(row[column] as string, row[column])])
+      textColumns.map((column) => [column, parseSentJsonOr(row[column] as string, row[column])])
     ),
   }
 }

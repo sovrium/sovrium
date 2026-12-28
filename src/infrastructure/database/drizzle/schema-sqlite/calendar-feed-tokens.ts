@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { sql } from 'drizzle-orm'
 import { integer, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { users } from './auth-tables'
 import { systemTable } from './table-helpers'
@@ -28,9 +29,15 @@ export const calendarFeedTokens = systemTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
-    uniqueIndex('calendar_feed_tokens_user_table_unique').on(table.userId, table.tableName),
+    // One address per person and table in each organisation; rows of no organisation stay unique through the `coalesce`.
+    uniqueIndex('calendar_feed_tokens_user_table_organization_unique').on(
+      table.userId,
+      table.tableName,
+      sql`coalesce(organization_id, '')`
+    ),
     uniqueIndex('calendar_feed_tokens_digest_unique').on(table.tokenDigest),
   ]
 )

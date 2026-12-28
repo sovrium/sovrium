@@ -57,9 +57,8 @@ import {
   type KeyedFields,
   type ManyToManyLookup,
 } from './many-to-many-lookup-narrowing'
+import type { RecordReadServices } from './record-read-services'
 import type { UserSession } from '@/application/ports/contracts/user-session'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type { App } from '@/domain/models/app'
 import type { RelatedReader } from '@/domain/models/app/tables/related-field-read-service'
@@ -129,7 +128,7 @@ const chainedVerdicts = <Row extends Readonly<Record<string, unknown>>>(
 ): Effect.Effect<
   readonly (readonly [LookupLink, RowVerdict<Row>])[],
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  RecordReadServices
 > => {
   const { app, tableName, reader } = input
   if (isAdminEquivalent(reader.role, app)) return Effect.succeed([])
@@ -159,11 +158,7 @@ const clearedKeys = <Row extends Readonly<Record<string, unknown>>>(
   link: LookupLink,
   rows: readonly Row[],
   depth: number
-): Effect.Effect<
-  ClearedKeys,
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+): Effect.Effect<ClearedKeys, TableReadError, RecordReadServices> =>
   Effect.gen(function* () {
     const { app, reader } = input
     const keys = [...new Set(rows.flatMap((row) => keysOf(row[link.relationship])))]
@@ -221,7 +216,7 @@ const directVerdicts = <Row extends Readonly<Record<string, unknown>>>(
 ): Effect.Effect<
   readonly (readonly [LookupLink, RowVerdict<Row>])[],
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  RecordReadServices
 > => {
   const { app, tableName, reader, road } = input
   const links = lookupLinksOf(app, tableName).filter(
@@ -261,11 +256,7 @@ const omitLookups = <Row extends Readonly<Record<string, unknown>>>(input: {
   readonly reader: LinkReader | undefined
   readonly road?: LookupRoad
   readonly depth?: number
-}): Effect.Effect<
-  readonly Row[],
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+}): Effect.Effect<readonly Row[], TableReadError, RecordReadServices> =>
   Effect.gen(function* () {
     const { app, tableName, reader, road } = input
     if (app === undefined || reader === undefined || input.rows.length === 0) return input.rows
@@ -328,11 +319,7 @@ const omitAndNarrow = <Row extends Readonly<Record<string, unknown>>>(input: {
   readonly rows: readonly Row[]
   readonly reader: LinkReader | undefined
   readonly depth?: number
-}): Effect.Effect<
-  readonly Row[],
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+}): Effect.Effect<readonly Row[], TableReadError, RecordReadServices> =>
   omitLookups(input).pipe(
     Effect.flatMap((judged) =>
       narrowEntries(
@@ -355,11 +342,7 @@ export const omitHiddenLookups = <Row extends Readonly<Record<string, unknown>>>
   tableName: string,
   rows: readonly Row[],
   reader: LinkReader | undefined
-): Effect.Effect<
-  readonly Row[],
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+): Effect.Effect<readonly Row[], TableReadError, RecordReadServices> =>
   omitAndNarrow({ app, tableName, rows, reader }).pipe(
     Effect.withSpan('tables.omit-hidden-lookups')
   )
@@ -373,11 +356,7 @@ export const omitHiddenColumnLookups = <Row extends Readonly<Record<string, unkn
   tableName: string,
   rows: readonly Row[],
   reader: LinkReader | undefined
-): Effect.Effect<
-  readonly Row[],
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+): Effect.Effect<readonly Row[], TableReadError, RecordReadServices> =>
   omitLookups({ app, tableName, rows, reader, road: 'column' }).pipe(
     Effect.withSpan('tables.omit-hidden-column-lookups')
   )
@@ -393,11 +372,7 @@ export const omitHiddenRecordLookups = <
   tableName: string,
   records: readonly RecordShape[],
   reader: LinkReader | undefined
-): Effect.Effect<
-  readonly RecordShape[],
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+): Effect.Effect<readonly RecordShape[], TableReadError, RecordReadServices> =>
   omitLookups({
     app,
     tableName,
@@ -455,11 +430,7 @@ export const omitFromWriteEcho = <Row extends Readonly<Record<string, unknown>>>
   tableName: string,
   rows: readonly Row[],
   reader: LinkReader | undefined
-): Effect.Effect<
-  readonly Row[],
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+): Effect.Effect<readonly Row[], TableReadError, RecordReadServices> =>
   omitHiddenLookups(app, tableName, rows, reader).pipe(
     Effect.withSpan('tables.omit-from-write-echo', { attributes: { 'table.name': tableName } })
   )
@@ -476,11 +447,7 @@ export const omitFromWriteEchoWhenReturned = <Row extends Readonly<Record<string
     readonly rows: readonly Row[]
     readonly reader: LinkReader | undefined
   }
-): Effect.Effect<
-  readonly Row[],
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+): Effect.Effect<readonly Row[], TableReadError, RecordReadServices> =>
   (returned
     ? omitFromWriteEcho(echo.app, echo.tableName, echo.rows, echo.reader)
     : Effect.succeed(echo.rows)

@@ -13,6 +13,11 @@
 import { DateTime } from 'effect'
 import { DAY_MS } from '@/domain/kernel/time/durations'
 import type { ConsoleLanguage } from './operator-language'
+import type { AdminAutomationsRepository } from '@/application/ports/repositories/automations/admin-automations-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+
+/** What a read of the runs requires: their repository, and whose runs the caller reads. */
+export type RunReads = AdminAutomationsRepository | OrganizationBoundary
 
 /**
  * A block's result, carrying the name of the source when it could NOT be read.

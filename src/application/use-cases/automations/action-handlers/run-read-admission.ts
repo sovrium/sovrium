@@ -34,6 +34,7 @@ import {
 } from '@/domain/models/app/tables/row-read-admission-service'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { CallerReadScope } from '@/application/use-cases/tables/permissions/caller-read-authority'
 import type { App } from '@/domain/models/app'
@@ -108,7 +109,11 @@ export const admittedReadScope = (input: {
   readonly tableName: string
   readonly scope: CallerReadScope
   readonly reader: LinkReader
-}): Effect.Effect<AdmittedReadScope | undefined, never, DataSourceRepository> =>
+}): Effect.Effect<
+  AdmittedReadScope | undefined,
+  never,
+  DataSourceRepository | OrganizationBoundary
+> =>
   readerRowsOf(input.app, input.tableName, input.reader).pipe(
     Effect.map(({ admission, grants }) =>
       admission.kind === 'no-row'

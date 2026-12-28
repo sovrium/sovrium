@@ -37,6 +37,7 @@ export const userFavorites = systemTable(
       .notNull()
       .$defaultFn(() => new Date()),
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('user_favorites_user_entity_idx').on(table.userId, table.entityType, table.entityId),
@@ -70,6 +71,7 @@ export const userRecentItems = systemTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [index('user_recent_items_user_viewedAt_idx').on(table.userId, table.viewedAt)]
 )

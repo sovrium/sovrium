@@ -9,9 +9,9 @@ import { withoutUnchangedEncrypted } from '@/infrastructure/crypto/field-encrypt
 import { givenEntries } from '../mutation-helpers/column-value-encoding'
 import { buildInsertClauses, insertAndResolveRow } from '../mutation-helpers/create-record-helpers'
 import { wrapWriteStatementError } from '../statement/error-handling'
+import type { TenantTransactionOn } from '../statement/tenant-relation'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
-import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 type Row = Record<string, unknown>
 
@@ -98,7 +98,7 @@ type InsertClauses = ReturnType<typeof buildInsertClauses>
  * handing back the same unusable id.
  */
 async function executeInsertReturning(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   clauses: InsertClauses
 ): Promise<Readonly<Record<string, unknown>> | undefined> {
@@ -126,12 +126,17 @@ const handleInsertError = wrapWriteStatementError('Failed to insert a batch reco
  * Helper to create a single record within a transaction
  */
 export async function createSingleRecord(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   fields: Readonly<Record<string, unknown>>,
   { arrayColumnTypes, encrypted }: InsertEncoding
 ): Promise<Readonly<Record<string, unknown>> | undefined> {
-  const clauses = buildInsertClauses(on.dialect.kind, fields, arrayColumnTypes, encrypted)
+  const clauses = buildInsertClauses(
+    { dialect: on.dialect, tableName },
+    fields,
+    arrayColumnTypes,
+    encrypted
+  )
 
   try {
     return await executeInsertReturning(on, tableName, clauses)

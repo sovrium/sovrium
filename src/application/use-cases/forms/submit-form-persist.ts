@@ -8,6 +8,7 @@
 import { Effect } from 'effect'
 import { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
 import { RecordWriteUnit } from '@/application/ports/repositories/tables/record-write-unit'
+import { noteWriteKeptOnCommit } from '@/application/ports/services/files-stored-for-write'
 import {
   buildSyntheticSession,
   buildSystemSession,
@@ -27,6 +28,8 @@ import { coerceLinkedRecordId } from './submit-form-body'
 import { claimSeat, keepBookingLink, type SettledBooking } from './submit-form-booking'
 import { filterTableBoundFields } from './submit-form-field-shaping'
 import { writeRepeatRows } from './submit-form-repeat-write'
+import type { JudgedAnswers } from '@/application/ports/repositories/forms/judged-answers'
+import type { AttachmentWriter } from '@/application/use-cases/buckets/validate-attachment-references'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { SubmissionSurface } from '@/domain/models/app/forms/submission-ledger-service'
@@ -74,8 +77,9 @@ interface PersistOutcome {
 const writeBoundTableRecord = (input: {
   readonly app: Readonly<App>
   readonly form: Readonly<Form>
-  readonly mapped: Readonly<Record<string, unknown>>
+  readonly mapped: JudgedAnswers
   readonly submitterUserId: string | undefined
+  readonly sender: AttachmentWriter
   /** The language the visitor answered in: a translatable field's answer is filed under it. */
   readonly language: string | undefined
   readonly userAgent: string | undefined
@@ -86,6 +90,7 @@ const writeBoundTableRecord = (input: {
     const { app, form, mapped, submitterUserId } = input
     if (form.submitTo.table === undefined) return undefined
     const tableName = form.submitTo.table
+    const bound = filterTableBoundFields(mapped, form, app.tables)
     // The form writes with its own authority (no caller role judges the echo),
     // as its submitter or, for a signed-out visitor, as the system — which is
     // also who its record automations run for.
@@ -108,6 +113,8 @@ const writeBoundTableRecord = (input: {
         // Its links were judged by the form before anything was written, with
         // the form's authority and the submitter's facts: never as an administrator.
         linkReader: { session, role: '', judgedByForm: true },
+        // Whoever sends the form names its files, whatever the row is written as.
+        filesNamedBy: { asks: 'writer', writer: input.sender },
         // A record automation reads the answers no column stores, beneath the
         // row as stored — the stamps and the defaults included.
         triggerValues: mapped,
@@ -120,11 +127,7 @@ const writeBoundTableRecord = (input: {
             app,
             tableName,
             coerceScalarsForArrayColumns(
-              coerceEmptySelectToNull(
-                filterTableBoundFields(mapped, form, app.tables),
-                app,
-                tableName
-              ),
+              coerceEmptySelectToNull(bound, app, tableName),
               app,
               tableName
             ),
@@ -168,7 +171,9 @@ interface SubmissionWrite {
   readonly app: Readonly<App>
   readonly form: Readonly<Form>
   readonly surface: SubmissionSurface
-  readonly mapped: Readonly<Record<string, unknown>>
+  /** Its answers, once every file they name was judged for {@link sender}. */
+  readonly mapped: JudgedAnswers
+  readonly sender: AttachmentWriter
   readonly submitterIpHash: string | undefined
   readonly userAgent: string | undefined
   readonly submitterUserId: string | undefined
@@ -198,21 +203,20 @@ interface SubmissionWrite {
  */
 const writeSubmission = (input: SubmissionWrite) =>
   Effect.gen(function* () {
-    const { app, form, mapped, submitterIpHash, userAgent, submitterUserId } = input
+    const { app, form, mapped, submitterIpHash, userAgent, submitterUserId, sender } = input
     // The reserved row keeps a quiz's grade beside the answers, as a written one does.
-    const kept = { ...mapped, ...input.ledgerExtras }
-    const { classification } = input
+    const { classification, ledgerExtras } = input
     const reservedId = reservesLedgerSlot(form)
       ? yield* reserveLedgerSlot({
-          ...{ form, mapped: kept, submitterIpHash, userAgent, submitterUserId, classification },
-          tables: app.tables,
+          ...{ form, mapped, submitterIpHash, userAgent, submitterUserId, classification },
+          ...{ tables: app.tables, ledgerExtras },
           maxSubmissions: form.availability?.maxSubmissions,
         })
       : undefined
     const { language, gradedColumns } = input
     const write = (booked: Readonly<Record<string, unknown>>) =>
       writeBoundTableRecord({
-        ...{ app, form, mapped, submitterUserId, userAgent, language },
+        ...{ app, form, mapped, submitterUserId, sender, userAgent, language },
         gradedColumns: { ...gradedColumns, ...booked },
       })
     const linkedRecord = yield* input.booking === undefined
@@ -224,13 +228,17 @@ const writeSubmission = (input: SubmissionWrite) =>
       language: input.bookingLink?.language,
     })
     yield* linkReservedRow(reservedId, linkedRecordId)
-    yield* writeRepeatRows({ app, form, mapped, parentId: linkedRecordId, submitterUserId })
+    const parentId = linkedRecordId
+    yield* writeRepeatRows({ app, form, mapped, parentId, submitterUserId, sender })
     const submissionId =
       reservedId ??
       (yield* writeLedgerRow({
-        ...{ form, tables: app.tables, surface: input.surface, mapped: kept, linkedRecordId },
+        ...{ form, tables: app.tables, surface: input.surface, mapped, linkedRecordId },
+        ledgerExtras,
         ...{ submitterIpHash, userAgent, submitterUserId, classification },
       }))
+    // Its files are the submission's own once it is committed, whatever follows.
+    yield* noteWriteKeptOnCommit
     return {
       submissionId,
       linkedRecordPresent: linkedRecord !== undefined,
@@ -249,6 +257,6 @@ const writeSubmission = (input: SubmissionWrite) =>
  * every row start only once it committed, in the order the rows were written.
  */
 export const persistSubmission = (input: SubmissionWrite) =>
-  Effect.flatMap(RecordWriteUnit, (unit) => unit.inOneTransaction(writeSubmission(input))).pipe(
-    Effect.withSpan('forms.persist-submission', { attributes: { form: input.form.name } })
-  )
+  Effect.flatMap(RecordWriteUnit, (unit) =>
+    unit.inOneTransaction(input.submitterUserId, writeSubmission(input))
+  ).pipe(Effect.withSpan('forms.persist-submission', { attributes: { form: input.form.name } }))

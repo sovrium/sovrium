@@ -205,20 +205,36 @@ const keysStillHeld = (
 const ledgerNow = (dialect: DatabaseDialect): string =>
   dialect === 'postgres' ? 'now()' : `CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)`
 
-/** Owe a delete of each `(store, key)` in `owed`, keeping an entry already owed and its first date. */
+/** Bytes a drop owes a delete: their store and key, and the customer organisation of the file, if any. */
+interface OwedBytes {
+  readonly store: string
+  readonly key: string
+  readonly organizationId: string | null
+}
+
+/**
+ * Owe a delete of each of `owed`, keeping an entry already owed, its first date
+ * and, as every owe does (`owed-ledger.ts`), whose file it was.
+ */
 const oweDeletes = (
   tx: TransactionLike,
-  owed: readonly { readonly store: string; readonly key: string }[]
+  owed: readonly OwedBytes[]
 ): Effect.Effect<void, SQLExecutionError> =>
   Effect.forEach(
     chunked(owed),
     (chunk) =>
       executeSQL(
         tx,
-        `INSERT INTO ${qualifiedSystemTable(tx.dialect, 'owed_object_deletes')} (store, key, token, created_at)
-         VALUES ${chunk.map((_, i) => `($${String(i * 3 + 1)}, $${String(i * 3 + 2)}, $${String(i * 3 + 3)}, ${ledgerNow(tx.dialect)})`).join(', ')}
-         ON CONFLICT (store, key) DO UPDATE SET token = excluded.token`,
-        chunk.flatMap((entry) => [entry.store, entry.key, crypto.randomUUID()])
+        `INSERT INTO ${qualifiedSystemTable(tx.dialect, 'owed_object_deletes')} AS known (store, key, token, organization_id, created_at)
+         VALUES ${chunk.map((_, i) => `(${placeholders(4, i * 4).join(', ')}, ${ledgerNow(tx.dialect)})`).join(', ')}
+         ON CONFLICT (store, key) DO UPDATE SET token = excluded.token,
+           organization_id = coalesce(excluded.organization_id, known.organization_id)`,
+        chunk.flatMap((entry) => [
+          entry.store,
+          entry.key,
+          crypto.randomUUID(),
+          entry.organizationId,
+        ])
       ),
     { discard: true }
   )
@@ -264,18 +280,23 @@ const releaseCatalogued = (
       executeSQL(
         tx,
         `DELETE FROM ${qualifiedSystemTable(tx.dialect, 'file_storage_metadata')} WHERE key IN (${placeholders(chunk.length).join(', ')})
-           RETURNING key, storage_provider AS provider, store`,
+           RETURNING key, storage_provider AS provider, store, organization_id`,
         chunk
       )
     )).flat() as readonly {
       readonly key: string
       readonly provider: string
       readonly store: string | null
+      readonly organization_id: string | null
     }[]
     const configured = configuredStore()
     const owed = removed
       .filter((row) => owesBytesOnRemoval(row.provider))
-      .map((row) => ({ key: row.key, store: owingStoreOf(row.provider, configured, row.store) }))
+      .map((row) => ({
+        key: row.key,
+        store: owingStoreOf(row.provider, configured, row.store),
+        organizationId: row.organization_id,
+      }))
     yield* oweDeletes(tx, owed)
     return owed.map((entry) => entry.key)
   })

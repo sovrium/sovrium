@@ -6143,6 +6143,16 @@
     }
   },
   {
+    "formula": "UPPER(legal_name)",
+    "sources": ["specs/authentication/tenant-organizations.spec.ts"],
+    "postgres": {
+      "expression": "UPPER(legal_name)"
+    },
+    "sqlite": {
+      "expression": "UPPER(legal_name)"
+    }
+  },
+  {
     "formula": "UPPER(name) || '!'",
     "sources": ["src/infrastructure/database/formula/formula-ddl-corpus.test.ts"],
     "postgres": {
@@ -6979,6 +6989,26 @@
     },
     "sqlite": {
       "expression": "contains(phrase, \"Crème\")"
+    }
+  },
+  {
+    "formula": "crates * 12 - 10",
+    "sources": ["specs/automations/automation-definitions.spec.ts"],
+    "postgres": {
+      "expression": "crates * 12 - 10"
+    },
+    "sqlite": {
+      "expression": "crates * 12 - 10"
+    }
+  },
+  {
+    "formula": "crates * 12",
+    "sources": ["specs/automations/automation-definitions.spec.ts"],
+    "postgres": {
+      "expression": "crates * 12"
+    },
+    "sqlite": {
+      "expression": "crates * 12"
     }
   },
   {

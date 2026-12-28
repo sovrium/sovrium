@@ -26,6 +26,7 @@ import {
 } from '@/domain/models/app/buckets/bucket-identity'
 import { parseStorageEnvConfig } from '@/domain/models/process-env/storage/storage'
 import { Logger } from '@/infrastructure/logging/logger'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ConsoleLanguage } from '@/application/use-cases/admin/operator-language'
 import type { BucketAdminItem, BucketProvider } from '@/domain/models/api/admin/buckets/list'
 import type { BucketsOverviewResponse } from '@/domain/models/api/admin/buckets/overview'
@@ -154,7 +155,11 @@ const declaredDescription = (app: App, name: string): { readonly description?: s
 export const buildBucketItems = (
   app: App,
   language: ConsoleLanguage
-): Effect.Effect<readonly BucketAdminItem[], never, AdminBucketFilesRepository | Logger> =>
+): Effect.Effect<
+  readonly BucketAdminItem[],
+  never,
+  AdminBucketFilesRepository | OrganizationBoundary | Logger
+> =>
   Effect.gen(function* () {
     const meta = resolveDefaultBucket(yield* ProcessEnv)
     const usage = yield* degradeTo(readBucketUsage, 'bucket usage', EMPTY_USAGE)
@@ -191,7 +196,11 @@ export const buildBucketItems = (
  */
 export const buildOverviewTotals = (
   app: App
-): Effect.Effect<BucketsOverviewResponse['totals'], never, AdminBucketFilesRepository | Logger> =>
+): Effect.Effect<
+  BucketsOverviewResponse['totals'],
+  never,
+  AdminBucketFilesRepository | OrganizationBoundary | Logger
+> =>
   Effect.gen(function* () {
     const meta = resolveDefaultBucket(yield* ProcessEnv)
     const buckets = declaredBucketNames(app.buckets).length

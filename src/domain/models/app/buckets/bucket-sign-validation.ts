@@ -15,13 +15,13 @@ import type { App } from '@/domain/models/app'
 import type { Bucket } from '@/domain/models/app/buckets'
 
 /**
- * Whether a caller with `userRole` may have a signed URL minted for
+ * Whether `signer` (her role, and her roles inside the organisation she works in) may have a signed URL minted for
  * `operation` on `bucket`. The permission entry is `permissions.sign` for
  * download URLs and `permissions.signUpload` for upload URLs; undeclared, it is
  * admin-only.
  *
  * An admin-equivalent caller always passes (admin override): the built-in
- * `admin` and the app's top role. A signed-out caller (`userRole` undefined)
+ * `admin` and the app's top role. A signed-out caller (`undefined`)
  * passes only the literal `'all'`.
  *
  * One rule for every door that mints a URL: the signed-URL route, and the page
@@ -30,15 +30,19 @@ import type { Bucket } from '@/domain/models/app/buckets'
 export function canSignBucketUrl(
   bucket: Bucket,
   operation: 'download' | 'upload',
-  userRole: string | undefined,
+  signer: { readonly role: string; readonly held?: readonly string[] } | undefined,
   app: App
 ): boolean {
   const permission =
     operation === 'upload' ? bucket.permissions?.signUpload : bucket.permissions?.sign
   const caller =
-    userRole === undefined
+    signer === undefined
       ? undefined
-      : { role: userRole, adminEquivalent: isAdminEquivalent(userRole, app) }
+      : {
+          role: signer.role,
+          groups: signer.held ?? [],
+          adminEquivalent: isAdminEquivalent(signer.role, app),
+        }
   return permits(
     evaluatePermission(permission, caller, {
       whenUndeclared: ADMIN_ONLY_WHEN_UNDECLARED,

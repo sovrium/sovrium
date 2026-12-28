@@ -11,8 +11,8 @@ import { LIKE_ESCAPE_CHARACTER } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { emptyValueCondition, nonEmptyValueCondition, setMembersOf } from './filter-operators'
 import { serverOperatorFragment } from './server-operator-fragment'
+import type { TenantDialect } from './statement/tenant-relation'
 import type { DataFilter } from '@/domain/models/app/pages/components/data-source'
-import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { SQL } from 'drizzle-orm'
 
 /**
@@ -100,7 +100,7 @@ const betweenCondition = (field: SqlIdentifier, value: unknown): Readonly<SQL> =
   return sql`${field} >= ${bindValue(low)} AND ${field} <= ${bindValue(high)}`
 }
 
-export function buildFilterCondition(dialect: DatabaseDialect, filter: DataFilter): Readonly<SQL> {
+export function buildFilterCondition(dialect: TenantDialect, filter: DataFilter): Readonly<SQL> {
   const name = sanitizeTableName(filter.field)
   // The operators the engine itself writes into a filter, never an author —
   // membership in a list of people, a condition read through a many-to-many

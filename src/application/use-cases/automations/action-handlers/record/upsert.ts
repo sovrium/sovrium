@@ -13,6 +13,7 @@
  */
 
 import { Effect } from 'effect'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import {
   buildCreateAuthorshipOverrides,
   buildUpdateAuthorshipOverrides,
@@ -34,6 +35,7 @@ import { resolveRunAsActor } from './record'
 import { resolveRunTargetIds } from './starter-targets'
 import type { StepRequirements } from '../../run/types'
 import type { ActionHandler, ActionOutcome, ActionRunContext } from '../shared'
+import type { FilesNamedBy } from '@/application/use-cases/buckets/files-named-by'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { CallerWriteRequest } from '@/application/use-cases/tables/permissions/caller-write-authority'
 import type { App } from '@/domain/models/app'
@@ -49,11 +51,12 @@ const upsertCreate = (config: {
   readonly app: App
   readonly tableName: string
   readonly data: Readonly<Record<string, unknown>>
+  readonly filesNamedBy: FilesNamedBy
   readonly createOverrides: Readonly<Record<string, string>>
   readonly runContext: ActionRunContext | undefined
 }): Effect.Effect<ActionOutcome, never, StepRequirements> =>
   Effect.gen(function* () {
-    const { actorId, app, tableName, data, createOverrides, runContext } = config
+    const { actorId, app, tableName, data, filesNamedBy, createOverrides, runContext } = config
     const loop = recordEventLoopRefusal(runContext, tableName, 'create')
     if (loop !== undefined) return loop
     const created = yield* Effect.result(
@@ -62,6 +65,7 @@ const upsertCreate = (config: {
         app,
         tableName,
         fields: { ...data, ...createOverrides },
+        filesNamedBy,
         runContext,
       })
     )
@@ -80,6 +84,7 @@ const upsertUpdate = (config: {
   readonly tableName: string
   readonly matchedIds: readonly string[]
   readonly data: Readonly<Record<string, unknown>>
+  readonly filesNamedBy: FilesNamedBy
   readonly updateOverrides: Readonly<Record<string, string>>
   readonly runContext: ActionRunContext | undefined
   readonly app: App
@@ -87,7 +92,7 @@ const upsertUpdate = (config: {
 }): Effect.Effect<ActionOutcome, never, StepRequirements> =>
   Effect.gen(function* () {
     const { actorId, tableName, matchedIds, data, updateOverrides, runContext } = config
-    const { app, linkReader } = config
+    const { app, linkReader, filesNamedBy } = config
     const loop = recordEventLoopRefusal(runContext, tableName, 'update', Object.keys(data))
     if (loop !== undefined) return loop
     const session = buildSyntheticSession(actorId)
@@ -96,7 +101,10 @@ const upsertUpdate = (config: {
       Effect.forEach(
         matchedIds,
         (recordId) =>
-          updateAndAnnounce({ session, tableName, recordId, fields, runContext, app, linkReader }),
+          updateAndAnnounce({
+            ...{ session, tableName, recordId, fields, filesNamedBy },
+            ...{ runContext, app, linkReader },
+          }),
         { discard: true }
       )
     )
@@ -158,7 +166,7 @@ export const handleRecordUpsert: ActionHandler = (action, app, automation, runCo
       ...{ app, actorId, tableName, values: data, requests, written: automation.writtenFiles },
     })
     if (admitted.status === 'failure') return admitted
-    const { values } = admitted
+    const { values, filesNamedBy } = admitted
 
     return matchedIds.length === 0
       ? yield* upsertCreate({
@@ -166,6 +174,7 @@ export const handleRecordUpsert: ActionHandler = (action, app, automation, runCo
           app,
           tableName,
           data: storedValuesIn(app.tables, tableName, values),
+          filesNamedBy,
           createOverrides: buildCreateAuthorshipOverrides(app.tables, tableName, actorId),
           runContext,
         })
@@ -174,11 +183,14 @@ export const handleRecordUpsert: ActionHandler = (action, app, automation, runCo
           tableName,
           matchedIds,
           data: values,
+          filesNamedBy,
           updateOverrides: buildUpdateAuthorshipOverrides(app.tables, tableName, actorId),
           runContext,
           app,
           linkReader: yield* runLinkReader(app, automation),
         })
   }).pipe(
+    // An inline file stored for a write that was refused goes with it.
+    removingFilesOfRefusedWrite,
     Effect.withSpan('automations.handle-record-upsert', { attributes: actionAttributes(action) })
   )

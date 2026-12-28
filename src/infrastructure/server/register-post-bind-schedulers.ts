@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { rowsElsewhereStep } from '@/application/use-cases/auth/erase-rows-elsewhere'
 import { warnComputerAgents } from '@/infrastructure/computer/computer-agent-warnings'
 import { logHourlyMaintenance } from '@/infrastructure/scheduling/hourly-maintenance'
 import { registerAccountPurgeScheduler } from '@/infrastructure/scheduling/register-account-purge'
@@ -26,6 +27,7 @@ import { registerFolderTriggers } from '@/infrastructure/scheduling/register-fol
 import { registerFormDraftExpiryScheduler } from '@/infrastructure/scheduling/register-form-draft-expiry'
 import { registerFormOpeningSweepScheduler } from '@/infrastructure/scheduling/register-form-opening-sweep'
 import { registerGuestAccountSweepScheduler } from '@/infrastructure/scheduling/register-guest-account-sweep'
+import { registerHeldCallExpiryScheduler } from '@/infrastructure/scheduling/register-held-call-expiry'
 import { registerHeldRunSweepScheduler } from '@/infrastructure/scheduling/register-held-run-sweep'
 import { registerInboundEmailSweepScheduler } from '@/infrastructure/scheduling/register-inbound-email-sweep'
 import { registerMaterializedViewRefreshScheduler } from '@/infrastructure/scheduling/register-materialized-view-refresh'
@@ -67,7 +69,8 @@ export const registerPostBindSchedulers = (app: App) =>
     // What the agents' computer tools cannot do on this engine, said once.
     warnComputerAgents(app),
     registerAgentSchedules(app, fireAgentSchedule),
-    registerAccountPurgeScheduler(app),
+    // Outside rows go before their account, so the sweep asks first whether the account may go.
+    Effect.flatMap(rowsElsewhereStep(app), (step) => registerAccountPurgeScheduler(app, step)),
     // Guest accounts unused for `deleteAfter`, erased: at boot (awaited), then hourly.
     registerGuestAccountSweepScheduler(app),
     registerActivityLogRetentionScheduler,
@@ -78,7 +81,8 @@ export const registerPostBindSchedulers = (app: App) =>
     registerRecordTemplateScheduler(app),
     // Materialized views recomputed on their `refresh.schedule` (PostgreSQL only).
     registerMaterializedViewRefreshScheduler(app),
-    registerAutomationRunRetentionScheduler,
+    // Old runs deleted daily; those naming an erased person emptied, at boot and daily.
+    registerAutomationRunRetentionScheduler(app),
     registerAuthExpiredRowsSweepScheduler,
     registerFailureRollupScheduler(app),
     registerStuckRunSweepScheduler(app),
@@ -89,6 +93,8 @@ export const registerPostBindSchedulers = (app: App) =>
     // then one every minute. Post-bind, because an `onTimeout: approve`
     // resumes its run through this runtime.
     registerApprovalExpiryScheduler(app),
+    // Calls agents hold past their deadline, and what closed ones still kept: at boot, then every minute.
+    registerHeldCallExpiryScheduler(app),
     registerApprovalReminderScheduler(app), // reminders of pending approvals, every minute
     warnUnqualifiedRunAsAccounts(app), // a warning per `runAs` address no usable account holds
     // AI-field refinements a stopped server left owed: at boot, in the background.

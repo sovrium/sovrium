@@ -10,6 +10,7 @@ import { CELL_COLORS_COLUMN } from '@/domain/models/app/tables/cell-colors-servi
 import { SHEET_SUMMARIES_COLUMN } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import { isPhysicalColumnField, shouldCreateDatabaseColumn } from '../sql/sql-field-predicates'
 import { generateColumnDefinition, isFieldNotNull } from '../sql/sql-generators'
+import { alwaysNamesItsAuthor } from '../sql/sql-organization-column'
 import { isTranslatableToggle, withTranslatableToggle } from '../sql/sql-translatable-columns'
 import { resolvePrimaryKeyColumnType } from '../table-operations/column-generators'
 import { generateAlterColumnTypeStatement } from './column-type-conversion'
@@ -250,7 +251,7 @@ export const findNullabilityChanges = (
   filterModifiableFields(table.fields, existingColumns, renamedNewNames).flatMap((field) => {
     const existing = existingColumns.get(field.name)!
     const isPrimaryKey = primaryKeyFields.includes(field.name)
-    const shouldBeNotNull = isFieldNotNull(field, isPrimaryKey)
+    const shouldBeNotNull = isFieldNotNull(field, isPrimaryKey, alwaysNamesItsAuthor(table))
     const currentlyNotNull = existing.isNullable === 'NO'
 
     // If nullability differs, generate ALTER COLUMN statement

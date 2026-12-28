@@ -52,6 +52,7 @@ import {
   type LookupFieldInput,
 } from './lookup-field-kinds'
 import { hasRelatedTable, lookupLinkOf, lookupListValue } from './lookup-link-expression'
+import { ofSameOrganization } from './lookup-organization'
 import { selfLookupValue } from './lookup-self-read'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
@@ -289,11 +290,23 @@ const linkedRowValue = (
 ): BaseValue | undefined => {
   const key = `${scope.path}/${field.relationshipField}`
   const alias = baseAliasOf(key)
-  const onKey = `${alias}.id = ${rowAlias}.${quoteSqlIdentifier(field.relationshipField)} AND ${alias}.deleted_at IS NULL`
+  const onKey = [
+    `${alias}.id = ${rowAlias}.${quoteSqlIdentifier(field.relationshipField)}`,
+    `${alias}.deleted_at IS NULL`,
+    ...ofSameOrganization(
+      scope.allTables,
+      { table: related.name, alias },
+      { table: table.name, alias: rowAlias }
+    ),
+  ].join(' AND ')
   const selfValue = selfLookupValue(
     field,
     related.name,
-    { actualTableName: sanitizeTableName(table.name), allFields: table.fields },
+    {
+      actualTableName: sanitizeTableName(table.name),
+      allFields: table.fields,
+      allTables: scope.allTables,
+    },
     alias
   )
   const value =

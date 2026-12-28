@@ -21,16 +21,24 @@
  *    holds and she may not read is not echoed to her. The call's `arguments`
  *    on the wire carry the same projection; only the model keeps what it
  *    wrote.
+ *  - a secret argument (a password, a write-only field, a credential header)
+ *    reads `***` for everybody: its key says a value was set, nothing says which.
  *
  * Each preview is cut to {@link CHAT_TOOL_PREVIEW_MAX_CHARS} characters, and
  * says so when it was.
  */
 
+import { maskHeldArguments } from '@/application/use-cases/automations/run/secret-props'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { CHAT_TOOL_PREVIEW_MAX_CHARS } from '@/domain/models/api/ai/chat'
 import { toolSafeTableName } from '@/domain/models/app/auth/mcp-tool-name-service'
-import { projectAppTables, readableColumnsForTable } from './chat-table-projection'
+import { writableWriteOnlyFields } from '@/domain/models/app/tables/field-write-permission-service'
+import {
+  projectAppTables,
+  readableColumnsForTable,
+  type ProjectedTable,
+} from './chat-table-projection'
 import type { AgentToolContext } from '@/application/use-cases/agents/agent-tool-call'
 import type { ReadPrincipal } from '@/domain/models/app/tables/read-access-plan-service'
 
@@ -57,12 +65,19 @@ export const toolPreview = (text: string): ToolPreview => {
   return { text: text.slice(0, end), truncated: true }
 }
 
-/** `values` keeping only the fields in `readable`. */
+/**
+ * `values` keeping only the fields in `readable`, and those she may set and
+ * nobody reads (`settable`): the arguments come masked, so such a field reads
+ * `***`, and she knows a value was set.
+ */
 const keepReadable = (
   values: Readonly<Record<string, unknown>>,
-  readable: ReadonlySet<string>
+  readable: ReadonlySet<string>,
+  settable: ReadonlySet<string>
 ): Readonly<Record<string, unknown>> =>
-  Object.fromEntries(Object.entries(values).filter(([field]) => readable.has(field)))
+  Object.fromEntries(
+    Object.entries(values).filter(([field]) => readable.has(field) || settable.has(field))
+  )
 
 /** A value made of names only — a string, or lists and objects of strings. */
 const isNamesOnly = (value: unknown): boolean =>
@@ -92,23 +107,32 @@ const isNameList = (value: unknown): boolean =>
  * `undefined` to leave the argument out: what cannot be narrowed is not shown.
  */
 const VALUE_PROJECTIONS: Readonly<
-  Record<string, (value: unknown, readable: ReadonlySet<string> | undefined) => unknown>
+  Record<
+    string,
+    (
+      value: unknown,
+      readable: ReadonlySet<string> | undefined,
+      settable: ReadonlySet<string>
+    ) => unknown
+  >
 > = {
   // A write's values (`record.create`, `record.update`), or a list of field names to read.
-  fields: (value, readable) => {
+  fields: (value, readable, settable) => {
     if (isNameList(value)) {
       return readable === undefined
         ? value
         : (value as ReadonlyArray<string>).filter((name) => readable.has(name))
     }
-    return isRecord(value) && readable !== undefined ? keepReadable(value, readable) : undefined
+    return isRecord(value) && readable !== undefined
+      ? keepReadable(value, readable, settable)
+      : undefined
   },
   // A write's values, or the rows of a write of several.
-  data: (value, readable) => {
+  data: (value, readable, settable) => {
     if (readable === undefined) return undefined
-    if (isRecord(value)) return keepReadable(value, readable)
+    if (isRecord(value)) return keepReadable(value, readable, settable)
     return Array.isArray(value)
-      ? value.flatMap((row) => (isRecord(row) ? [keepReadable(row, readable)] : []))
+      ? value.flatMap((row) => (isRecord(row) ? [keepReadable(row, readable, settable)] : []))
       : undefined
   },
   // A record action's `{ conditions: [{ field, operator, value }] }`.
@@ -174,31 +198,33 @@ const keepsPlain = (name: string, key: string, value: unknown): boolean => {
  * table, or a turn with nobody to judge — those values are left out
  * altogether rather than shown as the model wrote them, and an argument a
  * record action or a lookup does not read is never shown.
+ *
+ * `args` come with their secret arguments masked already ({@link turnCallReader}):
+ * `settableColumns` names the write-only fields kept in a write as `***`.
  */
 export const readerArguments = (
   name: string,
   args: Readonly<Record<string, unknown>>,
-  readerColumns: ReaderColumns
+  readerColumns: ReaderColumns,
+  settableColumns: ReaderColumns = () => undefined
 ): Readonly<Record<string, unknown>> => {
   const { table } = args
   const named = typeof table === 'string' ? table : lookupTable(name)
   const readable = named === undefined ? undefined : readerColumns(named)
+  const settable = (named === undefined ? undefined : settableColumns(named)) ?? new Set<string>()
   return Object.fromEntries(
     Object.entries(args).flatMap(([key, value]): ReadonlyArray<readonly [string, unknown]> => {
       const project = VALUE_PROJECTIONS[key]
       if (project === undefined) return keepsPlain(name, key, value) ? [[key, value]] : []
-      const projected = project(value, readable)
+      const projected = project(value, readable, settable)
       return projected === undefined ? [] : [[key, projected]]
     })
   )
 }
 
 /** The `input` preview of a call: its arguments, as she may see them, as indented JSON. */
-export const toolInputPreview = (
-  name: string,
-  args: Readonly<Record<string, unknown>>,
-  readerColumns: ReaderColumns
-): ToolPreview => toolPreview(JSON.stringify(readerArguments(name, args, readerColumns), null, 2))
+export const toolInputPreview = (shown: Readonly<Record<string, unknown>>): ToolPreview =>
+  toolPreview(JSON.stringify(shown, null, 2))
 
 /**
  * The `output` preview of a result: what the model was handed, as indented
@@ -232,13 +258,16 @@ const callerPrincipal = (
     : { role: context.agent.role, effectiveRoles: [context.agent.role], isAuthenticated: true }
 }
 
-/**
- * The fields the person a turn answers may read, table by table — a table
- * named as the config does, or by the tool-safe name a chat lookup carries. A
- * table the app does not declare has none.
- */
-export const turnReaderColumns =
-  (context: Pick<AgentToolContext<unknown>, 'app' | 'caller' | 'agent'>): ReaderColumns =>
+/** The groups among her effective roles (`group:finance` → `finance`). */
+const groupsOf = (effectiveRoles: readonly string[]): readonly string[] =>
+  effectiveRoles.flatMap((role) => (role.startsWith('group:') ? [role.slice(6)] : []))
+
+/** The columns of a table the app declares, as one question asked by its name or its tool-safe name. */
+const columnsOf =
+  (
+    context: Pick<AgentToolContext<unknown>, 'app' | 'caller' | 'agent'>,
+    pick: (table: ProjectedTable, principal: ReadPrincipal) => ReadonlyArray<string>
+  ): ReaderColumns =>
   (table) => {
     const tables = projectAppTables(context.app)
     const declared =
@@ -246,7 +275,32 @@ export const turnReaderColumns =
       tables.find((candidate) => toolSafeTableName(candidate.name) === table)
     const principal = callerPrincipal(context, declared?.name ?? table)
     if (principal === undefined) return undefined
-    return new Set(
-      declared === undefined ? [] : readableColumnsForTable(context.app, declared, principal)
-    )
+    return new Set(declared === undefined ? [] : pick(declared, principal))
   }
+
+/**
+ * A call of a turn as the person it answers may see it: its secret arguments
+ * masked (`secret-props.ts`), then the values of a record narrowed to the fields
+ * she may read, table by table — a table named as the config does, or by the
+ * tool-safe name a chat lookup carries. A table the app does not declare has none.
+ */
+export type CallReader = (
+  name: string,
+  args: Readonly<Record<string, unknown>>
+) => Readonly<Record<string, unknown>>
+
+export const turnCallReader = (
+  context: Pick<AgentToolContext<unknown>, 'app' | 'caller' | 'agent'>
+): CallReader => {
+  const { app } = context
+  const readable = columnsOf(context, (table, principal) =>
+    readableColumnsForTable(app, table, principal)
+  )
+  const settable = columnsOf(context, (table, { role, effectiveRoles }) =>
+    app === undefined
+      ? []
+      : writableWriteOnlyFields(app, table.name, { role, groups: groupsOf(effectiveRoles) })
+  )
+  return (name, args) =>
+    readerArguments(name, maskHeldArguments(app, name, args), readable, settable)
+}

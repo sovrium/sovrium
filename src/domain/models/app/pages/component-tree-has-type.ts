@@ -31,13 +31,13 @@ export type ComponentMatcher = (node: TreeNode) => boolean
  * on the VALUE being a string: a `specimen` carries a whole component object
  * under `component`, which is a child to draw, not a template name.
  */
-const referencedTemplateName = (node: TreeNode): string | undefined => {
+export const referencedTemplateName = (node: TreeNode): string | undefined => {
   if (typeof node['$ref'] === 'string') return node['$ref']
   return typeof node['component'] === 'string' ? node['component'] : undefined
 }
 
 /** The child lists a node renders: its own `children`, and each breakpoint's. */
-const renderedChildLists = (node: TreeNode): readonly (readonly unknown[])[] => {
+export const renderedChildLists = (node: TreeNode): readonly (readonly unknown[])[] => {
   const own = Array.isArray(node['children']) ? [node['children'] as readonly unknown[]] : []
   const { responsive } = node
   if (responsive === null || typeof responsive !== 'object') return own
@@ -49,7 +49,7 @@ const renderedChildLists = (node: TreeNode): readonly (readonly unknown[])[] => 
 }
 
 /** The template named `name`, or `undefined` when the app declares none. */
-const findTemplate = (templates: Templates, name: string): unknown =>
+export const findTemplate = (templates: Templates, name: string): unknown =>
   templates.find((template) => (template as { readonly name?: unknown } | null)?.name === name)
 
 /**

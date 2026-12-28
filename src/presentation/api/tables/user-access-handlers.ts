@@ -21,9 +21,9 @@ import {
   type UserAccessListedRecord,
 } from '@/domain/models/api/tables'
 import { EXACT_MATCH_MAX_LENGTH } from '@/domain/models/api/text-parameter-bounds'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { validateUserAccessInput } from '@/domain/models/app/tables/user-access-validation'
 import { logError } from '@/infrastructure/logging/logger'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { notFoundBody } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
@@ -131,12 +131,14 @@ export const respondNotFound = (c: ContextLike) => c.json(notFoundBody(), 404)
  * applies to the not-configured case, and the shape `authorizeAdminCaller`
  * (`presentation/api/routes/auth.ts`) established.
  *
+ * A grant decides who reads which record, as a role does, so an app that
+ * requires a passkey of its administrators requires it here too.
+ *
  * Returns a Response when the caller is refused, or `undefined` to proceed.
  */
 const authorizeUserAccessAdmin = (c: Context, app: App, userId: string) =>
   Effect.map(getUserRole(userId, app), (callerRole) =>
-    // Admin-equivalent: the built-in `admin` and the app's top role.
-    isAdminEquivalent(callerRole, app) ? undefined : respondNotFound(c)
+    callerAdministers(c, callerRole, app) ? undefined : respondNotFound(c)
   )
 
 export const respondValidationError = (c: ContextLike, message: string, field?: string) =>

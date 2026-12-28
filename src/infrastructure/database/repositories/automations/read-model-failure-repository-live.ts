@@ -11,6 +11,7 @@ import {
   ReadModelFailureRepository,
   type ReadModelFailure,
 } from '@/application/ports/repositories/automations/read-model-failure-repository'
+import { holdAuthor } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
   layerOverDatabase,
@@ -70,6 +71,10 @@ const registryRowOf = async (db: PortableDb, name: string): Promise<string> => {
   return made?.id ?? (await definitionIdByName(db, name)) ?? registryIdOf(name)
 }
 
+/** What makes a kept run one: a failure read for an organisation is never counted into another's. */
+const keptUnder = ({ failureKey, organizationId }: ReadModelFailure): string =>
+  organizationId === undefined ? failureKey : `${failureKey}|${organizationId}`
+
 /** Keep the failure, or add it to the run its kind kept this hour; its step only with a new run. */
 const keepFailure = async (db: PortableDb, failure: ReadModelFailure): Promise<void> => {
   const automationId = await registryRowOf(db, failure.name)
@@ -82,9 +87,12 @@ const keepFailure = async (db: PortableDb, failure: ReadModelFailure): Promise<v
       completedAt: failure.completedAt,
       durationMs: failure.durationMs,
       error: failure.error,
-      failureKey: failure.failureKey,
+      // A read model opens no account, so what it failed on holds no password and is read as stored.
+      handedValues: { follows: true },
+      failureKey: keptUnder(failure),
       occurrences: 1,
       ...(failure.readerId === undefined ? {} : { triggeredByUserId: failure.readerId }),
+      ...(failure.organizationId === undefined ? {} : { organizationId: failure.organizationId }),
     })
     .onConflictDoUpdate({
       target: [automationRuns.automationId, automationRuns.failureKey],
@@ -108,10 +116,14 @@ const keepFailure = async (db: PortableDb, failure: ReadModelFailure): Promise<v
 }
 
 const members: MembersOverDatabase<typeof ReadModelFailureRepository> = {
-  keep: (db) => (failure) =>
+  keep: (db, dialect) => (failure) =>
     withPromiseTransaction(
       db,
-      (tx) => keepFailure(tx, failure),
+      async (tx) => {
+        const { organizationId: organization } = failure
+        await holdAuthor({ tx, dialect }, { author: undefined, organization })
+        return keepFailure(tx, failure)
+      },
       (cause) => new ReadModelFailureDatabaseError({ cause })
     ),
 }
@@ -119,6 +131,6 @@ const members: MembersOverDatabase<typeof ReadModelFailureRepository> = {
 /**
  * The run history of `code` read models' failures, over
  * `system.automation_definitions` and `system.automation_runs`: one kept run
- * per read model, kind of failure and hour, its repeats counted in it.
+ * per read model, kind of failure, hour and organisation, its repeats counted in it.
  */
 export const ReadModelFailureRepositoryLive = layerOverDatabase(ReadModelFailureRepository, members)

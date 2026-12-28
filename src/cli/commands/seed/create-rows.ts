@@ -40,10 +40,12 @@
  */
 
 import { Effect, type Result } from 'effect'
+import { NAMED_BY_THE_SEED, NAMES_NO_FILE } from '@/application/use-cases/buckets/files-named-by'
 import { explainWriteFailure } from '@/application/use-cases/seed/seed-write-failure'
 import { announceRecordWrites } from '@/application/use-cases/tables/record-change-announcement'
 import { seededSignaturesIn } from '@/application/use-cases/tables/signature-write-once-check'
 import { Database } from '@/infrastructure/database/drizzle/layer'
+import { withinReachOf } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { runTableUnit, type TableUnitServices } from '@/infrastructure/layers/table-layer'
 import { insertSession, splitAuthor } from './authors'
 import { idOfKey, resolveSeedFields, withKeys } from './resolve'
@@ -58,13 +60,16 @@ import type {
   updateRecordProgram,
 } from '@/application/use-cases/tables/write-record-programs'
 import type { App } from '@/domain/models/app'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 
 /**
  * Runs one table's writes as one unit. {@link runTableUnit} in production; a
  * test hands in its own to count the units a table is written in.
  */
 export type TableUnitRunner = <A>(
-  program: Effect.Effect<A, Error, TableUnitServices>
+  program: Effect.Effect<A, Error, TableUnitServices>,
+  app: App,
+  reach?: OrganizationReach
 ) => Promise<Result.Result<A, Error>>
 
 /** What a table's writes need from the run. */
@@ -82,6 +87,8 @@ export interface CreateRowsInput {
     readonly create: typeof createRecordProgram
     readonly update: typeof updateRecordProgram
   }
+  /** The organisation the rows are written in, in an app serving several. */
+  readonly reach?: OrganizationReach | undefined
   /** How a table's writes are run as one unit: {@link runTableUnit} unless a test says otherwise. */
   readonly run?: TableUnitRunner | undefined
 }
@@ -102,7 +109,7 @@ const unitOrThrow = async <A>(
   // One announcing scope for the whole unit: its rows are told, and their
   // tables' generations moved, ONCE after its commit, not once per row. In a
   // writing command that is also one notice per commit (`write-generations.ts`).
-  const result = await run(program.pipe(announceRecordWrites(input.app)))
+  const result = await run(program.pipe(announceRecordWrites(input.app)), input.app, input.reach)
   if (result._tag === 'Success') return result.success
   if (result.failure instanceof SeedWriteError) throw result.failure
   throw new SeedWriteError(`${table.fileName}: ${result.failure.message}`)
@@ -134,6 +141,7 @@ const createRow = (
     input.programs.create({
       ...{ session, tableName: table.name, app: input.app, origin: '' },
       fields: fields ?? row.fields,
+      filesNamedBy: NAMED_BY_THE_SEED,
       // The run keeps the new id only: the record's echo is never read.
       echo: false,
     })
@@ -153,6 +161,7 @@ const writeLinks = (
   input.programs
     .update(input.session, table.name, String(target.id), {
       fields,
+      filesNamedBy: NAMES_NO_FILE,
       app: input.app,
     })
     .pipe(Effect.mapError(refusalOf(input, table, { key: target.key, fields })), Effect.asVoid)
@@ -192,7 +201,11 @@ const writeSelfLinksInUnit = (
         Effect.tryPromise({
           try: () =>
             resolveSeedFields(
-              { ...context, client: transaction.client, dialect: transaction.dialect },
+              {
+                ...context,
+                client: transaction.client,
+                dialect: withinReachOf(transaction.dialect, context.dialect.reach),
+              },
               carried,
               selfLinksOf(table, record.fields),
               { table: table.name, key: record.key }

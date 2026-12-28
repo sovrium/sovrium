@@ -12,10 +12,12 @@
  */
 
 import { Effect } from 'effect'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { StorageService } from '@/application/ports/services/storage-service'
 import { readStorageRoom } from '@/application/use-cases/buckets/bucket-file-programs'
+import { uploadLinkEnded } from '@/application/use-cases/buckets/file-link-end'
 import { uploadTypeAllowed } from '@/application/use-cases/buckets/signed-upload-constraints'
-import { judgeBucketUpload } from '@/application/use-cases/buckets/upload-policy'
+import { checkUploadPath, judgeBucketUpload } from '@/application/use-cases/buckets/upload-policy'
 import {
   acquireUploadSpool,
   finishedSpool,
@@ -23,6 +25,10 @@ import {
 } from '@/application/use-cases/buckets/upload-receiving'
 import { canonicalMimeType } from '@/domain/kernel/identity/mime-types'
 import { signedUploadResponseSchema } from '@/domain/models/api/buckets/files'
+import {
+  reachOfNobody,
+  reachOfOrganization,
+} from '@/domain/models/app/auth/organization-reach-service'
 import { objectAlreadyStored, signedUploadFailure } from '@/presentation/api/buckets/file-writes'
 import { objectStoredAt } from '@/presentation/api/buckets/signed-link-conditions'
 import {
@@ -35,7 +41,11 @@ import {
   unreceivedResponse,
   type ReceivedFile,
 } from '@/presentation/api/buckets/streamed-upload'
-import { payloadTooLarge, storageErrorBody } from '@/presentation/api/runtime/auth-helpers'
+import {
+  notFound,
+  payloadTooLarge,
+  storageErrorBody,
+} from '@/presentation/api/runtime/auth-helpers'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   answerFailures,
@@ -44,6 +54,7 @@ import {
 } from '@/presentation/api/runtime/run-effect'
 import { storeUnlessCut } from '@/presentation/api/runtime/upload-body'
 import type { UploadSpool } from '@/application/ports/services/upload-spools'
+import type { App } from '@/domain/models/app'
 import type { Bucket } from '@/domain/models/app/buckets'
 import type { Context } from 'hono'
 
@@ -56,6 +67,7 @@ export interface SignedUploadParams {
   readonly contentType: string
   readonly maxSize: number
   readonly uploadedBy: string | undefined
+  readonly organization: string | undefined
 }
 
 /**
@@ -86,6 +98,10 @@ const judgeSignedFile = (
   return judged.type
 }
 
+/** The link says whose organisation its file goes to; the request that presents it is nobody's. */
+const reachOfLink = (app: App, organization: string | undefined) =>
+  organization === undefined ? reachOfNobody(app) : reachOfOrganization(app, { id: organization })
+
 /** How the signed route words the refusals of a file past its cap. */
 const refusals = (c: Context) => ({
   tooLarge: () => payloadTooLarge(c, 'Upload exceeds the maximum allowed size'),
@@ -101,22 +117,27 @@ const refusals = (c: Context) => ({
  * `maxSize` and the room `STORAGE_MAX_TOTAL_SIZE` leaves, so a body past
  * either is refused while it is still arriving, and nothing of it is stored.
  *
+ * - A path no upload may name, as signing refuses it → 400
  * - Wrong `Content-Type` vs. the bound constraint, or — when the URL bound
  *   none — a type the bucket's `allowedMimeTypes` refuses → 400
  * - Body larger than the bound `maxSize` → 413
  * - Body past the storage quota → 507
  * - The bucket already holds an object at the path → 409
+ * - The link files into an organisation that has closed → 404
  * - Storage write failure → 500
  * - Stored successfully → 200, attributed to the person who signed the URL
  */
 export async function storeSignedUpload(
   c: Context,
-  bucketConfig: Bucket,
+  target: { readonly app: App; readonly bucket: Bucket },
   params: SignedUploadParams
 ): Promise<Response> {
+  const { app, bucket: bucketConfig } = target
   const { path, contentType, maxSize } = params
   const requestType = c.req.header('content-type')?.split(';')[0]?.trim() ?? ''
 
+  const pathRejection = checkUploadPath(path)
+  if (pathRejection) return c.json(storageErrorBody(pathRejection.message, 'BAD_REQUEST'), 400)
   if (!uploadTypeAllowed(bucketConfig, contentType, requestType)) {
     return c.json(storageErrorBody('Content type not allowed', 'BAD_REQUEST'), 400)
   }
@@ -127,6 +148,8 @@ export async function storeSignedUpload(
       c,
       Effect.scoped(
         Effect.gen(function* () {
+          // Asked before any of the body is read, and answered as a path of another bucket is.
+          if (yield* uploadLinkEnded(app, params.organization)) return notFound(c, 'File not found')
           const room = yield* readStorageRoom
           // Decided from the headers, before any of the body is read: a declared
           // size past the URL's cap or the quota is refused as the bytes would be.
@@ -155,7 +178,7 @@ export async function storeSignedUpload(
 
           return yield* storeSignedFile(c, spool, { ...params, mimeType })
         })
-      )
+      ).pipe(withinReach(reachOfLink(app, params.organization)))
     )
   )
 }

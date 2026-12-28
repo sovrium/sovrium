@@ -9,7 +9,7 @@ import { locatedObjectNodes } from '@/domain/kernel/config-parsing/config-node-w
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 
 /** The release that refuses an empty bulk `confirm` ([internal ref]: 0.50.0 accepts it). */
-const REFUSED_FROM = '0.52.0'
+const REFUSED_FROM = '0.53.0'
 
 /** Whether a `confirm` asks with no words: an empty string, or an object with an empty message. */
 const isEmptyConfirm = (confirm: unknown): boolean => {

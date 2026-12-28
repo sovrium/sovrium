@@ -30,12 +30,12 @@ import { sql } from 'drizzle-orm'
 import { BusinessRuleViolationError } from '@/domain/errors'
 import { rowAsRestored } from '@/domain/models/app/tables/business-rule-service'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { databaseTableName, tableIdentifier } from '../statement/validation'
+import { tenantRelation, type TenantTransactionOn } from '../statement/tenant-relation'
+import { databaseTableName } from '../statement/validation'
 import type {
   InTransactionRuleJudge,
   JudgedRows,
 } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
-import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /** A UUID in any spelling the record routes accept: braces, hyphens, either case. */
 const UUID_SPELLING = /^\{?[0-9a-f]{4}(?:-?[0-9a-f]{4}){7}\}?$/i
@@ -65,7 +65,7 @@ export const canonicalRecordId = (id: string): string => {
  * another between its read of the record and its statement.
  */
 export const lockRecords = async (
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   ids: readonly string[]
 ): Promise<void> => {
@@ -102,7 +102,7 @@ const isTrashed = (row: Readonly<Record<string, unknown>>) =>
  * for `any` (a permanent delete) every row is kept as it is stored.
  */
 export async function readJudgedRows(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   recordIds: readonly string[],
   state: JudgedState = 'live'
@@ -117,7 +117,7 @@ export async function readJudgedRows(
   const rows = await executeRawOn(
     on.dialect.kind,
     on.tx,
-    sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE id IN (${idList})`
+    sql`SELECT * FROM ${tenantRelation(on.dialect, tableName)} WHERE id IN (${idList})`
   )
   const kept = keptIn(state, rows)
   const exact = new Map(kept.map((row) => [String(row['id']), row] as const))
@@ -156,7 +156,7 @@ const judged = (judge: InTransactionRuleJudge, rows: JudgedRows): JudgedRows => 
  * and nothing is written. Answers the rows it judged.
  */
 export async function judgeInTransaction(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   recordIds: readonly string[],
   judge: InTransactionRuleJudge
@@ -169,7 +169,7 @@ export async function judgeInTransaction(
  * stored, so one already in the trash is judged as a live one is.
  */
 export async function judgePermanentDeleteInTransaction(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   recordIds: readonly string[],
   judge: InTransactionRuleJudge
@@ -183,7 +183,7 @@ export async function judgePermanentDeleteInTransaction(
  * as absent; the restore answers it.
  */
 export async function judgeRestoreInTransaction(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   recordIds: readonly string[],
   judge: InTransactionRuleJudge

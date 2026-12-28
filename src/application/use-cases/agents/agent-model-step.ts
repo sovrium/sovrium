@@ -83,17 +83,11 @@ export const streamedStep = (input: ChatInput): Stream.Stream<StepItem, AiError,
               { ...acc, reasoning: acc.reasoning + chunk.delta },
               [{ kind: 'event', event: { type: 'reasoning', delta: chunk.delta } }],
             ]
-          case 'tool_call':
-            return [
-              {
-                ...acc,
-                toolCalls: [
-                  ...acc.toolCalls,
-                  { id: chunk.id, name: chunk.name, arguments: chunk.arguments },
-                ],
-              },
-              [],
-            ]
+          case 'tool_call': {
+            // The whole call, so what the provider attached to it goes back with it.
+            const { type: _type, ...call } = chunk
+            return [{ ...acc, toolCalls: [...acc.toolCalls, call] }, []]
+          }
           case 'done':
             return [
               acc,

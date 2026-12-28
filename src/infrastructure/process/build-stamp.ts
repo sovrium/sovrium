@@ -7,6 +7,7 @@
 
 import { realpathSync } from 'node:fs'
 import { SOVRIUM_PACKAGE_ROOT } from './package-paths'
+import { programToStart, startedEnvironment } from './started-program'
 import { getSovriumVersionSync } from './version'
 
 /**
@@ -66,10 +67,20 @@ export const devStampNotice = (stamp: string): string =>
 
 const SHORT_SHA = /^[0-9a-f]{7,40}$/
 
-/** One `git` query in `root`, trimmed; `undefined` when git is absent or fails. */
-const git = (root: string, args: readonly string[]): string | undefined => {
+/**
+ * One `git` query in `root`, trimmed; `undefined` when git is absent or fails.
+ * `project` is the one the command works on, when it has one: its own git is not started.
+ */
+const git = (
+  root: string,
+  project: string | undefined,
+  args: readonly string[]
+): string | undefined => {
   try {
-    const result = Bun.spawnSync(['git', '-C', root, ...args], {
+    const result = Bun.spawnSync([programToStart('git', project), '-C', root, ...args], {
+      // Started there too: the caller's own folder may be a project just written.
+      cwd: root,
+      env: startedEnvironment('git-of-sovrium', { project }),
       stdout: 'pipe',
       stderr: 'ignore',
       timeout: 5000,
@@ -96,13 +107,14 @@ const real = (path: string): string => {
  * repository's commit as Sovrium's.
  */
 export const readGitSignals = (
-  root: string
+  root: string,
+  project?: string
 ):
   { readonly tagsAtHead: readonly string[]; readonly shortSha: string | undefined } | undefined => {
-  const top = git(root, ['rev-parse', '--show-toplevel'])
+  const top = git(root, project, ['rev-parse', '--show-toplevel'])
   if (top === undefined || real(top) !== real(root)) return undefined
-  const sha = git(root, ['rev-parse', '--short=7', 'HEAD'])
-  const tags = git(root, ['tag', '--points-at', 'HEAD'])
+  const sha = git(root, project, ['rev-parse', '--short=7', 'HEAD'])
+  const tags = git(root, project, ['tag', '--points-at', 'HEAD'])
   return {
     shortSha: sha !== undefined && SHORT_SHA.test(sha) ? sha : undefined,
     tagsAtHead: (tags ?? '').split('\n').filter((tag) => tag.length > 0),
@@ -113,9 +125,10 @@ export const readGitSignals = (
 export const computeBuildStamp = (
   version: string,
   root: string,
-  env: Readonly<Record<string, string | undefined>>
+  env: Readonly<Record<string, string | undefined>>,
+  project?: string
 ): string => {
-  const signals = readGitSignals(root)
+  const signals = readGitSignals(root, project)
   return formatBuildStamp({
     version,
     tagsAtHead: signals?.tagsAtHead ?? [],
@@ -138,12 +151,18 @@ export const compiledBuildStamp = (): string | undefined =>
 /**
  * The running Sovrium's build stamp. A compiled binary carries it from its
  * build; a run from source computes it from the checkout it runs in, once,
- * by asking `git` (synchronously).
+ * by asking `git` (synchronously), never the one of `project`, the folder a
+ * command has just written or is about to.
  */
-export const getBuildStamp = (): string => {
+export const getBuildStamp = (project?: string): string => {
   const compiled = compiledBuildStamp()
   if (compiled !== undefined) return compiled
   // A process-lifetime memo: the checkout does not change under a running CLI.
-  memo.stamp ??= computeBuildStamp(getSovriumVersionSync(), SOVRIUM_PACKAGE_ROOT, process.env)
+  memo.stamp ??= computeBuildStamp(
+    getSovriumVersionSync(),
+    SOVRIUM_PACKAGE_ROOT,
+    process.env,
+    project
+  )
   return memo.stamp
 }

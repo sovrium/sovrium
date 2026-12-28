@@ -41,6 +41,10 @@ import { resolvePageParentRecord } from '@/presentation/render/resolve/page-pare
 import { applyPageLevelRecordBinding } from '@/presentation/render/resolve/page-system-record-binding'
 import { expandBoundRowTemplates } from '@/presentation/render/resolve/read-model-binding'
 import { resolveRecordButtonFields } from '@/presentation/render/resolve/record-button-field-resolver'
+import {
+  organizationFilters,
+  withOrganization,
+} from '@/presentation/render/resolve/record-organization'
 import { recordAddresser } from '@/presentation/render/resolve/row-attachment-addresses'
 import { resolveSelectOptionSources } from '@/presentation/render/resolve/select-option-source-resolver'
 import { resolveSelectOptionsFrom } from '@/presentation/render/resolve/select-options-from-resolver'
@@ -51,6 +55,7 @@ import {
   type SpecimenTemplates,
 } from '@/presentation/render/resolve/specimen-subject-resolver'
 import { resolveSheets } from '@/presentation/render/resolve/spreadsheet-document-resolver'
+import { drawSystemGridPages } from '@/presentation/render/resolve/system-grid-first-page'
 import { applyPageComponentFilters, gatePageComponents } from './page-component-filters'
 import { resolvePageLanguage, resolvePageLocale } from './page-lang-resolver'
 import type {
@@ -230,12 +235,9 @@ const applySpecimenSubjects = (
  *    one because the two components project the same body differently, and a
  *    shared walk would have to carry both projections to tell them apart.
  *
- *    The two are deliberately SEQUENTIAL rather than concurrent. Running them
- *    in parallel would buy nothing on the page that motivates both — the
- *    console's Organisation page draws a Map and a Matrix over one endpoint —
- *    because each resolver reads its own distinct-URL set and the endpoint
- *    derives the whole graph per call either way. Sequencing keeps the pass
- *    order readable and leaves the render path one thing at a time.
+ *    The two are deliberately SEQUENTIAL: the endpoint derives the whole graph
+ *    per call either way, so running them in parallel would buy nothing.
+ *  - The first page of each grid over a system endpoint, its channel's opening known.
  */
 /**
  * The `$t:` resolver the graph and matrix passes project THROUGH, or
@@ -292,10 +294,12 @@ async function applyRowScopedPasses(
   }
   const folded = await foldCodeContentFrom(withRowFields, input.fetchSystemRows)
   const localize = componentLocalizerFor(page, input)
-  const tables = tablesEnvelopeReaderFor({ ...input, locale: resolvePageLocale(page, input) })
+  const locale = resolvePageLocale(page, input)
+  const tables = tablesEnvelopeReaderFor({ ...input, locale })
   const withMatrices = await resolveMatrixGraphs(folded, input.fetchSystemRecord, localize, tables)
   const graphed = await resolveGraphs(withMatrices, input.fetchSystemRecord, localize, tables)
-  return narrowChannelRowLists(graphed, input.requestQuery, input)
+  const narrowed = narrowChannelRowLists(graphed, input.requestQuery, input)
+  return drawSystemGridPages(narrowed, { db: input.db, locale, localize })
 }
 
 /**
@@ -345,7 +349,7 @@ async function resolveGatedParentRecord(
   const { rawPage, routeParams } = input
   const resolution = await resolvePageParentRecord(rawPage, routeParams, input)
   if (resolution.kind === 'none') return undefined
-  return resolution.kind === 'not-found' ? 'not-found' : resolution.record
+  return resolution.kind === 'not-found' ? 'not-found' : withOrganization(resolution.record, input)
 }
 
 /** A page past its head phase, resolved: the page, the 401 of a guarded filter, or its own 404. */
@@ -397,15 +401,13 @@ async function resolveSections(
   const { rawPage, app, routeParams, session, cookies, db } = input
   const filteredPage = await filterComponents(boundPage, hostRecord, input)
 
-  // A `specimen` NAMING its subject gets the engine's catalogue specimen; a `$param` naming no
-  // drawable type is the page's own 404 (the other polarity: {@link resolveNamedSubjects}).
+  // A `$param` naming no drawable type is the page's own 404 (see {@link resolveNamedSubjects}).
   const specimens = applySpecimenSubjects(filteredPage, rawPage, routeParams, app)
   if (specimens === undefined) return undefined
   // Bars' fields and choice options BEFORE the rows walk (bindings REMOVED); no table is a 404.
-  const fromFields = resolveSelectOptionsFrom(
-    resolveFilterBarFieldsFrom(specimens.page, { app, session }),
-    { app, session, routeParams }
-  )
+  const organizationOf = await organizationFilters(input.requestQuery, input)
+  const bars = resolveFilterBarFieldsFrom(specimens.page, { app, session, organizationOf })
+  const fromFields = resolveSelectOptionsFrom(bars, { app, session, routeParams })
   if (fromFields === undefined) return undefined
   const withSelectOptions = await resolveSelectOptionSources(fromFields, {
     app,
@@ -416,9 +418,8 @@ async function resolveSections(
     translate: keyTranslatorFor(rawPage, input),
   })
 
-  // Bind each read model for this request, then clone a child template once per row of a
-  // SYSTEM read endpoint through the DB list path's own `expandDataSourceChildren`, BEFORE
-  // `resolvePageDataSources`, which would answer a spent `{ system }` binding as a missing table.
+  // Bind each read model, then clone a child template once per row of a SYSTEM read endpoint
+  // (`expandDataSourceChildren`), BEFORE `resolvePageDataSources`, which finds a spent binding tableless.
   const withSystemRows = await expandBoundRowTemplates(withSelectOptions, input, db)
   if ('unauthorized' in withSystemRows) return withSystemRows
 

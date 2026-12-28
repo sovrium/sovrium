@@ -38,6 +38,7 @@ import type {
   LookupReadMask,
   QueryFilter,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 export interface RecordGroupsQuery {
@@ -196,7 +197,7 @@ export const readRecordGroups = (
     readonly levelTotal?: number
   },
   TableReadError,
-  TableRepository
+  TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* TableRepository

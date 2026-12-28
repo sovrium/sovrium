@@ -19,6 +19,7 @@ curl -b cookies.txt "http://localhost:3000/api/tables/orders/records?deleted=tru
 
 - `200`: restored. `400`: the record is not deleted. `401`: no session. `404`: absent or invisible. `409`: its value of a `unique` field is now held by a live record you may read.
 - On that `409`, change one of the two values, then restore. When you may not read the live record, it answers `404` naming no field.
+- The `409` names the field, never the value. In an app serving organisations, only a record of the same one collides: a value another organisation uses refuses nothing.
 - On a table with row-level rules, the trashed row's `read` and `delete` rules must admit you, counting every role you hold. Otherwise `404`.
 - A batch restore skips rows not in the trash. A missing id, a `unique` clash, or one row you may not restore refuses the whole batch.
 

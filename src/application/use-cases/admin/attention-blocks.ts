@@ -11,16 +11,13 @@
  * straight off the app config.
  */
 import { Cause, Effect } from 'effect'
-import { InvitationTokenRepository } from '@/application/ports/repositories/auth/invitation-token-repository'
 import { AdminAutomationsRepository } from '@/application/ports/repositories/automations/admin-automations-repository'
 import { AdminFormsRepository } from '@/application/ports/repositories/forms/admin-forms-repository'
 import { LinkRepository } from '@/application/ports/repositories/links/link-repository'
-import { UsersDirectoryRepository } from '@/application/ports/repositories/tables/users-directory-repository'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { buildAutomationsCatalog } from '@/application/use-cases/admin/automations-catalog'
 import { buildEnvVarStatuses } from '@/application/use-cases/admin/config/env-status'
 import { buildConnectionsListFor } from '@/application/use-cases/admin/connections'
-import { projectInvitations } from '@/application/use-cases/auth/admin-invitation-lifecycle'
 import { buildCatalog } from '@/application/use-cases/links/catalog'
 import { configSlugs } from '@/application/use-cases/links/config-slugs'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
@@ -29,14 +26,15 @@ import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-provid
 import { parseStorageEnvConfig } from '@/domain/models/process-env/storage/storage'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { Logger } from '@/infrastructure/logging/logger'
-import { EMPTY_CELL, cellOf, formatWaited, measured, tallyCell, unread } from './attention-cells'
+import { EMPTY_CELL, cellOf, measured, tallyCell, unread } from './attention-cells'
 import { automationLabelOf, formLabelOf, pausedSubjectOf } from './attention-subject-labels'
-import type { Cell, Sourced } from './attention-cells'
+import type { Cell, RunReads, Sourced } from './attention-cells'
 import type { ConsoleLanguage } from './operator-language'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type { ConnectionRepository } from '@/application/ports/repositories/connections/connection-repository'
 import type { ConnectionTokenRepository } from '@/application/ports/repositories/connections/connection-token-repository'
 import type { OAuthStateStore } from '@/application/ports/services/oauth-state-store'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -59,9 +57,10 @@ const FAILED_RUNS_SCAN_LIMIT = 500
  * interruptions included, which a failure-only tap would drop. Placement is
  * load-bearing: a tap after the swallow observes nothing (E6).
  *
- * Module-private: every block below goes through it, and nothing else does.
+ * Every block goes through it: those below, and those about people
+ * (`attention-people-blocks.ts`).
  */
-const degradeTo = <A, E, R>(
+export const degradeTo = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
   source: string,
   zero: A
@@ -78,7 +77,8 @@ const degradeTo = <A, E, R>(
         )
       })
     ),
-    Effect.orElseSucceed(() => unread(zero, source))
+    Effect.orElseSucceed(() => unread(zero, source)),
+    Effect.withSpan('admin.attention.degrade', { attributes: { 'admin.attention.source': source } })
   )
 
 // ─── The six pulse cells ────────────────────────────────────────────────────
@@ -94,7 +94,7 @@ const degradeTo = <A, E, R>(
 export const failedRunsBlock = (
   app: App,
   since: Readonly<Date>
-): Effect.Effect<Sourced<Cell>, never, AdminAutomationsRepository | Logger> =>
+): Effect.Effect<Sourced<Cell>, never, RunReads | Logger> =>
   degradeTo(
     Effect.gen(function* () {
       const repo = yield* AdminAutomationsRepository
@@ -175,38 +175,6 @@ export const tokensExpiredBlock = (
   ).pipe(Effect.withSpan('admin.attention-tokens-expired'))
 
 /**
- * `invitationsPending` — invitations still awaiting acceptance (STATE).
- *
- * An EXPIRED invitation is not pending: its link is dead. `GET /api/admin/invitations`
- * still lists it as expired, which is where that distinction belongs.
- *
- * The detail says how long the OLDEST has waited, in the operator's language,
- * never who: an invitee address is a person's email, and the strip is a pulse.
- */
-export const invitationsPendingBlock = (
-  nowMs: number,
-  language: ConsoleLanguage = 'en'
-): Effect.Effect<Sourced<Cell>, never, InvitationTokenRepository | Logger> =>
-  degradeTo(
-    Effect.gen(function* () {
-      return yield* (yield* InvitationTokenRepository).listPending
-    }).pipe(
-      Effect.map((rows) => {
-        const invitations = projectInvitations(rows, new Date(nowMs))
-        const pending = invitations.filter((invitation) => invitation.status === 'pending')
-        const oldest = pending
-          .map((invitation) => invitation.createdAt)
-          .toSorted((a, b) => Date.parse(a) - Date.parse(b))
-          .at(0)
-        if (oldest === undefined) return EMPTY_CELL
-        return { count: pending.length, detail: formatWaited(oldest, nowMs, language) }
-      })
-    ),
-    'invitations',
-    EMPTY_CELL
-  ).pipe(Effect.withSpan('admin.attention-invitations-pending'))
-
-/**
  * `recentSubmissions` — form submissions received since `since` (EVENT).
  *
  * NOT the lifetime figure, which is `GET /api/admin/overview`'s
@@ -218,7 +186,7 @@ export const recentSubmissionsBlock = (
   app: App,
   since: Readonly<Date>,
   language: ConsoleLanguage
-): Effect.Effect<Sourced<Cell>, never, AdminFormsRepository | Logger> => {
+): Effect.Effect<Sourced<Cell>, never, AdminFormsRepository | OrganizationBoundary | Logger> => {
   const forms = app.forms ?? []
   return degradeTo(
     Effect.gen(function* () {
@@ -315,28 +283,6 @@ export const linksBlock = (
     'links',
     LINK_SPLIT_ZERO
   ).pipe(Effect.withSpan('admin.attention-links'))
-
-/**
- * `usersBanned` — accounts whose ban flag is set.
- *
- * A subset of the Users tile's own headline, never larger: a banned user is
- * still a user. Read through the directory port, which already excludes
- * agent-mirrored accounts (an agent is not a person) — so the subset relation
- * holds against the figure the tile above it shows.
- */
-export const usersBannedBlock: Effect.Effect<
-  Sourced<number>,
-  never,
-  UsersDirectoryRepository | Logger
-> = degradeTo(
-  Effect.gen(function* () {
-    const repository = yield* UsersDirectoryRepository
-    const rows = yield* repository.listAllUsers()
-    return rows.filter((row) => row.banned === true).length
-  }),
-  'users',
-  0
-).pipe(Effect.withSpan('admin.attention-users-banned'))
 
 /**
  * `tableFields` — declared fields summed across every configured table.

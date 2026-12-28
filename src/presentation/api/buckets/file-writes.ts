@@ -20,6 +20,7 @@ import {
   judgeStoredBucketFile,
 } from '@/application/use-cases/buckets/file-rule-judgement'
 import { forgetImageVariants } from '@/application/use-cases/buckets/image-variants'
+import { writeOwnerGoneIn } from '@/domain/errors/organization-erasing-error'
 import { isAbandonedS3Request } from '@/domain/errors/s3-timeout-error'
 import { bucketUploadResponseSchema } from '@/domain/models/api/buckets/files'
 import { logError, logWarning } from '@/infrastructure/logging/logger'
@@ -27,7 +28,7 @@ import { spellingTaken } from '@/presentation/api/buckets/object-ownership-gate'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
 import { isNotFoundError } from '@/presentation/api/runtime/error-sanitizer'
-import { respondWith } from '@/presentation/api/runtime/run-effect'
+import { respondWith, toErrorResponse } from '@/presentation/api/runtime/run-effect'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { UploadContent } from '@/application/ports/services/storage-service'
 import type { App } from '@/domain/models/app'
@@ -155,6 +156,7 @@ export const uploadFailureResponse = (
     )
     return refusal
   }
+  if (writeOwnerGoneIn(failure)) return toErrorResponse(c, failure)
   logError('[buckets] upload failed', failure, requestLogAttributes(c))
   // The store stopped taking the bytes, and the write was aborted.
   if (isAbandonedS3Request(failure)) return storageTimedOut(c)
@@ -190,6 +192,7 @@ export const signedUploadFailure = (c: Context, cause: unknown): Response => {
   if (cause instanceof StorageKeySpellingTaken || cause instanceof StorageKeyTaken) {
     return objectAlreadyStored(c)
   }
+  if (writeOwnerGoneIn(cause)) return toErrorResponse(c, cause)
   if (isAbandonedS3Request(cause)) return storageTimedOut(c)
   return isNotFoundError(cause)
     ? notFound(c, 'File not found')

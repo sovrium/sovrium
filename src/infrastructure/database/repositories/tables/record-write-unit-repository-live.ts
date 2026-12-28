@@ -5,18 +5,31 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Context, Effect, Exit, Layer } from 'effect'
+import { Context, Effect, Exit, Layer, Option } from 'effect'
 import {
   AfterCommit,
   type AfterCommitShape,
   type CommittedServices,
 } from '@/application/ports/contracts/after-commit'
 import { RecordWriteUnit } from '@/application/ports/repositories/tables/record-write-unit'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { CommittedRowChanges } from '@/application/ports/services/record-change-feed'
 import { WebhookOutboxScope } from '@/application/ports/services/record-webhook-dispatcher'
 import { stopOnceAnswered } from '@/application/ports/services/write-context'
 import { DatabaseError } from '@/domain/errors'
-import { Database, type DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import {
+  heldAccountsOfOneUnit,
+  HeldAccountsOfUnit,
+  holdingAuthor,
+  type HeldAccounts,
+  type WriteAuthor,
+  type WriteFor,
+} from '@/infrastructure/database/account-hold'
+import {
+  Database,
+  type DatabaseService,
+  type Dialect,
+} from '@/infrastructure/database/drizzle/layer'
 import { InTransactionBody } from '@/infrastructure/database/drizzle/transaction-body-guard'
 import { RecordTranslationMemoryRepositoryLive } from '@/infrastructure/database/repositories/ai/record-translation-memory-repository-live'
 import { ActivityRepositoryLive } from '@/infrastructure/database/repositories/analytics/activity-repository-live'
@@ -33,6 +46,7 @@ import { DataSourceRepositoryLive } from './data-source-repository-live'
 import { TableRepositoryLive } from './table-repository-live'
 import { TemplateRunRepositoryLive } from './template-run-repository-live'
 import { UpsertMatchRepositoryLive } from './upsert-match-repository-live'
+import type { PortableTx } from '@/infrastructure/database/drizzle/db'
 
 /**
  * The repositories a record write reaches, built over one transaction handle:
@@ -84,11 +98,13 @@ const committedServicesOf =
       readonly afterCommit: AfterCommitShape
       readonly rowChanges: Context.Service.Shape<typeof CommittedRowChanges>
       readonly outbox: Context.Service.Shape<typeof WebhookOutboxScope>
+      readonly heldAccounts: HeldAccounts
     }
   ): CommittedServices =>
   (services) =>
     Context.merge(services, outer).pipe(
       Context.add(InTransactionBody, false),
+      Context.add(HeldAccountsOfUnit, before.heldAccounts),
       Context.add(AfterCommit, before.afterCommit),
       Context.add(CommittedRowChanges, before.rowChanges),
       Context.add(WebhookOutboxScope, before.outbox)
@@ -128,10 +144,28 @@ const stopBeforeCommit: Effect.Effect<void, DatabaseError> = Effect.mapError(
   (stopped) => new DatabaseError('A write made as one was stopped before its commit', stopped)
 )
 
+/** Who the unit is for, and the organisation its caller writes in when she has one. */
+const unitFor = (author: WriteAuthor): Effect.Effect<WriteFor> =>
+  Effect.map(Effect.serviceOption(OrganizationBoundary), (boundary) => {
+    const reach = Option.getOrUndefined(boundary)
+    return { author, organization: reach?.kind === 'one' ? reach.organizationId : undefined }
+  })
+
+/** Hold `who` on `tx`, for every write of the unit, then run its body and answer how it ended. */
+const heldFor = (who: WriteFor, dialect: Dialect) => {
+  const held = heldAccountsOfOneUnit()
+  return <A, E, R>(tx: Readonly<PortableTx>, body: Effect.Effect<A, E, R>) =>
+    holdingAuthor({ tx, dialect }, who).pipe(
+      Effect.tap(() => Effect.sync(() => held.keep(who))),
+      Effect.andThen(Effect.exit(Effect.provideService(body, HeldAccountsOfUnit, held)))
+    )
+}
+
 /**
  * {@link RecordWriteUnit} over `database`: `body` runs inside one transaction
  * with the record repositories bound to its handle and an {@link AfterCommit}
- * scope keeping the side effects its writes defer. Once the transaction
+ * scope keeping the side effects its writes defer. The account of `author`, and the
+ * organisation the caller writes in, are held as its first statement, once for the whole unit. Once the transaction
  * committed, what was kept to run first (the write generations' bump) runs,
  * then the kept work, each in the order it was deferred; when `body`
  * fails, the transaction rolls back, the kept work is dropped, and `body`'s
@@ -148,21 +182,27 @@ export const runInOneTransaction =
     /** The services bound to the transaction's handle: the record repositories by default. */
     servicesOver: (database: DatabaseService) => Layer.Layer<ROut>
   ) =>
-  <A, E, R>(body: Effect.Effect<A, E, R>): Effect.Effect<A, E | DatabaseError, R> =>
+  <A, E, R>(
+    author: WriteAuthor,
+    body: Effect.Effect<A, E, R>
+  ): Effect.Effect<A, E | DatabaseError, R> =>
     Effect.gen(function* () {
       const committed = committedServicesOf(yield* Effect.context<never>(), {
         afterCommit: yield* AfterCommit,
         rowChanges: yield* CommittedRowChanges,
         outbox: yield* WebhookOutboxScope,
+        heldAccounts: yield* HeldAccountsOfUnit,
       })
       const { scope, kept } = keepingScope(committed)
+      const asAuthor = heldFor(yield* unitFor(author), database.dialect)
       let bodyExit: Exit.Exit<A, E> | undefined
       const refused = new DatabaseError('A write made as one was refused; nothing was stored')
       const transaction = yield* Effect.result(
         withTransaction(
           database.client,
           (tx) =>
-            Effect.exit(
+            asAuthor(
+              tx,
               body.pipe(
                 Effect.provideService(AfterCommit, scope),
                 Effect.provide(servicesOver({ client: tx, dialect: database.dialect }))

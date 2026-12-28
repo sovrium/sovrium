@@ -4,7 +4,7 @@
 
 > Generated from the Sovrium schema by scripts/build/generate-skill-references.ts — do not edit. It carries no version on purpose: when it and the binary you run disagree, the binary is right.
 
-Every trigger an automation can start from (13) and every action a step can run (179), in the words of the schema. An action is chosen by its `type` and, within a family, its `operator`.
+Every trigger an automation can start from (13) and every action a step can run (182), in the words of the schema. An action is chosen by its `type` and, within a family, its `operator`.
 
 ## Contents
 
@@ -79,6 +79,9 @@ Read: `sovrium docs automation-actions`
 | `auth` | `revokeAccess` | Take one record of a scope table away from an account's grants; revoking it again changes nothing |
 | `auth` | `listGrantees` | List the accounts granted access to one record of a scope table, as { grantees, count } |
 | `auth` | `inviteUser` | Invite a person by email to create their own password and join with a role; reports whether an invitation was sent |
+| `auth` | `listOrganizations` | List the organisations of the app, open or closed, each with its id, its name and the day it closed |
+| `auth` | `closeOrganization` | Close one organisation: its people can no longer reach it, and every record is kept until it is erased |
+| `auth` | `eraseOrganization` | Delete for good the records, files and memberships of one closed organisation, except the records a table must keep by law |
 | `analytics` | `track` | Track custom events in the built-in analytics system |
 | `link` | `create` | Mint a tracked short link and return its address for a later step to use. Fails the step rather than shadowing a config-declared slug or overwriting one a live link already holds. |
 | `link` | `update` | Apply a sparse edit to an existing runtime link. Omitted props are left unchanged; the slug names the target and cannot be renamed. |

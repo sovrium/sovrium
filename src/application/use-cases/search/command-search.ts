@@ -24,6 +24,7 @@ import { SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { ContentDirReader } from '@/application/ports/services/content-dir-reader'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -208,6 +209,14 @@ export interface CommandSearchCaller {
   readonly pageReader: SessionInfo | undefined
 }
 
+/** What a search needs. */
+type SearchRequirements =
+  | CommandSearchRepository
+  | DataSourceRepository
+  | AuthRepository
+  | ContentDirReader
+  | OrganizationBoundary
+
 export const searchCommandPalette = (
   app: App,
   query: string,
@@ -215,7 +224,7 @@ export const searchCommandPalette = (
 ): Effect.Effect<
   readonly CommandSearchResult[],
   CommandSearchDatabaseError | UncompilableFilterOperatorError,
-  CommandSearchRepository | DataSourceRepository | AuthRepository | ContentDirReader
+  SearchRequirements
 > =>
   Effect.gen(function* () {
     const repo = yield* CommandSearchRepository

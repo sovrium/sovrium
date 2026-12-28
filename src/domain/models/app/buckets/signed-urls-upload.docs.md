@@ -34,6 +34,7 @@ An upload URL lets a browser write one file to one path with `PUT`, straight to 
 
 ## Constraints on batches
 
+- `expiresIn`, `maxSize` and `contentType` go in each entry. Beside `files`, or under another name, they answer `400` naming them, and nothing is signed.
 - A download entry whose file is missing comes back with an error, and the rest are signed. An upload entry whose path holds a file comes back with `error: 'conflict'`.
 - The whole batch answers `404` signed in, or `401` signed out, when the caller lacks `sign` for a download entry or `signUpload` for an upload entry.
 - The whole batch answers `400` for more than a hundred entries, an entry with no `path` (`Missing path`), an upload path that breaks the path rules, a type the bucket refuses, or a lifetime or size out of range.

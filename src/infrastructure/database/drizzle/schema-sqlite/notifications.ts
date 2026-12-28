@@ -32,6 +32,7 @@ export const notifications = systemTable(
       .notNull()
       .$defaultFn(() => new Date()),
     readAt: integer('read_at', { mode: 'timestamp_ms' }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('notifications_recipient_created_idx').on(table.recipientId, table.createdAt),

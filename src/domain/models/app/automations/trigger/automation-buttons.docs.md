@@ -36,6 +36,7 @@ pages:
 ## Constraints
 
 - The press runs under the page's `access` rule. A declared `requiredRole` still applies; the implicit `admin` default does not.
+- When a button is meant for people who hold a role, declare that role as `requiredRole` on the automation's `manual` trigger.
 - Without `await`, `onSuccess` shows as soon as the run is accepted. What the button shows while it works: **Interactions & Auto-Save**.
 - Answered as an unknown name, running nothing: an automation that is not manual, that no page names, that is paused or `enabled: false`.
 - Runs nothing: a button hidden from the caller by `visibility` (on it or a container). The `record`, `query`, `declares` and `runtime` gates are not access controls.

@@ -6,14 +6,17 @@
  */
 
 import {
+  FormFilesPastNumberError,
   FormStorageQuotaError,
   FormUndeclaredFileError,
   FormUploadError,
   FormUploadRefusedError,
+  UNDECLARED_FILE_MESSAGE,
 } from '@/presentation/api/forms/file-upload-admission'
 import { storageErrorBody } from '@/presentation/api/runtime/auth-helpers'
 import { renderSubmissionErrorHtml, respondValidation400 } from './submission-error-page'
 import type { UploadOpenRefusal } from '@/application/ports/services/upload-ledger'
+import type { FileCountStop } from '@/presentation/api/runtime/multipart-file-count'
 import type { Context } from 'hono'
 
 /*
@@ -24,8 +27,9 @@ import type { Context } from 'hono'
 
 /**
  * A submission refused whole: a file under a name that takes none is a 400 whose
- * one fixed message names no field, so the posted name is never echoed; files
- * past `STORAGE_MAX_TOTAL_SIZE` are the bucket endpoint's 507, without figures.
+ * one fixed message names no field, so the posted name is never echoed; an
+ * answer naming more stored files than its field takes, the 400 of one file too
+ * many ({@link respondFileNotTaken}); files past `STORAGE_MAX_TOTAL_SIZE` are the bucket endpoint's 507, without figures.
  */
 function respondSubmissionUploadRefusal(
   c: Context,
@@ -34,6 +38,10 @@ function respondSubmissionUploadRefusal(
 ): Response | undefined {
   if (failure instanceof FormUndeclaredFileError) {
     return respondValidation400(c, isJsonClient, '', failure.message)
+  }
+  if (failure instanceof FormFilesPastNumberError) {
+    const { field, takes } = failure
+    return respondFileNotTaken(c, isJsonClient, { kind: 'field-full', field, takes })
   }
   if (!(failure instanceof FormStorageQuotaError)) return undefined
   if (isJsonClient) return c.json(storageErrorBody(failure.message, 'QUOTA_EXCEEDED'), 507)
@@ -56,6 +64,26 @@ export function respondRefusedFile(
   if (!isJsonClient) return c.html(renderSubmissionErrorHtml(message, '413 — file too large'), 413)
   const fieldErrors = [{ name: failure.fieldName, message: failure.message }]
   return c.json({ error: 'file_too_large', message, fieldErrors }, 413)
+}
+
+/**
+ * A file the form does not take, refused as it starts to arrive, or before the
+ * stored files an answer names are looked up: one more than its field takes is a
+ * 400 naming the field and its number; one under a name
+ * the form does not declare, the 400 whose one message repeats no name.
+ */
+export function respondFileNotTaken(
+  c: Context,
+  isJsonClient: boolean,
+  stop: FileCountStop
+): Response {
+  if (stop.kind === 'undeclared-file') {
+    return respondValidation400(c, isJsonClient, '', UNDECLARED_FILE_MESSAGE)
+  }
+  const { field, takes } = stop
+  const sentence =
+    takes === 1 ? `${field} takes one file` : `${field} takes at most ${String(takes)} files`
+  return respondValidation400(c, isJsonClient, field, { sentence })
 }
 
 /**

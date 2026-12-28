@@ -48,12 +48,14 @@ import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 type AuthInstance = Readonly<ReturnType<typeof createAuthInstance>>
 
-/** The app an account erasure reads: its roles for the rail, its tables and forms to sweep. */
+/** The app an account erasure reads: its roles for the rail, its tables, forms and run history to sweep. */
 export type InvitationErasureApp = Readonly<{
   name?: string | undefined
   auth?: App['auth']
   tables?: App['tables']
   forms?: App['forms']
+  automations?: App['automations']
+  signatures?: App['signatures']
 }>
 
 /**
@@ -67,7 +69,7 @@ const eraseAccountOf =
     const outcome = await purgeAccount(
       userId,
       tables.map((table) => resolvePurgeTableAuthorship(tables, table.name)),
-      { auth: app?.auth, name: app?.name ?? '', forms: app?.forms },
+      { auth: app?.auth, name: app?.name ?? '', forms: app?.forms, runs: app },
       liveErasureSeams(database)
     )
     return outcome._tag !== 'Refused'

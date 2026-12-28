@@ -36,7 +36,7 @@ export const CreatedByFieldSchema = BaseFieldSchema.pipe(
   Schema.annotate({
     title: 'Created By Field',
     description:
-      'Automatically captures the user who created a record. System-managed field that stores user ID reference.',
+      'Automatically captures the user who created a record. System-managed field that stores user ID reference. In an app declaring auth.organizations, on a table that is not shared, it reads empty once that account is erased.',
     examples: [
       {
         id: 1,

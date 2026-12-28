@@ -74,6 +74,7 @@ export const adminSearchIndex = systemTable(
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
     // SQLite: no GIN tsvector index — the FTS5 vtab MATCH replaces it.

@@ -37,6 +37,8 @@ import { finaliseRun } from './run-persistence'
 import { rollBackClosedRuns } from './settle-write-journal'
 import type { TriggerData } from '../resolve-trigger-data'
 import type { ExecuteAutomationRunInput, ExecutedStep } from './types'
+import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** What the guard needs to close a run the normal path did not. */
 export interface AdmittedRun {
@@ -49,10 +51,10 @@ export interface AdmittedRun {
   /** A person started the run by hand: a fallback row keeps the marker. */
   readonly startedByHand?: boolean
   readonly startedAsGuest?: boolean
-  /** The run as started: its trigger decides what the closed run keeps; what it was handed is masked. */
+  /** The run as started: its trigger decides what the closed run keeps, its ledgers say what it read. */
   readonly source: Pick<
     ExecuteAutomationRunInput,
-    'app' | 'name' | 'trigger' | 'writeOnly' | 'handRefsTo'
+    'app' | 'name' | 'trigger' | 'writeOnly' | 'handRefsTo' | 'fedReads' | 'ledgers'
   >
   /** Set to `true` by `finaliseAndRelease` once the run's row is finalised. */
   readonly finalised: Ref.Ref<boolean>
@@ -104,7 +106,7 @@ const recordDefect = (
 const closeAbandonedRun = (
   run: AdmittedRun,
   cause: Cause.Cause<unknown>
-): Effect.Effect<void, never, AutomationRunRepository> =>
+): Effect.Effect<void, never, AutomationRunRepository | TableRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     // E6: the cause is logged BEFORE the run is closed over it — nothing below
     // carries it any further.
@@ -153,7 +155,7 @@ const closeAbandonedRun = (
 export const finaliseOnAbandon = <A, R>(
   program: Effect.Effect<A, never, R>,
   run: AdmittedRun
-): Effect.Effect<A, never, R | AutomationRunRepository> =>
+): Effect.Effect<A, never, R | AutomationRunRepository | TableRepository | OrganizationBoundary> =>
   program.pipe(
     Effect.onError((cause) =>
       Ref.get(run.finalised).pipe(

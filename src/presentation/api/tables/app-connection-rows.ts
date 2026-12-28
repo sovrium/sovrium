@@ -274,7 +274,7 @@ export const resolveConnectionRows = async (
       entry.grant?.plan.allowed === true && entry.grant.rows.kind !== 'no-row'
   )
   const rechecks = followed.map(({ table, grant }) =>
-    recheckGrant({ c, session, table, app, fingerprint: grant.fingerprint })
+    recheckGrant({ c, session, table, app, grant })
   )
   // Her labels are read as her: the reader the page's own reads are made as.
   const scope: LabelScope = {

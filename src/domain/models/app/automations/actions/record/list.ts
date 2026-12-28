@@ -9,6 +9,7 @@ import { Schema } from 'effect'
 import { ConditionGroupSchema } from '../../conditions'
 import { TemplateStringSchema } from '../../template'
 import { ActionBaseFields } from '../base'
+import { RecordReadOrganizationSchema } from './organization-props'
 
 /**
  * One ordering key. `field` is templated — so it reaches SQL as an
@@ -97,6 +98,9 @@ export const RecordListActionSchema = Schema.Struct({
       Schema.annotate({ description: 'Target table name' }),
       Schema.check(Schema.isMinLength(1))
     ),
+
+    /** The organisation read, in an automation serving every one. */
+    organization: Schema.optional(RecordReadOrganizationSchema),
 
     /** Which rows. Omitted means every non-deleted row of the table. */
     filter: Schema.optional(ConditionGroupSchema),

@@ -30,8 +30,10 @@
 
 import { Effect } from 'effect'
 import { CronScheduler } from '@/application/ports/services/cron-scheduler'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { sweepSignatureEvidence } from '@/application/use-cases/signatures/sweep-signature-evidence'
 import { DatabaseError } from '@/domain/errors'
+import { reachOfInstanceJob } from '@/domain/models/app/auth/organization-reach-service'
 import { Database, type DatabaseService } from '@/infrastructure/database/drizzle/layer'
 import { alignSignatureEvidenceGuardClock } from '@/infrastructure/database/signature-evidence-guard-clock'
 import { anyRetainedRequestOn } from '@/infrastructure/database/signature-evidence-retention-queries'
@@ -53,8 +55,10 @@ const BOOT_SWEEP_JOB_ID = 'signature-evidence-sweep-boot'
  * One sweep on the engine clock: a line when it let a request go, nothing when
  * it let none go; its failure logged and absorbed, the next tick retries.
  */
-const sweepOnce = (when: 'boot' | 'scheduled') =>
+const sweepOnce = (app: App, when: 'boot' | 'scheduled') =>
+  // The files of every organisation, each past its own request's retention.
   withDevTimelineClock(sweepSignatureEvidence).pipe(
+    withinReach(reachOfInstanceJob(app)),
     Effect.tap((gone) =>
       gone === 0
         ? Effect.void
@@ -115,13 +119,13 @@ export const registerSignatureEvidenceSweepScheduler = (
     if ((app.signatures ?? []).length === 0 && !(yield* anyRetained(database))) return undefined
     const services = yield* Effect.context<SweepRequirements>()
     const scheduler = yield* CronScheduler
-    yield* scheduler.runOnce(() => sweepOnce('boot').pipe(Effect.provide(services)), {
+    yield* scheduler.runOnce(() => sweepOnce(app, 'boot').pipe(Effect.provide(services)), {
       jobId: BOOT_SWEEP_JOB_ID,
     })
     return yield* scheduler
       .schedule(
         SWEEP_CRON_EXPRESSION,
-        () => sweepOnce('scheduled').pipe(Effect.provide(services)),
+        () => sweepOnce(app, 'scheduled').pipe(Effect.provide(services)),
         { jobId: SWEEP_JOB_ID, timezone: resolveOperatorTimezone(process.env) }
       )
       .pipe(

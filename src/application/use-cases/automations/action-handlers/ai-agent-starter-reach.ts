@@ -34,6 +34,7 @@ import { runReadAccess } from './record/caller-gate'
 import type { AutomationContext } from './shared'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** A retrieved chunk: where it was cut from, and the fields it holds. */
@@ -47,7 +48,11 @@ const starterReadsChunk = (
   app: App,
   automation: AutomationContext,
   chunk: RetrievedChunk
-): Effect.Effect<boolean, never, TableRepository | AuthRepository | DataSourceRepository> =>
+): Effect.Effect<
+  boolean,
+  never,
+  TableRepository | AuthRepository | DataSourceRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const row = rowOfSourceRef(chunk.sourceRef)
     if (row === undefined) return true
@@ -77,7 +82,7 @@ export const chunksWithinStarterReach = <T extends RetrievedChunk>(
 ): Effect.Effect<
   ReadonlyArray<T>,
   never,
-  TableRepository | AuthRepository | DataSourceRepository
+  TableRepository | AuthRepository | DataSourceRepository | OrganizationBoundary
 > =>
   (automation.startedByHand === true
     ? Effect.filter(chunks, (chunk) => starterReadsChunk(app, automation, chunk))

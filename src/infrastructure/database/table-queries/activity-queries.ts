@@ -22,7 +22,8 @@ import {
   SHARE_ACTIONS,
 } from '@/infrastructure/database/drizzle/schema/activity-log'
 import { activityLogs as activityLogsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/activity-log'
-import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import { ownedAcrossTables } from './statement/owned-rows'
+import type { TenantDatabase } from './statement/tenant-relation'
 
 /**
  * The audit table for the active dialect — `system.activity_logs` on Postgres,
@@ -31,6 +32,20 @@ import type { PortableDb } from '@/infrastructure/database/drizzle/db'
  * schema-qualified name SQLite has no table for.
  */
 const activityLogs = resolveDialectSchema(activityLogsPg, activityLogsSqlite)
+
+/** A record's share entries are no change of it: no activity read names them. */
+const notAShareEntry = notInArray(sql`${activityLogs.action}`, [...SHARE_ACTIONS])
+
+/** The entry `activityId`, when the reader's organisation has it. */
+const entryWithinReach = (dialect: TenantDatabase['dialect'], activityId: string) =>
+  and(
+    eq(activityLogs.id, activityId),
+    notAShareEntry,
+    ownedAcrossTables(dialect, {
+      organization: activityLogs.organizationId,
+      table: activityLogs.tableName,
+    })
+  )
 
 /**
  * Get activity log by ID with user metadata
@@ -41,11 +56,8 @@ const activityLogs = resolveDialectSchema(activityLogsPg, activityLogsSqlite)
  * @param activityId - Activity log ID (UUID string)
  * @returns Effect program that resolves to activity with user metadata or fails with error
  */
-/** A record's share entries are no change of it: no activity read names them. */
-const notAShareEntry = notInArray(sql`${activityLogs.action}`, [...SHARE_ACTIONS])
-
 export const getActivityById = (
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   activityId: string
 ): Effect.Effect<ActivityLogWithUser, ActivityNotFoundError | ActivityDatabaseError> =>
   Effect.gen(function* () {
@@ -69,7 +81,7 @@ export const getActivityById = (
           })
           .from(activityLogs)
           .leftJoin(users, eq(activityLogs.userId, users.id))
-          .where(and(eq(activityLogs.id, activityId), notAShareEntry))
+          .where(entryWithinReach(dialect, activityId))
           .limit(1),
       catch: (error) => new ActivityDatabaseError(error),
     })

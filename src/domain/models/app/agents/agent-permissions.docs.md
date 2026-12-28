@@ -37,6 +37,7 @@ agents:
 - A caller outside the grant gets `404`, never `403` or `401`, with a body naming no agent. On these routes the `404` is the permission error.
 - Listing agents always needs a session, and shows only the agents the caller may call.
 - `none` closes every route to everyone, admins included, except deciding its approvals (admins and the top role). It is required for an agent holding `code.runTypescript`.
+- With `auth.passkeys.requireForAdmin` on, an agent holding a `computer.*` tool admits an admin only from a passkey session: **Agent Computer Tools**.
 - The agent's own schedule is not a caller: restricting the grant does not stop it.
 - An app declaring agents without authentication is refused at startup.
 - Which of its actions wait for a person: **Agent Permissions & Approval**.

@@ -18,6 +18,7 @@
 
 import { sql } from 'drizzle-orm'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { isNamingRef } from '@/domain/models/app/automations/run-named-people-service'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import type { ErasedRecords } from './account-purge-runs'
 import type { TransactionOn } from './drizzle/layer'
@@ -32,10 +33,13 @@ export const keyedByIndexedName = (
   records: ErasedRecords
 ): ErasedRecords =>
   new Map(
-    [...new Set(indexed)].flatMap((name) => {
-      const ids = records.get(sanitizeTableName(name))
-      return ids === undefined ? [] : [[name, ids] as const]
-    })
+    // The people a run names stand in the same index, under names that are no table's.
+    [...new Set(indexed)]
+      .filter((name) => !isNamingRef(name))
+      .flatMap((name) => {
+        const ids = records.get(sanitizeTableName(name))
+        return ids === undefined ? [] : [[name, ids] as const]
+      })
   )
 
 /** `records` keyed by the table names the run index holds (see the module header). */

@@ -82,6 +82,7 @@ import { withDesignSystemScope } from '@/infrastructure/css/design-system-scope'
 import { withMountBasePath } from '@/infrastructure/css/mount-identity'
 import type { EmbeddedAppMount } from '@/application/ports/contracts/embedded-app-mount'
 import type { App } from '@/domain/models/app'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { SovriumAdminMode } from '@/domain/models/process-env'
 
@@ -277,6 +278,8 @@ export interface MountSurfaceInput {
   readonly session?: SessionInfo
   /** The console page's language, which names the operator's tables when the app declares it. */
   readonly language?: string | undefined
+  /** Whose records the request reaches, in an app serving customer organisations. */
+  readonly reach?: OrganizationReach | undefined
 }
 
 /**
@@ -317,7 +320,7 @@ export interface MountSurfaceInput {
  * derivation that is already reachable from here.
  */
 const routeBoundOperatorTables = (input: MountSurfaceInput): NonNullable<App['tables']> => {
-  const { operatorApp, session } = input
+  const { operatorApp, session, reach } = input
   const tableName = parseRecordsGridRoute(input.mountPath)
   if (tableName === undefined) return []
   const table = (operatorApp.tables ?? []).find((declared) => declared.name === tableName)
@@ -326,7 +329,7 @@ const routeBoundOperatorTables = (input: MountSurfaceInput): NonNullable<App['ta
   if (!projected) return []
   // Finished text in the operator's language (else the app's first), and in each for the import.
   const translators = consoleLabelTranslators(operatorApp.languages, input.language)
-  return [consoleTableView(projected, { session, tables: operatorApp, ...translators })]
+  return [consoleTableView(projected, { session, reach, tables: operatorApp, ...translators })]
 }
 
 /**
@@ -416,8 +419,6 @@ const readableTableProjection = (
  * nothing; and `table` picks its columns out of the rendering app's
  * `tables`, so a second declaration named like a console table could shadow it.
  * The narrow merge keeps both questions unaskable.
- *
- * @param input - the mount, both apps, the stripped path, and the request state.
  */
 export const synthesiseMountSurface = async (
   input: MountSurfaceInput
@@ -434,10 +435,8 @@ export const synthesiseMountSurface = async (
   // surface — so an ordinary console page takes the `none` branch untouched and
   // renders from the preset alone.
   //
-  // NOT re-pointed through `rewriteConsoleRootHrefs`: a preset page's links were
-  // moved onto this mount's base once, on first use (`buildMount`). Walking them
-  // again here would be a second rewrite of already-correct hrefs, and would
-  // additionally walk the operator's own table declarations.
+  // NOT re-pointed through `rewriteConsoleRootHrefs`: a preset page's links already sit under this
+  // mount's base (`buildMount` sets them once), and another walk would reach the operator's tables.
   const tables = routeBoundOperatorTables(input)
   const components = routeBoundOperatorComponents(operatorApp, mountPath)
   const languages = consoleLanguagesForPath(operatorApp, scopedApp, mountPath)

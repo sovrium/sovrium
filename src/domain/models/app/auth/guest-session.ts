@@ -62,6 +62,27 @@ export function isGuestSession(userId: string | undefined): boolean {
 }
 
 /**
+ * `true` when `account` is a guest account: one the anonymous sign-in made, and
+ * nobody has signed up for since.
+ */
+export function isGuestAccount(
+  account: { readonly isAnonymous?: unknown } | null | undefined
+): boolean {
+  return account?.isAnonymous === true
+}
+
+/**
+ * `true` when a page's reader is no person the app knows: the signed-out
+ * visitor's session ({@link isGuestSession}), or a guest account's.
+ */
+export function isGuestReader(session: {
+  readonly userId: string
+  readonly guestAccount?: true
+}): boolean {
+  return isGuestSession(session.userId) || session.guestAccount === true
+}
+
+/**
  * `true` when a session userId is the system-authority sentinel.
  */
 export function isSystemSession(userId: string | undefined): boolean {

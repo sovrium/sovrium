@@ -40,7 +40,7 @@ A later step reads the file as `{ step: renderQuote }`.
 
 - `output` is required on every `document` operator: `{ filename, bucket?, key?, ifExists?, attachTo? }`. The step returns `{ key, filename, contentType, size, pages?, width?, height? }`.
 - Without `attachTo`, the file is temporary under `tmp/automations/`, swept after `STORAGE_TEMP_CLEANUP_AFTER` (24 hours).
-- With `attachTo: { table, record, field, mode? }`, it is written into that attachment field, under the field's own rules. `mode: replace` deletes the replaced file unless another record still names it.
+- With `attachTo: { table, record, field, mode? }`, it is written into that attachment field, under the field's own rules. `mode: replace` deletes the replaced file unless another record still names it, or the person who started the run may not delete it.
 - `bucket` without `attachTo`, or a `bucket` other than the field's, is refused by `validate`.
 - `ifExists`: `overwrite` (default), `suffix` (`name-1.ext` up to `name-1000.ext`), `skip` or `fail`. `overwrite` and `skip` only take a file the same automation generated; a renamed automation no longer owns its old files.
 - In a run started by hand, `attachTo` is her write: a record she may not change fails with `Resource not found`, and only a file this run generated is overwritten.

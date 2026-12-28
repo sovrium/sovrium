@@ -90,7 +90,7 @@ No operation ships for this yet: an AI field needs an AI provider, so `add_field
 - `computeOn` (`create`, `update` or `both`) is required on `ai-categorize`, `ai-extract`, `ai-tag` and `ai-translate`.
 - `{{fieldName}}` in a `prompt` inserts a source field as the record shows it (a checkbox as `true` or `false`).
 - `ai-categorize` never stores a category outside `categories`; `ai-tag` picks several from `tags`; `ai-extract` returns data matching its JSON Schema.
-- `ai-categorize`, `ai-extract`, `ai-sentiment`, `ai-tag` and `ai-translate` are always asked at temperature 0, so the same source gets the same answer. Refused on them: `temperature` and `maxTokens` (only `ai-generate` and `ai-summary` take them).
+- `ai-categorize`, `ai-extract`, `ai-sentiment`, `ai-tag` and `ai-translate` are always asked at temperature 0 (with none on a model that refuses one), so the same source gets the same answer. Refused on them: `temperature` and `maxTokens` (only `ai-generate` and `ai-summary` take them).
 - Refused: an `ai-translate` with more than one source field. Translate each field into its own AI field.
 - A value is computed locally first, then refined by the model; check its status before it decides anything: **AI Field Status and Refinement**.
 - A person approving each value before it is stored: **Reviewed AI Values**.

@@ -6,21 +6,21 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm'
-import { transactionConflictOf } from '@/domain/errors/transaction-conflict-error'
 import { adminRoleNamesFor } from '@/domain/models/app/auth/roles/role-write-validation'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { logInfo, logWarning } from '@/infrastructure/logging/logger'
+import { logInfo } from '@/infrastructure/logging/logger'
 import { settleAuditTrail } from './account-purge-audit'
 import { erasureReach, removeFromEveryUserList } from './account-purge-authorship'
+import { erasureCompletionLine } from './account-purge-bytes'
 import { deleteAddressKeyedRows } from './account-purge-email-suppressions'
 import { announceErasedTables } from './account-purge-generations'
 import { deleteCensusAndInboundEmailRows } from './account-purge-inbound-emails'
 import {
-  erasureCompletionLine,
   readStoredAvatarImage,
   settleCommittedErasure,
   type ErasureSeams,
 } from './account-purge-objects'
+import { leavingOrganizationRecords } from './account-purge-organization-records'
 import {
   eraseUnderLastAdminRail,
   lockAdminCandidates,
@@ -30,7 +30,9 @@ import {
   type PurgeOutcome,
 } from './account-purge-rail'
 import { eraseRecordsOf } from './account-purge-records'
+import { emptyRunsOfErased, indexRunsBeforeErasure } from './account-purge-run-people'
 import { collectErasedRecords } from './account-purge-runs'
+import { forgetSearchEntries } from './account-purge-search'
 import { settleErasedSignatures } from './account-purge-signatures'
 import {
   deleteAiActivityRows,
@@ -41,7 +43,9 @@ import {
   shedGrantIssuerIdentifier,
   shedLinkAuthorIdentifier,
 } from './account-purge-steps'
-import { scrubWhatErasureReaches } from './account-purge-webhooks'
+import { ErasureNotCommitted, runErasureTransaction } from './account-purge-transaction'
+import { removeDeliveriesStoredMeanwhile, scrubWhatErasureReaches } from './account-purge-webhooks'
+import { holdSoleOwnerships } from './organization-sole-owner'
 import type { PurgeTableAuthorship } from './account-purge-authorship'
 import type { ErasedAccount } from './account-purge-form-submissions'
 import type { TransactionOn } from './drizzle/layer'
@@ -97,9 +101,9 @@ const runOn = ({ tx, dialect }: TransactionOn, query: SQL) => executeRawOn(diale
  * insert time (the parent user row has not yet been deleted) and is
  * null-ified on transaction commit by the FK's `ON DELETE SET NULL`:
  *
- *   1. App-table records a `created-by` field, or a person field she cannot be
- *      removed from, names her in; then `updated_by` / `deleted_by` NULL-ified on
- *      what survived (see `SHED_AUTHORSHIP_FIELDS` in `account-purge-authorship.ts`);
+ *   1. App-table records a `created-by` field (but a record an organisation holds,
+ *      `leavingOrganizationRecords`), or a person field she cannot be removed from,
+ *      names her in; then every other authorship stamp NULL-ified on what survived;
  *      the comments on the records removed go too, whoever wrote them
  *   2. `system.form_submissions` rows where `submitter_user_id = userId`, and
  *      the `draft` rows saved under their address
@@ -111,7 +115,8 @@ const runOn = ({ tx, dialect }: TransactionOn, query: SQL) => executeRawOn(diale
  *      NULL-ified on the grants the user ISSUED to other people
  *      ({@link shedGrantIssuerIdentifier}); then the `system.ai_activity_logs`
  *      rows naming the user by id or address ({@link deleteAiActivityRows})
- *   5. `system._admin_search_index` — the operator-search projection of the user
+ *   5. `system._admin_search_index` — the console's search entries of the user, and of
+ *      the files and conversations deleted with her
  *   6. `auth.verification` rows: every pending token naming the user by id or
  *      by address (`account-purge-verification.ts`)
  *   7. `auth.two_factor`, `auth.passkey`, `auth.wallet_address` rows (keys, wallet addresses)
@@ -132,11 +137,9 @@ const runOn = ({ tx, dialect }: TransactionOn, query: SQL) => executeRawOn(diale
  *
  * Every table holding the user's personal data is named EXPLICITLY here, even
  * where a foreign key would already cascade. `system.record_comments` is the
- * cautionary case that motivated the rule: its `user_id` carries
- * `ON DELETE CASCADE`, so comments were erased for a long time without this
- * function ever mentioning them — which meant the enumeration silently
- * understated what it deletes, and the next table added without a cascade
- * would be erased by nobody. That is exactly how `system.form_submissions`
+ * case that motivated the rule: its `user_id` carries `ON DELETE CASCADE`, so
+ * this enumeration silently understated what it deletes, and the next table
+ * added without a cascade would be erased by nobody. That is exactly how `system.form_submissions`
  * came to survive erasure intact: its `submitter_user_id` is a bare column
  * with no foreign key on either dialect, so nothing cascaded and nothing
  * named it. Adding a cascade would have hidden that row from this list too;
@@ -159,9 +162,10 @@ async function eraseAccountRows(
   // 0. The runs that read her records, a record naming her or one removed with hers
   //    (collected BEFORE anything below deletes them) lose every value; the webhook
   //    deliveries about her and their log rows go, so a pending one is never sent.
+  //    The runs whose trigger names her stop waiting; they are emptied once this commits.
   const reached = await scrubWhatErasureReaches(
     { tx, dialect },
-    userId,
+    { userId, address: erasedEmail },
     await collectErasedRecords({ tx, dialect }, userId, erasureReach(appTables))
   )
 
@@ -197,7 +201,7 @@ async function eraseAccountRows(
   //     coverage audit found, driven straight off the manifest so the
   //     list an operator reads is the list the engine runs. The keys of the
   //     catalog rows it deleted (and her received email's) are what the bytes are removed by.
-  const erasedObjectKeys = await deleteCensusAndInboundEmailRows({ tx, dialect }, userId)
+  const erasedObjectKeys = await deleteCensusAndInboundEmailRows({ tx, dialect }, userId, appTables)
 
   // 4d'. The signatures she gave on records that STAY lose her name and image
   //      and keep the statement she agreed to (`account-purge-signatures.ts`).
@@ -224,19 +228,9 @@ async function eraseAccountRows(
   //     document it serves carries no personal data to begin with.
   await shedDesignSystemShareMinterIdentifier({ tx, dialect }, userId)
 
-  // 5. The admin-console search projection of this user. Not a cascade
-  //    candidate and not an FK candidate either: `_admin_search_index` is a
-  //    DERIVED index, rebuilt by an `INSERT … ON CONFLICT DO UPDATE` upsert
-  //    that only ever writes rows for entities that still exist and never
-  //    prunes rows whose source is gone — so without this DELETE the row is
-  //    permanent. It matters because `title` holds the user's EMAIL, which
-  //    makes the leftover row an erased address that stays searchable by every
-  //    operator, not merely a stale identifier.
-  await runOn(
-    { tx, dialect },
-    sql`DELETE FROM ${dialect.sql.systemTableRef('_admin_search_index')}
-          WHERE type = 'user' AND entity_id = ${userId}`
-  )
+  // 5. The console's search: her address, the names of the files and the titles of
+  //    the conversations deleted above (`account-purge-search.ts`).
+  await forgetSearchEntries({ tx, dialect }, userId)
 
   // 6. Her pending tokens — reset, deletion and invitation links, trusted
   //    devices, emailed codes — by her id or her address; see
@@ -301,41 +295,9 @@ async function deleteAccountRow(
   await removeFromEveryUserList(on, userId, appTables)
 }
 
-/** How many times an erasure is run before a conflict reaches the caller. */
-const ERASURE_ATTEMPTS = 3
-
-/** The pause before the next attempt, multiplied by the attempts already made. */
-const ERASURE_RETRY_BACKOFF_MS = 25
-
-/**
- * Run the erasure's transaction, and run it again when the database aborted it
- * on a conflict with a concurrent write — her own, still in flight while she is
- * erased. Nothing was committed by the aborted attempt, so the next one starts
- * from the same rows. Any other failure, and a conflict on the last attempt,
- * reaches the caller unchanged.
- */
-async function runErasureTransaction<T>(
-  userId: string,
-  run: () => Promise<T>,
-  attempt = 1
-): Promise<T> {
-  try {
-    return await run()
-  } catch (error) {
-    const sqlState = transactionConflictOf(error)
-    if (sqlState === undefined || attempt >= ERASURE_ATTEMPTS) throw error
-    logWarning(`[account-purge] Erasure of ${userId} met a concurrent write; running it again`, {
-      attempt: String(attempt),
-      sqlState,
-    })
-    await Bun.sleep(ERASURE_RETRY_BACKOFF_MS * attempt)
-    return runErasureTransaction(userId, run, attempt + 1)
-  }
-}
-
 /**
  * Physically delete every personal-data row owned by `userId`, unless it is the
- * last account that can administer the app — see {@link eraseUnderLastAdminRail}.
+ * last that can administer the app, or an open organisation's last owner ({@link eraseUnderLastAdminRail}).
  *
  * The one erasure behind both deletion doors: the scheduled sweep and the link
  * `/delete-user` mails. What it deletes, and in which order, is set out on
@@ -348,7 +310,10 @@ async function runErasureTransaction<T>(
  * @param app - The app's roles, for who can administer it.
  * @param seams - The database the erasure runs on, with its transaction and
  *   byte-removal edges; `liveErasureSeams` builds them.
- * @returns `Erased`, or `Refused` with the rail's message when nothing was written.
+ * @returns `Erased`; `Refused` with the rail's message, or `Gone` when there is no
+ *   such account, nothing being written in either case.
+ * @throws ErasureNotCommitted when it failed and nothing was erased. Any other
+ *   rejection says nothing of what the database holds: the erasure may have committed.
  */
 export async function purgeAccount(
   userId: string,
@@ -357,37 +322,47 @@ export async function purgeAccount(
   seams: ErasureSeams
 ): Promise<PurgeOutcome> {
   // Read the avatar BEFORE the rows are deleted — see {@link readStoredAvatarImage}.
-  // The keys of her objects are NOT read here: they come back from the rows the
-  // transaction deletes, so a file stored in between is not left behind.
-  const storedAvatarImage = await readStoredAvatarImage(seams.database, userId)
+  // Her objects' keys are not: they come back from the rows the transaction deletes.
+  const storedAvatarImage = await readStoredAvatarImage(seams.database, userId).catch(
+    (cause: unknown) => {
+      throw new ErasureNotCommitted(cause)
+    }
+  )
+  if (app.runsIndexed !== true) await indexRunsBeforeErasure(seams.database, app.runs)
   const on = (tx: Readonly<PortableTx>): TransactionOn => ({
     tx,
     dialect: seams.database.dialect,
   })
 
   let objectKeys: readonly string[] = []
-  const outcome = await runErasureTransaction(userId, () =>
-    seams.inTransaction(async (tx) =>
-      eraseUnderLastAdminRail(userId, app, {
-        readSubject: () => readErasureSubject(on(tx), userId),
-        lockAdminCandidates: () => lockAdminCandidates(on(tx), adminRoleNamesFor(app)),
-        holdSubject: () => lockErasedAccount(on(tx), userId),
-        // The email is captured BEFORE the user row goes: it lands in the
-        // `account.deletion.purged` metadata so operators can answer "who was
-        // erased?" once the row and the audit `actor_id`s are gone.
-        erase: async (subject) => {
-          const erased = { ...app, email: subject?.email, appId: app.name }
-          objectKeys = await eraseAccountRows(on(tx), userId, erased, appTables)
-        },
-      })
-    )
+  let address: string | undefined
+  const outcome = await runErasureTransaction(userId, seams.inTransaction, (tx) =>
+    eraseUnderLastAdminRail(userId, app, {
+      readSubject: () => readErasureSubject(on(tx), userId),
+      lockAdminCandidates: () => lockAdminCandidates(on(tx), adminRoleNamesFor(app)),
+      holdSoleOwnerships: () => holdSoleOwnerships(on(tx), userId, app),
+      holdSubject: () => lockErasedAccount(on(tx), userId),
+      // The email is captured BEFORE the user row goes: the `account.deletion.purged`
+      // metadata keeps it, so operators can answer "who was erased?" afterwards.
+      erase: async (subject) => {
+        address = subject.email
+        const erased = { ...app, email: subject.email, appId: app.name }
+        const reached = leavingOrganizationRecords(app, appTables)
+        objectKeys = await eraseAccountRows(on(tx), userId, erased, reached)
+      },
+    })
   )
-  if (outcome._tag === 'Refused') return outcome
+  if (outcome._tag !== 'Erased') return outcome
 
-  // The rows are gone: every table it reached is read again (one row-free notice
-  // each), its live connections close and its objects' bytes are shed.
+  // The rows are gone: every table it reached is read again (one row-free notice each),
+  // its live connections close, its objects' bytes go and the runs naming her are emptied.
   announceErasedTables(app.name, appTables)
-  const owed = await settleCommittedErasure(userId, { image: storedAvatarImage, objectKeys }, seams)
+  await removeDeliveriesStoredMeanwhile(seams.database, userId)
+  // Side by side: a slow file store does not hold back the runs.
+  const [owed] = await Promise.all([
+    settleCommittedErasure(userId, { image: storedAvatarImage, objectKeys }, seams),
+    emptyRunsOfErased(seams.database, userId, address),
+  ])
   logInfo(erasureCompletionLine(userId, owed))
   return outcome
 }

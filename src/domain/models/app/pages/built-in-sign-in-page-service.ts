@@ -11,6 +11,7 @@ import {
   isAppRelativeLoginPage,
 } from '@/domain/models/app/auth/login-page-service'
 import { isSignUpOpen } from '@/domain/models/app/auth/sign-up-service'
+import { asEngineBuiltPage } from './engine-built-page-service'
 import type { Page } from './page'
 import type { App } from '@/domain/models/app'
 import type { Auth } from '@/domain/models/app/auth'
@@ -186,13 +187,6 @@ export function missingSignInPageWarnings(app: SignInPageApp): readonly string[]
 }
 
 /**
- * The mark the engine's own pages carry. A symbol rather than a reserved name,
- * so a page an author happens to call `sovrium-sign-in` is still theirs, and
- * so the mark never reaches a serialization of the configuration.
- */
-const ENGINE_BUILT_PAGE: unique symbol = Symbol('sovrium.engineBuiltPage')
-
-/**
  * The engine's sign-in page for `app`, or `undefined` when sign-in is off or a
  * page of the app answers at its sign-in path.
  */
@@ -202,8 +196,7 @@ export function builtInSignInPage(app: App, words: SignInPageWords): Page | unde
   if (auth === undefined || path === undefined) return undefined
   const landing = auth.landingPath ?? '/'
   const title = words('signInPage.title')
-  return {
-    [ENGINE_BUILT_PAGE]: true,
+  const page = {
     name: 'sovrium-sign-in',
     path,
     sitemap: false,
@@ -218,28 +211,11 @@ export function builtInSignInPage(app: App, words: SignInPageWords): Page | unde
       ...signUp(auth, landing, words),
     ],
   } as Page
+  return asEngineBuiltPage(page, 'sign-in')
 }
 
 /** `app` with the engine's sign-in page added when it needs one ({@link builtInSignInPage}). */
 export function withBuiltInSignInPage<A extends App>(app: A, words: SignInPageWords): A {
   const page = builtInSignInPage(app, words)
   return page === undefined ? app : { ...app, pages: [...(app.pages ?? []), page] }
-}
-
-/** Whether `page` is one the engine added ({@link withBuiltInSignInPage}), not one the app declares. */
-export function isEngineBuiltPage(page: object): boolean {
-  return (page as { readonly [ENGINE_BUILT_PAGE]?: true })[ENGINE_BUILT_PAGE] === true
-}
-
-/**
- * `app` as its author declared it: without the pages the engine added to run
- * it. Every view of the configuration (its counts, its serialization, its
- * version, the history of what it ran) reads this, so an operator never meets
- * a page they did not write. The same object when the engine added none.
- */
-export function declaredApp<A extends App>(app: A): A {
-  const pages = app.pages ?? []
-  return pages.some(isEngineBuiltPage)
-    ? { ...app, pages: pages.filter((page) => !isEngineBuiltPage(page)) }
-    : app
 }

@@ -36,7 +36,7 @@
  * of the catalog that must not see one goes through it or {@link notClaimed}.
  */
 
-import { and, eq, inArray, like, lt, sql, type SQL } from 'drizzle-orm'
+import { and, eq, gte, inArray, like, lt, sql, type SQL } from 'drizzle-orm'
 import { bucketUploadTimeoutMs } from '@/domain/models/process-env/bucket-upload-timeout'
 import { fileStorageMetadataTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
@@ -94,10 +94,31 @@ export const isClaim = (): SQL => {
 /** The condition that leaves out every claim: what a reader of the catalog adds. */
 export const notClaimed = (): SQL => sql`not (${isClaim()})`
 
-/** A claim released as stale: its marker, and the store it recorded its bytes go to. */
+/**
+ * The condition that holds for a claim whose writer recorded its send
+ * ({@link isSentClaim}): its bytes may be at the key, or on their way there.
+ */
+export const hasSentClaim = (): SQL => {
+  const files = fileStorageMetadataTable()
+  return like(files.storageProvider, `${CLAIM_PROVIDER_PREFIX}%${SENT_SUFFIX}`)
+}
+
+/**
+ * The condition that holds for a claim whose bytes may still be on their way
+ * as of `nowMs`: its send is recorded, and it is not stale yet. Its row is the
+ * one thing that says so: once it is removed, a delete tried before the bytes
+ * land finds nothing, and is counted as done.
+ */
+export const isBeingSent = (nowMs: number): SQL => {
+  const files = fileStorageMetadataTable()
+  return and(hasSentClaim(), gte(files.createdAt, new Date(nowMs - CLAIM_STALE_AFTER_MS))) as SQL
+}
+
+/** A claim released as stale: its marker, the store it recorded its bytes go to, and whose file it was. */
 export interface ReleasedClaim {
   readonly provider: string
   readonly store: string | null
+  readonly organizationId: string | null
 }
 
 /**
@@ -120,7 +141,11 @@ export const deleteStaleClaims = async (
         lt(files.createdAt, new Date(nowMs - CLAIM_STALE_AFTER_MS))
       )
     )
-    .returning({ provider: files.storageProvider, store: files.store })
+    .returning({
+      provider: files.storageProvider,
+      store: files.store,
+      organizationId: files.organizationId,
+    })
   return deleted
 }
 
@@ -135,11 +160,13 @@ export const isClaimed = async (client: PortableDb, key: string): Promise<boolea
   return rows.length > 0
 }
 
-/** One writer's claim: the key, the provider it settles to, and its own marker. */
+/** One writer's claim: the key, the provider it settles to, its own marker, and whose file it is. */
 export interface CatalogClaim {
   readonly key: string
   readonly provider: string
   readonly marker: string
+  /** The customer organisation of the write, for the delete owed once the claim's row is gone. */
+  readonly organizationId: string | null
 }
 
 /** The row of `claim`, whether or not its writer recorded a send: what settles and releases match. */

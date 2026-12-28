@@ -28,34 +28,25 @@ import {
   type AgentTurnResult,
 } from '@/application/use-cases/agents/agent-runtime'
 import { computerReachOf } from '@/application/use-cases/agents/computer-reach'
+import { NOBODY_BEHIND } from '@/domain/models/app/agents/administrator-act-validation'
 import {
-  agentActionKey,
   buildAgentActionTools,
   buildAgentSystemPrompt,
 } from '@/domain/models/app/agents/agent-turn-service'
 import { agentOfferedUnder } from '@/domain/models/app/agents/computer-agent-service'
-import {
-  agentHeldOnMailRun,
-  isHeldOnMailRun,
-} from '@/domain/models/app/agents/mail-run-hold-service'
 import { resolveRagConfig } from '@/domain/models/app/agents/rag-config'
 import { agentStepToolRecord } from '@/domain/models/app/automations/agent-step-tool-record-service'
 import { readsOfToolCalls } from '@/domain/models/app/automations/step-read-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { approvalOriginOf } from './ai-agent-approval-origin'
+import { actingOnRun } from './ai-agent-run-tools'
 import { chunksWithinStarterReach } from './ai-agent-starter-reach'
 import { aiErrorOutcome, classifyAiError } from './ai-error-envelope'
 import { actionAttributes, stringProp } from './shared'
-import type { ActionHandler, ActionOutcome, ActionRunContext, AutomationContext } from './shared'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
-import type { AiError, ChatToolCall } from '@/application/ports/services/ai-service'
-import type {
-  AgentActionResult,
-  AgentActionRunner,
-  AgentToolResult,
-} from '@/application/use-cases/agents/agent-tool-call'
+import type { ActionHandler, ActionOutcome, AutomationContext } from './shared'
+import type { AiError } from '@/application/ports/services/ai-service'
+import type { AgentToolResult } from '@/application/use-cases/agents/agent-tool-call'
+import type { RecordReadServices } from '@/application/use-cases/tables/record-read-services'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
 
@@ -108,7 +99,7 @@ const retrieveKnowledgeChunks = (input: {
 }): Effect.Effect<
   ReadonlyArray<{ readonly content: string; readonly sourceRef: string | null }>,
   never,
-  AiService | AiEmbeddingRepository | TableRepository | AuthRepository | DataSourceRepository
+  AiService | AiEmbeddingRepository | RecordReadServices
 > =>
   Effect.gen(function* () {
     const memory = input.agent.memory?.knowledge
@@ -227,6 +218,7 @@ const REFUSAL_CODES: Readonly<Record<NonNullable<AgentToolResult['refusal']>, st
   'rate-limited': 'agent_error',
   queued: 'agent_error',
   'folder-not-granted': 'tool_error',
+  'asker-gone': 'tool_error',
 }
 
 /**
@@ -241,39 +233,14 @@ const refusalOutcome = (results: readonly AgentToolResult[]): ActionOutcome | un
     code: REFUSAL_CODES[last.refusal ?? 'action-not-allowed'],
     message: `ai.agent: the agent attempted tool "${last.name}"${
       last.table === undefined ? '' : ` on table "${last.table}"`
-    }, which its allowlist or role does not permit`,
+    }, ${
+      last.refusal === 'asker-gone'
+        ? 'which waits for an approval, for an account that no longer exists'
+        : 'which its allowlist or role does not permit'
+    }`,
     retryable: false,
   })
 }
-
-/**
- * The agent's actions run inside the automation run, through the engine's
- * native-action dispatcher, so a record the agent writes starts its table's
- * record automations under the run's depth limit and its reads are recorded
- * against this step. Outside a run (a unit test) nothing can run an action.
- */
-const runActionInRun =
-  (runContext: ActionRunContext | undefined): AgentActionRunner<never> =>
-  (action, props) => {
-    const invoke = runContext?.invokeNativeAction
-    if (invoke === undefined) {
-      return Effect.succeed({ ok: false, error: 'no automation run to dispatch the action in' })
-    }
-    const { type, operator } = agentActionKey(action)
-    return Effect.tryPromise({
-      try: () => invoke(type, operator, props),
-      catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
-    }).pipe(
-      Effect.map((output): AgentActionResult => ({
-        ok: true,
-        output:
-          typeof output === 'object' && output !== null
-            ? (output as Readonly<Record<string, unknown>>)
-            : { result: output },
-      })),
-      Effect.catch((error) => Effect.succeed<AgentActionResult>({ ok: false, error }))
-    )
-  }
 
 /**
  * The step failure of a turn that could not run: a call the agent's day
@@ -311,40 +278,13 @@ const turnOutput = (
 }
 
 /**
- * The agent and its tools as this run drives them. In a run received mail
- * started (or one such a run started: a call, a record event), every write and every outbound call waits for a person whatever the
- * agent's approval mode says, but the two writes the trigger's `agentAllow`
- * lets run (`mail-run-hold-service.ts`); any other tool is held too.
- */
-const actingOnRun = (
-  agent: Agent,
-  automation: AutomationContext,
-  runContext: ActionRunContext | undefined
-) => {
-  const runAction = runActionInRun(runContext)
-  if (automation.mailOrigin === undefined) return { agent, tools: { runAction } }
-  // Only the email trigger's own run may let its two writes run at once.
-  const allow = automation.trigger?.type === 'email' ? (automation.trigger.agentAllow ?? []) : []
-  return {
-    agent: agentHeldOnMailRun(agent, allow),
-    holdsEachCall: true as const,
-    tools: {
-      runAction,
-      requiresApproval: (call: ChatToolCall) => isHeldOnMailRun(call.name, allow),
-    },
-  }
-}
-
-/**
  * `ai/agent` handler — dispatches the resolved `task` to the named agent in
  * `app.agents[]`, runs its turn on the agent runtime, and surfaces the result
  * as `output: { result, toolsUsed, stepsExecuted, knowledgeUsed }`, plus
  * `failedTools` for a call to an MCP server the environment does not declare.
  *
- * `props.task` and `props.agent` are already template-resolved by the run
- * loop. The referenced agent is guaranteed to exist (the AppSchema
- * cross-validator rejects `ai:agent` actions naming an unknown agent at
- * decode time), but the handler still presence-guards defensively.
+ * `props.task` and `props.agent` are already template-resolved by the run loop,
+ * and the AppSchema cross-validator rejects an unknown agent.
  */
 export const handleAiAgent: ActionHandler = (action, app: App, automation, runContext) =>
   Effect.gen(function* () {
@@ -365,6 +305,7 @@ export const handleAiAgent: ActionHandler = (action, app: App, automation, runCo
     const turn = yield* Effect.result(
       runAgentTurnToEnd({
         surface: 'automation',
+        ...NOBODY_BEHIND,
         app,
         requestedById: automation.userId,
         origin: yield* approvalOriginOf(automation, runContext),

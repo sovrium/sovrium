@@ -29,7 +29,7 @@ The endpoints: `GET /api/auth/get-session` (the current session and user, or a n
 - API keys and OAuth access tokens are not sessions: they keep their own lifetimes.
 - A page left open counts as used: its own requests keep the session alive. Messages on an open live connection do not.
 - Use is recorded at most once a minute, so a session can outlive `idleTimeout` by up to a minute.
-- "Don't remember me" only ends the cookie when the browser closes. The server timeouts still apply.
+- "Don't remember me" only ends the cookie when the browser closes. The server timeouts still apply. Over HTTP it is `rememberMe: false`; a password sign-in or sign-up holding a name it does not know answers `400` naming it.
 - A timed-out session's live connections close within 30 seconds. A sign-out or a newer `single` sign-in closes them at once.
 - `single` applies to every way in, invitations and two-step sign-in included. It is logged as `user.sessions.replaced`. An admin acting as someone neither ends that person's sessions nor is ended by them. The desktop app's own session is never ended by, nor ends, a browser sign-in; a second browser sign-in still ends the first.
 - Sessions opened before you set limits follow them from their next request.
@@ -37,6 +37,7 @@ The endpoints: `GET /api/auth/get-session` (the current session and user, or a n
 ## Constraints on what ends every session
 
 - `revoke-other-sessions` also disconnects every connected client, such as an AI client over OAuth. The account's API keys keep working: revoke one from its own list.
+- A password change (`POST /api/auth/change-password`) ends the other sessions with `revokeOtherSessions: true`. Another name answers `400` and the password stays.
 - A password reset ends every session on every device, revokes the account's API keys, and disconnects every connected client.
 - Turning on two-step verification ends every other session, revokes the account's API keys, and disconnects every connected client.
 - A ban makes the account read as signed out from its next request, even a ban written directly in the database. When a dated ban ends, the same session works again.

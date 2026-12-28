@@ -24,7 +24,6 @@ import {
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
-import { reportedRunError } from '@/domain/models/app/automations/confidential-run-service'
 import { webhookStartsByHand } from '@/domain/models/app/automations/run-starter-service'
 import {
   firstTrigger,
@@ -39,15 +38,19 @@ import { loadPausedAutomationNames } from './paused-automation-names'
 import { resolveRunTimeoutMs, runActionsWithTimeout } from './run/action-loop'
 import { enqueueAndAdmit, type Admission } from './run/admission'
 import { buildAutomationInvoker } from './run/automation-call-invoker'
+import { asCancelled } from './run/closed-organization'
 import { finaliseOnAbandon, type AdmittedRun } from './run/defect-finaliser'
 import { dispatchFailureHandlers } from './run/failure-dispatch'
+import { startedWithKey, underRunKey } from './run/key-started-run'
 import { auditedReveal } from './run/manual-reveal'
+import { inReachOfRun, withOrganizationOfStart } from './run/run-organization-reach'
 import { readsOfRun } from './run/run-refs-hand-over'
-import { buildRunResult } from './run/run-result'
+import { buildRunResult, storedStateOf } from './run/run-result'
 import { withPriorTolerated } from './run/run-status'
 import { unlessStarterGone } from './run/starter-standing'
 import { executedSteps } from './run/step-budget'
-import { actingStepContext, withRunLedgers, type SelfCallInheritance } from './run/step-context'
+import { actingStepContext, withRunLedgers, withStartLedgers } from './run/step-context'
+import { toldRunOf, UNEXPLAINED_FAILURE, type ToldRun } from './run/told-run'
 import {
   toResolvedRetry,
   type ExecuteAutomationRunInput,
@@ -59,6 +62,7 @@ import {
 } from './run/types'
 import { answersItsCaller, finaliseOrCount } from './run/unkept-runs'
 import type { TriggerData } from './resolve-trigger-data'
+import type { SelfCallInheritance } from './run/step-context'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type { App } from '@/domain/models/app'
 import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
@@ -188,13 +192,6 @@ export const resolveAutomationId = (
     return created['id']
   }).pipe(Effect.withSpan('automations.resolve-automation-id'))
 
-/** A run cancelled mid-flight: `cancelled`, its own error kept when it had one. */
-const asCancelled = (state: RunAccumulator): RunAccumulator => ({
-  ...state,
-  runStatus: 'cancelled',
-  runError: state.runError ?? 'Run cancelled',
-})
-
 /** Phase 4+5: finalise the run's rows, then free its slot; a run cancelled mid-flight stays so. */
 const finaliseAndRelease = (input: {
   readonly name: string
@@ -217,23 +214,22 @@ const finaliseAndRelease = (input: {
     readonly finalState: RunAccumulator
     /** Everything the run read, handed to its failure handlers' index. */
     readonly reads: RunReads | undefined
+    readonly told: ToldRun | undefined // how it is told, when it did not go through
   },
   never,
   RunRequirements
 > =>
   Effect.gen(function* () {
     const cancelled = yield* (yield* AutomationScheduler).isCancelled(input.runId)
-    const effectiveState = cancelled ? asCancelled(input.finalState) : input.finalState
+    const effectiveState = cancelled ? yield* asCancelled(input.finalState) : input.finalState
     const ended = { ...input, state: effectiveState }
-    const finalisedId = yield* finaliseOrCount(ended, {
+    const end = {
       runId: input.runId,
       automationId: input.automationId,
-      engineStatus: effectiveState.runStatus,
-      engineError: effectiveState.runError,
       triggerData: input.triggerData,
       startedAt: input.startedAt,
       finishedAt: input.finishedAt,
-      steps: effectiveState.steps,
+      ...storedStateOf(effectiveState),
       userId: input.userId,
       stepExecutions: input.stepExecutions,
       ...(effectiveState.forgetsWrites && { forgetsWrites: effectiveState.forgetsWrites }),
@@ -241,28 +237,33 @@ const finaliseAndRelease = (input: {
       ...(input.run.startedAsGuest === true ? { startedAsGuest: true } : {}),
       source: input.run,
       ...(effectiveState.runStatus.startsWith('waiting-') ? { park: effectiveState.park } : {}),
-    })
+    }
+    const runId = (yield* finaliseOrCount(ended, end)) ?? input.runId
     yield* Ref.set(input.finalised, true)
     // Given back before the failure fan-out: a failure handler may run this same automation.
     yield* input.admission.releaseSlot
     yield* input.admission.unregisterCancellation
     const reads = readsOfRun({ ...input, source: input.run, steps: effectiveState.steps })
-    return { runId: finalisedId ?? input.runId, finalState: effectiveState, reads }
+    return { runId, finalState: effectiveState, reads, told: yield* toldRunOf({ ...end, runId }) }
   })
 
 /**
  * Execute the action list for a previously-resolved automation, persist the
- * run + step rows to DB.
- *
- * This is the shared loop used by every entry point (webhook, manual,
+ * run + step rows to DB: the shared loop used by every entry point (webhook, manual,
  * record-event, etc.) so the persistence and dispatch contract is identical
  * regardless of how the automation was triggered.
  */
 export const executeAutomationRun = (
+  started: ExecuteAutomationRunInput
+): Effect.Effect<RunAutomationResult, never, RunRequirements> =>
+  withOrganizationOfStart(started, (run) => executeStartedRun(withStartLedgers(run))).pipe(
+    Effect.withSpan('automations.execute-automation-run')
+  )
+
+const executeStartedRun = (
   input: ExecuteAutomationRunInput
 ): Effect.Effect<RunAutomationResult, never, RunRequirements> =>
-  // Instrument the shared run-loop seam (`automation.run` span + metrics): every trigger
-  // type funnels through here, so one wrapper covers manual/webhook/cron/record-event/form.
+  // The shared run-loop seam (`automation.run` span + metrics): every trigger type comes through.
   traceAutomationRun(
     input.name,
     Effect.gen(function* () {
@@ -285,8 +286,8 @@ export const executeAutomationRun = (
         finalised,
         stepsSoFar,
       })
-    }).pipe(Effect.scoped)
-  ).pipe(Effect.withSpan('automations.execute-automation-run'))
+    }).pipe(Effect.scoped, inReachOfRun(input.app, input.automation))
+  ).pipe(underRunKey(input.triggerData))
 
 /**
  * Phase 3–5 of a run the scheduler admitted: execute the actions under the run
@@ -298,7 +299,7 @@ const runAdmitted = (
   admitted: Pick<AdmittedRun, 'finalised' | 'stepsSoFar'> & { readonly admission: Admission }
 ): Effect.Effect<RunAutomationResult, never, RunRequirements> =>
   Effect.gen(function* () {
-    const input = withRunLedgers(started) // its ledgers, stored with it if it pauses
+    const input = withRunLedgers(started) // its ledgers, stored with it if it pauses, and read as it ends
     const { name, automation, automationId, app, triggerData } = input
     const { admission, finalised, stepsSoFar } = admitted
     const { runId, admittedAt } = admission
@@ -335,14 +336,14 @@ const runAdmitted = (
     })
     yield* dispatchPostRunFailureEffects({
       app,
-      automation: { ...automation, confidential: ctx.automation.confidential === true }, // its mark
+      automation,
       trigger: input.trigger,
       name,
-      ...ended, // its id, its final state and what it read
+      ...ended, // its id, its final state, what it read and how it is told
       startedAtDate: admittedAt,
       finishedAtDate,
     })
-    return buildRunResult(ended.runId, ended.finalState, ctx)
+    return buildRunResult(ended.runId, ended.finalState, ctx, ended.told)
   })
 
 /**
@@ -354,6 +355,22 @@ const boundAutomationInvoker = buildAutomationInvoker({
   resolveAutomationId,
   executeAutomationRun,
 })
+
+/** A run that ended, for what its end sets off. */
+interface RunThatEnded {
+  readonly app: App
+  readonly automation: NonNullable<App['automations']>[number]
+  /** The trigger entry that started the run: a failure handler's own run never cascades. */
+  readonly trigger: Trigger
+  readonly name: string
+  readonly runId: string
+  readonly finalState: RunAccumulator
+  readonly startedAtDate: Date
+  readonly finishedAtDate: Date
+  /** Everything the run read, handed to its failure handlers' index. */
+  readonly reads?: RunReads | undefined
+  readonly told: ToldRun | undefined // how it is told, when it did not go through
+}
 
 /**
  * Post-run failure fan-out (exported for a resumed run's segment), for a run that is not itself an
@@ -369,19 +386,9 @@ const boundAutomationInvoker = buildAutomationInvoker({
  * Extracted from `executeAutomationRun` to keep that generator below the
  * per-function line cap.
  */
-export const dispatchPostRunFailureEffects = (input: {
-  readonly app: App
-  readonly automation: NonNullable<App['automations']>[number]
-  /** The trigger entry that started the run: a failure handler's own run never cascades. */
-  readonly trigger: Trigger
-  readonly name: string
-  readonly runId: string
-  readonly finalState: RunAccumulator
-  readonly startedAtDate: Date
-  readonly finishedAtDate: Date
-  /** Everything the run read, handed to its failure handlers' index. */
-  readonly reads?: RunReads | undefined
-}): Effect.Effect<void, never, RunRequirements> =>
+export const dispatchPostRunFailureEffects = (
+  input: RunThatEnded
+): Effect.Effect<void, never, RunRequirements> =>
   Effect.gen(function* () {
     const { app, name, runId, finalState } = input
     if (input.trigger.type === 'automation-failure') return
@@ -398,7 +405,7 @@ export const dispatchPostRunFailureEffects = (input: {
       app,
       automationName: name,
       runId,
-      error: reportedRunError(input.automation, finalState.runError),
+      error: input.told?.error ?? UNEXPLAINED_FAILURE,
       failedAt: input.finishedAtDate.toISOString(),
       kind: timedOut ? 'timed-out' : finalState.runStatus === 'exhausted' ? 'exhausted' : 'failed',
     })
@@ -408,17 +415,9 @@ export const dispatchPostRunFailureEffects = (input: {
   }).pipe(Effect.withSpan('automations.dispatch-post-run-failure-effects'))
 
 /** Dispatch the user-configured `automation-failure` handlers for a failed run. */
-const cascadeToFailureHandlers = (input: {
-  readonly app: App
-  readonly automation: NonNullable<App['automations']>[number]
-  readonly trigger: Trigger
-  readonly name: string
-  readonly runId: string
-  readonly finalState: RunAccumulator
-  readonly startedAtDate: Date
-  readonly finishedAtDate: Date
-  readonly reads?: RunReads | undefined
-}): Effect.Effect<void, never, RunRequirements> =>
+const cascadeToFailureHandlers = (
+  input: RunThatEnded
+): Effect.Effect<void, never, RunRequirements> =>
   Effect.gen(function* () {
     const { app, automation, name, runId, finalState } = input
     yield* dispatchFailureHandlers(
@@ -427,7 +426,7 @@ const cascadeToFailureHandlers = (input: {
         failedAutomationName: name,
         failedTriggerType: input.trigger.type,
         runId,
-        error: reportedRunError(automation, finalState.runError),
+        error: input.told?.error ?? UNEXPLAINED_FAILURE,
         steps: finalState.steps,
         retryConfig: toResolvedRetry(automation.retry),
         startedAt: input.startedAtDate.toISOString(),
@@ -439,16 +438,11 @@ const cascadeToFailureHandlers = (input: {
   })
 
 /**
- * Execute a webhook-triggered automation by name.
- *
- * The contract that the migration specs depend on:
+ * Execute a webhook-triggered automation by name:
  *   1. Resolve `$env.VAR_NAME` references in each action's props before exec.
  *   2. Dispatch each action to its registered handler (registry-based).
  *   3. Redact env values from props AND error messages BEFORE persisting.
  *   4. Append the resulting record to in-memory run-history.
- *
- * Returns an Effect requiring `TableRepository` (for record-creating actions); the route
- * handler provides it via `provideAutomationLive`, so this use case imports no infrastructure.
  */
 export const runWebhookAutomation = ({
   name,
@@ -479,10 +473,10 @@ export const runWebhookAutomation = ({
       trigger,
       automationId,
       app,
-      triggerData,
       handlers,
       userId,
       ...(webhookStartsByHand(trigger, userId, actsAsSystem) ? { startedByHand: true } : {}),
+      ...(yield* startedWithKey(triggerData)), // its limits, and who it runs as under them
       ...(answersItsCaller(trigger, selfCall) ? { answersWebhookCaller: true as const } : {}),
       ...(onPersisted !== undefined ? { onPersisted } : {}),
       ...admissionSignals,

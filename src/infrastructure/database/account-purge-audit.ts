@@ -11,6 +11,7 @@ import {
   appendAuditEntryOrFail,
   shedActorEmailInDbTx,
 } from '@/infrastructure/audit-log/drizzle-store'
+import type { AccountRemovalRefusal } from '@/application/ports/contracts/account-removal-refusal'
 import type { AuditLogEntry } from '@/domain/models/api/admin/audit-log/entry'
 import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
@@ -97,11 +98,15 @@ export async function settleAuditTrail(
 
 /**
  * The `account.deletion.deferred` entry: the sweep left a due account in place
- * because it is the last one that can administer the app. The account is named
- * by its id alone — no address, no name — so the entry names no one once the
- * account is finally erased.
+ * because it is the last one that can administer the app, or the only owner of
+ * open organisations, which the entry lists. The account and the organisations
+ * are named by their id alone — no address, no name — so the entry names no one
+ * once they are erased.
  */
-export function buildDeferredErasureEntry(userId: string): Readonly<AuditLogEntry> {
+export function buildDeferredErasureEntry(
+  userId: string,
+  refusal: AccountRemovalRefusal
+): Readonly<AuditLogEntry> {
   return {
     id: crypto.randomUUID(),
     timestamp: new Date().toISOString(),
@@ -111,6 +116,12 @@ export function buildDeferredErasureEntry(userId: string): Readonly<AuditLogEntr
     severity: 'warning',
     result: 'failure',
     transport: 'api',
-    metadata: { reason: 'last-admin' },
+    metadata:
+      refusal.reason === 'last-admin'
+        ? { reason: refusal.reason }
+        : {
+            reason: refusal.reason,
+            organizations: refusal.organizations.map(({ id }) => ({ id })),
+          },
   }
 }

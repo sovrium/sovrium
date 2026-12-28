@@ -46,6 +46,7 @@ import {
 } from '@/domain/models/app/automations/actions/browser/browser-artifact-service'
 import { logError } from '@/infrastructure/logging/logger'
 import type { AutomationRunDatabaseError } from '@/application/ports/repositories/automations/automation-run-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** What the sweep knows of one run's pictures. */
 interface RunPictures {
@@ -149,7 +150,7 @@ export const sweepBrowserArtifacts = (
 ): Effect.Effect<
   readonly string[],
   StorageError | AutomationRunDatabaseError,
-  StorageService | AutomationRunRepository
+  StorageService | OrganizationBoundary | AutomationRunRepository
 > =>
   Effect.gen(function* () {
     const storage = yield* StorageService

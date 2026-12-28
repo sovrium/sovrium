@@ -12,6 +12,12 @@
 
 import { Effect } from 'effect'
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import { servesOrganizations } from '@/domain/models/app/auth/organizations-service'
+import {
+  everyOrganizationSince,
+  ORGANIZATION_REF,
+  SINCE_UNKNOWN,
+} from '@/domain/models/app/automations/run-named-people-service'
 import {
   runRecordRefs,
   withFedReads,
@@ -20,9 +26,20 @@ import {
 import { triggerEntryName } from '@/domain/models/app/automations/trigger-list-validation'
 import { logError } from '@/infrastructure/logging/logger'
 import { toApiStepStatus } from './run-status'
+import type { RunLedgers } from './run-ledger-persistence'
 import type { FinaliseRunInput } from './run-persistence'
 import type { ExecutedStep, StepContext } from './types'
+import type { App } from '@/domain/models/app'
 import type { StepRead } from '@/domain/models/app/automations/step-read-service'
+
+/** `reads`, with the customer organisations the run read beside the records. */
+const withOrganizationsRead = (
+  ledgers: Partial<Pick<RunLedgers, 'readOrganizations'>> | undefined,
+  reads: RunReads
+): RunReads => {
+  const organizations = ledgers?.readOrganizations?.refs() ?? []
+  return organizations.length === 0 ? reads : { ...reads, refs: [...reads.refs, ...organizations] }
+}
 
 /**
  * The records the run read, for the erasure index — with what the run that fed
@@ -30,25 +47,32 @@ import type { StepRead } from '@/domain/models/app/automations/step-read-service
  * say which automation it ran.
  */
 export const readsOfRun = (
-  input: Pick<FinaliseRunInput, 'source' | 'triggerData' | 'steps'>
+  input: Pick<FinaliseRunInput, 'triggerData' | 'steps'> & {
+    readonly source?: Omit<NonNullable<FinaliseRunInput['source']>, 'ledgers'> & {
+      readonly ledgers?: Partial<Pick<RunLedgers, 'readOrganizations'>>
+    }
+  }
 ): RunReads | undefined =>
   input.source === undefined
     ? undefined
     : withFedReads(
-        runRecordRefs({
-          app: input.source.app,
-          automationName: input.source.name,
-          ...(input.source.trigger === undefined
-            ? {}
-            : { triggerName: triggerEntryName(input.source.trigger) }),
-          triggerData: input.triggerData,
-          steps: input.steps.map((step) => ({
-            name: step.name,
-            status: toApiStepStatus(step.status),
-            output: step.output,
-            reads: step.reads,
-          })),
-        }),
+        withOrganizationsRead(
+          input.source.ledgers,
+          runRecordRefs({
+            app: input.source.app,
+            automationName: input.source.name,
+            ...(input.source.trigger === undefined
+              ? {}
+              : { triggerName: triggerEntryName(input.source.trigger) }),
+            triggerData: input.triggerData,
+            steps: input.steps.map((step) => ({
+              name: step.name,
+              status: toApiStepStatus(step.status),
+              output: step.output,
+              reads: step.reads,
+            })),
+          })
+        ),
         input.source.fedReads
       )
 
@@ -69,6 +93,7 @@ export const readsSoFar = (
       name: ctx.automation.name,
       ...(ctx.automation.trigger === undefined ? {} : { trigger: ctx.automation.trigger }),
       ...(ctx.automation.fedReads === undefined ? {} : { fedReads: ctx.automation.fedReads }),
+      ledgers: ctx.automation,
     },
     triggerData: ctx.triggerData,
     // The step running now, by what it recorded: never by its declaration.
@@ -82,9 +107,11 @@ export const readsSoFar = (
  * refs a called run that keeps none handed it) and every record its called
  * runs indexed. A called run keeping `minimal` or `none` history drops its own
  * once it succeeds, so its id alone may index nothing by the time the fed run
- * ends. A failed read is logged and the reads in memory are handed on as they are.
+ * ends. A failed read is logged and the reads in memory are handed on as they are,
+ * with word, in an app serving organisations, that the run may hold any one's data.
  */
 export const heldReadsOf = (
+  app: App,
   runId: string | undefined,
   reads: RunReads
 ): Effect.Effect<RunReads, never, AutomationRunRepository> => {
@@ -100,14 +127,53 @@ export const heldReadsOf = (
       })
     ),
     // effect-swallow: the hand-over still carries the reads in memory and the run ids, which index what those runs keep.
-    Effect.orElseSucceed(() => reads),
+    Effect.orElseSucceed(() =>
+      servesOrganizations(app)
+        ? {
+            ...reads,
+            refs: [
+              ...reads.refs,
+              { table: ORGANIZATION_REF, record: everyOrganizationSince(SINCE_UNKNOWN) },
+            ],
+          }
+        : reads
+    ),
     Effect.withSpan('automations.held-reads-of')
   )
 }
 
+/**
+ * What a run that goes on from the stored run `runId` starts from, in an app
+ * serving organisations: the values it goes on with are those that run read, so
+ * it is indexed against the same. `fed` is what the run asking for it had read.
+ */
+export const readsGoneOnWith = (
+  app: App,
+  runId: string,
+  fed?: RunReads
+): Effect.Effect<{ readonly fedReads?: RunReads }, never, AutomationRunRepository> =>
+  (servesOrganizations(app)
+    ? Effect.map(heldReadsOf(app, runId, fed ?? { refs: [], calledRuns: [] }), (fedReads) => ({
+        fedReads,
+      }))
+    : Effect.succeed({})
+  ).pipe(Effect.withSpan('automations.reads-gone-on-with'))
+
 /** The run row's refs overlay: the records it read, and the runs its calls started. */
 export const refsOverlay = (reads: RunReads | undefined) =>
   reads === undefined ? {} : { refs: reads.refs, refsFromRuns: reads.calledRuns }
+
+/**
+ * An app serving organisations asks, as a run's end is written, whether one it
+ * read is being erased or is gone: the run then keeps nothing it read. Nothing
+ * is asked, and no statement changes, in any other app.
+ */
+export const forgetsErasedOverlay = (input: {
+  readonly source?: Pick<NonNullable<FinaliseRunInput['source']>, 'app'>
+}) =>
+  input.source !== undefined && servesOrganizations(input.source.app)
+    ? { forgetsErased: true as const }
+    : {}
 
 /** What a run read, as its row would index it: handed on when the row is dropped unfinalised. */
 export const refsToIndexOf = (input: FinaliseRunInput) => refsOverlay(readsOfRun(input))

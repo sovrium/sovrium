@@ -50,6 +50,7 @@ import { forbiddenCreateResponse, forbiddenCreateScopeResponse } from './respons
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 import type { RowLevelPermissions } from '@/domain/models/app/tables/permissions'
 import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
@@ -75,7 +76,7 @@ export const guardForTable = resolveRowRuleCaller
  */
 export const fetchAccessRolesFailingClosed = (
   session: Pick<UserSession, 'userId'>
-): Effect.Effect<readonly string[], never, DataSourceRepository> =>
+): Effect.Effect<readonly string[], never, DataSourceRepository | OrganizationBoundary> =>
   getUserAccessRoles(session.userId)
 
 /**
@@ -86,7 +87,7 @@ export const fetchAccessRolesFailingClosed = (
 export const resolveAccessRolesFor = (
   session: Pick<UserSession, 'userId'> | undefined,
   tables: readonly Pick<Table, 'rowLevelPermissions'>[]
-): Effect.Effect<readonly string[], never, DataSourceRepository> => {
+): Effect.Effect<readonly string[], never, DataSourceRepository | OrganizationBoundary> => {
   if (session === undefined || isGuestSession(session.userId)) return Effect.succeed([])
   if (!tables.some((table) => table.rowLevelPermissions !== undefined)) return Effect.succeed([])
   return fetchAccessRolesFailingClosed(session)
@@ -170,7 +171,7 @@ interface FormGateInput {
  */
 export const formMutationGate = (
   input: FormGateInput
-): Effect.Effect<Response | undefined, never, TableRepository> => {
+): Effect.Effect<Response | undefined, never, TableRepository | OrganizationBoundary> => {
   const { c, table, session, tableName, recordId, guard, op, change, replacesLinks } = input
   const target = { kind: 'record', session, tableName, recordId, change, replacesLinks } as const
   const verdict =
@@ -201,7 +202,7 @@ export const enforceRestoreGate = (input: {
   readonly ids: readonly string[]
   /** `undefined` for a table without row-level rules, which this gate admits. */
   readonly guard: RowLevelGuardContext | undefined
-}): Effect.Effect<Response | undefined, never, TableRepository> => {
+}): Effect.Effect<Response | undefined, never, TableRepository | OrganizationBoundary> => {
   const { guard } = input
   if (!guard) return Effect.undefined
   return enforceBulkMutationGate({ ...input, guard, op: 'delete', includeDeleted: true })
@@ -228,7 +229,7 @@ interface BulkGateInput {
  */
 export const enforceBulkMutationGate = (
   input: BulkGateInput
-): Effect.Effect<Response | undefined, never, TableRepository> => {
+): Effect.Effect<Response | undefined, never, TableRepository | OrganizationBoundary> => {
   const { c, table, session, tableName, ids, guard, op, changes, includeDeleted } = input
   const target = { kind: 'batch', session, tableName, ids, changes, includeDeleted } as const
   const verdict =

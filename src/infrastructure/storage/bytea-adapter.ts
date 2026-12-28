@@ -203,6 +203,8 @@ export interface CatalogWrite {
   readonly uploadedById?: string
   /** The automation behind the write, recorded only when the key is new. */
   readonly generatedBy?: string
+  /** The customer organisation of the write, recorded only when the key is new. */
+  readonly organizationId?: string | undefined
   /** The name the catalog records, when the key does not end with it. */
   readonly filename?: string
   /**
@@ -224,6 +226,7 @@ export const catalogRowValues = (file: CatalogWrite) => ({
   uploadedById: file.uploadedById ?? null,
   generatedBy: file.generatedBy ?? null,
   store: file.store ?? null,
+  ...(file.organizationId === undefined ? {} : { organizationId: file.organizationId }),
   // On a host pinned with `SOVRIUM_DEV_CLOCK`, dated on its development timeline.
   ...devTimelineCreatedAt(),
 })
@@ -265,6 +268,21 @@ export const updateSettledFileMetadata = async (
   return updated.length
 }
 
+/** The catalog row of a stored file, as {@link readFileMetadata} reads it. */
+interface FileMetadata {
+  readonly id: string
+  readonly contentType: string
+  readonly size: number
+  readonly lastModified: string
+  readonly bucket: string | null
+  readonly uploadedBy: string | null
+  readonly generatedBy: string | null
+  /** The store the bytes were written to; never part of an answer. */
+  readonly store: string | null
+  /** The customer organisation the file is of; never part of an answer. */
+  readonly organizationId: string | null
+}
+
 /**
  * Read the catalog row for `key` from the file_storage_metadata catalog. Every
  * provider (S3, local, bytea) keeps this table in sync (through a claim,
@@ -281,20 +299,7 @@ export const updateSettledFileMetadata = async (
 export const readFileMetadata = async (
   client: PortableDb,
   key: string
-): Promise<
-  | {
-      readonly id: string
-      readonly contentType: string
-      readonly size: number
-      readonly lastModified: string
-      readonly bucket: string | null
-      readonly uploadedBy: string | null
-      readonly generatedBy: string | null
-      /** The store the bytes were written to; never part of an answer. */
-      readonly store: string | null
-    }
-  | undefined
-> => {
+): Promise<FileMetadata | undefined> => {
   const files = fileStorageMetadataTable()
   const rows = await client
     .select({
@@ -306,6 +311,7 @@ export const readFileMetadata = async (
       uploadedBy: files.uploadedById,
       generatedBy: files.generatedBy,
       store: files.store,
+      organizationId: files.organizationId,
     })
     .from(files)
     // A claim — a replacing write's row whose bytes are not stored yet — reads as absent.
@@ -328,5 +334,6 @@ export const readFileMetadata = async (
     uploadedBy: row.uploadedBy,
     generatedBy: row.generatedBy,
     store: row.store,
+    organizationId: row.organizationId,
   }
 }

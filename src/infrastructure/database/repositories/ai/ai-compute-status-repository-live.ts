@@ -10,6 +10,7 @@ import {
   AiComputeStatusRepository,
   AiComputeStoreError,
 } from '@/application/ports/repositories/ai/ai-compute-status-repository'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import {
   countLiveAiComputeProposals,
   deleteAiComputeStatus,
@@ -29,6 +30,7 @@ import {
   writeBackRefinedValue,
 } from '@/infrastructure/database/ai-compute-writeback'
 import { layerOverDatabase } from '@/infrastructure/database/drizzle/layer'
+import { withinReachOf } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { ServerState } from '@/infrastructure/server/server-state'
 import type { RefinementTurns } from '@/infrastructure/database/ai-refinement-turns'
 
@@ -75,7 +77,11 @@ const statusRepositoryOver = (refinementTurns: RefinementTurns) =>
         readCurrentFieldValue({ client: db, dialect }, tableName, recordId, fieldName)
       ),
     readLiveRecordIds: (db, dialect) => (tableName, recordIds) =>
-      store('read-value')(() => readLiveRecordIds({ client: db, dialect }, tableName, recordIds)),
+      Effect.flatMap(OrganizationBoundary, (reach) =>
+        store('read-value')(() =>
+          readLiveRecordIds(db, withinReachOf(dialect, reach), tableName, recordIds)
+        )
+      ),
     readRecordPresence: (db, dialect) => (tableName, recordId) =>
       store('read-value')(() => readRecordPresence({ client: db, dialect }, tableName, recordId)),
     deleteStatus: (db) => (key) => store('write-status')(() => deleteAiComputeStatus(db, key)),

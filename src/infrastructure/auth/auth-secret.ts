@@ -53,7 +53,7 @@ export const resolveAuthSecret = (): string => {
   return derived.secret
 }
 
-/** The shortest `AUTH_SECRET` that starts without a warning (refused below it from 0.52.0). */
+/** The shortest `AUTH_SECRET` that starts without a warning (refused below it from 0.53.0). */
 export const AUTH_SECRET_MIN_LENGTH = 32
 
 /**

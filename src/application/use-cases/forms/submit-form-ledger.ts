@@ -7,7 +7,6 @@
 
 import { Data, Effect } from 'effect'
 import { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
-import { ledgerAnswersOf } from '@/domain/models/app/app-form-ledger-answers-service'
 import { takesOneAnswerPerAccount } from '@/domain/models/app/forms/form-one-response-service'
 import {
   chosenLimitedOptions,
@@ -18,6 +17,8 @@ import {
 } from '@/domain/models/app/forms/form-option-limit-service'
 import { storesSubmission } from '@/domain/models/app/forms/submission-ledger-service'
 import { SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
+import { judgedLedgerData } from './judge-form-files'
+import type { JudgedAnswers } from '@/application/ports/repositories/forms/judged-answers'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { SubmissionSurface } from '@/domain/models/app/forms/submission-ledger-service'
@@ -39,7 +40,9 @@ export const writeLedgerRow = (input: {
   /** The app's tables: a rich-text answer is kept cleaned, one bound for a write-only column not at all. */
   readonly tables: App['tables']
   readonly surface: SubmissionSurface
-  readonly mapped: Readonly<Record<string, unknown>>
+  readonly mapped: JudgedAnswers
+  /** What the engine keeps beside the answers: a quiz's grade. */
+  readonly ledgerExtras?: Readonly<Record<string, unknown>> | undefined
   readonly linkedRecordId: string | undefined
   readonly submitterIpHash: string | undefined
   readonly userAgent: string | undefined
@@ -55,7 +58,7 @@ export const writeLedgerRow = (input: {
       formName: form.name,
       formId: form.id,
       status: 'received',
-      data: { ...ledgerAnswersOf({ tables: input.tables }, form, mapped) },
+      data: judgedLedgerData({ tables: input.tables }, form, mapped, { over: input.ledgerExtras }),
       ...(form.submitTo.table !== undefined ? { linkedRecordTable: form.submitTo.table } : {}),
       ...(linkedRecordId !== undefined ? { linkedRecordId } : {}),
       ...(submitterIpHash !== undefined ? { submitterIpHash } : {}),
@@ -121,6 +124,7 @@ export const hasReachedSubmissionCap = (form: Readonly<Form>) =>
     const count = yield* repo.countByFormNameAndStatus({
       formName: form.name,
       statuses: CAP_COUNTED_STATUSES,
+      table: form.submitTo.table,
     })
     return count >= cap
   }).pipe(Effect.withSpan('forms.has-reached-submission-cap', { attributes: { form: form.name } }))
@@ -171,6 +175,7 @@ export const readOptionUnitsTaken = (form: Readonly<Form>) =>
     return yield* repo.countChosenOptions({
       formName: form.name,
       statuses: CAP_COUNTED_STATUSES,
+      table: form.submitTo.table,
       options: options.map(({ key, value }) => ({ key, value })),
     })
   }).pipe(Effect.withSpan('forms.read-option-units-taken', { attributes: { form: form.name } }))
@@ -218,7 +223,9 @@ export const reserveLedgerSlot = (input: {
   readonly form: Readonly<Form>
   /** The app's tables: a rich-text answer is kept cleaned, one bound for a write-only column not at all. */
   readonly tables: App['tables']
-  readonly mapped: Readonly<Record<string, unknown>>
+  readonly mapped: JudgedAnswers
+  /** What the engine keeps beside the answers: a quiz's grade. */
+  readonly ledgerExtras?: Readonly<Record<string, unknown>> | undefined
   readonly maxSubmissions: number | undefined
   readonly submitterIpHash: string | undefined
   readonly userAgent: string | undefined
@@ -239,7 +246,7 @@ export const reserveLedgerSlot = (input: {
       formName: form.name,
       formId: form.id,
       status: 'received',
-      data: { ...ledgerAnswersOf({ tables: input.tables }, form, mapped) },
+      data: judgedLedgerData({ tables: input.tables }, form, mapped, { over: input.ledgerExtras }),
       ...(maxSubmissions === undefined ? {} : { maxSubmissions }),
       ...(onePerSubmitter ? { onePerSubmitter } : {}),
       ...(optionLimits.length > 0 ? { optionLimits } : {}),
@@ -256,6 +263,7 @@ export const reserveLedgerSlot = (input: {
       const currentCount = yield* repo.countByFormNameAndStatus({
         formName: form.name,
         statuses: CAP_COUNTED_STATUSES,
+        table: form.submitTo.table,
       })
       return yield* refusalOf(maxSubmissions, onePerSubmitter, currentCount)
     }

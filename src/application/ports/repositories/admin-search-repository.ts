@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { AdminSearchEntityType } from '@/domain/models/api/admin/search/search'
 import type { Effect } from 'effect'
 
@@ -76,6 +77,8 @@ export interface AdminSearchUpsertRow {
    * built.
    */
   readonly updatedAt: Date
+  /** The customer organisation the entity belongs to; absent when it has none. */
+  readonly organizationId?: string
 }
 
 /**
@@ -114,15 +117,20 @@ export class AdminSearchRepository extends Context.Service<
       readonly formTitles: Readonly<Record<string, string>>
       readonly producedKinds: readonly AdminSearchEntityType[]
       readonly configKinds: readonly AdminSearchEntityType[]
-    }) => Effect.Effect<void, AdminSearchDatabaseError>
+    }) => Effect.Effect<void, AdminSearchDatabaseError, OrganizationBoundary>
 
     /**
      * Run the dialect-dispatched full-text query for `query`, returning the
      * matched index rows (capped per kind by the use case). Never fails on a
-     * malformed FTS expression — an unparseable query resolves to `[]`.
+     * malformed FTS expression — an unparseable query resolves to `[]`. A key
+     * naming one customer organisation finds that one's rows alone.
      */
     readonly search: (
       query: string
-    ) => Effect.Effect<readonly AdminSearchIndexHit[], AdminSearchDatabaseError>
+    ) => Effect.Effect<
+      readonly AdminSearchIndexHit[],
+      AdminSearchDatabaseError,
+      OrganizationBoundary
+    >
   }
 >()('AdminSearchRepository') {}

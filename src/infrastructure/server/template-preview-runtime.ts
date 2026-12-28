@@ -7,12 +7,14 @@
 
 import { Effect, Layer } from 'effect'
 import { AssetStore, type AssetStoreShape } from '@/application/ports/services/asset-store'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { StorageError, StorageService } from '@/application/ports/services/storage-service'
 import {
   renderTemplatePreview,
   type TemplatePreview,
   type TemplatePreviewInput,
 } from '@/application/use-cases/automations/template-preview'
+import { NEUTRAL_REACH } from '@/domain/models/app/auth/organization-reach-service'
 import { SvgRasterizerLive } from '@/infrastructure/assets/svg-rasterizer-live'
 import { EmailCssInlinerLive } from '@/infrastructure/email/email-css-inliner-live'
 import { DocumentRendererLive } from '@/infrastructure/export/document-renderer-live'
@@ -37,6 +39,7 @@ const OfflineStorage = Layer.succeed(StorageService, {
   upload: () => offline,
   downloadBounded: () => offline,
   delete: () => offline,
+  fileUnderOrganization: () => offline,
   deleteUncataloguedBytes: () => offline,
   getSignedUrl: () => offline,
   getMetadata: () => offline,
@@ -72,6 +75,8 @@ export const runTemplatePreview = (
   Effect.runPromise(
     renderTemplatePreview(input).pipe(
       Effect.provideService(AssetStore, assets),
+      // No storage, so no organisation's files.
+      withinReach(NEUTRAL_REACH),
       Effect.provide(PreviewServices),
       Effect.match({
         onSuccess: (preview) => ({ ok: true, preview }) as const,

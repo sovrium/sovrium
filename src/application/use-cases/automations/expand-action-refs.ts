@@ -12,6 +12,7 @@ import {
   expansionBoundRefusal,
 } from '@/domain/models/app/automations/step-expansion-bound-service'
 import { EMPTY_RUN_ACCUMULATOR, type RunAccumulator } from './run/types'
+import { holdPrograms, isHeldProgram, referencedScope } from './step-program'
 
 /**
  * An action template as declared in `app.actions[]`. Re-typed locally as a
@@ -53,12 +54,13 @@ const referenceVarsInString = (input: string, vars: Readonly<Record<string, unkn
  * inline template's text (`{ inline }` — rendered by its handler against
  * `data`, never by the generic pass) keeps each `$name` as a `{{$vars.name}}`
  * reference instead, read from the step's variables once the run resolved
- * them; every other string gets the value as text, as before.
+ * them. A program was set apart before, with its variables (`step-program`):
+ * it is left whole. Every other string gets the value as text.
  */
 const substituteForRun = (value: unknown, vars: Readonly<Record<string, unknown>>): unknown => {
   if (typeof value === 'string') return substituteVarsInString(value, vars)
   if (Array.isArray(value)) return value.map((item) => substituteForRun(item, vars))
-  if (value === null || typeof value !== 'object') return value
+  if (value === null || typeof value !== 'object' || isHeldProgram(value)) return value
   const entries = Object.entries(value as Record<string, unknown>)
   return Object.fromEntries(
     entries.map(([key, child]) => [
@@ -99,7 +101,8 @@ const expandRef = (
 
   const overrides = rawAction['$vars'] as Record<string, unknown> | undefined
   const merged = { ...(template.variables ?? {}), ...(overrides ?? {}) }
-  const expanded = substituteForRun(template.action, merged) as Record<string, unknown>
+  const held = holdPrograms(template.action, referencedScope(refName, merged))
+  const expanded = substituteForRun(held, merged) as Record<string, unknown>
   const next = new Set([...chain, refName])
 
   // Preserve the caller-supplied step name so run-history references the
@@ -154,12 +157,15 @@ const expandAction = (
  * Expand every `$ref` action in an automation's action list.
  *
  * Recursive: also expands refs nested inside `path.props.paths[].actions`
- * and `loop.props.actions`, and inside the templates a ref runs.
+ * and `loop.props.actions`, and inside the templates a ref runs. Every program
+ * the steps hold is set apart first (`step-program`): a reader of the steps,
+ * which runs none, shows them with `showPrograms`.
  */
 export const expandRefActions = (
   actions: ReadonlyArray<Json>,
   templates: ReadonlyArray<ActionTemplateLike>
-): ReadonlyArray<Json> => actions.map((action) => expandAction(action, templates, new Set()))
+): ReadonlyArray<Json> =>
+  actions.map((action) => expandAction(holdPrograms(action), templates, new Set()))
 
 /**
  * The refusal of a run whose steps expand past the engine's bound

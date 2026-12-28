@@ -8,6 +8,7 @@
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
 import { ActionBaseFields } from '../base'
+import { RecordReadOrganizationSchema } from './organization-props'
 
 /**
  * Record Read Action (type: record, operator: read)
@@ -45,6 +46,9 @@ export const RecordReadActionSchema = Schema.Struct({
       Schema.annotate({ description: 'Target table name' }),
       Schema.check(Schema.isMinLength(1))
     ),
+
+    /** The organisation read, in an automation serving every one. */
+    organization: Schema.optional(RecordReadOrganizationSchema),
     /**
      * Primary key of the record to fetch. Dispatches straight to
      * `getRecord` (a single SELECT by id). Supports template variables

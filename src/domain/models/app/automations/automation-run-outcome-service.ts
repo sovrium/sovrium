@@ -173,6 +173,18 @@ export interface RollupGroup {
   readonly lastFailedAt: Date
 }
 
+/** The last held-back failure of each automation: the one whose error the roll-up tells. */
+export const lastFailures = (held: readonly FinalFailure[]): readonly FinalFailure[] =>
+  held.filter(
+    (failure, index) =>
+      !held.some(
+        (other, at) =>
+          other.automationName === failure.automationName &&
+          (other.completedAt.getTime() > failure.completedAt.getTime() ||
+            (other.completedAt.getTime() === failure.completedAt.getTime() && at > index))
+      )
+  )
+
 /** Group held-back failures per automation, sorted by name. */
 export const groupHeldBackFailures = (held: readonly FinalFailure[]): readonly RollupGroup[] => {
   const names = [...new Set(held.map((failure) => failure.automationName))].toSorted()

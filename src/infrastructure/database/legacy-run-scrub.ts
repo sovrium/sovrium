@@ -36,7 +36,7 @@ import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { readStoredRecords } from '@/domain/models/app/automations/run-record-refs-service'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { logError, logInfo } from '@/infrastructure/logging/logger'
-import { scrubRuns } from './account-purge-runs'
+import { scrubRuns } from './account-purge-run-scrub'
 import type { App } from '@/domain/models/app'
 import type { TransactionOn, DatabaseService } from '@/infrastructure/database/drizzle/layer'
 

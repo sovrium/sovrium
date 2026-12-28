@@ -77,6 +77,9 @@ export interface SelfDispatchCaller {
 export interface SelfDispatchLedger {
   readonly record: (values: readonly string[]) => void
   readonly values: () => readonly string[]
+  /** The passwords the chain opened accounts with, kept apart (`run/account-passwords.ts`). */
+  readonly recordPassword: (password: string) => void
+  readonly passwords: () => readonly string[]
 }
 
 /**
@@ -137,7 +140,8 @@ const isLedger = (value: unknown): value is SelfDispatchLedger =>
   value !== null &&
   typeof value === 'object' &&
   typeof (value as Partial<SelfDispatchLedger>).record === 'function' &&
-  typeof (value as Partial<SelfDispatchLedger>).values === 'function'
+  typeof (value as Partial<SelfDispatchLedger>).values === 'function' &&
+  typeof (value as Partial<SelfDispatchLedger>).passwords === 'function'
 
 /**
  * The mark an in-process dispatch carries on `env`, or `undefined` for a

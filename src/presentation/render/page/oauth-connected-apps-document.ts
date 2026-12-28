@@ -39,6 +39,8 @@ export interface ConnectedAppView {
   readonly automations: ReadonlyArray<string>
   /** What it may do: read only, or read and change. */
   readonly access: 'read' | 'full'
+  /** The organisations it works in, in an app serving several; absent elsewhere. */
+  readonly organizations?: ReadonlyArray<string> | undefined
 }
 
 /** The page's look, language and the sign-in page a lapsed session is sent to. */
@@ -127,6 +129,12 @@ const renderAutomations = (app: ConnectedAppView, word: OAuthConsentWords): stri
 <ul data-testid="connected-app-automations">${items}</ul>`
 }
 
+/** The organisations the client works in, whichever one she works in now. */
+const renderOrganizations = (app: ConnectedAppView, word: OAuthConsentWords): string =>
+  app.organizations === undefined
+    ? ''
+    : `<p class="meta" data-testid="connected-app-organization">${escapeHtmlAttribute(word('oauthConnectedApps.organization', { organizations: app.organizations.join(', ') }))}</p>`
+
 /** What the client reaches as her: her role, then the tables and automations, when the app serves AI tools. */
 const renderReach = (app: ConnectedAppView, word: OAuthConsentWords): string => {
   const role = `<p class="meta">${escapeHtmlAttribute(word('oauthConnectedApps.role', { role: app.role }))}</p>`
@@ -168,6 +176,7 @@ const renderApp = (app: ConnectedAppView, word: OAuthConsentWords): string => {
 <p><span class="access" data-testid="connected-app-access" data-access="${app.access}">${escapeHtmlAttribute(word(ACCESS_WORD[app.access]))}</span></p>
 ${renderVoucher(app, word)}
 <p class="meta">${escapeHtmlAttribute(word('oauthConnectedApps.connectedAt'))} ${time('connected-app-connected-at', app.connectedAt)} · ${escapeHtmlAttribute(word('oauthConnectedApps.lastActive'))} ${lastActive}</p>
+${renderOrganizations(app, word)}
 ${renderReach(app, word)}
 </section>`
 }

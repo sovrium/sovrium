@@ -15,6 +15,7 @@ import {
   nextInstant,
   type BranchNode,
 } from '@/domain/models/app/agents/conversation-branch-service'
+import { writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import {
   elicitationOf,
   partsOf,
@@ -22,10 +23,6 @@ import {
   toToolCalls,
 } from '@/infrastructure/database/ai-message-codec'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import {
   aiConversations as aiConversationsPg,
   aiMessages as aiMessagesPg,
@@ -35,6 +32,19 @@ import {
   aiMessages as aiMessagesSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/ai'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import {
+  organizationOfOwnedRow,
+  ownedOrNobodys,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
+import {
+  agentsThatReadFilesFor,
+  shownConversations,
+} from '@/infrastructure/database/withheld-conversation-scope'
 import { devTimelineCreatedAt, onDevTimeline } from '@/infrastructure/process/server-boot-instant'
 import type {
   AiMemoryMessage,
@@ -44,6 +54,7 @@ import type {
 } from '@/application/ports/repositories/ai/ai-memory-repository'
 import type { StoredToolCall } from '@/domain/models/app/agents/stored-tool-call-service'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import type { PortableQueries } from '@/infrastructure/database/drizzle/portable-db'
 
 const aiConversations = resolveDialectSchema(aiConversationsPg, aiConversationsSqlite)
 const aiMessages = resolveDialectSchema(aiMessagesPg, aiMessagesSqlite)
@@ -54,22 +65,21 @@ const openedOnDevTimeline = () => {
   return createdAt === undefined ? {} : { createdAt, updatedAt: createdAt }
 }
 
-/** Wrap a DB promise, adapting failures to AiMemoryDatabaseError. */
-const wrap = makeDbWrap((cause) => new AiMemoryDatabaseError({ cause }))
+const failed = (cause: unknown) => new AiMemoryDatabaseError({ cause })
 
-/**
- * Derive a conversation title from the first user message.
- *
- * Keeps it short (a thread label, not the whole message) — truncates to 60
- * characters with an ellipsis. An AI memory spec only asserts the title is a
- * non-empty string, so any deterministic projection of the first message is
- * acceptable.
- */
+/** Wrap a DB promise, adapting failures to AiMemoryDatabaseError. */
+const wrap = makeDbWrap(failed)
+
+/** A conversation's title: its first user message, cut to 60 characters. */
 const deriveTitle = (firstMessage: string): string => {
   const trimmed = firstMessage.trim()
   if (trimmed.length === 0) return 'New conversation'
   return trimmed.length > 60 ? `${trimmed.slice(0, 57)}...` : trimmed
 }
+
+/** Her own conversations, held in the organisation she works in. */
+const hers = (dialect: TenantDialect, userId: string) =>
+  and(eq(aiConversations.userId, userId), ownedOrNobodys(dialect, aiConversations.organizationId))
 
 /**
  * Resolve the conversation row id for a `(userId, sessionId)` thread,
@@ -80,7 +90,8 @@ const deriveTitle = (firstMessage: string): string => {
  * sweep and the most-recently-updated ordering both observe live activity.
  */
 const ensureConversation = async (
-  db: PortableDb,
+  db: PortableQueries,
+  dialect: TenantDialect,
   input: {
     readonly userId: string
     readonly sessionId: string
@@ -91,9 +102,7 @@ const ensureConversation = async (
   const existing = await db
     .select({ id: aiConversations.id })
     .from(aiConversations)
-    .where(
-      and(eq(aiConversations.userId, input.userId), eq(aiConversations.sessionId, input.sessionId))
-    )
+    .where(and(hers(dialect, input.userId), eq(aiConversations.sessionId, input.sessionId)))
     .limit(1)
   const found = existing[0]
   if (found !== undefined) {
@@ -106,6 +115,7 @@ const ensureConversation = async (
   const [created] = await db
     .insert(aiConversations)
     .values({
+      ...organizationOfOwnedRow(dialect),
       userId: input.userId,
       sessionId: input.sessionId,
       title: deriveTitle(input.firstMessage),
@@ -124,13 +134,14 @@ const ensureConversation = async (
  */
 const ownedConversation = async (
   db: PortableDb,
+  dialect: TenantDialect,
   userId: string,
   sessionId: string
 ): Promise<{ readonly id: string; readonly agentName: string | null } | undefined> =>
   db
     .select({ id: aiConversations.id, agentName: aiConversations.agentName })
     .from(aiConversations)
-    .where(and(eq(aiConversations.userId, userId), eq(aiConversations.sessionId, sessionId)))
+    .where(and(hers(dialect, userId), eq(aiConversations.sessionId, sessionId)))
     .limit(1)
     .then((rows) => rows[0])
 
@@ -168,7 +179,7 @@ const messagesOf = async (
  * every message back.
  */
 const branchNodesOf = async (
-  db: PortableDb,
+  db: PortableQueries,
   conversationId: string
 ): Promise<ReadonlyArray<BranchNode & { readonly role: string }>> =>
   db
@@ -209,7 +220,7 @@ interface ChainMessage {
  * new sibling is the newest of its siblings, which is what makes it current.
  */
 const insertChain = async (
-  db: PortableDb,
+  db: PortableQueries,
   conversationId: string,
   write: {
     readonly parentId: string | null
@@ -239,57 +250,44 @@ const insertChain = async (
   return ids
 }
 
-const members: MembersOverDatabase<typeof AiMemoryRepository> = {
-  recordTurn:
-    (db) =>
-    ({
-      userId,
-      sessionId,
-      userMessage,
-      assistantReply,
-      agentName,
-      model,
-      assistantElicitation,
-      assistantToolCalls,
-      parentId,
-      ids,
-      userParts,
-    }) =>
-      wrap(async (): Promise<void> => {
-        const conversationId = await ensureConversation(db, {
-          userId,
-          sessionId,
-          firstMessage: userMessage,
-          agentName,
-        })
+const members: MembersWithinBoundary<typeof AiMemoryRepository> = {
+  recordTurn: (db, dialect) => (turn) =>
+    writeWhileOrganizationOpen(
+      { client: db, dialect },
+      async (held): Promise<void> => {
+        const { userId, sessionId, agentName, userMessage, ids } = turn
+        const thread = { userId, sessionId, firstMessage: userMessage, agentName }
+        const conversationId = await ensureConversation(held, dialect, thread)
         // A new turn continues the branch it was asked on: below the message it
         // names when that message is an ANSWER of this thread (never another
         // thread's, and never a question, which would chain two questions), else
         // the thread's CURRENT branch.
-        const existing = await branchNodesOf(db, conversationId)
-        const named = existing.find((node) => node.id === parentId && node.role === 'assistant')
-        await insertChain(db, conversationId, {
+        const existing = await branchNodesOf(held, conversationId)
+        const named = existing.find(({ id, role }) => id === turn.parentId && role === 'assistant')
+        await insertChain(held, conversationId, {
           parentId: named?.id ?? currentLeaf(existing)?.id ?? null,
           chain: [
-            { id: ids?.question, role: 'user', content: userMessage, parts: userParts },
+            { id: ids?.question, role: 'user', content: userMessage, parts: turn.userParts },
             {
               id: ids?.answer,
               role: 'assistant',
-              content: assistantReply,
-              model,
-              elicitation: assistantElicitation,
-              toolCalls: assistantToolCalls,
+              content: turn.assistantReply,
+              model: turn.model,
+              elicitation: turn.assistantElicitation,
+              toolCalls: turn.assistantToolCalls,
             },
           ],
           existing,
         })
-      }),
+      },
+      failed
+    ),
 
   getThread:
-    (db) =>
+    (db, dialect) =>
     ({ userId, sessionId }) =>
       wrap(async (): Promise<AiMemoryThread | undefined> => {
-        const conversation = await ownedConversation(db, userId, sessionId)
+        const conversation = await ownedConversation(db, dialect, userId, sessionId)
         if (conversation === undefined) return undefined
         return {
           agentName: conversation.agentName,
@@ -298,10 +296,10 @@ const members: MembersOverDatabase<typeof AiMemoryRepository> = {
       }),
 
   appendBranch:
-    (db) =>
+    (db, dialect) =>
     ({ userId, sessionId, parentId, messages }) =>
       wrap(async (): Promise<ReadonlyArray<string>> => {
-        const conversation = await ownedConversation(db, userId, sessionId)
+        const conversation = await ownedConversation(db, dialect, userId, sessionId)
         if (conversation === undefined) return []
         const ids = await insertChain(db, conversation.id, {
           parentId,
@@ -316,12 +314,13 @@ const members: MembersOverDatabase<typeof AiMemoryRepository> = {
       }),
 
   listConversations:
-    (db) =>
-    ({ userId, agentName, limit, offset }) =>
+    (db, dialect) =>
+    ({ userId, agentName, withheld, limit, offset }) =>
       wrap(async () => {
         const scope = and(
-          eq(aiConversations.userId, userId),
-          agentName === undefined ? undefined : eq(aiConversations.agentName, agentName)
+          hers(dialect, userId),
+          agentName === undefined ? undefined : eq(aiConversations.agentName, agentName),
+          shownConversations(db, withheld)
         )
         const page = db
           .select({
@@ -343,37 +342,39 @@ const members: MembersOverDatabase<typeof AiMemoryRepository> = {
         return { conversations, total: Number(totals[0]?.total ?? 0) }
       }),
 
+  listAgentsThatReadFiles: (db) => (input) => wrap(() => agentsThatReadFilesFor(db, input.userId)),
+
   deleteConversation:
-    (db) =>
+    (db, dialect) =>
     ({ userId, sessionId }) =>
       wrap(() =>
         db
           .delete(aiConversations)
-          .where(and(eq(aiConversations.userId, userId), eq(aiConversations.sessionId, sessionId)))
+          .where(and(hers(dialect, userId), eq(aiConversations.sessionId, sessionId)))
           .returning({ id: aiConversations.id })
           .then((removed) => removed.length > 0)
       ),
 
   listExpired:
-    (db) =>
+    (db, dialect) =>
     ({ userId, maxAgeDays }) =>
       wrap(async () => {
         const cutoff = new Date(onDevTimeline().getTime() - maxAgeDays * 24 * 60 * 60 * 1000)
         const expired = await db
           .select({ sessionId: aiConversations.sessionId })
           .from(aiConversations)
-          .where(and(eq(aiConversations.userId, userId), lt(aiConversations.updatedAt, cutoff)))
+          .where(and(hers(dialect, userId), lt(aiConversations.updatedAt, cutoff)))
         return expired.flatMap((row) => (row.sessionId === null ? [] : [row.sessionId]))
       }),
 
   purgeExpired:
-    (db) =>
+    (db, dialect) =>
     ({ userId, maxAgeDays }) =>
       wrap(async () => {
         const cutoff = new Date(onDevTimeline().getTime() - maxAgeDays * 24 * 60 * 60 * 1000)
         const removed = await db
           .delete(aiConversations)
-          .where(and(eq(aiConversations.userId, userId), lt(aiConversations.updatedAt, cutoff)))
+          .where(and(hers(dialect, userId), lt(aiConversations.updatedAt, cutoff)))
           .returning({ id: aiConversations.id })
         return removed.length
       }),
@@ -386,4 +387,4 @@ const members: MembersOverDatabase<typeof AiMemoryRepository> = {
  * `ai_messages.conversation_id` has `ON DELETE CASCADE`, so deleting a
  * conversation removes all its messages without an explicit message delete.
  */
-export const AiMemoryRepositoryLive = layerOverDatabase(AiMemoryRepository, members)
+export const AiMemoryRepositoryLive = layerWithinOrganization(AiMemoryRepository, members)

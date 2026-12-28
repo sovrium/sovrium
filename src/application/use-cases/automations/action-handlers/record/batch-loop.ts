@@ -19,9 +19,12 @@
  */
 
 import { Effect } from 'effect'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import { itemLoopOutcome } from '../shared'
 import type { ActionOutcome } from '../shared'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { StorageService } from '@/application/ports/services/storage-service'
 import type { RefusedWrite } from '@/domain/models/app/agents/agent-action-failure-service'
 
 /** What happened to one item of a batch. */
@@ -77,17 +80,18 @@ const foldItemResult = (tally: BatchTally, result: ItemResult): BatchTally => ({
  * Walk the items sequentially, folding each outcome into the tally and halting
  * early once an item has failed and `continueOnItemError` is off. Sequential
  * rather than concurrent so a partial batch is a prefix of the declared order
- * — an operator can tell exactly where it stopped.
+ * — an operator can tell exactly where it stopped. An inline file stored for an
+ * item whose write was refused goes with it.
  */
 export const runBatchItems = <R = TableRepository>(input: {
   readonly items: readonly unknown[]
   readonly continueOnItemError: boolean
   readonly runItem: (item: unknown) => Effect.Effect<ItemResult, never, R>
-}): Effect.Effect<BatchTally, never, R> =>
+}): Effect.Effect<BatchTally, never, R | StorageService | OrganizationBoundary> =>
   Effect.reduce(input.items, emptyTally, (tally, item) =>
     tally.stopped
       ? Effect.succeed(tally)
-      : input.runItem(item).pipe(
+      : removingFilesOfRefusedWrite(input.runItem(item)).pipe(
           Effect.map((result) => {
             const next = foldItemResult(tally, result)
             const halt = result.kind === 'failed' && !input.continueOnItemError

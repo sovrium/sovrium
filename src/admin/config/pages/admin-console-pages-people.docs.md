@@ -2,7 +2,7 @@
 
 > The console pages for accounts, invitations, who can reach what, and the sign-in, recovery and error pages under `/_admin`.
 
-Use when the person asks: "see everyone who has an account", "ban this user", "who can see our client data", "I forgot my admin password".
+Use when the person asks: "see everyone who has an account", "ban this user", "who can see our client data", "which customers use my app", "I forgot my admin password".
 
 ## Operation
 
@@ -27,6 +27,18 @@ tables:
 - `/_admin/organisation` (Access), with `auth` and at least one of `tables`, `forms`, `buckets`: who reaches what, with findings listed and marked on the Map.
 - A finding an accepted decision accepts (`decisions[].accepts`) is listed apart, links to that decision, and is not counted.
 - The account changes these pages reflect (invite, ban, delete, change a role): **User Management**.
+
+## Constraints on customer organisations
+
+Both pages exist only in an app declaring `auth.organizations` (**Organizations**).
+
+- `/_admin/organizations`: every customer organisation with its state (Open, Closed, Erased), people, owners, and opening and closing dates. Search by name, filter by state, sort by name or date.
+- **Open an organisation** asks for its name, its owner's address and the fields its record requires and has no default for. Refused: an address with no account. Create the account first.
+- `/_admin/organizations/:id`: where one stands, with a link to the record describing it when `auth.organizations.table` names a table. It lists its people, owners first.
+- **Close** ends the access of its people and its API keys at once and deletes nothing. **Erase**, once closed, deletes its records and files for good, except what `legalKeep` keeps. Each asks for the name of the organisation, and for a passkey used in the last five minutes where `auth.passkeys.requireForAdmin` is on. Read-only staff get neither.
+- An erasure can be refused: records of other organisations are linked to its own by a required link, or the storage settings do not reach its files. The page says which, and nothing is deleted. When files are left, its records are gone: erase again later to finish.
+- **Make owner**, on each person, only while an open organisation has no owner.
+- An erased organisation reads "Name erased".
 
 ## Constraints on your own pages
 

@@ -43,6 +43,8 @@ tables:
 
 - Without `bucket`, a file goes to the built-in `system` bucket, which has no permissions of its own. Name a bucket declared in `buckets` when access rules matter.
 - `maxSize` on `multiple-attachments` is per file: `maxFiles: 10` with `maxSize: 5242880` accepts 50 MB in total.
+- A record write naming more files than `maxFiles` is refused (`400`), in a batch too.
+- A file sent inside the create of its record (`{ name, content }`, base64) is kept with the record only: a create refused by the table's row rule keeps no file. An automation's record step refused by the table keeps none either.
 - A `barcode`'s symbology (`format`) is set once per field; the value is text.
 - A signature someone draws or types is a `signature` field: see **Signature Fields**.
 

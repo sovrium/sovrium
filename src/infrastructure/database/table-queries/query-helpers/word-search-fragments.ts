@@ -25,7 +25,7 @@ import {
 import { generateSqlConditionFragment } from '../filter-operators'
 import { validateColumnName } from '../statement/validation'
 import { isTypoSearchLeaf, typoSearchConditionOn } from './typo-search-fragments'
-import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
+import type { TenantDialect } from '../statement/tenant-relation'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 import type { SQL } from 'drizzle-orm'
 
@@ -74,17 +74,17 @@ const mirrorOf = (value: WordSearchValue): string =>
  * full-text mirror (no `id`) falls back to the substring search of that field.
  */
 export const wordSearchConditionOn = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   leaf: WordSearchLeaf | Parameters<typeof typoSearchConditionOn>[1]
 ): Readonly<SQL> => {
-  if (isTypoSearchLeaf(leaf)) return typoSearchConditionOn(dialect, leaf)
+  if (isTypoSearchLeaf(leaf)) return typoSearchConditionOn(dialect.kind, leaf)
   const { field, value } = leaf
-  if (dialect === 'sqlite' && !value.mirrored) {
+  if (dialect.kind === 'sqlite' && !value.mirrored) {
     return generateSqlConditionFragment(dialect, field, 'contains', value.query)
   }
   const terms = parseWordSearchQuery(value.query)
   if (terms.length === 0) return sql`(1 = 0)`
-  if (dialect === 'sqlite') {
+  if (dialect.kind === 'sqlite') {
     const mirror = sql.identifier(mirrorOf(value))
     return sql`CAST(${sql.identifier('id')} AS TEXT) IN (
       SELECT ${sql.identifier(SQLITE_FTS_RECORD_ID_COLUMN)} FROM ${mirror}

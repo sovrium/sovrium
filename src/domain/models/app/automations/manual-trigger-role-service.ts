@@ -134,20 +134,25 @@ export const requiredManualTriggerRole = (automation: Automation, app: App): str
 export const mayRunManualAutomation = (
   automation: Automation,
   app: App,
-  userRole: string | undefined
-): boolean => holdsRequiredRole(requiredManualTriggerRole(automation, app), app, userRole)
+  userRole: string | undefined,
+  held: readonly string[] = []
+): boolean => holdsRequiredRole(requiredManualTriggerRole(automation, app), app, userRole, held)
 
 /**
  * Whether `userRole` satisfies a declared `requiredRole`: that role exactly, or
  * an admin-equivalent role. The rule a manual trigger's `requiredRole` and a
  * session webhook's `auth.requiredRole` share. An absent role satisfies nothing.
+ * `held` are the roles she holds inside the organisation she works in, as
+ * `organization:<role>` entries, which a rule naming one of them asks for.
  */
 export const holdsRequiredRole = (
   requiredRole: string,
   app: App,
-  userRole: string | undefined
+  userRole: string | undefined,
+  held: readonly string[] = []
 ): boolean =>
-  userRole !== undefined && (userRole === requiredRole || isAdminEquivalent(userRole, app))
+  userRole !== undefined &&
+  (userRole === requiredRole || held.includes(requiredRole) || isAdminEquivalent(userRole, app))
 
 /**
  * Whether a declared `permissions.trigger` lets a caller holding `userRole`
@@ -158,13 +163,14 @@ export const holdsRequiredRole = (
 export const triggerPermissionAdmits = (
   automation: Automation,
   app: App,
-  userRole: string | undefined
+  userRole: string | undefined,
+  held: readonly string[] = []
 ): boolean =>
   userRole !== undefined &&
   permits(
     evaluatePermission(
       automation.permissions?.trigger,
-      { role: userRole, adminEquivalent: isAdminEquivalent(userRole, app) },
+      { role: userRole, groups: held, adminEquivalent: isAdminEquivalent(userRole, app) },
       { whenUndeclared: OPEN_WHEN_UNDECLARED, adminOverride: 'admin-outranks-role-list' }
     )
   )
@@ -178,8 +184,9 @@ export const triggerPermissionAdmits = (
 export const mayStartAutomationByName = (
   automation: Automation,
   app: App,
-  userRole: string | undefined
+  userRole: string | undefined,
+  held: readonly string[] = []
 ): boolean =>
   hasTriggerOfType(automation, 'manual') &&
-  triggerPermissionAdmits(automation, app, userRole) &&
-  mayRunManualAutomation(automation, app, userRole)
+  triggerPermissionAdmits(automation, app, userRole, held) &&
+  mayRunManualAutomation(automation, app, userRole, held)

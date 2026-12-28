@@ -530,6 +530,12 @@ export const chatToolResultEventSchema = Schema.Struct({
   approvalId: optionalField(
     Schema.String.annotate({ description: 'The approval to decide, when the call is held' })
   ),
+  rejectOnly: optionalField(
+    Schema.Literal(true).annotate({
+      description:
+        'Present when the person reading may reject the held call but not approve it: somebody else approves it',
+    })
+  ),
   output: previewText(
     'The result for the reader (indented JSON when it is JSON), holding only what she may read, cut to the preview length'
   ),

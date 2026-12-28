@@ -49,6 +49,8 @@ import {
 import { FIELD_LABEL_PLAIN, FIELD_STACK_PLAIN } from '@/presentation/design/field-default-classes'
 import { computeInputRecipeClasses } from '@/presentation/design/input-default-classes'
 import { restoreInertTemplateValue } from '@/presentation/design/session-template'
+import { parseActionInput } from './client-event-delegate'
+import { makeElement } from './make-element'
 import { releaseHeldRegions } from './refetch-server-rendered-region'
 import { fetchSessionUser, resolveSessionTemplate } from './session-resolver'
 import type { ConfirmObject } from '@/domain/models/app/pages/components/confirm-gate'
@@ -83,20 +85,8 @@ const FIELD_LABEL_CLASS = FIELD_LABEL_PLAIN
  * from the string `data-confirm`.
  */
 export function parseConfirmObjectConfig(raw: string | null): ConfirmObject | undefined {
-  if (!raw) return undefined
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      typeof (parsed as { message?: unknown }).message === 'string'
-    ) {
-      return parsed as ConfirmObject
-    }
-    return undefined
-  } catch {
-    return undefined
-  }
+  const parsed = parseActionInput(raw) as Partial<ConfirmObject>
+  return typeof parsed.message === 'string' ? (parsed as ConfirmObject) : undefined
 }
 
 /**
@@ -109,14 +99,18 @@ export function createGateButton(opts: {
   readonly ariaLabel?: string
   readonly onClick: () => void
 }): HTMLButtonElement {
-  const btn = document.createElement('button')
-  btn.setAttribute('type', 'button')
-  // Both affordances are drawn at the small size.
-  btn.setAttribute('data-slot', 'button')
-  btn.setAttribute('data-size', 'sm')
-  btn.setAttribute('class', opts.className)
-  if (opts.ariaLabel) btn.setAttribute('aria-label', opts.ariaLabel)
-  btn.append(opts.label)
+  const btn = makeElement(
+    'button',
+    {
+      type: 'button',
+      'data-slot': 'button',
+      // Both affordances are drawn at the small size.
+      'data-size': 'sm',
+      class: opts.className,
+      'aria-label': opts.ariaLabel,
+    },
+    opts.label
+  )
   btn.addEventListener('click', opts.onClick)
   return btn
 }
@@ -127,17 +121,13 @@ function createConfirmField(label: string): {
   readonly inputEl: HTMLInputElement
 } {
   const id = `confirm-input-${Math.random().toString(36).slice(2)}`
-  const field = document.createElement('div')
-  field.setAttribute('class', FIELD_CLASS)
-  const labelEl = document.createElement('label')
-  labelEl.setAttribute('for', id)
-  labelEl.setAttribute('class', FIELD_LABEL_CLASS)
-  labelEl.append(label)
-  const inputEl = document.createElement('input')
-  inputEl.setAttribute('id', id)
-  inputEl.setAttribute('type', 'text')
-  inputEl.setAttribute('class', INPUT_CLASS)
-  field.append(labelEl, inputEl)
+  const inputEl = makeElement('input', { id, type: 'text', class: INPUT_CLASS })
+  const field = makeElement(
+    'div',
+    { class: FIELD_CLASS },
+    makeElement('label', { for: id, class: FIELD_LABEL_CLASS }, label),
+    inputEl
+  )
   return { field, inputEl }
 }
 
@@ -183,28 +173,22 @@ function buildObjectConfirmShell(
   title: string,
   modal: boolean
 ): HTMLElement {
-  const dialog = document.createElement(modal ? 'dialog' : 'div')
-  dialog.setAttribute('role', config.role ?? 'alertdialog')
-  dialog.setAttribute('aria-modal', modal ? 'true' : 'false')
-  dialog.setAttribute('aria-label', title)
-  dialog.setAttribute('data-confirm-dialog', '')
-  dialog.setAttribute('class', modal ? MODAL_CLASS : DIALOG_CLASS)
-  if (modal) dialog.setAttribute('data-size', 'default')
-  const titleEl = document.createElement('strong')
-  titleEl.setAttribute('class', TITLE_CLASS)
-  titleEl.append(title)
-  const messageSpan = document.createElement('span')
-  messageSpan.setAttribute('class', MESSAGE_CLASS)
-  messageSpan.append(config.message)
-  if (modal) {
-    const header = document.createElement('div')
-    header.setAttribute('class', MODAL_HEADER_CLASS)
-    header.append(titleEl, messageSpan)
-    dialog.append(header)
-  } else {
-    dialog.append(titleEl, messageSpan)
-  }
-  return dialog
+  const words = [
+    makeElement('strong', { class: TITLE_CLASS }, title),
+    makeElement('span', { class: MESSAGE_CLASS }, config.message),
+  ]
+  return makeElement(
+    modal ? 'dialog' : 'div',
+    {
+      role: config.role ?? 'alertdialog',
+      'aria-modal': String(modal),
+      'aria-label': title,
+      'data-confirm-dialog': '',
+      class: modal ? MODAL_CLASS : DIALOG_CLASS,
+      'data-size': modal ? 'default' : undefined,
+    },
+    ...(modal ? [makeElement('div', { class: MODAL_HEADER_CLASS }, ...words)] : words)
+  )
 }
 
 /** Append the type-to-confirm field, arming the gate when a matchValue is set. */
@@ -228,16 +212,20 @@ function appendObjectConfirmButtons(
   confirmBtn: HTMLButtonElement,
   cancel: { readonly label: string; readonly dismiss: () => void; readonly modal: boolean }
 ): void {
-  const row = document.createElement('div')
-  row.setAttribute('class', cancel.modal ? MODAL_FOOTER_CLASS : BUTTON_ROW_CLASS)
   const cancelBtn = createGateButton({
     label: cancel.label,
     ariaLabel: cancel.label,
     className: CANCEL_BTN_CLASS,
     onClick: cancel.dismiss,
   })
-  row.append(cancelBtn, confirmBtn)
-  dialog.append(row)
+  dialog.append(
+    makeElement(
+      'div',
+      { class: cancel.modal ? MODAL_FOOTER_CLASS : BUTTON_ROW_CLASS },
+      cancelBtn,
+      confirmBtn
+    )
+  )
 }
 
 /** Close a modal gate (the top layer lets go of it), then take it out of the page. */

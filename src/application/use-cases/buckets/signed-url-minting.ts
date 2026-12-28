@@ -83,6 +83,19 @@ export interface SignedUrlMinting {
   readonly origin: string
 }
 
+/** The constraints an upload link carries in its query, each bound into its token. */
+const uploadParams = ({
+  contentType,
+  maxSize,
+  uploadedBy,
+  organization,
+}: SignedUrlUploadConstraints): Readonly<Record<string, string>> => ({
+  ct: contentType,
+  max: String(maxSize),
+  ...(uploadedBy === undefined ? {} : { by: uploadedBy }),
+  ...(organization === undefined ? {} : { org: organization }),
+})
+
 /**
  * Mint the signed URL for one path. Upload URLs carry their HMAC-bound `ct`
  * (content type), `max` (size limit) and, when there is one, `by` (signer)
@@ -103,14 +116,15 @@ export function mintSignedUrl(
     ...(scope === undefined ? {} : { scope }),
     ...(display === undefined ? {} : { display }),
   })
-  const params = new URLSearchParams({ path, op: operation, expires: String(expires), token })
+  const params = new URLSearchParams({
+    path,
+    op: operation,
+    expires: String(expires),
+    token,
+    ...(operation === 'upload' && constraints ? uploadParams(constraints) : {}),
+  })
   if (operation === 'download' && scope !== undefined) params.set('scope', scope)
   if (operation === 'download' && display !== undefined) params.set('display', display)
-  if (operation === 'upload' && constraints) {
-    params.set('ct', constraints.contentType)
-    params.set('max', String(constraints.maxSize))
-    if (constraints.uploadedBy !== undefined) params.set('by', constraints.uploadedBy)
-  }
   return {
     signedUrl: `${minting.origin}/api/buckets/${bucket}/signed?${params.toString()}`,
     expiresAt: new Date(expires).toISOString(),

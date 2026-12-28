@@ -61,6 +61,12 @@ export const sessionOptionsOf = (authConfig: Auth | undefined) =>
     ? { additionalFields: SESSION_ADDITIONAL_FIELDS }
     : { additionalFields: SESSION_ADDITIONAL_FIELDS, updateAge: USE_RECORD_INTERVAL_SECONDS }
 
+/** The organisation a new session works in, for the account it is opened for. */
+export type StartingOrganization = (userId: string) => Promise<string | null>
+
+/** The one organisation of an app that serves no customer organisations. */
+const theAppsOwn: StartingOrganization = () => Promise.resolve(SOVRIUM_ORGANIZATION_ID)
+
 /**
  * The `session` block of the Better Auth `databaseHooks`.
  *
@@ -69,7 +75,8 @@ export const sessionOptionsOf = (authConfig: Auth | undefined) =>
  *    account's network rules leave it no surface (`network-session-guard.ts`), then
  *    points every new session at the single per-app
  *    organization, so the native team endpoints (`/api/auth/organization/*`)
- *    resolve against an active organization, and marks a session a passkey
+ *    resolve against an active organization (`startingOrganization` names
+ *    another one, or none, in an app serving customer organisations), and marks a session a passkey
  *    opened (`signInMethod: 'passkey'`), the mark the admin plane reads when
  *    `auth.passkeys.requireForAdmin` is set, or the identity provider whose
  *    sign-on opened it (`signInMethod: 'sso:<id>'`), which a provider's
@@ -88,7 +95,8 @@ export const sessionOptionsOf = (authConfig: Auth | undefined) =>
 export const buildSessionHooks = (
   authConfig: Auth | undefined,
   opened?: OpenedSessions,
-  isInvitee?: InviteeQuery
+  isInvitee?: InviteeQuery,
+  startingOrganization: StartingOrganization = theAppsOwn
 ) => ({
   create: {
     before: async (
@@ -123,7 +131,7 @@ export const buildSessionHooks = (
       return {
         data: {
           ...session,
-          activeOrganizationId: SOVRIUM_ORGANIZATION_ID,
+          activeOrganizationId: await startingOrganization(String(session['userId'])),
           ...signInMethodOf(ctx),
           // Opened from a desktop session: it stays one (12 hours at most).
           ...(await inheritedDesktopMark(session)),

@@ -70,17 +70,23 @@ import {
   overviewBlockTimeoutMs,
   overviewSemaphoreOf,
 } from '@/application/use-cases/admin/overview-budget'
+import {
+  bytesOfOneOrganization,
+  peopleOfOneOrganization,
+  type OneOrganizationCounts,
+} from '@/application/use-cases/admin/overview-of-one-organization'
 import { sumSubmissionCounts } from '@/application/use-cases/admin/overview-projections'
 import { buildUsersOverview } from '@/application/use-cases/admin/users-overview'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { Logger } from '@/infrastructure/logging/logger'
-import type { AdminAutomationsRepository } from '@/application/ports/repositories/automations/admin-automations-repository'
+import type { RunReads } from './attention-cells'
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { AutomationUnkeptRunRepository } from '@/application/ports/repositories/automations/automation-unkept-run-repository'
 import type { ConnectionRepository } from '@/application/ports/repositories/connections/connection-repository'
 import type { ConnectionTokenRepository } from '@/application/ports/repositories/connections/connection-token-repository'
 import type { UsersOverviewRepository } from '@/application/ports/repositories/tables/users-overview-repository'
 import type { OAuthStateStore } from '@/application/ports/services/oauth-state-store'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type {
   AdminOverviewConnections,
   AdminOverviewRecords,
@@ -99,12 +105,10 @@ import type { App } from '@/domain/models/app'
  * the exact same literal and the value is defined once per domain.
  */
 /**
- * Every port the six blocks read, as one name.
- *
- * Stated once rather than repeated on `buildAdminOverview`'s signature: the
- * roll-up's requirement IS the union of its blocks', and writing it out twice
- * is how the two drift. All of them are carried by the server runtime, so the
- * route discharges the whole set with a single `provideDomain`.
+ * Every port the six blocks read, as one name: the roll-up's requirement IS the
+ * union of its blocks', and writing it out twice is how the two drift. All of
+ * them are carried by the server runtime, so the route discharges the whole set
+ * with a single `provideDomain`.
  */
 export type AdminOverviewServices =
   // The blocks log their own degradation, through the service rather than the
@@ -113,7 +117,8 @@ export type AdminOverviewServices =
   | Logger
   | TablesOverviewRepository
   | UsersOverviewRepository
-  | AdminAutomationsRepository
+  | OneOrganizationCounts
+  | RunReads
   | AutomationRunRepository
   | AutomationUnkeptRunRepository // the runs the automations overview counts without a row
   | AdminFormsRepository
@@ -194,11 +199,14 @@ const logBlockFailure =
  */
 const recordsBlock = (
   app: App
-): Effect.Effect<AdminOverviewRecords, never, TablesOverviewRepository | Logger> => {
+): Effect.Effect<
+  AdminOverviewRecords,
+  never,
+  TablesOverviewRepository | OrganizationBoundary | Logger
+> => {
   const dbNames = (app.tables ?? []).map((t) => sanitizeTableName(t.name))
   return Effect.gen(function* () {
-    const repo = yield* TablesOverviewRepository
-    const counts = yield* repo.countLiveRows(dbNames)
+    const counts = yield* (yield* TablesOverviewRepository).countLiveRows(dbNames)
     return { total: counts.reduce((acc, n) => acc + n, 0) }
   }).pipe(
     Effect.tapCause(logBlockFailure('records')),
@@ -213,11 +221,17 @@ const recordsBlock = (
  */
 const usersBlock = (
   app: App
-): Effect.Effect<AdminOverviewUsers, never, UsersOverviewRepository | Logger> =>
-  buildUsersOverview(app, '24h').pipe(
-    Effect.map((outcome) => ({
-      total: outcome._tag === 'Ok' ? outcome.body.totals.users : 0,
-    })),
+): Effect.Effect<
+  AdminOverviewUsers,
+  never,
+  UsersOverviewRepository | OneOrganizationCounts | Logger
+> =>
+  Effect.gen(function* () {
+    const people = yield* peopleOfOneOrganization
+    if (people !== undefined) return { total: people }
+    const outcome = yield* buildUsersOverview(app, '24h')
+    return { total: outcome._tag === 'Ok' ? outcome.body.totals.users : 0 }
+  }).pipe(
     Effect.tapCause(logBlockFailure('users')),
     Effect.orElseSucceed(() => asDegraded(USERS_ZERO))
   )
@@ -234,7 +248,7 @@ const runsBlock = (
 ): Effect.Effect<
   AdminOverviewRuns,
   never,
-  AdminAutomationsRepository | AutomationRunRepository | AutomationUnkeptRunRepository | Logger
+  RunReads | AutomationRunRepository | AutomationUnkeptRunRepository | Logger
 > =>
   buildAutomationsOverview(app, '24h').pipe(
     Effect.map((outcome) =>
@@ -266,7 +280,11 @@ const runsBlock = (
  */
 const submissionsBlock = (
   app: App
-): Effect.Effect<AdminOverviewSubmissions, never, AdminFormsRepository | Logger> => {
+): Effect.Effect<
+  AdminOverviewSubmissions,
+  never,
+  AdminFormsRepository | OrganizationBoundary | Logger
+> => {
   const forms = app.forms ?? []
   return Effect.gen(function* () {
     const repo = yield* AdminFormsRepository
@@ -282,14 +300,18 @@ const submissionsBlock = (
 
 /**
  * `storage.totalBytes` — total stored bytes across every live bucket
- * (`StorageService.getTotalBytes()`). Storage being disabled (no provider) or a
- * read failure degrades to `0` rather than failing the roll-up.
+ * (`StorageService.getTotalBytes()`), or of the one organisation a key names.
+ * Storage being disabled (no provider) or a read failure degrades to `0` rather
+ * than failing the roll-up.
  */
-const storageBlock = (): Effect.Effect<AdminOverviewStorage, never, StorageService | Logger> =>
+const storageBlock = (): Effect.Effect<
+  AdminOverviewStorage,
+  never,
+  StorageService | OneOrganizationCounts | Logger
+> =>
   Effect.gen(function* () {
-    const storage = yield* StorageService
-    const totalBytes = yield* storage.getTotalBytes
-    return { totalBytes }
+    const ofOne = yield* bytesOfOneOrganization
+    return { totalBytes: ofOne ?? (yield* (yield* StorageService).getTotalBytes) }
   }).pipe(
     Effect.tapCause(logBlockFailure('storage')),
     Effect.orElseSucceed(() => asDegraded(STORAGE_ZERO))

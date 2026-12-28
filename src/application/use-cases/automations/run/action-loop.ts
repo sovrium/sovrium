@@ -26,8 +26,9 @@ import {
   type KeepAwakeScope,
 } from './keep-awake-hold'
 import { settleWriteJournal } from './settle-write-journal'
+import { appendPassedOverStep, appendSkippedStep } from './skipped-step'
 import { mayStartNextStep } from './step-cancellation'
-import { appendSkippedStep, executeStep } from './step-executor'
+import { executeStep } from './step-executor'
 import {
   EMPTY_RUN_ACCUMULATOR,
   isTerminalFailureStatus,
@@ -37,6 +38,7 @@ import {
   type AutomationInvoker,
   type StepRequirements,
 } from './types'
+import { startsFromUnkept } from './unkept-values'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -152,7 +154,7 @@ const stepAt = (loop: CursorLoop, cursor: Cursor, rawAction: Readonly<Record<str
   if (isTerminalFailureStatus(acc.runStatus))
     return Effect.succeed(appendSkippedStep(acc, rawAction))
   if (!cursor.jumped && loop.skipActionNames.has(String(rawAction['name'] ?? ''))) {
-    return Effect.succeed(appendSkippedStep(acc, rawAction))
+    return Effect.succeed(appendPassedOverStep(acc, rawAction))
   }
   const ctx = { ...loop.ctx, stepPosition: cursor.position }
   return Effect.flatMap(mayStartNextStep(ctx.automation.runId), (mayStart) =>
@@ -260,7 +262,8 @@ export const runActionsWithTimeout = (
     //  the steps it skipped are run again on purpose.
     const loop = runFrom(
       {
-        ...{ rawActions, ctx: { ...ctx, runDeadlineAt }, skipActionNames, automationInvoker },
+        ...{ rawActions, skipActionNames, automationInvoker },
+        ctx: { ...ctx, runDeadlineAt, holdsUnkept: startsFromUnkept(ctx, options.seedOutputs) },
         ...{ progress, stepsSoFar: options.stepsSoFar },
         keepAwake,
       },

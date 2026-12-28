@@ -18,6 +18,8 @@
  * retried step shows a reader who does not read every run.
  */
 
+import { withReplacedValues } from '@/domain/models/app/automations/replaced-values-service'
+import { hiddenOf, readHidden, type HiddenField, type ReplacedField } from './replaced-in-record'
 import { toApiStepStatus } from './run-status'
 import type { AttemptClientErrorsField } from './client-error'
 import type { ExecutedStep } from './types'
@@ -29,7 +31,8 @@ export interface StoredLogEntry {
 }
 
 /** One step run inside a path or a loop, as its parent's row stores it. */
-export interface StoredNestedStep extends StoredNested {
+export interface StoredNestedStep
+  extends StoredNested, HiddenField, Pick<ReplacedField, 'replaced'> {
   readonly name: string
   readonly type: string
   readonly status: 'completed' | 'failed' | 'filtered' | 'skipped' | 'waiting'
@@ -59,6 +62,7 @@ const storedStep = (step: ExecutedStep): StoredNestedStep => ({
   ...(step.error === undefined ? {} : { error: step.error }),
   ...(step.clientError === undefined ? {} : { clientError: step.clientError }),
   ...(step.logs === undefined ? {} : { logs: step.logs }),
+  ...hiddenOf(step),
   ...storedNestedOf(step),
 })
 
@@ -147,6 +151,7 @@ const readStep = (value: unknown): readonly StoredNestedStep[] => {
       ...('output' in step ? { output: step['output'] } : {}),
       ...textFields(step),
       ...(logs === undefined ? {} : { logs }),
+      ...readHidden(step),
       ...readStoredNested(step),
     },
   ]
@@ -181,6 +186,31 @@ export const readStoredNested = (value: unknown): StoredNested => {
   }
 }
 
+/** What the engine says of a stored step, a path, an item or a logged line: no run gave it. */
+const isSaidByTheEngine = (key: string): boolean => /^(?:name|type|status|index|level)$/.test(key)
+
+const isHolder = (key: string): boolean => /^(?:paths|iterations|steps|logs)$/.test(key)
+
+/** `after`, a masked copy of a stored tree, with what the engine says in it as `before` holds it. */
+const withStoredNames = (before: unknown, after: unknown): unknown => {
+  if (Array.isArray(after)) {
+    const was = Array.isArray(before) ? (before as readonly unknown[]) : []
+    return after.map((item: unknown, index) => withStoredNames(was[index], item))
+  }
+  const [was, now] = [asRecord(before), asRecord(after)]
+  if (was === undefined || now === undefined) return after
+  return Object.fromEntries(
+    Object.entries(now).map(([key, value]) => [
+      key,
+      isSaidByTheEngine(key) ? was[key] : isHolder(key) ? withStoredNames(was[key], value) : value,
+    ])
+  )
+}
+
+/** A stored `nested` column with what its steps carry through `mask`, their names and ends left. */
+export const maskStoredNested = (nested: unknown, mask: (value: unknown) => unknown): unknown =>
+  withStoredNames(nested, mask(nested))
+
 /** The client errors of a step's attempts, from its row's `nested` column: none when it kept none. */
 export const readStoredAttemptErrors = (value: unknown): AttemptClientErrorsField => {
   const shown = asRecord(value)?.['attemptClientErrors']
@@ -205,7 +235,8 @@ const ENGINE_STATUS: Readonly<Record<StoredNestedStep['status'], ExecutedStep['s
 /**
  * A stored step back as a step record, with what it ran inside — how a run
  * resumed inside a path or a loop carries the steps that ran before it parked.
- * Its values were masked when it was first recorded and stay masked.
+ * Its values were masked when it was first recorded and stay masked, beside
+ * the ones the run kept for its resume.
  */
 export const executedFromStored = (step: StoredNestedStep): ExecutedStep => ({
   name: step.name,
@@ -213,6 +244,7 @@ export const executedFromStored = (step: StoredNestedStep): ExecutedStep => ({
   status: ENGINE_STATUS[step.status],
   ...(step.input === undefined ? {} : { props: step.input as Record<string, unknown> }),
   ...(step.output === undefined ? {} : { output: step.output as Record<string, unknown> }),
+  ...(step.replaced === undefined ? {} : { replaced: step.replaced }),
   ...(step.error === undefined ? {} : { error: step.error }),
   ...(step.clientError === undefined ? {} : { clientError: step.clientError }),
   ...(step.logs === undefined ? {} : { logs: step.logs }),
@@ -239,20 +271,25 @@ const asOutput = (value: unknown): Readonly<Record<string, unknown>> | undefined
     ? (value as Record<string, unknown>)
     : undefined
 
+/** A stored step's output as the run held it: what its row replaced, back or marked as not kept. */
+export const heldOutputOf = (step: Pick<StoredNestedStep, 'output' | 'replaced'>): unknown =>
+  step.replaced === undefined ? step.output : withReplacedValues(step.output, step.replaced)
+
 /**
  * The outputs stored steps produced, by step name, the ones run inside a path
  * or a loop included — as later steps read them (`{{<step>.*}}`), the last
  * one of a name winning. What a resumed run reads of the steps before its park.
  */
 export const outputsOfStored = (
-  steps: readonly (StoredNested & { readonly name: string; readonly output?: unknown })[]
+  steps: readonly (StoredNested &
+    Pick<StoredNestedStep, 'output' | 'replaced'> & { readonly name: string })[]
 ): Readonly<Record<string, Record<string, unknown>>> =>
   steps.reduce<Readonly<Record<string, Record<string, unknown>>>>((outputs, step) => {
     const inner = [
       ...(step.paths ?? []).flatMap((path) => path.steps),
       ...(step.iterations ?? []).flatMap((item) => item.steps),
     ]
-    const own = asOutput(step.output)
+    const own = asOutput(heldOutputOf(step))
     return {
       ...outputs,
       ...outputsOfStored(inner),

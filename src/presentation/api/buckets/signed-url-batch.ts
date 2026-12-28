@@ -11,20 +11,27 @@ import {
   constraintsForSign,
   judgedUploadType,
   withJudgedType,
+  withOrganization,
 } from '@/application/use-cases/buckets/signed-upload-constraints'
 import {
   resolveExpiresIn,
   resolveSignBucket,
 } from '@/application/use-cases/buckets/signed-url-minting'
 import { checkBucketUploadPath } from '@/application/use-cases/buckets/upload-policy'
-import { signedUrlBatchResponseSchema } from '@/domain/models/api/buckets/files'
+import { filingOrganization } from '@/application/use-cases/tables/caller-reach'
+import { unknownNameIn } from '@/domain/kernel/config-parsing/unknown-name'
+import {
+  signedUrlBatchResponseSchema,
+  signBatchRequestSchema,
+} from '@/domain/models/api/buckets/files'
 import { fileExists } from '@/presentation/api/buckets/signed-download'
 import {
   linkAdmittedByFileRule,
   uploadTargetOf,
 } from '@/presentation/api/buckets/signed-link-conditions'
 import { buildSignedUrl, refuseUnlessSignable } from '@/presentation/api/buckets/signed-urls'
-import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
+import { denySignature, denyUnknownBucket } from '@/presentation/api/buckets/write-gate'
+import { storageErrorBody } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
@@ -94,17 +101,19 @@ function batchOperations(files: unknown): readonly ('download' | 'upload')[] {
  * HMAC-bound `contentType` / `maxSize`, clamped to the bucket exactly as the
  * single form clamps them, and an upload entry whose path already holds an
  * object is returned with `error: 'conflict'` — a signed upload writes a new
- * object, never over a stored one.
+ * object, never over a stored one. A name the body or an entry does not take
+ * refuses the whole batch: nothing is signed.
  */
 export function createHandleBatchSign(app: App) {
   return async (c: Context) => {
     const bucketName = c.req.param('bucketName')
     const bucket = resolveSignBucket(app, bucketName)
     if (!bucket || bucketName === undefined) {
-      return notFound(c, 'Bucket not found')
+      return denyUnknownBucket(c, app, getSessionContext(c), denySignature)
     }
 
-    const { files } = (await c.req.json().catch(() => ({}))) as { readonly files?: unknown }
+    const body = (await c.req.json().catch(() => ({}))) as { readonly files?: unknown }
+    const { files } = body
     return runHandlerEffect(
       c,
       answerFailures(
@@ -113,10 +122,7 @@ export function createHandleBatchSign(app: App) {
           const refusal = yield* refuseUnlessSignable(c, app, bucket, batchOperations(files))
           if (refusal) return refusal
 
-          if (!Array.isArray(files)) {
-            return c.json(storageErrorBody('Missing files array', 'BAD_REQUEST'), 400)
-          }
-          if (files.length > MAX_BATCH_SIZE) {
+          if (Array.isArray(files) && files.length > MAX_BATCH_SIZE) {
             return c.json(
               storageErrorBody(
                 `Batch size ${files.length} exceeds the ${MAX_BATCH_SIZE}-file limit`,
@@ -124,6 +130,11 @@ export function createHandleBatchSign(app: App) {
               ),
               400
             )
+          }
+          const unknown = unknownNameIn(signBatchRequestSchema)(body)
+          if (unknown) return c.json(storageErrorBody(unknown.message, 'BAD_REQUEST'), 400)
+          if (!Array.isArray(files)) {
+            return c.json(storageErrorBody('Missing files array', 'BAD_REQUEST'), 400)
           }
 
           const results = yield* signBatchEntries(
@@ -222,8 +233,11 @@ const signBatchEntry = (
     const bucketConfig = target.bucket
     const bucket = bucketConfig.name
     const resolved = asked as UploadConstraints | undefined
+    const organization = yield* filingOrganization
     const constraints =
-      resolved === undefined ? undefined : withJudgedType(resolved, bucketConfig, path)
+      resolved === undefined
+        ? undefined
+        : withOrganization(withJudgedType(resolved, bucketConfig, path), organization)
     const type = constraints === undefined ? undefined : judgedUploadType(constraints, path)
     const link = { app: target.app, bucket: bucketConfig, operation, path, type }
     if (!(yield* linkAdmittedByFileRule(c, link))) {

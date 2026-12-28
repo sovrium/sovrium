@@ -30,13 +30,15 @@ import { writeOnlyBlock } from '@/domain/models/app/tables/field-read-filter-ser
 import { transformRecord } from '@/domain/models/app/tables/record-transformer-service'
 import { languageMergesIn } from '@/domain/models/app/tables/translatable-write-service'
 import { storedValuesIn } from '@/domain/models/app/tables/user-list-field-service'
+import { admittedReferences } from './admitted-references'
 import { applyAuthorshipOverrides } from './authorship-overrides'
 import { storedFieldsOf, withEngineDefaults } from './batch-stored-fields'
 import { cellColorsBlock } from './cell-colors-block'
 import { encryptedColumnsForWrite } from './encrypted-write-columns'
 import { omitFromWriteEcho, writeEchoReaderOf } from './hidden-lookup-omission'
-import { namedAccounts, refuseUnreadableLinkTargets } from './link-target-check'
+import { refuseUnreadableLinkTargets } from './link-target-check'
 import { getManyToManyFieldSpecs } from './many-to-many-fields'
+import { refuseUnownedCreate } from './permissions/unowned-create'
 import { announceRecordWrites } from './record-change-announcement'
 import { removedLinksOf, splitManyToManyFields } from './record-link-enrichment'
 import { attachmentUrlsOf, echoedRecord, linkReaderOf } from './record-write-echo'
@@ -45,13 +47,13 @@ import { settleSignatureWrites, writeOnceColumnsOf } from './signature-write-onc
 import { refuseWhenNoSingleIdAddress } from './single-record-address-refusal'
 import type { LinkReader } from './linked-row-visibility'
 import type { UserSession } from '@/application/ports/contracts/user-session'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type {
   InTransactionDrafts,
   InTransactionRuleJudge,
 } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { FilesNamedBy } from '@/application/use-cases/buckets/files-named-by'
+import type { AttachmentReferenceRequirements } from '@/application/use-cases/buckets/validate-attachment-references'
 import type {
   BusinessRuleViolationError,
   ForeignKeyViolationError,
@@ -65,6 +67,7 @@ interface CreateRecordConfig {
   readonly tableName: string
   readonly fields: Readonly<Record<string, unknown>>
   readonly app: App
+  readonly filesNamedBy: FilesNamedBy
   readonly userRole?: string
   /** The caller's groups: a field read grant may name a group. */
   readonly userGroups?: readonly string[]
@@ -80,9 +83,13 @@ interface CreateRecordConfig {
 }
 
 /** A create's new row, written: every check a create makes, then the insert. */
-const insertNewRecord = (config: CreateRecordConfig, fields: Readonly<Record<string, unknown>>) =>
+const insertNewRecord = (
+  config: CreateRecordConfig & { readonly echo?: false },
+  fields: Readonly<Record<string, unknown>>
+) =>
   Effect.gen(function* () {
     const { session, tableName, app, userRole } = config
+    yield* refuseUnownedCreate(tableName)
     const repo = yield* TableRepository
     const encrypted = yield* encryptedColumnsForWrite(app, tableName, [fields]) // refuses `***`
 
@@ -107,8 +114,10 @@ const insertNewRecord = (config: CreateRecordConfig, fields: Readonly<Record<str
       getManyToManyFieldSpecs(app?.tables, tableName)
     )
 
-    const accounts = namedAccounts(app, tableName, [fields])
-    const written = { links, accounts, encrypted }
+    const { filesNamedBy } = config
+    const rows = [{ fields: fieldsWithAuthorship }]
+    const references = yield* admittedReferences({ session, app, tableName, rows, filesNamedBy })
+    const written = { links, references, encrypted }
     return yield* repo.createRecord(session, tableName, baseFields, written)
   })
 
@@ -164,8 +173,8 @@ type CreatedEchoProgram = Effect.Effect<
 /**
  * Create one record. `echo: false` is for a writer that reads nothing back but
  * the new record's id (the seed): the record is written exactly as it is with
- * the echo, checks, links and announcement included, and only the reads that
- * build the echo are skipped.
+ * the echo, checks, links and announcement included, and the reads that build
+ * the echo are skipped.
  */
 // The two answers are aliases of Effect's own type, which reads as Mutable and is exempted
 // by annotation text only; spelled inline, each overload would
@@ -195,6 +204,7 @@ export function createRecordProgram(config: CreateRecordConfig & { readonly echo
 interface BaseRecordUpdate {
   readonly fields: Readonly<Record<string, unknown>>
   readonly app: App
+  readonly filesNamedBy: FilesNamedBy
   readonly userRole?: string
   readonly linkReader?: LinkReader
   readonly expectedUpdatedAt?: string
@@ -239,7 +249,7 @@ const resolveUpdatedBaseRecord = (
 ): Effect.Effect<
   Record<string, unknown>,
   BaseRecordUpdateFailure,
-  TableRepository | DataSourceRepository | AuthRepository
+  AttachmentReferenceRequirements
 > =>
   Effect.gen(function* () {
     const repo = yield* TableRepository
@@ -262,10 +272,7 @@ const resolveUpdatedBaseRecord = (
     // [internal ref]: re-stamp every `updated-by`-typed column BY NAME with the updating
     // actor (created-by fields are never touched on update).
     const baseWithAuthorship = applyAuthorshipOverrides({
-      phase: 'update',
-      fields: baseFields,
-      tables: params.app?.tables,
-      tableName,
+      ...{ phase: 'update', fields: baseFields, tables: params.app?.tables, tableName },
       userId: session.userId,
     })
 
@@ -274,11 +281,12 @@ const resolveUpdatedBaseRecord = (
     if (!writesRow && (yield* repo.getRecord(session, tableName, recordId)) === null) return {}
 
     const unlinks = yield* removedLinksOf({ ...params, tableName, recordId, reader, m2mSpecs })
-    const { expectedUpdatedAt, auditContext, acceptedProposals } = params
+    const { expectedUpdatedAt, auditContext, acceptedProposals, filesNamedBy } = params
+    const rows = [{ recordId, fields: baseWithAuthorship }]
+    const references = yield* admittedReferences({ session, app, tableName, rows, filesNamedBy })
     return yield* repo.updateRecord(session, tableName, recordId, {
       ...{ fields: baseWithAuthorship, app: params.app, links, unlinks },
-      ...{ writeOnce: writeOnceColumnsOf(app, tableName), encrypted },
-      accounts: namedAccounts(params.app, tableName, [params.fields]),
+      ...{ writeOnce: writeOnceColumnsOf(app, tableName), encrypted, references },
       ...(expectedUpdatedAt === undefined ? {} : { expectedUpdatedAt }),
       ...(auditContext === undefined ? {} : { auditContext }),
       ...(acceptedProposals === undefined ? {} : { acceptedProposals }),
@@ -299,6 +307,7 @@ const onTheTransactionRow = ({
 interface UpdateRecordParams {
   readonly fields: Readonly<Record<string, unknown>>
   readonly app: App
+  readonly filesNamedBy: FilesNamedBy
   readonly userRole?: string
   /** The caller's groups: a field read grant may name a group. */
   readonly userGroups?: readonly string[]

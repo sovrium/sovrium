@@ -7,6 +7,7 @@
 
 import { Context } from 'effect'
 import type { RealtimePresenceEntry } from '@/domain/models/api/realtime/realtime'
+import type { OrganizationPresence } from '@/domain/models/app/auth/organization-presence-service'
 
 /** One event as it travels a channel. */
 export type RealtimeEvent = Readonly<Record<string, unknown>>
@@ -44,10 +45,17 @@ export interface PresenceAddress {
   readonly pagePath: string
 }
 
+/**
+ * Who is on a page, and the organisation she works in there. What the page's
+ * channel says of her carries it too, so each reader is told of whom she hears
+ * (`hearsPresenceOf`).
+ */
+export type PagePresence = RealtimePresenceEntry & OrganizationPresence
+
 /** One joined connection: what it sees on joining, and how it stays and goes. */
 export interface PresenceMembership {
   /** The page's entries AFTER the join, the joining connection's own included. */
-  readonly snapshot: readonly RealtimePresenceEntry[]
+  readonly snapshot: readonly PagePresence[]
   /** Refresh the entry's `lastSeen`, so a connection still there is not reaped. */
   readonly touch: () => void
   /** Deregister the entry and broadcast its `leave`. Leaving twice does nothing. */
@@ -80,7 +88,7 @@ export class RealtimeChannels extends Context.Service<
      * `join` (the oldest entry is evicted first when the page is full).
      */
     readonly joinPresence: (
-      address: PresenceAddress & { readonly entry: RealtimePresenceEntry }
+      address: PresenceAddress & { readonly entry: PagePresence }
     ) => PresenceMembership
     /** Look at who is on a page without being shown there: nothing registered or broadcast. */
     readonly watchPresence: (

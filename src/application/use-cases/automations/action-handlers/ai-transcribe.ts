@@ -37,6 +37,7 @@ import {
   VIDEO_CONTAINER_TYPES,
 } from './video-audio-track'
 import type { ActionHandler, ActionOutcome } from './shared'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { SpeechError, Transcript } from '@/application/ports/services/speech-service'
 import type { App } from '@/domain/models/app'
 
@@ -254,7 +255,7 @@ type Downloaded = { readonly bytes: Uint8Array } | Refusal | { readonly missing:
 const downloadRecording = (
   source: TranscribeSource,
   checked: Exclude<Preflight, Refusal>
-): Effect.Effect<Downloaded, never, StorageService | SpeechService> =>
+): Effect.Effect<Downloaded, never, StorageService | OrganizationBoundary | SpeechService> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     const video = 'video' in checked

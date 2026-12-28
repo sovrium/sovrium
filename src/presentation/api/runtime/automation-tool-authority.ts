@@ -23,26 +23,36 @@ import type { App } from '@/domain/models/app'
 import type { Automation } from '@/domain/models/app/automations'
 
 /**
- * Whether an account whose role the records API sees as `role` is offered the
+ * Who is offered an automation: her role as the records API sees it, and the
+ * roles she holds inside the organisation she works in (`organization:<role>`
+ * entries; none in an app serving no organisations).
+ */
+export interface AutomationAsker {
+  readonly role: string | undefined
+  readonly held?: readonly string[]
+}
+
+/**
+ * Whether `asker` is offered the
  * tool of `automation`: it has a manual trigger, it is running (not
- * `enabled: false`, not in `pausedNames`), and the trigger admits the role by
+ * `enabled: false`, not in `pausedNames`), and the trigger admits her by
  * name, as `POST /api/automations/:name/trigger` does.
  */
 export const automationToolIsOfferedTo = (
   app: App,
   automation: Automation,
-  role: string | undefined,
+  { role, held }: AutomationAsker,
   pausedNames: ReadonlySet<string>
 ): boolean =>
   isAutomationOperationallyEnabled(automation, pausedNames) &&
-  mayStartAutomationByName(automation, app, role)
+  mayStartAutomationByName(automation, app, role, held)
 
-/** The names of the automations whose tools an account with `role` is offered, in config order. */
+/** The names of the automations whose tools `asker` is offered, in config order. */
 export const automationsOfferedTo = (
   app: App,
-  role: string | undefined,
+  asker: AutomationAsker,
   pausedNames: ReadonlySet<string>
 ): readonly string[] =>
   (app.automations ?? [])
-    .filter((automation) => automationToolIsOfferedTo(app, automation, role, pausedNames))
+    .filter((automation) => automationToolIsOfferedTo(app, automation, asker, pausedNames))
     .map((automation) => automation.name)

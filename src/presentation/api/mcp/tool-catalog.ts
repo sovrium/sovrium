@@ -89,7 +89,7 @@ const compileFamilies = (app: App, switches: FamilySwitches): ReadonlyArray<Comp
   // The admin read tools: the admin API's reads, gated by the same switch as
   // the internals and kept admin-only by the same role filter.
   const adminReadTools = compileAdminReadTools({
-    appName: app.name,
+    app,
     exposeInternals: switches.exposeInternals,
   })
   return [...userTools, ...internalTools, ...configTools, ...adminReadTools]

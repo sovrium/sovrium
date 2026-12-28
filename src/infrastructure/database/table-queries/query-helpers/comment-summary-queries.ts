@@ -14,7 +14,8 @@ import {
 } from '@/infrastructure/database/drizzle/dialect-schema'
 import { recordComments as recordCommentsPg } from '@/infrastructure/database/drizzle/schema/record-comments'
 import { recordComments as recordCommentsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/record-comments'
-import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import { ownedOrNobodys } from '../statement/owned-rows'
+import type { TenantDatabase, TenantDialect } from '../statement/tenant-relation'
 
 const recordComments = resolveDialectSchema(recordCommentsPg, recordCommentsSqlite)
 
@@ -34,24 +35,29 @@ export interface CommentSummary {
 const RECENT_REPLIES = 50
 
 /** The published comments of the records: approved and live, on any key of their table. */
-const publishedOn = (tableKeys: readonly string[], recordIds: readonly string[]) =>
+const publishedOn = (
+  dialect: TenantDialect,
+  tableKeys: readonly string[],
+  recordIds: readonly string[]
+) =>
   and(
     inArray(recordComments.tableId, [...tableKeys]),
     inArray(recordComments.recordId, [...recordIds]),
     eq(recordComments.status, 'approved'),
-    isNull(recordComments.deletedAt)
+    isNull(recordComments.deletedAt),
+    ownedOrNobodys(dialect, recordComments.organizationId)
   )
 
 /** How many published comments each record has, in one statement. */
 async function countsOf(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   tableKeys: readonly string[],
   recordIds: readonly string[]
 ) {
   const rows = await db
     .select({ recordId: recordComments.recordId, count: count() })
     .from(recordComments)
-    .where(publishedOn(tableKeys, recordIds))
+    .where(publishedOn(dialect, tableKeys, recordIds))
     .groupBy(recordComments.recordId)
   return new Map(rows.map((row) => [String(row.recordId), Number(row.count)]))
 }
@@ -65,7 +71,7 @@ interface Reply {
 
 /** The most recent replies of each record, latest first, in one statement. */
 async function recentRepliesOf(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   tableKeys: readonly string[],
   recordIds: readonly string[]
 ): Promise<readonly Reply[]> {
@@ -85,7 +91,7 @@ async function recentRepliesOf(
     })
     .from(recordComments)
     .leftJoin(users, eq(recordComments.userId, users.id))
-    .where(publishedOn(tableKeys, recordIds))
+    .where(publishedOn(dialect, tableKeys, recordIds))
     .as('ranked_replies')
   const rows = await db
     .select({
@@ -116,7 +122,7 @@ async function recentRepliesOf(
  * @public
  */
 export async function readCommentSummaries(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   tableKeys: readonly string[],
   recordIds: readonly string[],
   read: 'summaries' | 'counts' = 'summaries'
@@ -124,8 +130,8 @@ export async function readCommentSummaries(
   const ids = [...new Set(recordIds)]
   if (ids.length === 0) return new Map()
   const [counts, replies] = await Promise.all([
-    countsOf(db, tableKeys, ids),
-    read === 'counts' ? [] : recentRepliesOf(db, tableKeys, ids),
+    countsOf({ client: db, dialect }, tableKeys, ids),
+    read === 'counts' ? [] : recentRepliesOf({ client: db, dialect }, tableKeys, ids),
   ])
   return new Map(
     [...counts].map(([recordId, total]) => {
@@ -148,11 +154,13 @@ export async function readCommentSummaries(
  * told, whatever she wrote or moderates.
  */
 export const countPublishedComments = (
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   config: { readonly tableKeys: readonly string[]; readonly recordId: string }
 ): Effect.Effect<number, DatabaseError> =>
   Effect.tryPromise({
     try: async () =>
-      (await countsOf(db, config.tableKeys, [config.recordId])).get(config.recordId) ?? 0,
+      (await countsOf({ client: db, dialect }, config.tableKeys, [config.recordId])).get(
+        config.recordId
+      ) ?? 0,
     catch: (error) => new DatabaseError('Failed to count published comments', error),
   })

@@ -22,6 +22,7 @@ import type { AiEmbeddingRepository } from '@/application/ports/repositories/ai/
 import type { RecordTranslationMemoryRepository } from '@/application/ports/repositories/ai/record-translation-memory-repository'
 import type { AnalyticsRepository } from '@/application/ports/repositories/analytics/analytics-repository'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationRepository } from '@/application/ports/repositories/auth/organization-repository'
 import type { UserDirectoryRepository } from '@/application/ports/repositories/auth/user-directory-repository'
 import type { AutomationApprovalRepository } from '@/application/ports/repositories/automations/automation-approval-repository'
 import type { AutomationChainWritesRepository } from '@/application/ports/repositories/automations/automation-chain-writes-repository'
@@ -56,10 +57,12 @@ import type { KeyedTurns } from '@/application/ports/services/keyed-turns'
 import type { OAuthClientRegistrar } from '@/application/ports/services/oauth-client-registrar'
 import type { OAuthTokenClient } from '@/application/ports/services/oauth-token-client'
 import type { OfficeConverter } from '@/application/ports/services/office-converter'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { PdfEditor } from '@/application/ports/services/pdf-editor'
 import type { PdfToolkit } from '@/application/ports/services/pdf-toolkit'
 import type { RecordWebhookDispatcher } from '@/application/ports/services/record-webhook-dispatcher'
 import type { RefinementPacing } from '@/application/ports/services/refinement-pacing'
+import type { RunHistoryJudge } from '@/application/ports/services/run-history-judge'
 import type { SecretStore } from '@/application/ports/services/secret-store'
 import type { SentinelTokens } from '@/application/ports/services/sentinel-tokens'
 import type { ServerOrigin } from '@/application/ports/services/server-origin'
@@ -68,6 +71,7 @@ import type { SshCommand } from '@/application/ports/services/ssh-command'
 import type { SvgRasterizer } from '@/application/ports/services/svg-rasterizer'
 import type { TemplateEngine } from '@/application/ports/services/template-engine'
 import type { AgentToolRequirements } from '@/application/use-cases/agents/agent-tool-call'
+import type { OrganizationStepRequirements } from '@/application/use-cases/automations/action-handlers/auth-organizations'
 import type { RecordEvidenceRequirements } from '@/application/use-cases/signatures/forget-record-signatures'
 
 /** Service requirement set shared by the step executor and the retry loop. */
@@ -76,12 +80,15 @@ export type StepRequirements =
   | RecordWriteUnit // a record update and the moves its date dependencies cause, as one write
   | RecordWebhookDispatcher
   | AutomationPauseRepository
+  | OrganizationRepository // the organisation a step of a job serving them all names
+  | OrganizationBoundary // whose records the run reaches, said where the run starts
   | DataSourceRepository // the caller gate a hand-started run's record actions run before writing
   | AutomationStateRepository
   | AutomationDigestRepository
   | AutomationApprovalRepository
   | AuthRepository
   | AuthStepRequirements // the `auth` group, access-grant and invitation operators' services
+  | OrganizationStepRequirements // `auth/closeOrganization` and `auth/eraseOrganization`
   | CommentRepository // `comment` steps; record automations a write starts hydrate users too
   | UserDirectoryRepository // the people a comment step's mentions resolve to
   | NotificationRepository // the store a `notification` step writes
@@ -126,6 +133,7 @@ export type StepRequirements =
   | SshCommand // `ssh/command`: one command on a declared SSH host
   | AutomationScheduler // a step in flight stops when its run is cancelled
   | AutomationChainWritesRepository // the records a mail-started chain wrote, kept on its root
+  | RunHistoryJudge // what a run hides, judged as its page judges it: its error as it ends, the email of a request
 
 /** Combined service requirement for the run-loop entry points. */
 export type RunRequirements =

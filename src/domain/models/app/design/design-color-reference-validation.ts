@@ -9,7 +9,7 @@ import { locatedObjectNodes } from '@/domain/kernel/config-parsing/config-node-w
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 
 /** The release from which a reference to a colour the design does not declare is refused. */
-const REFUSED_FROM = '0.52.0'
+const REFUSED_FROM = '0.53.0'
 
 /**
  * A design colour reference as a page fills it: `$design.colors.<name>`, the

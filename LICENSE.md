@@ -34,7 +34,7 @@ Examples of **restricted uses** (require separate commercial license):
 - Offering Sovrium hosting or managed Sovrium instances to customers
 - White-labelling or reselling Sovrium itself as a hosted service
 
-**Change Date**: 2030-12-24 (Four years from this version's release date)
+**Change Date**: 2030-12-28 (Four years from this version's release date)
 
 **Change License**: Apache License, Version 2.0
 
@@ -105,11 +105,11 @@ TO THE EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSED WORK IS PROVIDED ON AN "
 
 ### When does Sovrium become fully open source?
 
-On **December 24, 2030** (four years after this version's release), Sovrium automatically converts to **Apache License 2.0**. After that date, all restrictions are lifted.
+On **December 28, 2030** (four years after this version's release), Sovrium automatically converts to **Apache License 2.0**. After that date, all restrictions are lifted.
 
 ### Can I fork Sovrium and compete with it?
 
-You can fork Sovrium for **non-competing purposes**. If your fork becomes a Competing Offering, you need a commercial license or must wait until the Change Date (2030-12-24).
+You can fork Sovrium for **non-competing purposes**. If your fork becomes a Competing Offering, you need a commercial license or must wait until the Change Date (2030-12-28).
 
 ### What if I'm already using Sovrium when the license changes?
 

@@ -10,9 +10,9 @@ import { isReadOnlyStatement } from '@/infrastructure/database/sql/read-only-sta
 import {
   queuedStatementRefusal,
   servedScope,
-  statementFigureMoves,
   stopReasonOf,
 } from '@/infrastructure/database/sql/statement-abandonment'
+import { statementFigureMoves } from '@/infrastructure/database/sql/statement-figures'
 import { beginDbWork } from '@/infrastructure/telemetry/db-query-counter'
 import type { ReaderFlightEnd, ReaderWatch, SqliteReaderPool } from './sqlite-reader-pool'
 import type { ReaderShape, ReaderStatement } from './sqlite-reader-protocol'

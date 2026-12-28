@@ -30,6 +30,7 @@ import {
   type AutomationApprovalRepository,
 } from '@/application/ports/repositories/automations/automation-approval-repository'
 import { quorumDecisionOf } from '@/domain/models/app/automations/actions/approval/approval-quorum-service'
+import { writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
   automationApprovalRequests as approvalsPg,
@@ -39,12 +40,16 @@ import {
   automationApprovalRequests as approvalsSqlite,
   automationApprovalVotes as votesSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/automation-approval-requests'
+import { holdOrganization } from '@/infrastructure/database/organizations/organization-hold'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { organizationOfOwnedRow } from '@/infrastructure/database/table-queries/statement/owned-rows'
+import { withinBoundary } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { closeAbandonedLocks, RECORD_LOCKED } from './automation-approval-record-repository-live'
 import { insertRequestTables } from './automation-approval-table-repository-live'
-import type { PortableDb, PortableTx } from '@/infrastructure/database/drizzle/db'
+import type { PortableTx } from '@/infrastructure/database/drizzle/db'
 import type { MembersOverDatabase } from '@/infrastructure/database/drizzle/layer'
+import type { PortableQueries } from '@/infrastructure/database/drizzle/portable-db'
 
 const requests = resolveDialectSchema(approvalsPg, approvalsSqlite)
 const votes = resolveDialectSchema(votesPg, votesSqlite)
@@ -62,7 +67,7 @@ const pendingRequest = (id: string) => and(eq(requests.id, id), eq(requests.stat
  * approver), leaves the count it can reach; a vote it cast stays counted.
  */
 const countVotes = async (
-  db: Readonly<PortableDb> | Readonly<PortableTx>,
+  db: PortableQueries,
   requestId: string,
   quorum: { readonly required: number; readonly cannotAnswer: ReadonlySet<string> }
 ): Promise<ApprovalQuorumTally & { readonly unanswered: number }> => {
@@ -187,9 +192,14 @@ const recordColumnsOf = (record: Parameters<ReturnType<Members['insertPending']>
     ? {}
     : { recordTable: record.table, recordId: record.recordId, recordLock: record.lock }
 
+/** A request as it is stored: what the step asked for, and the organisation it is of. */
+type PendingRequest = Parameters<ReturnType<Members['insertPending']>>[0] & {
+  readonly organizationId?: string
+}
+
 const insertRequest = async (
-  db: Readonly<PortableDb> | Readonly<PortableTx>,
-  input: Parameters<ReturnType<Members['insertPending']>>[0]
+  db: PortableQueries,
+  input: PendingRequest
 ): Promise<string | undefined | typeof RECORD_LOCKED> => {
   const { record } = input
   const locking = record?.lock === true
@@ -200,11 +210,11 @@ const insertRequest = async (
 
 /** The request row itself; nothing when a unique index refuses it. */
 const insertRow = async (
-  db: Readonly<PortableDb> | Readonly<PortableTx>,
-  input: Parameters<ReturnType<Members['insertPending']>>[0]
+  db: PortableQueries,
+  input: PendingRequest
 ): Promise<string | undefined> => {
   const { message, stepIndex, runId, timeoutSeconds, expiresAt, approvers, nextReminderAt } = input
-  const { quorum, record } = input
+  const { quorum, record, organizationId } = input
   const [inserted] = await db
     .insert(requests)
     .values({
@@ -220,6 +230,7 @@ const insertRow = async (
         ? {}
         : { requiredApprovals: quorum.required, electorateSize: quorum.electorate.length }),
       ...recordColumnsOf(record),
+      ...(organizationId === undefined ? {} : { organizationId }),
     })
     .onConflictDoNothing()
     .returning({ id: requests.id })
@@ -243,39 +254,48 @@ export const approvalVoteMembers: Pick<
   | 'tallyVotes'
   | 'listAnsweredVoters'
 > = {
-  insertPending: (db) => (input) => {
-    const { quorum, tables } = input
-    const inserted =
-      quorum === undefined && tables === undefined
-        ? wrap(() => insertRequest(db, input))
-        : withPromiseTransaction(
-            db,
-            async (tx): Promise<string | undefined | typeof RECORD_LOCKED> => {
-              const requestId = await insertRequest(tx, input)
-              if (typeof requestId !== 'string') return requestId
-              const refused =
-                tables === undefined ? undefined : await insertRequestTables(tx, requestId, tables)
-              // Another waiting request freezes a table: nothing of this one is kept.
-              if (refused !== undefined) throw new TableFrozenSignal(refused.frozen)
-              if (quorum !== undefined && quorum.electorate.length > 0) {
-                await tx
-                  .insert(votes)
-                  .values(quorum.electorate.map((userId) => ({ requestId, userId })))
-              }
-              return requestId
-            },
-            (cause): AutomationApprovalDatabaseError | ApprovalTableFrozenError =>
-              cause instanceof TableFrozenSignal
-                ? new ApprovalTableFrozenError({ table: cause.table })
-                : failed(cause)
-          )
-    return inserted.pipe(
-      Effect.filterOrFail(
-        (id): id is string | undefined => id !== RECORD_LOCKED,
-        () => new ApprovalRecordLockedError({ table: input.record?.table ?? '' })
+  insertPending: (db, dialect) => (asked) =>
+    withinBoundary(dialect, (limited) => {
+      const input = { ...asked, ...organizationOfOwnedRow(limited) }
+      const { quorum, tables } = input
+      const inserted =
+        quorum === undefined && tables === undefined
+          ? writeWhileOrganizationOpen(
+              { client: db, dialect: limited },
+              (held) => insertRequest(held, input),
+              failed
+            )
+          : withPromiseTransaction(
+              db,
+              async (tx): Promise<string | undefined | typeof RECORD_LOCKED> => {
+                await holdOrganization(tx, limited)
+                const requestId = await insertRequest(tx, input)
+                if (typeof requestId !== 'string') return requestId
+                const refused =
+                  tables === undefined
+                    ? undefined
+                    : await insertRequestTables(tx, limited, requestId, tables)
+                // Another waiting request freezes a table: nothing of this one is kept.
+                if (refused !== undefined) throw new TableFrozenSignal(refused.frozen)
+                if (quorum !== undefined && quorum.electorate.length > 0) {
+                  await tx
+                    .insert(votes)
+                    .values(quorum.electorate.map((userId) => ({ requestId, userId })))
+                }
+                return requestId
+              },
+              (cause): AutomationApprovalDatabaseError | ApprovalTableFrozenError =>
+                cause instanceof TableFrozenSignal
+                  ? new ApprovalTableFrozenError({ table: cause.table })
+                  : failed(cause)
+            )
+      return inserted.pipe(
+        Effect.filterOrFail(
+          (id): id is string | undefined => id !== RECORD_LOCKED,
+          () => new ApprovalRecordLockedError({ table: input.record?.table ?? '' })
+        )
       )
-    )
-  },
+    }),
 
   castVote: (db) => (input) => withPromiseTransaction(db, (tx) => castVoteIn(tx, input), failed),
 

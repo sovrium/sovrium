@@ -20,6 +20,10 @@ import breadcrumbComponentBody from '@/domain/models/app/pages/components/compon
 import navigationComponentsBody from '@/domain/models/app/pages/components/component-types/navigation/navigation.docs.md' with { type: 'file' }
 import overlayComponentsBody from '@/domain/models/app/pages/components/component-types/overlays/overlays.docs.md' with { type: 'file' }
 import recordSheetBody from '@/domain/models/app/pages/components/component-types/overlays/record-sheet.docs.md' with { type: 'file' }
+import organizationApiKeysBody from '@/domain/models/app/pages/components/component-types/specialty/organization-api-keys.docs.md' with { type: 'file' }
+import organizationPeopleBody from '@/domain/models/app/pages/components/component-types/specialty/organization-people.docs.md' with { type: 'file' }
+import organizationSettingsBody from '@/domain/models/app/pages/components/component-types/specialty/organization-settings.docs.md' with { type: 'file' }
+import organizationSwitcherBody from '@/domain/models/app/pages/components/component-types/specialty/organization-switcher.docs.md' with { type: 'file' }
 import socialComponentsBody from '@/domain/models/app/pages/components/component-types/specialty/social-components.docs.md' with { type: 'file' }
 import { componentType } from './component-directives'
 import { presentationDetailArticles } from './components-presentation-details'
@@ -295,6 +299,79 @@ export const componentsPresentation = defineSection({
         'US-PAGES-SOCIAL-COMMENTS-005',
         'US-PAGES-SOCIAL-COMMENTS-RECORD-BINDING',
       ],
+    }),
+    defineArticle({
+      slug: 'organization-switcher-component',
+      title: 'Organization Switcher',
+      description:
+        'The `organization-switcher` component: the customer organisation the reader works in, by name and role, and a menu to work in another of hers.',
+      keywords: [
+        'sovrium',
+        'organization switcher',
+        'change organization',
+        'switch customer',
+        'workspace menu',
+        'multi-tenant',
+      ],
+      order: 3232.45,
+      sidebarLabel: 'Organization Switcher',
+      body: organizationSwitcherBody,
+      documents: [],
+      stories: ['US-PAGES-ORGANIZATIONS-SWITCHER'],
+    }),
+    defineArticle({
+      slug: 'organization-people-component',
+      title: 'Organization People',
+      description:
+        'The `organization-people` component: who belongs to a customer organisation, where its owner invites, changes roles and removes, and a member may leave.',
+      keywords: [
+        'sovrium',
+        'organization people',
+        'team page',
+        'invite colleagues',
+        'multi-tenant',
+      ],
+      order: 3232.46,
+      sidebarLabel: 'Organization People',
+      body: organizationPeopleBody,
+      documents: [],
+      stories: ['US-PAGES-ORGANIZATIONS-PEOPLE'],
+    }),
+    defineArticle({
+      slug: 'organization-settings-component',
+      title: 'Organization Settings',
+      description:
+        'The `organization-settings` component: where the owner of a customer organisation renames it, downloads everything it holds, and closes it.',
+      keywords: [
+        'sovrium',
+        'organization settings',
+        'rename organization',
+        'close organization',
+        'multi-tenant',
+      ],
+      order: 3232.47,
+      sidebarLabel: 'Organization Settings',
+      body: organizationSettingsBody,
+      documents: [],
+      stories: ['US-PAGES-ORGANIZATIONS-SETTINGS'],
+    }),
+    defineArticle({
+      slug: 'organization-api-keys-component',
+      title: 'Organization API Keys',
+      description:
+        'The `organization-api-keys` component: the API keys that work in a customer organisation, where its people make their own and its owner revokes any.',
+      keywords: [
+        'sovrium',
+        'organization api keys',
+        'customer api key',
+        'revoke key',
+        'multi-tenant',
+      ],
+      order: 3232.48,
+      sidebarLabel: 'Organization API Keys',
+      body: organizationApiKeysBody,
+      documents: [],
+      stories: ['US-PAGES-ORGANIZATIONS-API-KEYS'],
     }),
     ...presentationDetailArticles,
   ],

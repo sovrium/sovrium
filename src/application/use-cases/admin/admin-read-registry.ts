@@ -33,6 +33,7 @@ import { AUTOMATIONS_READ_OPERATIONS } from '@/application/use-cases/admin/autom
 import { BUCKETS_READ_OPERATIONS } from '@/application/use-cases/admin/buckets-read-operations'
 import { CONFIG_READ_OPERATIONS } from '@/application/use-cases/admin/config-read-operations'
 import { CONSOLE_READ_OPERATIONS } from '@/application/use-cases/admin/console-read-operations'
+import { CUSTOMER_ORGANIZATIONS_READ_OPERATIONS } from '@/application/use-cases/admin/customer-organizations-read-operations'
 import { DEVELOPER_READ_OPERATIONS } from '@/application/use-cases/admin/developer-read-operations'
 import { FORMS_READ_OPERATIONS } from '@/application/use-cases/admin/forms-read-operations'
 import {
@@ -56,6 +57,7 @@ import { DESIGN_SYSTEM_READ_OPERATIONS } from '@/application/use-cases/design/re
 import { DESIGN_SYSTEM_SPECIMEN_SHARE_READ_OPERATIONS } from '@/application/use-cases/design/specimen-share-read-operations'
 import { adminReadToolName } from '@/domain/models/app/admin/admin-mcp-read-tools'
 import type { AdminReadOperation } from '@/application/use-cases/admin/admin-read-operation'
+import type { App } from '@/domain/models/app'
 
 /** Every admin read operation, in the order MCP `tools/list` offers them. */
 export const ADMIN_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [
@@ -73,6 +75,7 @@ export const ADMIN_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [
   ...AGENTS_READ_OPERATIONS,
   ...FORMS_READ_OPERATIONS,
   ...PEOPLE_READ_OPERATIONS,
+  ...CUSTOMER_ORGANIZATIONS_READ_OPERATIONS,
   ...RECORD_ACCESS_READ_OPERATIONS,
   ...TEMPLATES_READ_OPERATIONS,
   ...REPORTS_READ_OPERATIONS,
@@ -91,6 +94,7 @@ export {
   AUDIT_LOG_READ_OPERATIONS,
   BUCKETS_READ_OPERATIONS,
   CONNECTIONS_READ_OPERATIONS,
+  CUSTOMER_ORGANIZATIONS_READ_OPERATIONS,
   FORMS_READ_OPERATIONS,
   LINKS_READ_OPERATIONS,
   ORGANISATION_READ_OPERATIONS,
@@ -108,6 +112,13 @@ export {
   SIGNATURES_READ_OPERATIONS,
   TEMPLATES_READ_OPERATIONS,
 }
+
+/** An app, as far as the registry reads it: its name, and what gates a read (`servedWhen`). */
+type ServingApp = Pick<App, 'name' | 'auth'>
+
+/** The entries that exist in `app`: all of them but those of something it does not declare. */
+export const servedAdminReads = (app: ServingApp): ReadonlyArray<AdminReadOperation> =>
+  ADMIN_READ_OPERATIONS.filter(({ servedWhen }) => servedWhen === undefined || servedWhen(app))
 
 /** One registry entry, projected to the facts a parity check compares. */
 export interface AdminReadOperationSummary {
@@ -136,19 +147,19 @@ export const enumerateAdminReadOperations = (
     auditAction: operation.auditAction,
   }))
 
-/** Every admin read tool name of `appName`, as a set. */
-export const adminReadToolNames = (appName: string): ReadonlySet<string> =>
+/** Every admin read tool name `app` serves, as a set. */
+export const adminReadToolNames = (app: ServingApp): ReadonlySet<string> =>
   new Set(
-    ADMIN_READ_OPERATIONS.map((operation) => adminReadToolName(appName, operation.tool.suffix))
+    servedAdminReads(app).map((operation) => adminReadToolName(app.name, operation.tool.suffix))
   )
 
 /** The operation whose tool answers to `toolName` EXACTLY, or `undefined`. */
 export const resolveAdminReadOperation = (
-  appName: string,
+  app: ServingApp,
   toolName: string
 ): AdminReadOperation | undefined =>
-  ADMIN_READ_OPERATIONS.find(
-    (operation) => adminReadToolName(appName, operation.tool.suffix) === toolName
+  servedAdminReads(app).find(
+    (operation) => adminReadToolName(app.name, operation.tool.suffix) === toolName
   )
 
 /**
@@ -156,30 +167,31 @@ export const resolveAdminReadOperation = (
  * the exact name and the same description `tools/list` advertises.
  */
 export const listAdminReadTools = (
-  appName: string
+  app: ServingApp
 ): ReadonlyArray<{ readonly name: string; readonly description: string }> =>
-  ADMIN_READ_OPERATIONS.map((operation) => ({
-    name: adminReadToolName(appName, operation.tool.suffix),
+  servedAdminReads(app).map((operation) => ({
+    name: adminReadToolName(app.name, operation.tool.suffix),
     description: operation.tool.description,
   }))
 
 /**
- * An admin route that answers `GET` and is nevertheless NOT a read.
+ * An admin route that answers `GET` and is nevertheless no assistant's read.
  *
  * Some actions must be reachable by a browser redirect, so they are mounted as
- * `GET`. They change state, so no MCP read tool mirrors them: a route leaves the
- * read family by being classified an action HERE, beside the reads, never by an
- * ignore list in a gate.
+ * `GET`: they change state, so no MCP read tool mirrors them. And some reads
+ * are answered to a person signed in and to no program. A route leaves the read
+ * family by being classified HERE, beside the reads, never by an ignore list in
+ * a gate.
  */
 export interface AdminGetAction {
   /** Hono form, exactly as the route mounts it. */
   readonly path: string
-  /** What the route changes, which is why it is an action and not a read. */
+  /** What the route changes, or why no program is answered: why no tool mirrors it. */
   readonly reason: string
 }
 
 /**
- * Every admin `GET` that is an action. Together with
+ * Every admin `GET` no tool mirrors but the archives. Together with
  * {@link ADMIN_READ_OPERATIONS} it classifies every mounted `GET /api/admin/*`
  * route: the parity gate (`Admin MCP Parity`) fails on a mounted admin `GET`
  * that is in neither list, on an entry here that is no longer mounted, and on a
@@ -195,6 +207,11 @@ export const ADMIN_GET_ACTIONS: ReadonlyArray<AdminGetAction> = [
     path: '/api/admin/users/:userId/export',
     reason:
       "Records a privileged act on an account (`user.data.exported`, on the retained admin trail) and hands the person's whole personal data over as a file, answered to an administrator in the console rather than as an assistant's tool result.",
+  },
+  {
+    path: '/api/admin/organizations/:id/members',
+    reason:
+      'Changes nothing, and is a tool for nobody: the people of a customer organisation are answered to a person signed in alone, and every API key and connected program gets 404.',
   },
 ]
 

@@ -14,9 +14,10 @@ import {
   SOURCE_UNAVAILABLE_MESSAGE,
 } from '@/domain/errors/table-source-error'
 import { transactionConflictOf } from '@/domain/errors/transaction-conflict-error'
-import { NOT_FOUND_ERROR, NOT_FOUND_MESSAGE } from '@/domain/models/api/error'
 import { logDebug } from '@/infrastructure/logging/logger'
 import {
+  NOT_FOUND_ANSWER,
+  writeOwnerGoneAnswerOf,
   constraintAnswer,
   statementStoppedOr,
   triggerRefusalAnswer,
@@ -170,13 +171,6 @@ function extractActualError(error: unknown): ErrorObject {
 
   return errorObj
 }
-
-/** The one 404 answer: a denial, a missing row and a missing table read alike (S1). */
-const NOT_FOUND_ANSWER = {
-  error: NOT_FOUND_ERROR,
-  code: 'NOT_FOUND',
-  message: NOT_FOUND_MESSAGE,
-} as const satisfies SanitizedError
 
 /** An outside table's source, down or refusing: answered without its own words. */
 const SOURCE_UNAVAILABLE_ANSWER = {
@@ -392,7 +386,7 @@ export function sanitizeError(
   requestId?: string,
   log: SanitizerLog = DEFAULT_SANITIZER_LOG
 ): SanitizedError {
-  const { answer, callerSide } = classifyError(error)
+  const { answer, callerSide } = writeOwnerGoneAnswerOf(error) ?? classifyError(error)
   const answered = `${statusOf(answer)} ${answer.code}`
   logAnsweredError({ error, requestId, answered, callerSide }, log)
   return answer

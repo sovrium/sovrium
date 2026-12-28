@@ -14,9 +14,13 @@
 
 import { sql } from 'drizzle-orm'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { claimable, toCandidate, type OutboxCandidate } from './webhook-outbox-leases'
+import {
+  claimable,
+  toCandidate,
+  type OutboxCandidate,
+  type OutboxDatabase,
+} from './webhook-outbox-leases'
 import { outbox } from './webhook-outbox-queries'
-import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * Up to `limit` deliveries that are due, at most `perWebhook` of any one
@@ -25,10 +29,11 @@ import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
  * never fills the batch ahead of another's due delivery. Nothing is claimed here.
  */
 export const listDueDeliveries = async (
-  { client, dialect }: DatabaseService,
+  on: OutboxDatabase,
   limit: number,
   perWebhook: number
 ): Promise<readonly OutboxCandidate[]> => {
+  const { client, dialect } = on
   const rows = await executeRawOn(
     dialect.kind,
     client,
@@ -38,7 +43,7 @@ export const listDueDeliveries = async (
                    PARTITION BY table_name, webhook_name ORDER BY next_attempt_at, id
                  ) AS webhook_rank
             FROM ${outbox(dialect)}
-           WHERE ${claimable(dialect, Date.now())}
+           WHERE ${claimable(on, Date.now())}
         ) due
          WHERE webhook_rank <= ${perWebhook}
          ORDER BY webhook_rank, next_attempt_at
@@ -53,7 +58,7 @@ export const listDueDeliveries = async (
  * backlogged webhook's queue refills from. Nothing is claimed here.
  */
 export const listDueDeliveriesOf = async (
-  { client, dialect }: DatabaseService,
+  on: OutboxDatabase,
   webhook: { readonly tableName: string; readonly webhookName: string },
   limit: number,
   excludeIds: readonly string[]
@@ -66,12 +71,13 @@ export const listDueDeliveriesOf = async (
           excludeIds.map((id) => sql`${id}`),
           sql`, `
         )})`
+  const { client, dialect } = on
   const rows = await executeRawOn(
     dialect.kind,
     client,
     sql`SELECT id, table_name, webhook_name FROM ${outbox(dialect)}
          WHERE table_name = ${webhook.tableName} AND webhook_name = ${webhook.webhookName}
-           AND ${claimable(dialect, Date.now())}${excluded}
+           AND ${claimable(on, Date.now())}${excluded}
          ORDER BY next_attempt_at, created_at, id
          LIMIT ${limit}`
   )

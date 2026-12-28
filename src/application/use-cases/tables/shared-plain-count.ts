@@ -6,7 +6,15 @@
  */
 
 import { Effect, Option } from 'effect'
+import {
+  OrganizationBoundary,
+  withinReach,
+} from '@/application/ports/services/organization-boundary'
 import { SharedRowCounts } from '@/application/ports/services/shared-row-counts'
+import {
+  reachKeyOf,
+  type OrganizationReach,
+} from '@/domain/models/app/auth/organization-reach-service'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { QueryFilter } from '@/application/ports/repositories/tables/query-filter'
 import type {
@@ -34,16 +42,18 @@ const isPlainCount = (aggregate: Readonly<AggregateQuery>): boolean =>
 
 /**
  * The key of a plain count: the same table, filter (the reader's row rule
- * folded in), deleted rows alike, the same masks, the same reader. `undefined`
+ * folded in), deleted rows alike, the same masks, the same reader, within the
+ * same organisation. `undefined`
  * when the question cannot be written as a key: it is then not shared.
  */
-const keyOf = (rows: CountedRows): string | undefined => {
+const keyOf = (rows: CountedRows, reach: OrganizationReach): string | undefined => {
   const parts = [
     rows.tableName,
     rows.filter ?? null,
     rows.includeDeleted === true,
     rows.lookupMasks ?? [],
     rows.session.userId,
+    reachKeyOf(reach),
   ]
   return Option.getOrUndefined(Option.liftThrowable(() => JSON.stringify(parts))())
 }
@@ -56,12 +66,16 @@ const keyOf = (rows: CountedRows): string | undefined => {
  */
 export const countRowsOnce = (
   rows: CountedRows,
-  read: Effect.Effect<AggregationResult, TableReadError>
-): Effect.Effect<AggregationResult, TableReadError> => {
-  const key = isPlainCount(rows.aggregate) ? keyOf(rows) : undefined
-  if (key === undefined) return read.pipe(Effect.withSpan('tables.count-rows-once'))
-  return Effect.serviceOption(SharedRowCounts).pipe(
-    Effect.flatMap((shared) => (Option.isSome(shared) ? shared.value.count(key, read) : read)),
-    Effect.withSpan('tables.count-rows-once')
-  )
+  read: Effect.Effect<AggregationResult, TableReadError, OrganizationBoundary>
+): Effect.Effect<AggregationResult, TableReadError, OrganizationBoundary> => {
+  if (!isPlainCount(rows.aggregate)) return read.pipe(Effect.withSpan('tables.count-rows-once'))
+  return Effect.gen(function* () {
+    const reach = yield* OrganizationBoundary
+    const key = keyOf(rows, reach)
+    const counted = read.pipe(withinReach(reach))
+    const shared = yield* Effect.serviceOption(SharedRowCounts)
+    return yield* key !== undefined && Option.isSome(shared)
+      ? shared.value.count(key, counted)
+      : counted
+  }).pipe(Effect.withSpan('tables.count-rows-once'))
 }

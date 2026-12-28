@@ -40,6 +40,7 @@ import { appendAuditEntryToDb } from '@/infrastructure/audit-log/drizzle-store'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { purgeAccount } from './account-purge'
 import { liveErasureSeams } from './account-purge-objects'
+import { indexRunsBeforeErasure } from './account-purge-run-people'
 import type { PurgeTableAuthorship } from './account-purge-authorship'
 import type { ErasedApp, PurgeOutcome } from './account-purge-rail'
 import type { AuditLogEntry } from '@/domain/models/api/admin/audit-log/entry'
@@ -200,12 +201,16 @@ export async function sweepIdleGuestAccounts(
   deps: GuestSweepDeps = {}
 ): Promise<number> {
   const now = (deps.now ?? Date.now)()
-  const seams = seamsOf(database, scope, deps, now)
+  const app = { ...scope.app, runsIndexed: true as const }
+  const seams = seamsOf(database, { ...scope, app }, deps, now)
   const cutoff = guestRetentionCutoff(strategy, now)
   let erased = 0
   let cursor = ''
   for (;;) {
     const page = await seams.readDuePage(cursor, cutoff)
+    // Once for the whole pass: the runs an earlier release recorded, indexed before the first erasure.
+    if (cursor === '' && page.length > 0 && deps.purge === undefined)
+      await indexRunsBeforeErasure(database, scope.app.runs)
     erased += await erasePage(page, seams)
     const last = page.at(-1)
     if (page.length < GUEST_SWEEP_PAGE || last === undefined) break

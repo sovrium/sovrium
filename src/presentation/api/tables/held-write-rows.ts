@@ -26,8 +26,10 @@ import type { Context } from 'hono'
 
 type Fields = Readonly<Record<string, unknown>>
 
-/** The rows record `index` of a bulk write lands on. */
-export type HeldRowsOf<R> = (index: number) => Effect.Effect<readonly Fields[], never, R>
+/** The rows record `index` of a bulk write lands on; `undefined` when it is created. */
+export type HeldRowsOf<R> = (
+  index: number
+) => Effect.Effect<readonly Fields[] | undefined, never, R>
 
 /** The writer whose own read decides what a record holds: none for a visitor not signed in. */
 const servedToOf = (session: { readonly userId: string }) => ({
@@ -35,7 +37,7 @@ const servedToOf = (session: { readonly userId: string }) => ({
 })
 
 /** A create's records land on no stored row. */
-export const noHeldRows: HeldRowsOf<never> = () => Effect.succeed([])
+export const noHeldRows: HeldRowsOf<never> = () => Effect.undefined
 
 /** Each record of a batch update lands on the row its id names. */
 export const heldForBatchUpdate = (

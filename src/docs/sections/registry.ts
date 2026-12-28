@@ -50,7 +50,7 @@ import { section as guidesBuild } from './guides-build'
 import { section as guidesDeploy } from './guides-deploy'
 import { section as guidesIntegrations } from './guides-integrations'
 import { section as guidesOps } from './guides-ops'
-import { upgrade048, upgradeEarlier } from './guides-ops-groups'
+import { upgrade048, upgradeEarlier, upgradeFrom051 } from './guides-ops-groups'
 import { mcp } from './mcp'
 import { mcpServerAccess, mcpServerTools } from './mcp-groups'
 import { section as operations } from './operations'
@@ -128,6 +128,7 @@ export const SECTIONS: readonly DocSection[] = [
   guidesDeploy,
   guidesIntegrations,
   guidesOps,
+  upgradeFrom051,
   upgrade048,
   upgradeEarlier,
   pages,

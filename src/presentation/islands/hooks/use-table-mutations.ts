@@ -99,26 +99,3 @@ export function useUpdateRecord(tableId: string, options?: UpdateRecordOptions) 
     }),
   })
 }
-
-// ---------------------------------------------------------------------------
-// Delete record mutation
-// ---------------------------------------------------------------------------
-
-export function useDeleteRecord(tableId: string) {
-  return useMutation({
-    mutationFn: async (recordId: string) => {
-      const res = await apiClient.api.tables[':tableId'].records[':recordId'].$delete({
-        param: { tableId, recordId },
-      })
-
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({ message: 'Failed to delete record' }))
-        const error = body as { message?: string }
-        throw new Error(error.message ?? 'Failed to delete record')
-      }
-
-      // DELETE returns 204 No Content — don't parse body
-      return { success: true }
-    },
-  })
-}

@@ -19,6 +19,7 @@
  */
 
 import { toGroupReference } from './groups/group-reference'
+import { isStaffAmongCustomers, type OrganizationReach } from './organization-reach-service'
 import {
   hasUpdatePermissionForRoles,
   type hasUpdatePermission,
@@ -28,6 +29,24 @@ import type { SessionInfo } from './session-info'
 
 /** The render-time-only key a table is marked with when its console caller may not change it. */
 export const CALLER_READ_ONLY_KEY = '_callerReadOnly'
+
+/**
+ * The render-time-only key a table is marked with when its records belong to
+ * the app's customers and the console's caller reads those of every one: its
+ * grid names whose each record is, and she reads them without changing any.
+ */
+const OF_CUSTOMERS_KEY = '_ofCustomers'
+
+/** Whether `tableName` is marked as one whose records belong to customers she reads them all of. */
+export const isTableOfCustomers = (
+  tables: readonly { readonly name: string }[] | undefined,
+  tableName: unknown
+): boolean =>
+  (tables ?? []).some(
+    (table) =>
+      table.name === tableName &&
+      (table as { readonly [OF_CUSTOMERS_KEY]?: unknown })[OF_CUSTOMERS_KEY] === true
+  )
 
 /**
  * The render-time-only key a table carries its fields' labels under, by field
@@ -56,7 +75,8 @@ type ConsoleTable = Parameters<typeof withReadableTableLabels>[0] &
 
 /**
  * The table in readable words, marked {@link CALLER_READ_ONLY_KEY} when the
- * caller — or no caller at all — may not update its records.
+ * caller — or no caller at all — may not update its records, and marked as a
+ * table of customers when she reads those of every one: she changes none.
  */
 export const consoleTableView = <T extends ConsoleTable>(
   table: T,
@@ -66,6 +86,8 @@ export const consoleTableView = <T extends ConsoleTable>(
     readonly translate: LabelTranslator
     /** One translator per language the app declares; absent, no labels are carried. */
     readonly labelsIn?: ReadonlyArray<LabelTranslator>
+    /** Whose records the request reaches; absent, those of an app serving no organisation. */
+    readonly reach?: OrganizationReach | undefined
   }
 ): T => {
   const labels = fieldLabelsInEveryLanguage(table, caller.labelsIn ?? [])
@@ -74,6 +96,9 @@ export const consoleTableView = <T extends ConsoleTable>(
     ...withReadableTableLabels(table, caller.translate),
     ...(Object.keys(labels).length === 0 ? {} : { [IMPORT_FIELD_LABELS_KEY]: labels }),
     ...(Object.keys(optionLabels).length === 0 ? {} : { [IMPORT_OPTION_LABELS_KEY]: optionLabels }),
+  }
+  if (isStaffAmongCustomers(caller.reach, table.name)) {
+    return { ...labelled, [CALLER_READ_ONLY_KEY]: true, [OF_CUSTOMERS_KEY]: true }
   }
   return mayUpdate(table, caller) ? labelled : { ...labelled, [CALLER_READ_ONLY_KEY]: true }
 }

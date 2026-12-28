@@ -49,6 +49,7 @@ import { isUnusableFileName } from '@/domain/models/app/tables/comment-file-name
 import { logError } from '@/infrastructure/logging/logger'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { ImageVariantCache } from '@/application/ports/services/image-variant-cache'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 import type { ByteSample } from '@/domain/kernel/identity/attachment-content-type'
 
@@ -117,7 +118,7 @@ const deleteStoredObjects = (keys: readonly string[]) =>
  */
 export const removeStoredCommentFiles = (
   keys: readonly string[]
-): Effect.Effect<void, never, StorageService> =>
+): Effect.Effect<void, never, StorageService | OrganizationBoundary> =>
   deleteStoredObjects(keys).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => logError('[comments] could not delete a comment file', cause))
@@ -155,7 +156,7 @@ export const storeCommentFiles = (input: {
 }): Effect.Effect<
   readonly NewCommentAttachment[],
   CommentAttachmentRefused | StorageError,
-  StorageService
+  StorageService | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const env = yield* ProcessEnv
@@ -260,7 +261,11 @@ export const readCommentFile = (input: {
 }): Effect.Effect<
   ServedCommentFile | undefined,
   DatabaseError | StorageError,
-  CommentAttachmentRepository | StorageService | ImageTransformService | ImageVariantCache
+  | CommentAttachmentRepository
+  | StorageService
+  | OrganizationBoundary
+  | ImageTransformService
+  | ImageVariantCache
 > =>
   Effect.gen(function* () {
     const record = yield* (yield* CommentAttachmentRepository).find(input)
@@ -317,7 +322,11 @@ export const readThreadCommentFile = Effect.fn('tables.read-thread-comment-file'
  */
 export const deleteCommentFiles = (
   commentId: string
-): Effect.Effect<void, DatabaseError, CommentAttachmentRepository | StorageService> =>
+): Effect.Effect<
+  void,
+  DatabaseError,
+  CommentAttachmentRepository | StorageService | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const deleted = yield* (yield* CommentAttachmentRepository).deleteForComment(commentId)
     yield* removeStoredCommentFiles(deleted.map((record) => record.storageKey))

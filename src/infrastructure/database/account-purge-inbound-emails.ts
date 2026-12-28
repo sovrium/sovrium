@@ -19,9 +19,14 @@ import { inArray, sql } from 'drizzle-orm'
 import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { fileStorageMetadataTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { deleteCatalogRowsWhere } from './account-purge-objects'
-import { inList } from './account-purge-runs'
+import {
+  deleteCatalogRowsWhere,
+  filesOrganizationRecordsName,
+  leaveFilesToOrganizationRecords,
+} from './account-purge-objects'
 import { deleteCensusRows } from './account-purge-steps'
+import { inList } from './sql/statement-slices'
+import type { PurgeTableAuthorship } from './account-purge-authorship'
 import type { TransactionOn } from './drizzle/layer'
 
 /** The account's address when it is verified, lower-cased; read before its row goes. */
@@ -49,11 +54,13 @@ const fileIdsOf = (value: unknown): readonly string[] => {
 
 /**
  * Erase the received email of the account's verified address, and answer the
- * catalog keys deleted, whose bytes the caller removes after the commit.
+ * catalog keys deleted, whose bytes the caller removes after the commit. An
+ * attachment a record of an organisation names stays with that record.
  */
 export async function deleteInboundEmailsOf(
   { tx, dialect }: TransactionOn,
-  userId: string
+  userId: string,
+  appTables: readonly PurgeTableAuthorship[]
 ): Promise<readonly string[]> {
   const address = await verifiedAddressOf({ tx, dialect }, userId)
   if (address === undefined) return []
@@ -74,20 +81,26 @@ export async function deleteInboundEmailsOf(
     )
   }
   await executeRawOn(dialect.kind, tx, sql`DELETE FROM ${ledger} WHERE from_address = ${address}`)
-  const keys = rows.flatMap((row) => fileIdsOf(row.file_ids))
-  return keys.length === 0
-    ? []
-    : deleteCatalogRowsWhere(tx, inArray(fileStorageMetadataTable().key, [...keys]))
+  const received = rows.flatMap((row) => fileIdsOf(row.file_ids))
+  if (received.length === 0) return []
+  const files = fileStorageMetadataTable()
+  const named = inArray(files.key, [...received])
+  const kept = await filesOrganizationRecordsName({ tx, dialect }, appTables, named)
+  const keys = received.filter((key) => !kept.has(key))
+  return keys.length === 0 ? [] : deleteCatalogRowsWhere(tx, inArray(files.key, keys))
 }
 
 /**
  * The census rows of the erased account (`deleteCensusRows`), then the received
  * email of its verified address: the catalog keys both deleted, in that order.
+ * The files the records of an organisation name are left to them first.
  */
 export async function deleteCensusAndInboundEmailRows(
   on: TransactionOn,
-  userId: string
+  userId: string,
+  appTables: readonly PurgeTableAuthorship[]
 ): Promise<readonly string[]> {
+  await leaveFilesToOrganizationRecords(on, userId, appTables)
   const censusKeys = await deleteCensusRows(on, userId)
-  return [...censusKeys, ...(await deleteInboundEmailsOf(on, userId))]
+  return [...censusKeys, ...(await deleteInboundEmailsOf(on, userId, appTables))]
 }

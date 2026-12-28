@@ -33,7 +33,7 @@ sovrium login --api-key "$SOVRIUM_API_KEY"       # a key you already have, e.g. 
 ```console
 $ sovrium login --device
 To sign in, open https://cloud.sovrium.com/device?user_code=WDJBMJHT
-and confirm the code WDJBMJHT.
+and confirm the code WDJB-MJHT.
 Waiting for approval…
 ```
 

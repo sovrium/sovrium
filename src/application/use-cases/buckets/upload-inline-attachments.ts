@@ -45,6 +45,7 @@ import { stopOnceAnswered } from '@/application/ports/services/write-context'
 import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
 import { buildUploadStorageKey } from '@/application/use-cases/buckets/upload-key'
 import { checkUploadShape, judgeBucketUpload } from '@/application/use-cases/buckets/upload-policy'
+import { besideRecordsOf } from '@/application/use-cases/tables/caller-reach'
 import { judgeUpload } from '@/domain/kernel/identity/upload-claims'
 import { isAttachmentFieldType } from '@/domain/models/app/tables/field-type-classifier-service'
 import {
@@ -56,6 +57,7 @@ import {
 } from './attachment-fields'
 import { AttachmentRuleViolation, storageUnavailable } from './errors'
 import type { AttachmentStorageUnavailable } from './errors'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** Base64 (standard or URL-safe alphabet), padding optional, whitespace ignored. */
 const BASE64_TEXT = /^[A-Za-z0-9+/_-]*={0,2}$/
@@ -104,7 +106,7 @@ const uploadInlinePayload = (
     readonly size: number
   },
   AttachmentStorageUnavailable,
-  StorageService
+  StorageService | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const storage = yield* StorageService
@@ -201,11 +203,11 @@ const storeColumnValue = (
   scope: Readonly<AttachmentScope>,
   field: { readonly name: string; readonly type: string },
   value: unknown
-): Effect.Effect<unknown, AttachmentStorageUnavailable, StorageService> => {
+): Effect.Effect<unknown, AttachmentStorageUnavailable, StorageService | OrganizationBoundary> => {
   const target = { bucket: bucketForField(scope, field.name), uploadedById: scope.writerId }
   const storeItem = (
     item: unknown
-  ): Effect.Effect<unknown, AttachmentStorageUnavailable, StorageService> =>
+  ): Effect.Effect<unknown, AttachmentStorageUnavailable, StorageService | OrganizationBoundary> =>
     isInlineAttachmentPayload(item)
       ? uploadInlinePayload(field.name, target, item).pipe(
           Effect.map((meta) => (field.type === 'attachment' ? meta : meta.key))
@@ -227,7 +229,7 @@ export const uploadInlineAttachmentContent = (input: {
 }): Effect.Effect<
   Record<string, unknown>,
   AttachmentRuleViolation | AttachmentStorageUnavailable,
-  StorageService
+  StorageService | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { scope, fields } = input
@@ -263,5 +265,5 @@ export const uploadInlineAttachmentContent = (input: {
         storeColumnValue(scope, f, acc[f.name]).pipe(
           Effect.map((stored) => ({ ...acc, [f.name]: stored }))
         )
-    )
+    ).pipe(besideRecordsOf(scope.tableName))
   }).pipe(Effect.withSpan('attachments.upload-inline-content'))

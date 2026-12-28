@@ -36,9 +36,10 @@
  */
 
 import { GUEST_USER_ID } from '@/domain/models/app/auth/guest-session'
-import { publishCallerFacts } from '@/infrastructure/logging/request-effect'
+import { publishCallerFacts, publishReach } from '@/infrastructure/logging/request-effect'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { CallerFacts } from '@/application/ports/services/identity-stamp'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 import type { Context } from 'hono'
 
 /** What a batch knows about its caller, for its own reads. */
@@ -47,6 +48,8 @@ export interface BatchedReadCaller {
   readonly session: UserSession | undefined
   /** The batch's caller memory, while the batch is being answered; `undefined` without a session. */
   readonly facts: CallerFacts | undefined
+  /** Whose records the batch's caller reaches, as the batch's own request resolved it. */
+  readonly reach: OrganizationReach | undefined
   /**
    * `read`, made once for the batch under `scope` and `key`, and shared by its
    * reads. A failed reading is not shared: whoever awaited it reads again.
@@ -60,7 +63,8 @@ const BATCHED_READ_CALLER_KEY: unique symbol = Symbol('sovrium.batched-read-call
 /** The batch's caller, for the `env` its reads are dispatched with. */
 export const batchedReadCallerEnv = (
   session: UserSession | undefined,
-  facts: CallerFacts | undefined
+  facts: CallerFacts | undefined,
+  reach: OrganizationReach | undefined
 ): { readonly [BATCHED_READ_CALLER_KEY]: BatchedReadCaller } => {
   const shared = new WeakMap<object, Map<string, Promise<unknown>>>()
   const once = <A>(scope: object, key: string, read: () => Promise<A>): Promise<A> => {
@@ -78,6 +82,7 @@ export const batchedReadCallerEnv = (
     [BATCHED_READ_CALLER_KEY]: {
       session: caller,
       facts: caller === undefined ? undefined : facts,
+      reach: caller === undefined ? undefined : reach,
       once,
     },
   }
@@ -103,5 +108,6 @@ export const adoptBatchedReadSession = (c: Context): boolean => {
   if (batch?.session === undefined) return false
   c.set('session', batch.session)
   if (batch.facts !== undefined) publishCallerFacts(c, batch.facts)
+  if (batch.reach !== undefined) publishReach(c, batch.reach)
   return true
 }

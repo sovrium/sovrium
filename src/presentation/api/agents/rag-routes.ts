@@ -61,6 +61,7 @@
 import { Effect } from 'effect'
 import { AiService } from '@/application/ports/services/ai-service'
 import { ProcessEnv } from '@/application/ports/services/process-env'
+import { administersWholeApp } from '@/application/use-cases/admin/whole-app-read'
 import {
   listKnowledgeDocuments,
   rebuildAgentKnowledge,
@@ -80,9 +81,9 @@ import {
   someAgentRetrievesDocument,
 } from '@/domain/models/app/agents/knowledge-citation-service'
 import { resolveRagConfig } from '@/domain/models/app/agents/rag-config'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { logError } from '@/infrastructure/logging/logger'
 import { judgeAgentTriggers } from '@/presentation/api/agents/agent-trigger-guard'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
@@ -298,9 +299,11 @@ const authorizeRebuild = (c: Context, app: App | undefined) =>
       // effect-swallow: a role that cannot be read is the least one, which is refused the rebuild; logged above.
       Effect.orElseSucceed(() => 'member')
     )
-    // S1 anti-enumeration: a caller who is not admin-equivalent (the built-in
-    // `admin` or the app's top role) gets 404.
-    return isAdminEquivalent(role, app) ? undefined : notFound(c, 'Resource not found')
+    // S1 anti-enumeration: a caller who does not administer the app from her
+    // session gets 404, and so does a key naming one organisation: a rebuild
+    // reads the records of them all.
+    const admitted = callerAdministers(c, role, app) && (yield* administersWholeApp(role, app))
+    return admitted ? undefined : notFound(c, 'Resource not found')
   })
 
 /**

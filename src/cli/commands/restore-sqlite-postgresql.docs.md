@@ -27,6 +27,8 @@ DATABASE_URL=postgres://atelier@db.internal/atelier sovrium restore /backups/ate
 
 ## Constraints
 
+- The PostgreSQL server must be version 15 or later. An older one is refused, and the database is left empty.
+- The PostgreSQL server needs the `vector` extension, as for every app on PostgreSQL: see **Connect Sovrium to PostgreSQL**.
 - A non-empty database (any table, view or sequence) is refused even with `--force`: `Error: DATABASE_URL names a PostgreSQL database that is not empty (it holds 1 table, among them public.legacy_invoices) — nothing was restored.` Create a new, empty database, point `DATABASE_URL` at it, and restore again.
 - A config written as code (`.ts`, `.mts`, `.js`, `.mjs`) is refused before anything runs: `Error: The backup's config project/app.ts is code, and a SQLite backup is restored into PostgreSQL only from a YAML or JSON config — nothing was restored.` Restore into SQLite first (unset `DATABASE_URL`), rewrite the config as YAML or JSON, take a new backup, and restore that.
 - A file record whose file is missing stops the restore, naming it.

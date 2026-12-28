@@ -36,7 +36,7 @@ BASE_URL=https://crm.example.com   # the public address: keeps the check on
 - `SOVRIUM_ALLOW_INSECURE` on a non-loopback origin; a reachable bind with `BASE_URL` unset or loopback.
 - `TRUSTED_PROXY_HOPS` in front of a loopback socket while `BASE_URL` is unset or loopback: minted links name the socket address.
 - A Unix socket (`SOVRIUM_LISTEN_UNIX`) with `BASE_URL` unset or loopback: links the server mints name `http://localhost`.
-- `AUTH_SECRET` shorter than 32 characters, or a value published in examples: run `sovrium secret generate auth`; replacing it signs everyone out. From 0.52.0 it is refused.
+- `AUTH_SECRET` shorter than 32 characters, or a value published in examples: run `sovrium secret generate auth`; replacing it signs everyone out. From 0.53.0 it is refused.
 - An `https` `BASE_URL` with `TRUSTED_PROXY_HOPS` unset: every visitor shares the proxy's rate-limit address.
 - Dev mode behind a public origin: unset `SOVRIUM_DEV_MODE`, which `sovrium dev` sets, so the sign-in page stops offering an account to every visitor.
 - A server that is not strictly local refuses to store a connection token shaped like the test suite's placeholder. Use a real token.

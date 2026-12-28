@@ -22,7 +22,7 @@
  *    array it spells, as a client writing the records API would have sent it.
  */
 
-import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { parseSentJson } from '@/domain/kernel/format/sent-json-text'
 
 /** The field types whose column holds a number or a key, where `''` is no value. */
 const NULL_WHEN_EMPTY_FIELD_TYPES: ReadonlySet<string> = new Set([
@@ -52,7 +52,7 @@ interface TableShape {
 const parseStructuredJson = (value: string): unknown => {
   const trimmed = value.trim()
   if (!(trimmed.startsWith('{') || trimmed.startsWith('['))) return undefined
-  const parsed = parseJsonText(trimmed)
+  const parsed = parseSentJson(trimmed)
   return typeof parsed === 'object' && parsed !== null ? parsed : undefined
 }
 

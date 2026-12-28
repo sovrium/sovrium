@@ -9,6 +9,7 @@ import { Effect } from 'effect'
 import { StorageService, UNATTRIBUTED_BUCKET } from '@/application/ports/services/storage-service'
 import { storeHoldsKey } from '../starter-overwrite-gate'
 import { GeneratedFileWriteError } from './output-error'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /**
  * `ifExists: suffix` — the first numbered name after a taken key that nothing
@@ -29,7 +30,9 @@ export const suffixedKey = (key: string, n: number): string => {
 const SUFFIX_LIMIT = 1000
 
 /** Whether anything, catalogued or not, is stored at `key`. */
-const isTaken = (key: string): Effect.Effect<boolean, never, StorageService> =>
+const isTaken = (
+  key: string
+): Effect.Effect<boolean, never, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     const row = yield* Effect.result(storage.getMetadata(key, UNATTRIBUTED_BUCKET))
@@ -40,7 +43,7 @@ const isTaken = (key: string): Effect.Effect<boolean, never, StorageService> =>
 export const firstFreeSuffix = (
   key: string,
   n = 1
-): Effect.Effect<string, GeneratedFileWriteError, StorageService> =>
+): Effect.Effect<string, GeneratedFileWriteError, StorageService | OrganizationBoundary> =>
   Effect.flatMap(isTaken(suffixedKey(key, n)), (taken) => {
     if (!taken) return Effect.succeed(suffixedKey(key, n))
     return n >= SUFFIX_LIMIT

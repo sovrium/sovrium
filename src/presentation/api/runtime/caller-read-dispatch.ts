@@ -19,7 +19,7 @@ import { SHARED_ROW_COUNTS_ENV_KEY } from '@/application/ports/services/shared-r
 import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { readKeyOf } from '@/domain/models/api/tables/read-key'
 import { withoutAuthCookies } from '@/domain/models/app/auth/session-cookie'
-import { servedRequest } from '@/infrastructure/logging/request-effect'
+import { publishedReach, servedRequest } from '@/infrastructure/logging/request-effect'
 import {
   admitBatchedReads,
   admitBatchedReadsAs,
@@ -143,8 +143,12 @@ export interface CallerReadOptions {
  */
 const callerEnvOf = (c: Context, { session: handed, groups }: CallerReadOptions) =>
   handed === undefined
-    ? batchedReadCallerEnv(getSessionContext(c), publishedCallerFacts(c))
-    : batchedReadCallerEnv(handed, requestScopedFactsOf(c, knownFactsOf(handed, groups)))
+    ? batchedReadCallerEnv(getSessionContext(c), publishedCallerFacts(c), publishedReach(c))
+    : batchedReadCallerEnv(
+        handed,
+        requestScopedFactsOf(c, knownFactsOf(handed, groups)),
+        publishedReach(c)
+      )
 
 /**
  * What the page's own session lookup already read of its reader (her stored

@@ -18,6 +18,7 @@ import type { FormOptionVisitor } from './resolve-form-option-sources'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 
@@ -30,7 +31,8 @@ export interface Submitter {
 }
 
 /** What loading a submitter reads: their account, role and groups. */
-export type SubmitterRequirements = AuthRepository | DataSourceRepository | TableRepository
+export type SubmitterRequirements =
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 
 /**
  * The submitter as a page's `access` sees them — role, groups, `user_access`

@@ -16,19 +16,22 @@ curl https://app.example.com/api/admin/buckets -H "Cookie: $ADMIN_SESSION"      
 STORAGE_TEMP_CLEANUP_AFTER=0 # in milliseconds; 0 stops sweeping, a malformed value means 24 hours
 ```
 
-A file stays until you delete it, purge the record that holds it, or replace the attachment. Trashing a record keeps its files, so a restore brings them back.
+A file stays until you delete it, purge the record that holds it in a `single-attachment` or `signature` field, or clear or replace it in its field. Trashing a record keeps its files, so a restore brings them back.
 
-| The record or its attachment is… | The file is…                          |
-| -------------------------------- | ------------------------------------- |
-| trashed, then restored           | kept                                  |
-| purged                           | removed once the purge commits        |
-| hard-deleted                     | **kept**, with nothing pointing at it |
-| replaced, or cleared to null     | the previous file is removed          |
-| still referenced by another one  | kept, even during a purge             |
+| The record or its attachment is…                                          | The file is…                                                                  |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| trashed, then restored                                                    | kept                                                                          |
+| purged, the file in a `single-attachment` or `signature` field            | removed once the purge commits                                                |
+| hard-deleted                                                              | **kept**, with nothing pointing at it                                         |
+| replaced, or cleared to null                                              | removed if the person may delete it and nothing else names it; kept otherwise |
+| still named by another record, field or list, or by a record in the trash | kept, even during a purge                                                     |
 
 ## Constraints
 
-- Purge when the file must go too. Purging and hard-deleting need an admin-equivalent role (see **Roles & RBAC**).
+- Purge when the file of such a field must go too. Purging and hard-deleting need an admin-equivalent role (see **Roles & RBAC**).
+- Who may delete a file is the bucket's `delete` rule (**Bucket Permissions**), asked of the person making the change. The field changes either way.
+- A file left this way is deleted through the files API by its uploader or an admin. Nothing lists files that no record names.
+- A batch update, an upsert and emptying a list of files keep the old files.
 - Admins and operators read usage: what is stored now, live from the backend.
 - The overview's series block counts uploads per hour over 24 hours, or per day over seven or thirty.
 - In the bucket list, a rule a bucket leaves out reads `null`: the global cap, or every type.
@@ -36,4 +39,4 @@ A file stays until you delete it, purge the record that holds it, or replace the
 
 ## Prove it live
 
-Purge a record holding an attachment, then download its key: it answers `404`. The overview's byte count drops by the file's size.
+Purge a record holding a `single-attachment` file, then download its key: it answers `404`. The overview's byte count drops by the file's size.

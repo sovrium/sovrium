@@ -6,7 +6,12 @@
  */
 
 import { Effect, Layer } from 'effect'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { sweepFormClocks } from '@/application/use-cases/forms/sweep-form-clocks'
+import {
+  NEUTRAL_REACH,
+  reachOfInstanceJob,
+} from '@/domain/models/app/auth/organization-reach-service'
 import { FormClockRepositoryLive } from '@/infrastructure/database/repositories/forms/form-clock-repository-live'
 import { logError } from '@/infrastructure/logging/logger'
 import type { App } from '@/domain/models/app'
@@ -25,7 +30,8 @@ export const formClockSweep = (app: App | undefined) =>
       // effect-swallow: housekeeping at boot. A clock left behind keeps its
       // form closed to one respondent until the next restart, which is no
       // reason to refuse to start the whole app; the cause is logged above.
-      Effect.ignore
+      Effect.ignore,
+      withinReach(app === undefined ? NEUTRAL_REACH : reachOfInstanceJob(app))
     )
   )
 

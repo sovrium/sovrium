@@ -16,10 +16,9 @@ import {
   attachmentFieldsOf,
   bucketForField,
 } from '@/application/use-cases/buckets/attachment-fields'
-import {
-  resolveDownloadBucket,
-  resolveUploadBucket,
-} from '@/application/use-cases/buckets/resolve-bucket'
+import { resolveDownloadBucket } from '@/application/use-cases/buckets/resolve-bucket'
+import { filesApiMayDelete } from '@/application/use-cases/buckets/stored-file-removal-right'
+import { organizationRolesHeldBy } from '@/application/use-cases/tables/caller-reach'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { isPrivateAttachmentKey } from '@/domain/kernel/identity/storage-key'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
@@ -30,14 +29,9 @@ import {
   type StarterGateScope,
 } from '@/domain/models/app/automations/actions/file/control-plane-object-validation'
 import {
-  permitsBucketFileDelete,
   permitsBucketFileRead,
   type BucketFileCaller,
 } from '@/domain/models/app/buckets/bucket-file-access-validation'
-import {
-  mayReplaceOrRemoveObject,
-  ownershipGovernsAction,
-} from '@/domain/models/app/buckets/object-ownership-validation'
 import {
   isFilePublic,
   resolveStoragePublicAccess,
@@ -48,8 +42,9 @@ import { CALLER_REFUSAL } from './record/caller-gate'
 import { starterPassesCondition } from './starter-file-condition'
 import type { AutomationContext } from './shared'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { StorageError } from '@/application/ports/services/storage-service'
+import type { StoredFileJudgementRequirements } from '@/application/use-cases/buckets/file-rule-judgement'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -67,20 +62,18 @@ import type { App } from '@/domain/models/app'
  * - for anyone else, a key nothing is stored under is refused (a signed
  *   download link checks no existence of its own, and "not found" must read as
  *   the refusal does);
- * - then {@link starterMayReach} decides, and the bucket's file condition
- *   narrows it ({@link starterPassesCondition}): the download condition for a
- *   read, a send, a copy's source and a listing, the delete condition for a
- *   removal and a move's source.
+ * - then {@link starterMayReach} decides, and the feature of the engine keeping
+ *   the file, when one does, and the bucket's file condition narrow it
+ *   ({@link starterPassesCondition}): the download condition for a read, a send,
+ *   a copy's source and a listing, the delete condition for a removal and a
+ *   move's source.
  *
  * Every refusal answers the records API's `Resource not found`. A storage or
  * role outage refuses: an unjudged key is never read.
  */
 
-/**
- * What a gate needs: the store it reads, the account that started the run, and
- * what a bucket's file condition reads about her.
- */
-export type StarterGateRequirements = StorageService | AuthRepository | DataSourceRepository
+/** What a gate needs: the store, who started the run, what judging a stored file reads about her. */
+export type StarterGateRequirements = StoredFileJudgementRequirements
 
 /** Whether a run may read `key`: `undefined` when it may, else the refusal to answer. */
 export type StarterFileGate = (
@@ -116,7 +109,7 @@ const starterRole = (app: App, userId: string) =>
 export const starterStanding = (
   app: App,
   automation: AutomationContext
-): Effect.Effect<StarterStanding, never, AuthRepository> =>
+): Effect.Effect<StarterStanding, never, AuthRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     if (automation.startedByHand !== true) return OPEN
     const { userId } = automation
@@ -125,7 +118,8 @@ export const starterStanding = (
     }
     const role = yield* starterRole(app, userId)
     if (isAdminEquivalent(role, app)) return OPEN
-    return { kind: 'judged', caller: { role } } as const
+    const held = yield* organizationRolesHeldBy(userId)
+    return { kind: 'judged', caller: { role, held } } as const
   }).pipe(Effect.withSpan('automations.starter-standing'))
 
 /** Every bucket a table's attachment field stores into. */
@@ -268,7 +262,7 @@ export const starterMayReach = (
 const readEntry = (
   storage: Effect.Success<typeof StorageService>,
   key: string
-): Effect.Effect<CatalogEntry | null> =>
+): Effect.Effect<CatalogEntry | null, never, OrganizationBoundary> =>
   Effect.gen(function* () {
     const row = yield* catalogRow(storage, key)
     if (row === null) return null
@@ -349,23 +343,6 @@ export const starterMayRemove = (
   if (bucket === undefined || isPrivateAttachmentKey(key)) return false
   if (attachmentFieldBuckets(app).has(bucket)) return false
   return filesApiMayDelete(app, automation.userId, { ...entry, bucket }, standing.caller)
-}
-
-/** Whether the files API lets `caller` (`userId`) delete `entry` from its declared bucket. */
-const filesApiMayDelete = (
-  app: App,
-  userId: string | undefined,
-  entry: { readonly bucket: string; readonly uploadedBy: string | undefined },
-  caller: BucketFileCaller | undefined
-): boolean => {
-  const declared = resolveUploadBucket(app, entry.bucket)
-  if (declared === undefined || !permitsBucketFileDelete(declared, caller, { app })) return false
-  if (!ownershipGovernsAction({ permissions: declared.permissions, action: 'delete' })) return true
-  return mayReplaceOrRemoveObject({
-    uploadedBy: entry.uploadedBy,
-    callerId: userId,
-    callerIsAdmin: false,
-  })
 }
 
 /**

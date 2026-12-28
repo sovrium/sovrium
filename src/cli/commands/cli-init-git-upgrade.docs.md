@@ -20,6 +20,9 @@ Initial commit from sovrium init
 ## Constraints
 
 - Without git, the scaffold still succeeds and prints `git is not installed, so --git was skipped — the project itself was created.` then `Install git and run 'git init' in the project directory to version it.`
+- `--git` runs no hook of the new project, whatever your own git settings say; they apply again from your next git command.
+- In a folder that already is a git repository, `--git` makes no commit and says so: commit the new files yourself.
+- A `git` in the new project's folder is never started.
 - `sovrium init` never rewrites an existing project, and `--force` would replace its config: move an older project by hand, below.
 
 ## Upgrading an older project

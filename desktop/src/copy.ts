@@ -49,7 +49,7 @@
  * does: that a person describes their business and the app changes. Within
  * these standing limits:
  *
- * - **No price, anywhere.** Sovrium Cloud AI is "not available yet", with a
+ * - **No price, anywhere.** Sovrium Cloud AI is "available soon", with a
  *   waiting list.
  * - **No claim about Sovrium Partner or Sovrium Builder.**
  * - **The assistant has no name and no persona.**

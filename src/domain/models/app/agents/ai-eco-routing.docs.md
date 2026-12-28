@@ -50,7 +50,7 @@ Sovrium probes the local endpoint before routing to it.
 
 ## Prove it live
 
-`GET /api/health` reports routing under `ai`, to an admin or to everyone in an app without authentication:
+`GET /api/health` reports routing under `ai`, to an admin (signed in with a passkey when `auth.passkeys.requireForAdmin` is on) or to everyone in an app without authentication:
 
 | Field              | Means                                                       |
 | ------------------ | ----------------------------------------------------------- |

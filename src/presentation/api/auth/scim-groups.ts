@@ -49,7 +49,8 @@ type ContextOf = () => Promise<ScimAuthContext>
 /** Whether any account `ids` adds to the group is one the directory may not manage. */
 const addsUnmanageable = (ctx: ScimAuthContext, group: ScimGroupRow, ids: readonly string[]) =>
   Effect.gen(function* () {
-    const added = ids.filter((id) => !group.memberIds.includes(id))
+    const held = new Set(group.memberIds)
+    const added = ids.filter((id) => !held.has(id))
     const refused = yield* Effect.forEach(
       added,
       (id) =>
@@ -76,8 +77,8 @@ const writeMembers = (
   next: readonly string[]
 ) =>
   Effect.gen(function* () {
-    const same =
-      next.length === group.memberIds.length && next.every((id) => group.memberIds.includes(id))
+    const held = new Set(group.memberIds)
+    const same = next.length === group.memberIds.length && next.every((id) => held.has(id))
     if (same) return undefined
     if (yield* addsUnmanageable(ctx, group, next)) {
       return scimError(409, UNVERIFIED_ACCOUNT_DETAIL, 'uniqueness')

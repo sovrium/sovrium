@@ -19,6 +19,7 @@ import { NotFoundError } from '@/domain/errors'
 import { belongsToAddress } from '@/domain/models/app/tables/comment-address-service'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 import type { CommentAddress } from '@/domain/models/app/tables/comment-address-service'
 
@@ -170,7 +171,7 @@ export function getCommentProgram(
 ): Effect.Effect<
   { readonly comment: CreatedComment },
   DatabaseError | NotFoundError,
-  CommentRepository
+  CommentRepository | OrganizationBoundary
 > {
   return Effect.gen(function* () {
     const comments = yield* CommentRepository
@@ -303,7 +304,7 @@ function verifyRecordAccess(params: {
   readonly session: Readonly<UserSession>
   readonly tableName: string
   readonly recordId: string
-}): Effect.Effect<void, DatabaseError | NotFoundError, CommentRepository> {
+}): Effect.Effect<void, DatabaseError | NotFoundError, CommentRepository | OrganizationBoundary> {
   return Effect.gen(function* () {
     const comments = yield* CommentRepository
     const hasAccess = yield* comments.checkRecordExists(params)
@@ -329,7 +330,7 @@ export function listCommentsProgram(config: ListCommentsConfig): Effect.Effect<
     readonly unreadCount?: number
   },
   DatabaseError | NotFoundError,
-  CommentRepository
+  CommentRepository | OrganizationBoundary
 > {
   return Effect.gen(function* () {
     const comments = yield* CommentRepository

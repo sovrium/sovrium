@@ -21,7 +21,7 @@ SOVRIUM_TIMEZONE=Europe/Paris sovrium start app.yaml
 
 ## Constraints on erasure and the sweep
 
-- When an account is erased, its entries keep the act but lose the actor link and the email. The `account.deletion.purged` entry keeps the one copy of the address, as proof of the erasure.
+- When an account is erased, its entries keep the act but lose the actor link and the email. The `account.deletion.purged` entry keeps the one copy of the address, as proof of the erasure. One erased account has one `account.deletion.purged` entry, however many times it was asked for.
 - On a PostgreSQL that has run out of disk, the sweep still runs and frees space.
 - A sweep the server refuses, as a standby does, is logged and retried the next day.
 

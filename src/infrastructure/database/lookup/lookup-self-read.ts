@@ -19,13 +19,22 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { ofSameOrganization } from './lookup-organization'
 import { relatedAliasOf } from './lookup-view-helpers'
+import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
 
 /** How many lookups deep a chain through the table's own rows is followed. */
 const MAX_SELF_LOOKUP_DEPTH = 4
 
 type Field = Fields[number]
+
+/** The table a self-link is read on: its own names and fields, among the app's tables. */
+interface SelfContext {
+  readonly actualTableName: string
+  readonly allFields: readonly Field[]
+  readonly allTables?: readonly Table[] | undefined
+}
 
 /** A forward lookup's two names, or `undefined` for any other field. */
 const lookupOf = (
@@ -62,7 +71,7 @@ const isSelfManyToOne = (
 const readOnRow = (
   field: string,
   rowAlias: string,
-  context: { readonly actualTableName: string; readonly allFields: readonly Field[] },
+  context: SelfContext,
   depth: number
 ): string => {
   const inner = lookupOf(context.allFields.find((candidate) => candidate.name === field))
@@ -74,8 +83,17 @@ const readOnRow = (
     return `${rowAlias}.${quoteSqlIdentifier(field)}`
   }
   const innerAlias = `${context.actualTableName}_self_${String(depth)}`
+  const table = context.actualTableName
+  const where = [
+    `${innerAlias}.id = ${rowAlias}.${quoteSqlIdentifier(inner.relationshipField)}`,
+    ...ofSameOrganization(
+      context.allTables,
+      { table, alias: innerAlias },
+      { table, alias: rowAlias }
+    ),
+  ].join(' AND ')
   const innerRead = readOnRow(inner.relatedField, innerAlias, context, depth + 1)
-  return `(SELECT ${innerRead} FROM ${quoteSqlIdentifier(`${context.actualTableName}_base`)} AS ${innerAlias} WHERE ${innerAlias}.id = ${rowAlias}.${quoteSqlIdentifier(inner.relationshipField)})`
+  return `(SELECT ${innerRead} FROM ${quoteSqlIdentifier(`${context.actualTableName}_base`)} AS ${innerAlias} WHERE ${where})`
 }
 
 /**
@@ -87,7 +105,7 @@ const readOnRow = (
 export const selfLookupValue = (
   lookupField: Field & { readonly relatedField: string; readonly filters?: unknown },
   relatedTable: string,
-  context: { readonly actualTableName: string; readonly allFields: readonly Field[] },
+  context: SelfContext,
   rowAlias: string
 ): string | undefined => {
   if (lookupField.filters !== undefined) return undefined
@@ -109,7 +127,7 @@ export const selfLookupValue = (
 export const readThroughSelfLookup = (
   lookupField: Field & { readonly relatedField: string; readonly filters?: unknown },
   relatedTable: string,
-  context: { readonly actualTableName: string; readonly allFields: readonly Field[] }
+  context: SelfContext
 ): string | undefined => {
   const value = selfLookupValue(
     lookupField,

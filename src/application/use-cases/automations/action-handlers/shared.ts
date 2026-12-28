@@ -10,6 +10,7 @@ import type { RunWriteJournal } from '../run/run-write-journal'
 import type { ExecutedStep, NestedStepRuns, StepRequirements } from '../run/types'
 import type { WriteOnlyInheritance } from '../run/write-only-values'
 import type { LoopScope } from './loop-scope'
+import type { OrganizationsRead } from './organizations-read'
 import type { ParkedStepCell } from './parked-step-files'
 import type { RunCallerFacts } from './record/run-caller-facts'
 import type { ContainerResume, RunPark } from './run-park'
@@ -124,6 +125,7 @@ export interface AutomationContext {
   readonly writeOnly?: WriteOnlyInheritance // inherited down `automation/call` (`run/write-only-values`)
   readonly writtenFiles?: RunWrittenFiles // files this run stored (`run-written-files.ts`)
   readonly readFiles?: RunWrittenFiles // and read from its starter's records
+  readonly readOrganizations?: OrganizationsRead // the customers whose records this run read
   readonly parkedStep?: ParkedStepCell // a browser step's reading across its pause
   readonly trigger?: Trigger // what a parked step's timer closes the run by
   readonly confidential?: true
@@ -153,6 +155,7 @@ export interface ActionRunContext extends StepCallSite {
   readonly recordedProps?: Readonly<Record<string, unknown>>
   /** The context a nested action's record is rendered from (`run/recorded-view.ts`). */
   readonly recordedView?: RecordedView
+  readonly holdsUnkept?: boolean | undefined // `StepContext.holdsUnkept`
   /** Outputs of all previously-executed steps, keyed by step name. */
   readonly previousSteps: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   /**

@@ -49,16 +49,16 @@ import {
 import { visibleStepCount } from '@/application/use-cases/automations/run-step-reach'
 import { getUserAccessRoles, getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import { flattenActions, type StepAction } from '@/domain/models/app/automations/step-read-service'
 import { templateFeed } from '@/domain/models/app/automations/template-feed-service'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { attemptsOfSteps, runErrorWithClientError, stepsWithClientErrors } from './run-client-error'
 import { nestedWithClientErrors, publishedNestedSteps, withheldStep } from './run-nested-steps'
 import type { PersistedRun } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { Reader } from '@/application/use-cases/automations/run-record-reach'
 import type { App } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
 
 /** Who reads a run: whoever started it or reads every run, as `access` says. */
@@ -69,9 +69,10 @@ interface RunAccess {
 
 /**
  * The caller of this request as a run's reader: one who sees it whole (an
- * admin-equivalent), the person who started it by hand (every value — it read
- * as her — with each person's address masked), nobody signed in, or a reader
- * whose reach each captured value is judged by.
+ * administrator, with a passkey where the app requires one), the person who
+ * started it by hand (every value — it read as her — with each person's address
+ * masked), nobody signed in, or a reader whose reach each captured value is
+ * judged by.
  */
 type RunCaller = 'whole' | 'starter' | 'nobody' | Reader
 
@@ -79,7 +80,7 @@ const callerOfRun = (c: Context, app: App, access: RunAccess) =>
   Effect.gen(function* (): Effect.fn.Return<
     RunCaller,
     Effect.Error<ReturnType<typeof getUserRole>>,
-    DomainServices
+    RequestServices
   > {
     if (access.readsEveryRun) return 'whole'
     const userId = getSessionContext(c)?.userId
@@ -90,7 +91,7 @@ const callerOfRun = (c: Context, app: App, access: RunAccess) =>
       getUserAccessRoles(userId),
     ])
     const startedItByHand = startedByHandBy(access.run, userId)
-    if (isAdminEquivalent(role, app)) return 'whole'
+    if (callerAdministers(c, role, app)) return 'whole'
     if (startedItByHand) return 'starter'
     return { role, groups, accessRoles, userId }
   })
@@ -134,7 +135,7 @@ const verdictFor = (
   app: App,
   caller: RunCaller,
   judged: JudgedRun
-): Effect.Effect<Verdict, never, DomainServices> => {
+): Effect.Effect<Verdict, never, RequestServices> => {
   const stepCount = judged.steps.length
   if (caller === 'whole' || caller === 'starter') {
     return Effect.succeed({ triggerVisible: true, visibleSteps: stepCount, stepCount })

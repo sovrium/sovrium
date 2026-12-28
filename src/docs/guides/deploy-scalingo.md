@@ -37,7 +37,7 @@ scalingo --app my-app env-set \
 
 Scalingo injects `DATABASE_URL` and `PORT`, and Sovrium reads both. `scalingo addons-plans postgresql` lists the plans.
 
-- **PostgreSQL**, because Scalingo rebuilds the container filesystem on every deploy, which would wipe a SQLite file.
+- **PostgreSQL**, because Scalingo rebuilds the container filesystem on every deploy, which would wipe a SQLite file. Every app on PostgreSQL needs the `vector` extension (pgvector 0.5.0 or later) available on the server, whatever the app declares. Without it the start stops with `extension "vector" is not available`. Scalingo's has it, and Sovrium enables it at the first start.
 - **`SOVRIUM_ENCRYPTION_KEY`**, the only secret. A generated key would change on each deploy, and stored credentials would stop opening.
 - **`BASE_URL`**, the app's `https://` address. Update it when you move to your own domain.
 - **`NODE_ENV=production`**, so browsers cache assets.

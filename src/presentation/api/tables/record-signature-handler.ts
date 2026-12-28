@@ -18,10 +18,10 @@
  * Every reason she may not sign answers the one 404 a missing record answers
  * (S1): a visitor not signed in, a field that is not a signature, one a signing
  * flow owns (signed through its links only), no write permission on the field
- * or the record, an unknown page or record. The refusals she can act on carry
- * their contract code: `CONSENT_REQUIRED` and `IMAGE_INVALID` (400),
- * `STATEMENT_CHANGED` (409). A field already signed is the write-once refusal
- * every road answers (400).
+ * or the record, a page she may not open, an unknown page or record. The
+ * refusals she can act on carry their contract code: `CONSENT_REQUIRED` and
+ * `IMAGE_INVALID` (400), `STATEMENT_CHANGED` (409). A field already signed is
+ * the write-once refusal every road answers (400).
  */
 
 import { Effect, Option, Schema } from 'effect'
@@ -48,9 +48,10 @@ import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin
 import { runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { handleRouteError } from './error-handlers'
 import { isAuthorizationError } from './error-helpers'
+import { getLinkReader } from './link-reader'
+import { statementsShownOn, type PageDoors } from './record-signature-page'
 import { filterAllowedFieldsWithRole } from './record-update-permissions'
 import { updateGates } from './record-write-gates'
-import { getLinkReader } from './relationship-rules'
 import { guardForTable } from './row-level-guard'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
@@ -126,26 +127,25 @@ const failureResponse = (c: Context, error: unknown): Response => {
   return handleRouteError(c, error)
 }
 
-/** Sign, once the caller may: decode, capture, answer the stored value. */
-const signResponse = (c: Context, app: App, field: string) =>
+/** What she sent, once it was found whole: the declared fields and the drawing's bytes. */
+interface SentSignature {
+  readonly field: string
+  readonly request: typeof inlineSignRequestFieldsSchema.Type
+  readonly image: Uint8Array | undefined
+}
+
+/** Capture a signature she consented to, from a page she may open; answer the stored value. */
+const captureResponse = (c: Context, app: App, sent: SentSignature, doors: PageDoors) =>
   Effect.gen(function* () {
-    if (!(yield* maySign(c, app, field))) return notFound(c)
-    // effect-swallow: a body that cannot be read is the client's malformed request, answered 400.
-    const decoded = yield* Effect.result(decodedBody(c))
-    if (decoded._tag === 'Failure') return malformed(c)
-    const { consent, fields, bytes, imageSent } = decoded.success
-    if (!consent) return refusal(c, 'CONSENT_REQUIRED', 'Agree to the statement before signing')
-    if (Option.isNone(fields)) return malformed(c)
-    const request = fields.value
-    if (request.method === 'typed' && request.typedName === undefined) return malformed(c)
-    if (imageSent && bytes === undefined) {
-      return refusal(c, 'IMAGE_INVALID', 'The signature must be sent as PNG bytes')
-    }
+    const { field, request, image } = sent
     const { session, tableName, userRole, userGroups } = getTableContext(c)
+    const signed = { page: request.page, field }
+    const statements = yield* statementsShownOn(c, app, signed, { doors, userId: session.userId })
+    if (statements === undefined) return notFound(c)
     const input: Omit<CaptureSignatureInput, 'forgetDerivedVariants'> = {
-      ...{ app, session, userRole, userGroups, tableName, field, consent },
-      ...{ method: request.method, typedName: request.typedName, image: bytes },
-      ...{ page: request.page, statementDigest: request.statementDigest },
+      ...{ app, session, userRole, userGroups, tableName, field, consent: true },
+      ...{ method: request.method, typedName: request.typedName, image },
+      ...{ statements, statementDigest: request.statementDigest },
       recordId: c.req.param('recordId') ?? '',
       linkReader: getLinkReader(c),
       origin: resolveRequestBaseUrl(c),
@@ -160,6 +160,24 @@ const signResponse = (c: Context, app: App, field: string) =>
     })
   })
 
-export function handleSignRecordField(c: Context, app: App): Promise<Response> {
-  return runHandlerEffect(c, signResponse(c, app, c.req.param('field') ?? ''))
+/** Sign, once the caller may: decode what she sent, then capture it. */
+const signResponse = (c: Context, app: App, field: string, doors: PageDoors) =>
+  Effect.gen(function* () {
+    if (!(yield* maySign(c, app, field))) return notFound(c)
+    // effect-swallow: a body that cannot be read is the client's malformed request, answered 400.
+    const decoded = yield* Effect.result(decodedBody(c))
+    if (decoded._tag === 'Failure') return malformed(c)
+    const { consent, fields, bytes, imageSent } = decoded.success
+    if (!consent) return refusal(c, 'CONSENT_REQUIRED', 'Agree to the statement before signing')
+    if (Option.isNone(fields)) return malformed(c)
+    const request = fields.value
+    if (request.method === 'typed' && request.typedName === undefined) return malformed(c)
+    if (imageSent && bytes === undefined) {
+      return refusal(c, 'IMAGE_INVALID', 'The signature must be sent as PNG bytes')
+    }
+    return yield* captureResponse(c, app, { field, request, image: bytes }, doors)
+  })
+
+export function handleSignRecordField(c: Context, app: App, doors: PageDoors): Promise<Response> {
+  return runHandlerEffect(c, signResponse(c, app, c.req.param('field') ?? '', doors))
 }

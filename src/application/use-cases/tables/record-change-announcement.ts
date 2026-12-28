@@ -25,6 +25,10 @@ import {
   type WriteContextShape,
 } from '@/application/ports/services/write-context'
 import {
+  belongsToOrganizations,
+  ORGANIZATION_COLUMN,
+} from '@/domain/models/app/auth/organizations-service'
+import {
   linkAddressesOfRecord,
   linkPreviewFieldsOf,
 } from '@/domain/models/app/pages/components/component-types/display/link-preview-service'
@@ -87,11 +91,32 @@ const asRecordRow = (
   return { id: record.id, ...record.fields, ...sheetSummariesOfRow(row, sheets) }
 }
 
+/**
+ * The organisation a written row belongs to, for each subscriber to be judged
+ * on: the row's own, or the one it had before, since no write moves a record.
+ * It is no field, so the delivery, which sends declared fields only, never
+ * says it. Nothing in an app serving no organisation, and on a shared table.
+ */
+const organizationCarriedBy = (
+  app: App,
+  { tableName, row, previous }: CommittedRowChange
+): Readonly<Record<string, unknown>> => {
+  if (!belongsToOrganizations(app, tableName)) return {}
+  const organization = row?.[ORGANIZATION_COLUMN] ?? previous?.[ORGANIZATION_COLUMN]
+  return organization === undefined ? {} : { [ORGANIZATION_COLUMN]: organization }
+}
+
 const toAnnounced = (app: App, change: CommittedRowChange): AnnouncedRowChange => ({
   tableName: change.tableName,
   event: change.event,
   recordId: change.recordId,
-  record: change.row === undefined ? undefined : asRecordRow(app, change.tableName, change.row),
+  record:
+    change.row === undefined
+      ? undefined
+      : {
+          ...asRecordRow(app, change.tableName, change.row),
+          ...organizationCarriedBy(app, change),
+        },
   // The row as it stood keeps its columns: each subscriber's read rule is judged
   // on it, and a delete never carries it to the wire. Its boolean fields are
   // read as the records API reads them (a SQLite `1`/`0` is `true`/`false`), so

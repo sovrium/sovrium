@@ -18,6 +18,7 @@ import {
   ROUTINE_RUN_STATUSES,
   type RoutineRunSource,
 } from '@/domain/models/app/automations/routine-run-service'
+import { readWithheld } from '@/domain/models/app/automations/run-withheld-values-service'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
   automationDefinitions as automationDefinitionsPg,
@@ -27,6 +28,7 @@ import {
   automationDefinitions as automationDefinitionsSqlite,
   automationRuns as automationRunsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
+import { ownedWithinReach } from '@/infrastructure/database/table-queries/statement/owned-rows'
 import type {
   ListRunsOptions,
   PersistedRun,
@@ -37,6 +39,7 @@ import type { KeptWriteMark } from '@/application/ports/services/write-context'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 import type { automationRunSteps } from '@/infrastructure/database/drizzle/schema/automation'
+import type { TenantDialect } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 const automationDefinitions = resolveDialectSchema(
   automationDefinitionsPg,
@@ -66,15 +69,6 @@ export const toStep = (row: Readonly<typeof automationRunSteps.$inferSelect>): P
   nested: row.nested,
   clientError: row.clientError,
 })
-
-/** The values a run was handed, as stored: absent when it holds none. */
-const handedValuesOf = (stored: unknown): { readonly handedValues?: readonly string[] } => {
-  const list = typeof stored === 'string' ? (JSON.parse(stored) as unknown) : stored
-  const values = Array.isArray(list)
-    ? list.filter((value): value is string => typeof value === 'string')
-    : []
-  return values.length === 0 ? {} : { handedValues: values }
-}
 
 /** The mutation id a run keeps, as stored (JSON text on SQLite): absent when it keeps none. */
 const writeMarkOf = (stored: unknown): { readonly writeMark?: KeptWriteMark } => {
@@ -111,6 +105,7 @@ export const toRun = (
   confidential: runRow.confidential,
   error: runRow.error,
   triggeredByUserId: runRow.triggeredByUserId,
+  ...(runRow.organizationId === null ? {} : { organizationId: runRow.organizationId }),
   startedByHand: runRow.startedByHand,
   startedAsGuest: runRow.startedAsGuest,
   triggerName: runRow.triggerName ?? null,
@@ -122,7 +117,7 @@ export const toRun = (
   ...(runRow.resumeCursor === null ? {} : { resumeCursor: runRow.resumeCursor }),
   ...(runRow.occurrences === null ? {} : { occurrences: runRow.occurrences }),
   filesLedger: runRow.filesLedger ?? null,
-  ...handedValuesOf(runRow.handedValues),
+  ...readWithheld(runRow.handedValues),
   ...writeMarkOf(runRow.writeMark),
   ...(runRow.defectClass !== null && runRow.defectSignature !== null
     ? {
@@ -139,7 +134,7 @@ export const toRun = (
  * A run whose relay names no parent run: not one a call or a failure handler
  * started. A run another run started is not its chain starter's to read as such.
  */
-const relayNamesNoRun = (dialect: Dialect): SQL =>
+export const relayNamesNoRun = (dialect: Dialect): SQL =>
   sql`(${dialect.sql.jsonExtractPath(automationRuns.relay, 'run')}) IS NULL`
 
 /** The runs whose relay names `runId`: those it handed its data to, the id bound. */
@@ -176,6 +171,12 @@ export const readableByFilters = (
         ...exceptAutomationsFilter(readableBy.exceptAutomations ?? []),
       ]
 
+/** The runs of the caller's organisation; no condition for one who reads them all. */
+export const runsWithinReach = (dialect: TenantDialect): ReadonlyArray<SQL> => {
+  const within = ownedWithinReach(dialect, automationRuns.organizationId)
+  return within === undefined ? [] : [within]
+}
+
 /** The runs one trigger entry started — and, when asked, the runs that recorded no name. */
 export const triggerNameFilter = (filter: ListRunsOptions['triggerName']): ReadonlyArray<SQL> => {
   if (filter === undefined) return []
@@ -184,7 +185,7 @@ export const triggerNameFilter = (filter: ListRunsOptions['triggerName']): Reado
 }
 
 /** Build the SQL filter list for {@link listAllRuns}. */
-const buildListFilters = (options: ListRunsOptions, dialect: Dialect): ReadonlyArray<SQL> => {
+const buildListFilters = (options: ListRunsOptions, dialect: TenantDialect): ReadonlyArray<SQL> => {
   const nameFilter: ReadonlyArray<SQL> =
     options.automationName !== undefined
       ? [eq(automationDefinitions.name, options.automationName)]
@@ -196,6 +197,7 @@ const buildListFilters = (options: ListRunsOptions, dialect: Dialect): ReadonlyA
     ...statusFilter,
     ...triggerNameFilter(options.triggerName),
     ...readableByFilters(options.readableBy, dialect),
+    ...runsWithinReach(dialect),
     ...(options.relayedFrom === undefined ? [] : [relayNamesRunId(dialect, options.relayedFrom)]),
   ]
 }
@@ -213,7 +215,7 @@ const resolvePaging = (
 /** Drizzle implementation for {@link AutomationRunRepository.listAll}. */
 export const listAllRuns = async (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   options: ListRunsOptions
 ): Promise<{ readonly runs: ReadonlyArray<PersistedRun>; readonly total: number }> => {
   const filters = buildListFilters(options, dialect)

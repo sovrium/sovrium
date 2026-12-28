@@ -15,6 +15,7 @@ import {
   UNATTRIBUTED_BUCKET,
   uploadTargetParts,
 } from '@/application/ports/services/storage-service'
+import { isReservedUploadPath } from '@/application/use-cases/buckets/upload-policy'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { INSTANCE_ENGINE_VERSION_PATTERN } from '@/domain/models/app/automations/actions/instance/engine-install'
 import { INSTANCE_SLUG_PATTERN } from '@/domain/models/app/automations/actions/instance/instance-slug'
@@ -310,6 +311,11 @@ export const handleInstanceBackup = instanceHandler('backup', (props, action, ap
     const slug = yield* slugOf(props)
     const destination = isRecord(props['destination']) ? props['destination'] : {}
     const objectKey = yield* textOf(destination['objectKey'], 'destination.objectKey')
+    if (isReservedUploadPath(objectKey)) {
+      return yield* refuse(
+        'instance: destination.objectKey is in a folder only the engine writes in'
+      )
+    }
     // Judged before the backup unit starts: a hand-started run writes over no file it did not write.
     const judge = starterOverwriteVerdict(app, automation)
     const before = yield* judge(objectKey)

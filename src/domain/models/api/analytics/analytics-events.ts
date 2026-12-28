@@ -83,9 +83,9 @@ export const analyticsEventResponseSchema = Schema.Struct({
         'Event name: the tracked name, or the link slug for a link_click. Null for page_view events',
     })
   ),
-  /** Optional organization id */
+  /** Older than customer organisations, and never written: visits are the whole app's. */
   org_id: Schema.NullOr(
-    Schema.String.annotate({ description: 'Organization the event was recorded under, if any' })
+    Schema.String.annotate({ description: 'Always null: events are counted for the whole app' })
   ),
   /** Server-computed visitor identifier, rotated daily */
   visitor_hash: Schema.NullOr(

@@ -11,9 +11,9 @@ import { decidingAccess } from '@/infrastructure/database/sql/access-statement'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { listMemberFragmentOn } from '../server-operator-fragment'
 import { wrapDatabaseError } from '../statement/error-handling'
-import { tableIdentifier, validateColumnName } from '../statement/validation'
+import { tenantRelation, type TenantDialect } from '../statement/tenant-relation'
+import { validateColumnName } from '../statement/validation'
 import type { DatabaseError, PortableDb } from '@/infrastructure/database'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /** What a list-membership read names: the table, its list column, the people it looks for. */
 export interface UserListHoldersInput {
@@ -31,7 +31,7 @@ export interface UserListHoldersInput {
  */
 export const readUserListHolders = (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   input: UserListHoldersInput
 ): Effect.Effect<readonly (string | number)[], DatabaseError> => {
   if (input.userIds.length === 0) return Effect.succeed([])
@@ -46,7 +46,7 @@ export const readUserListHolders = (
       const rows = await executeRawOn(
         dialect.kind,
         db,
-        decidingAccess(sql`SELECT id FROM ${tableIdentifier(input.table)} WHERE ${holds}`)
+        decidingAccess(sql`SELECT id FROM ${tenantRelation(dialect, input.table)} WHERE ${holds}`)
       )
       return rows.map((row) => row['id'] as string | number)
     },

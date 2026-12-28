@@ -9,9 +9,9 @@ import { sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { wrapDatabaseError } from '../statement/error-handling'
-import { validateColumnName, tableIdentifier } from '../statement/validation'
+import { tenantRelation, type TenantDatabase } from '../statement/tenant-relation'
+import { validateColumnName } from '../statement/validation'
 import type { DatabaseError } from '@/infrastructure/database'
-import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * Reading the human label behind a relationship's stored key.
@@ -74,7 +74,7 @@ const relatedLabelKey = (relatedTable: string, displayField: string): string =>
  * table carries the intrinsic `deleted_at` column.
  */
 const readLabelRows = (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   request: RelatedLabelRequest
 ): Promise<ReadonlyArray<Record<string, unknown>>> => {
   validateColumnName(request.displayField)
@@ -85,7 +85,7 @@ const readLabelRows = (
   return executeRawOn(
     dialect.kind,
     db,
-    sql`SELECT id AS related_id, ${sql.identifier(request.displayField)} AS label FROM ${tableIdentifier(request.relatedTable)} WHERE id IN (${idList}) AND ${sql.identifier('deleted_at')} IS NULL`
+    sql`SELECT id AS related_id, ${sql.identifier(request.displayField)} AS label FROM ${tenantRelation(dialect, request.relatedTable)} WHERE id IN (${idList}) AND ${sql.identifier('deleted_at')} IS NULL`
   )
 }
 
@@ -114,7 +114,7 @@ const foldLabelRows = (
  * rendering a blank cell, so a dangling link stays visible as a link.
  */
 export const readRelatedLabels = (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   requests: readonly RelatedLabelRequest[]
 ): Effect.Effect<RelatedLabelMap, DatabaseError> => {
   const wanted = requests.filter((r) => r.ids.length > 0)

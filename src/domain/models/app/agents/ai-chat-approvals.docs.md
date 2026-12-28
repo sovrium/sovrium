@@ -35,10 +35,13 @@ Content-Type: application/json
 ## Constraints
 
 - Approved, the call runs as that person; rejected, the model is told.
+- The chat shows `***` in place of a password, a write-only field or a credential header, whether the call waits or runs at once.
 - In a chat these wait even when the agent's `approval` rule would not: a record write, unless the agent declares `approval: { mode: none }`; an email, a web request, or a file upload or deletion.
-- The asker may only reject an email, web request or file call: `403` if she approves it without admin rights. An admin approves it on `/api/agents/{agent}/approvals/{id}/approve`.
-- `404`: anyone but the person the turn answered, a second decision on the same call, or any decision after a restart (the paused turn lives in memory). Send the message again.
+- The asker may only reject an email, web request or file call: `403` if she approves it without admin rights. Its `tool_result` then carries `rejectOnly: true`, and the chat shows Deny alone. An admin approves it on `/api/agents/{agent}/approvals/{id}/approve`.
+- With `auth.passkeys.requireForAdmin` on, an admin has those rights once signed in with her passkey, never by password or API key.
+- `404`: anyone but the person the turn answered, a second decision on the same call, or any decision after a restart (the paused turn lives in memory). After a restart the call still waits: decide it on `/api/agents/{agent}/approvals/{id}/approve`.
 - `409`: the approval was decided on the agent's own routes, or timed out.
+- `503`: the decision could not be saved. Nothing ran and the call still waits: decide again.
 - An agent's email always goes from the server's sender, under the app's name, with no blind copy.
 - An agent listing `code.runTypescript` cannot be reached from a chat at all.
 - The agent's own approval rules: **Agent Permissions & Approval**.

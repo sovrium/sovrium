@@ -18,6 +18,7 @@ import {
   sharedRecordAccesses,
   type ShareAccess,
 } from '@/application/use-cases/tables/record-share-access'
+import { isOrganizationReference } from '@/domain/models/app/auth/organizations-service'
 import { hasOperationPermission } from '@/domain/models/app/auth/permission-evaluator-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { permitsBucketFileRead } from '@/domain/models/app/buckets/bucket-file-access-validation'
@@ -68,7 +69,11 @@ export const answerGrantOf = (app: App, table: Table, people: readonly ShareFiel
     return (
       recipient !== undefined &&
       bucket !== undefined &&
-      permitsBucketFileRead(bucket, { role: recipient.role }, { app, keyIsPublic: false })
+      permitsBucketFileRead(
+        bucket,
+        { role: recipient.role, held: recipient.groups.filter(isOrganizationReference) },
+        { app, keyIsPublic: false }
+      )
     )
   }
   const grant: SharedAnswerGrant = {
@@ -79,7 +84,6 @@ export const answerGrantOf = (app: App, table: Table, people: readonly ShareFiel
   return grant
 }
 
-/** The recipient, then each sharer up the chain her access passes through. */
 /**
  * What a shared record's answer shows: its share's kept fields and, on a table
  * tracking reading, the reader's own read state, which is hers and no field of
@@ -95,6 +99,7 @@ export const answerShownOf = (
   return own.length === 0 ? grant : { ...grant, kept: new Set([...grant.kept, ...own]) }
 }
 
+/** The recipient, then each sharer up the chain her access passes through. */
 export const peopleOf = (
   c: Context,
   app: App,

@@ -39,6 +39,7 @@ import { loadPausedAutomationNames } from './paused-automation-names'
 import { planResume } from './run/resume-plan'
 import { runResumedSegment } from './run/resume-segment'
 import { dropClosedRunHistory } from './run/run-history-drop'
+import { forgetsErasedOverlay } from './run/run-refs-hand-over'
 import { withHoldWritten } from './run/step-cancellation'
 import type { RunRequirements } from './run/types'
 import type {
@@ -69,7 +70,13 @@ const cancelClaimed = (input: {
   Effect.gen(function* () {
     const { app, run, error, now } = input
     const repo = yield* AutomationRunRepository
-    yield* repo.finaliseRun({ id: run.id, status: 'cancelled', error, completedAt: now as Date })
+    yield* repo.finaliseRun({
+      id: run.id,
+      status: 'cancelled',
+      error,
+      completedAt: now as Date,
+      ...forgetsErasedOverlay({ source: input }),
+    })
     yield* dropClosedRunHistory({
       app,
       automationName: run.automationName,

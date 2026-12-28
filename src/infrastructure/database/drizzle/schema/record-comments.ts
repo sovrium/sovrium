@@ -81,6 +81,7 @@ export const recordComments = systemSchema.table(
 
     // Soft delete support
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     // Composite index for fetching all comments on a record (most common query)

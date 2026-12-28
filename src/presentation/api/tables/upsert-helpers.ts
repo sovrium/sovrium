@@ -201,14 +201,9 @@ export function stripUnwritableFields<T extends { fields: Record<string, unknown
     }
 
     // Remove forbidden fields from the record
-    const filteredFields = Object.keys(record.fields).reduce<Record<string, unknown>>(
-      (acc, key) => {
-        if (!forbiddenFields.includes(key)) {
-          return { ...acc, [key]: record.fields[key] }
-        }
-        return acc
-      },
-      {}
+    const forbidden = new Set(forbiddenFields)
+    const filteredFields = Object.fromEntries(
+      Object.entries(record.fields).filter(([key]) => !forbidden.has(key))
     )
 
     return { ...record, fields: filteredFields } as T

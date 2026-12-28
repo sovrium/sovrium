@@ -20,6 +20,7 @@
 
 import { renderToString } from 'react-dom/server'
 import { isOperatorConsoleApp } from '@/domain/models/app/admin/admin-data-nav'
+import { isEngineOrganizationPage } from '@/domain/models/app/pages/engine-built-page-service'
 import { getVersionedCssPath } from '@/infrastructure/css/versioned-css-path'
 import { logError } from '@/infrastructure/logging/logger'
 import {
@@ -95,7 +96,7 @@ export interface IslandBuilder {
  * auth/crud actions. Recursively descends into `children` so nested
  * data-tables (e.g. inside a container's children array) are detected.
  */
-const ISLAND_ACTION_TYPES = new Set(['auth', 'crud', 'automation'])
+const ISLAND_ACTION_TYPES = new Set(['auth', 'crud', 'automation', 'openOrganization'])
 
 /**
  * PG-04: a `form` bound to a single-record dataSource has a
@@ -314,8 +315,11 @@ export function renderPageHtml(input: RenderPageHtmlInput): string {
     appComponents,
   } = input
   const policyApp = input.hostApp ?? app
-  const injectAnalytics = shouldInjectAnalyticsOnPage(app, page.path, urlLanguage, routeParams)
-  const beaconSettings = extractBeaconSettings(app.consent, app.languages)
+  // The pages to choose or open an organisation count nobody, so they ask nobody's consent to.
+  const isEngines = isEngineOrganizationPage(page)
+  const injectAnalytics =
+    !isEngines && shouldInjectAnalyticsOnPage(app, page.path, urlLanguage, routeParams)
+  const beaconSettings = extractBeaconSettings(isEngines ? undefined : app.consent, app.languages)
   const head = input.headReferences ?? ((text: string) => text)
   const canSendMail = resolveRuntimeCapabilities(policyApp, renderEnv()).includes('email')
   const html = renderToString(

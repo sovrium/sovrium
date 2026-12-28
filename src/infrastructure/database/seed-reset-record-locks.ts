@@ -23,6 +23,7 @@
 import { sql } from 'drizzle-orm'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { TenantDatabase } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /** The error a run ends with when the table its request was raised on is emptied. */
 const EMPTIED_TABLE_ERROR = 'Cancelled: the record this run waited for approval on was removed.'
@@ -56,10 +57,11 @@ export const cancelRequestsOnTable = async (
 /**
  * The tables among `tableNames` frozen whole by a waiting locking request: a
  * request naming the table with `lock`, still `pending`, its run still waiting
- * on it (the condition the lock trigger refuses a write on).
+ * on it (the condition the lock trigger refuses a write on). Seeding one
+ * organisation, a freeze another one asked for is not hers.
  */
 export const tablesFrozenAmong = async (
-  { client, dialect }: DatabaseService,
+  { client, dialect }: TenantDatabase,
   tableNames: readonly string[]
 ): Promise<ReadonlySet<string>> => {
   if (tableNames.length === 0) return new Set()
@@ -71,13 +73,17 @@ export const tablesFrozenAmong = async (
     tableNames.map((name) => sql`${name}`),
     sql`, `
   )
+  const hers =
+    dialect.reach.kind === 'one'
+      ? sql` AND t.freeze_scope IN ('', ${dialect.reach.organizationId})`
+      : sql``
   const rows = await executeRawOn(
     dialect.kind,
     client,
     sql`SELECT DISTINCT t.table_name AS name FROM ${requestTables} t
          JOIN ${requests} a ON a.id = t.request_id JOIN ${runs} r ON r.id = a.run_id
          WHERE ${locked} AND a.status = ${'pending'} AND r.status = ${'waiting-approval'}
-           AND t.table_name IN (${named})`
+           AND t.table_name IN (${named})${hers}`
   )
   return new Set(rows.map((row) => String(row.name)))
 }

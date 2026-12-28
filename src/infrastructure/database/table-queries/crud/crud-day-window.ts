@@ -18,6 +18,7 @@ import { maskedRelation, type MaskingRunner } from '../query-helpers/lookup-read
 import { projectionWithout } from '../query-helpers/select-list-omission'
 import { wrapDatabaseError } from '../statement/error-handling'
 import { databaseTableName, validateColumnName } from '../statement/validation'
+import type { TenantDialect } from '../statement/tenant-relation'
 import type {
   DayFieldKind,
   DayFigure,
@@ -27,7 +28,6 @@ import type {
 } from '@/application/ports/repositories/tables/day-window-read'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * The records covering a run of days, each day counted by the database.
@@ -71,7 +71,7 @@ type Comparison = '<' | '<=' | '>' | '>='
  * spelling), a day by its calendar day.
  */
 const compare =
-  (dialect: Dialect, kind: DayFieldKind) =>
+  (dialect: TenantDialect, kind: DayFieldKind) =>
   (column: Readonly<SQL>, op: Comparison, reference: Readonly<SQL>): Readonly<SQL> => {
     // sql-literal: keyword -- `op` is one of four comparison operators
     const operator = sql.raw(op)
@@ -100,7 +100,11 @@ interface DayEdges {
  * midnight does not cover the day that starts then; a record with no end
  * covers its start's day.
  */
-const coversDays = (dialect: Dialect, query: DayWindowQuery, edges: DayEdges): Readonly<SQL> => {
+const coversDays = (
+  dialect: TenantDialect,
+  query: DayWindowQuery,
+  edges: DayEdges
+): Readonly<SQL> => {
   const { start, end } = query
   validateColumnName(start.field)
   const startColumn = sql`${sql.identifier(start.field)}`
@@ -125,7 +129,7 @@ const coversDays = (dialect: Dialect, query: DayWindowQuery, edges: DayEdges): R
 }
 
 /** Whether a record covers the day of its pair, the columns of the days' `VALUES`. */
-const coversDay = (dialect: Dialect, query: DayWindowQuery): Readonly<SQL> =>
+const coversDay = (dialect: TenantDialect, query: DayWindowQuery): Readonly<SQL> =>
   coversDays(dialect, query, { firstDay: DAY, from: FROM, lastDay: DAY, until: UNTIL })
 
 /**
@@ -133,7 +137,7 @@ const coversDay = (dialect: Dialect, query: DayWindowQuery): Readonly<SQL> =>
  * record must meet to cover one of its days, so the rows paired with the days
  * are those of the window, never the whole table.
  */
-const coversWindow = (dialect: Dialect, query: DayWindowQuery): Readonly<SQL> => {
+const coversWindow = (dialect: TenantDialect, query: DayWindowQuery): Readonly<SQL> => {
   const first = query.days[0]
   const last = query.days.at(-1)
   if (first === undefined || last === undefined) return sql`1 = 0`
@@ -154,7 +158,7 @@ const dayOrderTerms = (query: DayWindowQuery): string =>
   ].join(',')
 
 /** A day field's value as the order compares it: an instant as one, a day by its calendar day. */
-const orderValue = (dialect: Dialect, field: DayWindowQuery['start']): Readonly<SQL> => {
+const orderValue = (dialect: TenantDialect, field: DayWindowQuery['start']): Readonly<SQL> => {
   validateColumnName(field.field)
   const column = sql`${sql.identifier(field.field)}`
   return field.kind === 'instant'
@@ -172,7 +176,11 @@ const orderValue = (dialect: Dialect, field: DayWindowQuery['start']): Readonly<
  * The list's or the view's `sort` plays no part: no text order is the same on
  * both engines, and a day's first records must be the same whichever answers.
  */
-const dayOrder = (dialect: Dialect, query: DayWindowQuery, textId: boolean): Readonly<SQL> => {
+const dayOrder = (
+  dialect: TenantDialect,
+  query: DayWindowQuery,
+  textId: boolean
+): Readonly<SQL> => {
   const id = dialect.sql.byEngine({
     postgres: textId ? sql`"id" COLLATE "C"` : sql`"id"`,
     sqlite: sql`"id"`,
@@ -194,7 +202,7 @@ const TEXT_TYPES: ReadonlySet<string> = new Set(['text', 'character varying', 'c
  * sort name (as a list chooses its window), else the read's own relation.
  */
 const pairedRelation = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   query: DayWindowQuery,
   relation: Readonly<SQL>
 ): Readonly<SQL> =>
@@ -214,7 +222,7 @@ const keptPairs = (keep: DayWindowKeep): Readonly<SQL> =>
 
 /** The `WITH` naming the days and the (record, day) pairs numbered in day order. */
 const withPairs = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   query: DayWindowQuery,
   source: {
     readonly relation: Readonly<SQL>
@@ -257,7 +265,7 @@ export const readFigures = (
 /** Whether the table's `id` is text, which PostgreSQL is told to compare byte by byte (the per-process column cache answers). */
 const hasTextId = (
   db: Readonly<PortableDb>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   tableName: string
 ): Effect.Effect<boolean, DatabaseError> =>
   Effect.tryPromise({
@@ -271,7 +279,7 @@ const hasTextId = (
 
 const runDayWindow = (
   db: Readonly<PortableDb>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   query: DayWindowQuery,
   onFailure: (error: unknown) => TableReadError
 ): Effect.Effect<DayWindowAnswer, TableReadError> =>
@@ -279,7 +287,7 @@ const runDayWindow = (
     // The catalog answers the statements are built from, on the shared client
     const runner: MaskingRunner = { runner: db, dialect }
     const hasDeletedAt = yield* checkDeletedAtColumn(runner, query.tableName)
-    const where = yield* whereClauseOf(dialect.kind, query.tableName, {
+    const where = yield* whereClauseOf(dialect, query.tableName, {
       hasDeletedAt,
       includeDeleted: query.includeDeleted,
       filter: query.filter,
@@ -321,7 +329,7 @@ const runDayWindow = (
  */
 export function readDayWindow(
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   query: DayWindowQuery
 ): Effect.Effect<DayWindowAnswer, TableReadError> {
   const onFailure = wrapDatabaseError(`Failed to read the days of ${query.tableName}`)

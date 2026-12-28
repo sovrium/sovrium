@@ -8,7 +8,7 @@
 import { Effect } from 'effect'
 import { InvalidEnvVarError } from '@/application/errors/invalid-env-var-error'
 import { InvalidOperatorTimezoneError } from '@/application/errors/invalid-operator-timezone-error'
-import { ProcessEnv } from '@/application/ports/services/process-env'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { validateRequiredEnvVars } from '@/application/use-cases/config/validate-required-env-vars'
 import { countDatabaseListeners } from '@/domain/models/app/app-database-listeners-service'
 import { emailDomainAllowed } from '@/domain/models/app/auth/allowed-email-domains-service'
@@ -79,6 +79,8 @@ import {
   parseSovriumNotifyDigestCron,
   parseSovriumNotifyTo,
 } from '@/domain/models/process-env/notifications'
+import { parseOrganizationsPerPerson } from '@/domain/models/process-env/organizations-per-person'
+import { parsePeoplePerOrganization } from '@/domain/models/process-env/people-per-organization'
 import {
   FORM_EMBED_VARIABLE,
   parseFormEmbedOrigins,
@@ -275,9 +277,7 @@ const phoneGatewayRefusal = (
     : undefined
 
 /** Operator variables whose parser throws, read once at boot: the first bad one refuses it. */
-const parseOperatorEnvVars = (
-  env: Readonly<Record<string, string | undefined>>
-): Effect.Effect<void, InvalidEnvVarError> =>
+const parseOperatorEnvVars = (env: ProcessEnvShape): Effect.Effect<void, InvalidEnvVarError> =>
   Effect.try({
     try: () => [
       parseSovriumNotifyAutomations(env),
@@ -299,6 +299,8 @@ const parseOperatorEnvVars = (
       parseInboundEmailBounds(env),
       parseSovriumInstanceHealthTimeoutMs(env),
       parseApiIpRateLimit(env),
+      parseOrganizationsPerPerson(env),
+      parsePeoplePerOrganization(env),
       parseRateLimitWindowSeconds(env),
       parseTrustedClientIpHeader(env),
       parseRecordsRateLimits(env),

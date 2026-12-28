@@ -65,6 +65,12 @@ import {
   type PermissionCaller,
 } from '@/domain/models/app/auth/permission-evaluation'
 import { anonymousGrant } from '../auth/anonymous-grant-service'
+import {
+  isGroupReference,
+  stripGroupPrefix,
+  toGroupReference,
+} from '../auth/groups/group-reference'
+import { isOrganizationReference } from '../auth/organizations-service'
 import { hasReadPermissionForRoles } from '../auth/permission-evaluator-service'
 import { isAdminEquivalent } from '../auth/roles/role'
 import { judgeVisitorTableReadGrant } from '../auth/table-read-grant-service'
@@ -146,18 +152,16 @@ export const readPrincipalFromSession = (
       ...new Set([
         role,
         ...(session?.effectiveRoles ?? []),
-        ...(session?.groups ?? []).map((group) => `${GROUP_PREFIX}${group}`),
+        ...(session?.groups ?? []).map(toGroupReference),
       ]),
     ],
     isAuthenticated: session !== undefined,
   }
 }
 
-/** The `group:` prefix a role-array entry uses to reference a group. */
-const GROUP_PREFIX = 'group:'
-
 /**
- * The caller's group names, un-prefixed, recovered from `effectiveRoles`.
+ * The caller's group names, un-prefixed, recovered from `effectiveRoles`, and
+ * the roles she holds inside her organisation, as the entries they are.
  *
  * `effectiveRoles` is the repo-wide convention (`buildEffectiveRoles`): a flat
  * list mixing real roles with `group:<name>` entries. `evaluatePermission`
@@ -167,8 +171,8 @@ const GROUP_PREFIX = 'group:'
  */
 const groupsOf = (principal: ReadPrincipal): readonly string[] =>
   principal.effectiveRoles
-    .filter((entry) => entry.startsWith(GROUP_PREFIX))
-    .map((entry) => entry.slice(GROUP_PREFIX.length))
+    .filter((entry) => isGroupReference(entry) || isOrganizationReference(entry))
+    .map((entry) => (isGroupReference(entry) ? stripGroupPrefix(entry) : entry))
 
 // ---------------------------------------------------------------------------
 // Policy — the choices a surface must make by name

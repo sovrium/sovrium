@@ -30,7 +30,7 @@ A `query` read model takes no slot and has none of these limits.
 ## Constraints on the run history
 
 - A failed run answers 500 and is kept in full in the run history, under the read model's name. A read model may not share its name with an automation.
-- A failure is kept once per read model, kind of failure and clock hour. A refused action, a table read outside `reads`, each limit, and an error the code threw are each a kind.
+- A failure is kept once per read model, kind of failure and clock hour. A refused action, a table read outside `reads`, each limit, and an error the code threw are each a kind. In an app serving customer organisations, each organisation it was read for keeps its own, erased with it.
 - A repeat within the hour keeps no new run. It adds one to the kept run's `occurrences` and moves its end time.
 - A successful run is counted, never kept. A `query` read model writes nothing to the run history.
 

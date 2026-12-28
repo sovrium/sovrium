@@ -24,7 +24,7 @@
 
 import { sql } from 'drizzle-orm'
 import { Data, Effect } from 'effect'
-import { parseJsonOr } from '@/domain/kernel/format/json-text'
+import { parseSentJsonOr } from '@/domain/kernel/format/sent-json-text'
 import {
   recordTitleFields,
   recordTitleOf,
@@ -37,8 +37,8 @@ import {
   recoverBinding,
   type AttachmentColumn,
 } from './storage-bucket-backfill'
+import { tenantRelation, type TenantDatabase } from './table-queries/statement/tenant-relation'
 import type { App } from '@/domain/models/app'
-import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 /** One stored file referenced by one attachment cell of one live record. */
 export interface RecordAttachmentLink {
@@ -62,7 +62,7 @@ export interface RecordAttachmentLink {
  */
 const parseCell = (raw: unknown): unknown => {
   if (typeof raw !== 'string' || !(raw.startsWith('[') || raw.startsWith('{'))) return raw
-  return parseJsonOr(raw, raw)
+  return parseSentJsonOr(raw, raw)
 }
 
 /**
@@ -87,7 +87,7 @@ export const bindingsOfCell = (
  * the same pass: an operator reads a quote number, not a 32-hex id.
  */
 const linksOfColumn = async (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   target: Readonly<AttachmentColumn>,
   fields: readonly TitleCandidateField[]
 ): Promise<readonly RecordAttachmentLink[]> => {
@@ -97,7 +97,7 @@ const linksOfColumn = async (
     dialect.kind,
     db,
     sql`SELECT ${sql.identifier(target.primaryKey)} AS row_id, ${sql.identifier(target.column)} AS value${sql.join(titleColumns)}
-        FROM ${sql.identifier(target.relation)}
+        FROM ${tenantRelation(dialect, target.relation)}
         WHERE ${sql.identifier(target.column)} IS NOT NULL
           AND deleted_at IS NULL`
   )
@@ -140,7 +140,7 @@ const ATTACHMENT_COLUMN_READ_CONCURRENCY = 2
  * than failing the listing: one broken table must not hide every other file.
  */
 export const listRecordAttachmentLinks = (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   app: Readonly<App>
 ): Effect.Effect<readonly RecordAttachmentLink[]> =>
   Effect.forEach(

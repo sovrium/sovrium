@@ -32,7 +32,7 @@ pages:
 - Navigation: `breadcrumb`, `command`, `context-menu`, `dropdown-menu`, `menubar`, `navigation-menu`, `pagination`.
 - Overlays: `alert-dialog`, `dialog`, `drawer`, `hover-card`, `popover`, `sheet`, `toast`, `tooltip`.
 - Feedback: `progress`, `skeleton`, `spinner`. Structural: `separator`, `spacer`. AI: `ai-chat`. Custom: `customHTML`.
-- Specialty: `comments`, `field-specimen`, `file-upload`, `language-switcher`, `number-input`, `preview`, `reorderable-list`, `specimen`, `time-picker`.
+- Specialty: `comments`, `field-specimen`, `file-upload`, `language-switcher`, `number-input`, `organization-api-keys`, `organization-people`, `organization-settings`, `organization-switcher`, `preview`, `reorderable-list`, `specimen`, `time-picker`.
 
 ## Constraints on old names
 

@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { InProcessDepths } from '@/application/ports/services/app-self-dispatch'
+import { organizationRolesHeldBy } from '@/application/use-cases/tables/caller-reach'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
 import {
   mayRunManualAutomation,
@@ -18,6 +19,7 @@ import { defaultActionHandlers, type ActionHandler, type ActionKey } from './act
 import { judgePress } from './judge-press'
 import { loadPausedAutomationNames } from './paused-automation-names'
 import { handedSignals } from './run/follower-signals'
+import { startedWithKey } from './run/key-started-run'
 import { manualRevealOf, withCallerLedger } from './run/manual-reveal'
 import {
   executeAutomationRun,
@@ -198,15 +200,15 @@ export const runManualAutomation = ({
 
     // The role decision is the one `tools/list` uses to decide which manual
     // automations an MCP caller is offered, so what is listed is what runs.
-    const requiredRole = requiredManualTriggerRole(automation, app)
+    const held = yield* organizationRolesHeldBy(userId)
     const admitted = byName
-      ? mayStartAutomationByName(automation, app, userRole)
-      : mayRunManualAutomation(automation, app, userRole)
+      ? mayStartAutomationByName(automation, app, userRole, held)
+      : mayRunManualAutomation(automation, app, userRole, held)
     if (!admitted) {
       return yield* Effect.fail({
         _tag: 'AutomationManualRoleRequired' as const,
         name,
-        required: requiredRole,
+        required: requiredManualTriggerRole(automation, app),
       } satisfies RunAutomationError)
     }
 
@@ -222,9 +224,9 @@ export const runManualAutomation = ({
       trigger,
       automationId,
       app,
-      triggerData: byName ? withInputFromBody(triggerData) : triggerData,
       handlers,
       userId,
+      ...(yield* startedWithKey(byName ? withInputFromBody(triggerData) : triggerData)),
       // A manual trigger is always a person's gesture: its record actions write as them.
       startedByHand: true,
       ...handStartInheritance(trigger, { userId, overMcp, selfCall }),

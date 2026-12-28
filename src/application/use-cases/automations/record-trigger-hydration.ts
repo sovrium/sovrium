@@ -17,8 +17,8 @@ import { logError } from '@/infrastructure/logging/logger'
 import { buildSyntheticSession } from './build-guest-session'
 import { singleUserFieldNames, withHydratedId } from './hydrated-field-reference'
 import { reverseCollectionFields, singleRelationshipFields } from './record-trigger-relations'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { RecordReadServices } from '@/application/use-cases/tables/record-read-services'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -125,7 +125,7 @@ const hydrateUserFields = (input: {
   readonly tableName: string
   readonly record: Record<string, unknown>
   readonly userId: string | undefined
-}): Effect.Effect<Record<string, unknown>, never, CommentRepository> =>
+}): Effect.Effect<Record<string, unknown>, never, CommentRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { app, tableName, record, userId } = input
     const fieldNames = singleUserFieldNames(app, tableName)
@@ -172,7 +172,7 @@ const hydrateReverseCollections = (input: {
   readonly relatedTable: string
   readonly parentId: string
   readonly columns: Record<string, unknown>
-}): Effect.Effect<Record<string, unknown>, never, DataSourceRepository> =>
+}): Effect.Effect<Record<string, unknown>, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { app, relatedTable, parentId, columns } = input
     const reverseFields = reverseCollectionFields(app, relatedTable)
@@ -229,7 +229,7 @@ const hydrateRelationshipFields = (input: {
   readonly app: App
   readonly tableName: string
   readonly record: Record<string, unknown>
-}): Effect.Effect<Record<string, unknown>, never, DataSourceRepository> =>
+}): Effect.Effect<Record<string, unknown>, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { app, tableName, record } = input
     const relations = singleRelationshipFields(app, tableName)
@@ -278,11 +278,7 @@ const withManyToManyLinks = (input: {
   readonly app: App
   readonly tableName: string
   readonly record: Record<string, unknown>
-}): Effect.Effect<
-  Record<string, unknown>,
-  never,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+}): Effect.Effect<Record<string, unknown>, never, RecordReadServices> =>
   Effect.gen(function* () {
     const { app, tableName, record } = input
     const fieldNames = getManyToManyFieldSpecs(app.tables, tableName).map((spec) => spec.fieldName)
@@ -321,7 +317,11 @@ const hydratePreviousRecord = (input: {
   readonly hydratedRecord: Readonly<Record<string, unknown>>
   readonly previousRecord: Readonly<Record<string, unknown>>
   readonly userId: string | undefined
-}): Effect.Effect<Record<string, unknown>, never, CommentRepository | DataSourceRepository> =>
+}): Effect.Effect<
+  Record<string, unknown>,
+  never,
+  CommentRepository | OrganizationBoundary | DataSourceRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { app, tableName, record, hydratedRecord, previousRecord, userId } = input
     const hydratable = [
@@ -358,7 +358,7 @@ export const buildRecordTriggerData = (input: {
     readonly previousRecord?: Record<string, unknown>
   },
   never,
-  CommentRepository | DataSourceRepository | TableRepository | AuthRepository
+  CommentRepository | OrganizationBoundary | RecordReadServices
 > =>
   Effect.gen(function* () {
     const { app, tableName, previousRecord, userId } = input

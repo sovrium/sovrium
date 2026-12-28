@@ -85,7 +85,7 @@ export const BrowserRunActionSchema = Schema.Struct({
     allowedHosts: Schema.Array(BrowserAllowedHostSchema).pipe(
       Schema.annotate({
         description:
-          'The hosts the run works on: the site, its sign-in provider, the hosts its pages load files from. On Chrome, the pages a run opens and the requests they make while open go only to these hosts, checked again after each redirect, and a private-network address is refused to them unless the operator allows private outbound calls. On the WebKit of the desktop app, the list holds the pages the run stands on.',
+          'The hosts the run works on: the site, its sign-in provider, the hosts its pages load files from. With a Chrome Sovrium starts, every request the browser makes goes only to these hosts, checked again after each redirect; with a separate Chrome, the list holds the pages a run opens and the requests they make while open. A private-network address is refused unless the operator allows private outbound calls. On the WebKit of the desktop app, the list holds the pages the run stands on.',
       }),
       Schema.check(Schema.isMinLength(1), Schema.isMaxLength(50))
     ),
@@ -93,7 +93,7 @@ export const BrowserRunActionSchema = Schema.Struct({
       Schema.String.pipe(
         Schema.annotate({
           description:
-            'Name of a stored browser session to start from and save back to, so a run starts signed in when the last one left it signed in. Stored encrypted; saved only when the run succeeds. Two actions naming the same session share it.',
+            "Name of a stored browser session to start from and save back to, so a run starts signed in when the last one left it signed in. Stored encrypted; saved only when the run succeeds. Two actions naming the same session share it. In an app serving customer organisations, each has its own under the name, and the operator's runs another: `organizations: all`, staff working in none, a schedule, a webhook checking a secret. Any other run of no organisation starts signed out and saves nothing.",
         }),
         Schema.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,63}$/))
       )

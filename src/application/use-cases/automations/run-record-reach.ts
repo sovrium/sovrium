@@ -41,6 +41,7 @@ import type { AuthRepository } from '@/application/ports/repositories/auth/auth-
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -48,7 +49,11 @@ import type { App } from '@/domain/models/app'
  * reader's reach is judged by (whole rows, her read scope, her readable rows).
  */
 export type ReachServices =
-  AutomationRunRepository | AuthRepository | DataSourceRepository | TableRepository
+  | AutomationRunRepository
+  | AuthRepository
+  | DataSourceRepository
+  | TableRepository
+  | OrganizationBoundary
 
 export type AppTable = NonNullable<App['tables']>[number]
 

@@ -39,6 +39,7 @@
  */
 
 import { Effect } from 'effect'
+import { NAMED_BY_THE_SEED, NAMES_NO_FILE } from '@/application/use-cases/buckets/files-named-by'
 import { explainWriteFailure } from '@/application/use-cases/seed/seed-write-failure'
 import { upsertProgram } from '@/application/use-cases/tables/batch-operations'
 import { seededSignaturesIn } from '@/application/use-cases/tables/signature-write-once-check'
@@ -51,14 +52,15 @@ import { runTableProgram } from '@/infrastructure/layers/table-layer'
 import { notifyWrittenTables } from '@/infrastructure/server/cache/write-generations'
 import { readAccountIndex } from './account-reads'
 import { createPlannedAccounts, type AccountPlan } from './accounts'
+import { seedAssetStore } from './asset-store'
 import { insertSession, sessionBatches, splitAuthor } from './authors'
 import { alignSeededAutonumbers } from './autonumber'
 import { createAll } from './create-rows'
-import { seedDatabase } from './database'
 import { refuseFrozenTables } from './frozen-tables'
 import { replaceSeededLinks, splitSeedLinks, upsertReportLine } from './links'
+import { deleteOrganizationRows, organizationHeldIn, seedScopeOf } from './organization'
 import { dryRunLines } from './report'
-import { emptyKeyIndex, seedAssetStore } from './resolve'
+import { emptyKeyIndex } from './resolve'
 import { resolveDeferredLinks, resolveEachRecord, rowFieldsOf, writeSelfLinks } from './row-links'
 import { clearJunctions, countRows, deleteSeededRows } from './table-rows'
 import { indexUpsertedKeys, partitionReplay, storeChangedAssets } from './upsert'
@@ -70,12 +72,15 @@ import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { SeedTableConfig } from '@/application/use-cases/seed/seed-config'
 import type { PlannedSeedTable, SeedPlan } from '@/application/use-cases/seed/seed-plan'
 import type { App } from '@/domain/models/app'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 import type { SeedMode } from '@/domain/models/seed'
-import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { TenantDatabase } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 export interface ExecuteSeedPlanInput {
-  /** The database the run reads and writes. */
-  readonly database: DatabaseService
+  /** The database the run reads and writes, limited to the organisation it seeds. */
+  readonly database: TenantDatabase
+  /** The organisation the rows are written in, in an app serving several. */
+  readonly reach: OrganizationReach
   readonly app: Readonly<App>
   readonly plan: SeedPlan
   readonly tables: readonly SeedTableConfig[]
@@ -123,9 +128,10 @@ const writeRowLinks =
   async (target, fields) => {
     const result = await runTableProgram(
       updateRecordProgram(input.session, table.name, String(target.id), {
-        fields,
-        app: input.app,
-      })
+        ...{ fields, app: input.app, filesNamedBy: NAMES_NO_FILE },
+      }),
+      input.app,
+      input.reach
     )
     if (result._tag === 'Failure') {
       const config = input.tables.find((one) => one.name === table.name)
@@ -144,9 +150,11 @@ const upsertBatch = async (
     Effect.flatMap(seededSignaturesIn(input.app, table.name, changed), (rows) =>
       upsertProgram(session, table.name, {
         ...{ recordsData: rows.map((row) => ({ ...row })), fieldsToMergeOn: table.mergeOn },
-        ...{ returnRecords: true, app: input.app },
+        ...{ returnRecords: true, app: input.app, filesNamedBy: NAMED_BY_THE_SEED },
       })
-    )
+    ),
+    input.app,
+    input.reach
   )
   if (result._tag === 'Failure') {
     // A batch upsert does not say WHICH row it rejected; the driver's reason names the field.
@@ -209,7 +217,10 @@ const upsertAll = async (
     const config = input.tables.find((one) => one.name === table.name)
     const rows = splitSeedLinks(table, links.value)
     const write = writeRowLinks(input, table)
-    const relinked = await replaceSeededLinks({ table, config, index: links.index, rows, write })
+    const relinked = await replaceSeededLinks({
+      ...{ app: input.app, reach: input.reach, table, config },
+      ...{ index: links.index, rows, write },
+    })
     const relinkedOnly = table.records.filter(
       (record, position) =>
         relinked.has(record.key) && !changed.some((row) => row === bases[position])
@@ -250,6 +261,20 @@ const seedOneTable = async (
 const noticeCommitted = (table: string): Promise<void> =>
   Effect.runPromise(notifyWrittenTables([table]))
 
+/** Empty one table the run replaces, or, in a table of the organisations, the rows of the one it seeds. */
+const emptyTable = (input: ExecuteSeedPlanInput, name: string): Promise<void> => {
+  const organizationId = organizationHeldIn(input.reach, name)
+  if (organizationId !== undefined) {
+    return deleteOrganizationRows(input, input.app, { organizationId, tableName: name })
+  }
+  return (
+    clearJunctions(input.database, name, input.tables, noticeCommitted)
+      // A frozen record does not refuse the operator emptying its table.
+      .then(() => cancelRequestsOnTable(input.database, name))
+      .then(() => deleteSeededRows(input.database, { appId: input.app.name, tableName: name }))
+  )
+}
+
 /** Clear every in-scope table, children first, before anything is inserted. */
 const runReplaceDeletes = (input: ExecuteSeedPlanInput): Promise<void> =>
   input.plan.order
@@ -258,10 +283,7 @@ const runReplaceDeletes = (input: ExecuteSeedPlanInput): Promise<void> =>
       (previous, name) =>
         previous
           .then(() => input.stop?.throwIfAborted())
-          .then(() => clearJunctions(input.database, name, input.tables, noticeCommitted))
-          // A frozen record does not refuse the operator emptying its table.
-          .then(() => cancelRequestsOnTable(input.database, name))
-          .then(() => deleteSeededRows(input.database, { appId: input.app.name, tableName: name }))
+          .then(() => emptyTable(input, name))
           .then(() => noticeCommitted(name)),
       Promise.resolve()
     )
@@ -299,7 +321,7 @@ export const executeSeedPlan = async (input: ExecuteSeedPlanInput): Promise<Tabl
     tables: input.tables,
     seedDir: input.seedDir,
     accounts: input.accounts,
-    assetStore: seedAssetStore(),
+    assetStore: seedAssetStore({ app: input.app, reach: input.reach }),
   }
 
   const tables = input.plan.order.flatMap((name) => {
@@ -339,13 +361,14 @@ export const runAccounts = async (
     readonly accountPlan: AccountPlan
     readonly plan: SeedPlan
     readonly mode: SeedMode
-    readonly options: { readonly dryRun: boolean }
+    readonly options: { readonly dryRun: boolean; readonly organization?: string | undefined }
   }
 ) => {
-  const database = seedDatabase()
+  const scope = seedScopeOf(app, run.options.organization)
+  const { database } = scope
   if (run.options.dryRun) {
-    return { database, accounts: await readAccountIndex(database), invitations: [] }
+    return { scope, accounts: await readAccountIndex(database), invitations: [] }
   }
   await refuseFrozenTables(database, run.plan, run.mode)
-  return { database, ...(await createPlannedAccounts(database, app, run.accountPlan)) }
+  return { scope, ...(await createPlannedAccounts(database, app, run.accountPlan)) }
 }

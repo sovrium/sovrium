@@ -6,18 +6,19 @@
  */
 
 import { isGroupReference } from '@/domain/models/app/auth/groups/group-reference'
+import { isOrganizationReference } from '@/domain/models/app/auth/organizations-service'
 import { extractRolesFromPermission } from '@/domain/models/app/auth/permissions'
 import { BUILT_IN_ROLES } from '@/domain/models/app/auth/roles'
 import { BUCKET_ACTIONS } from '@/domain/models/app/buckets/permissions'
 
 /**
- * Drop `group:<name>` entries from a role list. Group references are
- * validated separately (`validateAllTablePermissionGroups`,
- * `validateAllPageAccessGroups`) against `auth.groups`, so they must not be
- * flagged here as undefined roles.
+ * Drop `group:<name>` and `organization:<role>` entries from a role list.
+ * Group references are validated separately (`validateAllTablePermissionGroups`,
+ * `validateAllPageAccessGroups`) against `auth.groups`, organisation roles by
+ * `validateOrganizationAccess`, so neither may be flagged here as undefined.
  */
 const rolesOnly = (entries: readonly string[]): readonly string[] =>
-  entries.filter((entry) => !isGroupReference(entry))
+  entries.filter((entry) => !isGroupReference(entry) && !isOrganizationReference(entry))
 
 /**
  * Find the first invalid role in a permission object's keys.

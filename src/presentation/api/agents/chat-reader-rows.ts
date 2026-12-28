@@ -19,13 +19,18 @@ import {
   type AdmissionReader,
 } from '@/application/use-cases/agents/chat-turn/reader-rows'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ReaderRows } from '@/application/use-cases/tables/row-read-admission'
 import type { App } from '@/domain/models/app'
 
 /** One answer kept for the turn, with the config it was read under. */
 interface TurnRows {
   readonly app: App | undefined
-  readonly read: Effect.Effect<ReaderRows | undefined, never, DataSourceRepository>
+  readonly read: Effect.Effect<
+    ReaderRows | undefined,
+    never,
+    DataSourceRepository | OrganizationBoundary
+  >
 }
 
 /** The answers one turn already read, per reader and table. */
@@ -58,7 +63,7 @@ const keptRead = (
     readonly tableName: string
     readonly reader: AdmissionReader
   }
-): Effect.Effect<ReaderRows | undefined, never, DataSourceRepository> =>
+): Effect.Effect<ReaderRows | undefined, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const known = reads.get(input.reader) ?? new Map<string, TurnRows>()
     const cached = known.get(input.tableName)
@@ -85,7 +90,7 @@ export const chatReaderRows = (
   app: App | undefined,
   tableName: string,
   reader: AdmissionReader
-): Effect.Effect<ReaderRows | undefined, never, DataSourceRepository> =>
+): Effect.Effect<ReaderRows | undefined, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const reads = yield* ChatTurnReads
     return yield* reads === undefined
@@ -103,7 +108,7 @@ export const chatReaderListsTable = (
   app: App | undefined,
   tableName: string,
   reader: AdmissionReader
-): Effect.Effect<boolean, never, DataSourceRepository> =>
+): Effect.Effect<boolean, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const rows = yield* chatReaderRows(app, tableName, reader)
     return rows?.admission.kind !== 'no-row'
@@ -114,7 +119,7 @@ export const keepListedTables = <T extends { readonly name: string }>(
   app: App | undefined,
   tables: ReadonlyArray<T>,
   reader: AdmissionReader
-): Effect.Effect<ReadonlyArray<T>, never, DataSourceRepository> =>
+): Effect.Effect<ReadonlyArray<T>, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.forEach(tables, (table) => chatReaderListsTable(app, table.name, reader), {
     concurrency: 'unbounded',
   }).pipe(Effect.map((listed) => tables.filter((_, index) => listed[index] === true)))

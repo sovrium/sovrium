@@ -23,6 +23,11 @@
  * {@link hiddenWriteNames}, and its name rule {@link undeclaredWriteName}.
  */
 
+import {
+  belongsToOrganizations,
+  ORGANIZATION_COLUMN,
+  ORGANIZATION_RECORD_KEY,
+} from '../auth/organizations-service'
 import { ENGINE_DATE_TYPE_BY_NAME } from './engine-date-name-service'
 import { isFieldReadableByCaller } from './field-read-filter-service'
 import { forbiddenWriteFields, type FieldWriter } from './field-write-permission-service'
@@ -59,6 +64,16 @@ export const ENGINE_STAMPED_DATE_FIELD_TYPES: ReadonlySet<string> = new Set([
   'created-at',
   'updated-at',
   'deleted-at',
+])
+
+/**
+ * The two names a customer table's record says its organisation by. The engine
+ * files each record in its writer's and never moves it, so no write names one;
+ * a customer table may not declare a field under either.
+ */
+const ORGANIZATION_WRITE_NAMES: ReadonlySet<string> = new Set([
+  ORGANIZATION_RECORD_KEY,
+  ORGANIZATION_COLUMN,
 ])
 
 const tableOf = (app: App, tableName: string) =>
@@ -145,12 +160,14 @@ export const engineKeptWriteName = (
       .map((field) => field.name)
   )
   const always = ALWAYS_REFUSED_ENGINE_NAMES[write]
+  const ofOrganizations = belongsToOrganizations(app, tableName)
   return payloads
     .flatMap((payload) => Object.keys(payload))
     .find((name) => {
       const folded = name.toLowerCase()
       return (
         always.has(folded) ||
+        (ofOrganizations && ORGANIZATION_WRITE_NAMES.has(folded)) ||
         stampedDates.has(name) ||
         (ENGINE_WRITE_COLUMNS.has(folded) && !declared.has(name))
       )

@@ -19,6 +19,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { administratorAdmits } from '@/domain/models/app/auth/passkeys-service'
 import {
   callerReaderFromSession,
   tableReadPrincipal,
@@ -212,6 +213,8 @@ export const DRAWER_HOST_KEY = '_drawerHost'
 /** The facts {@link DRAWER_HOST_KEY} carries. */
 export interface DrawerHostFacts {
   readonly scoped?: true
+  /** The session administers the app: its Access and Permissions tabs. */
+  readonly administers?: true
   readonly mode?: 'open' | 'guest'
   readonly linkedAccess?: Readonly<Record<string, DrawerFieldAccess>>
   /**
@@ -240,23 +243,19 @@ const linkedAccessFor = (
 
 /**
  * Who reads a page with no session: a console caller, the open app's anyone,
- * or a guest.
- *
- * The console is asked FIRST: a mounted console renders from its own preset,
- * which declares no `auth`, so asking the rendering app whether it has auth
- * would answer "open" for every operator and draw her sheet as an anonymous
- * visitor's — no Activity tab, no Access tab.
+ * or a guest. The console is asked FIRST: it renders from its own preset, which
+ * declares no `auth`, so every operator would otherwise read as an open app's.
  */
 const callerFacts = (
   app: App,
   session: SessionInfo | undefined,
   capabilities: readonly CallerCapability[] | undefined
-): Pick<DrawerHostFacts, 'mode' | 'console'> => {
+): Pick<DrawerHostFacts, 'mode' | 'console' | 'administers'> => {
   if (session === undefined && capabilities?.includes('admin-console') === true) {
     return { console: { admin: capabilities.includes('administer-accounts') } }
   }
   if (app.auth === undefined) return { mode: 'open' }
-  if (session !== undefined) return {}
+  if (session !== undefined) return administratorAdmits(session, app) ? { administers: true } : {}
   return { mode: 'guest' }
 }
 

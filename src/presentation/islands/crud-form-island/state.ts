@@ -13,7 +13,7 @@ import {
 } from '@/domain/kernel/time/zoned-datetime'
 import { fieldWidgetOf, recordValueText } from '@/presentation/design/field-type-behavior'
 import { readResponseToken } from '../hooks/use-save-tokens'
-import { useUpdateRecord, useDeleteRecord } from '../hooks/use-table-mutations'
+import { useUpdateRecord } from '../hooks/use-table-mutations'
 import { operatorZone } from '../parts/crud-form/field-def'
 import { type FieldDef } from '../parts/crud-form/fields'
 import { clearMarkOf, isMarkedCleared } from '../parts/crud-form/wire-values'
@@ -163,9 +163,9 @@ export function useCrudFormState(props: CrudFormIslandProps) {
     setState,
     resetValues,
     updateRecord: useUpdateRecord(table),
-    deleteRecord: useDeleteRecord(table),
     automationName: props.automationName,
     inputData: props.inputData,
+    endpoint: props.endpoint,
     uiStrings: props.uiStrings,
   }
   const handleFieldChange = (name: string, value: string) =>

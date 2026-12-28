@@ -41,6 +41,7 @@ automations:
 
 - `get` (`key`, `namespace`) reads a stored value. `set` (`key`, `value`, `namespace`, `ttl`) stores one, optionally with a time to live. `increment` (`key`, `amount`, `namespace`) atomically adds an amount, defaulting to 1. `delete` (`key`, `namespace`) removes one. `list` (`prefix`, `namespace`, `limit`) lists keys, optionally filtered by prefix.
 - `namespace` is lowercase kebab-case starting with a letter: `metrics`, `sync-state`. Refused: `Metrics`, `my_ns`.
+- In an app serving customer organisations, a value is kept per organisation: a run reads what runs of its own stored.
 - `ttl` is a number followed by `ms`, `s`, `m`, `h`, `d` or `y` (365 days): `30s`, `24h`, `1y`. Refused: `1 hour`, `3600`.
 
 ## Constraints on `filterNew`

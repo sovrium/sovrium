@@ -28,10 +28,13 @@
  *    nothing. The browser is closed either way, unless it is held.
  */
 
-import { Effect, Option, Ref } from 'effect'
+import { Effect, Ref } from 'effect'
 import { BrowserSessionRepository } from '@/application/ports/repositories/automations/browser-session-repository'
 import { BrowserDriver, type BrowserSession } from '@/application/ports/services/browser-driver'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import { hasBrowserSessions } from '@/domain/models/app/auth/organization-start-service'
 import { logError } from '@/infrastructure/logging/logger'
+import { organizationOfRun } from '../../run/run-organization-reach'
 import { decodedHandler } from '../decoded-handler'
 import { actionAttributes } from '../shared'
 import { parkForConfirmation } from './confirm'
@@ -76,26 +79,41 @@ const failed = (
   ...(output === undefined ? {} : { output }),
 })
 
-/** The stored jar of a named session; a store that cannot answer starts the run signed out. */
-export const storedJar = Effect.fn('automations.browser-load-session')(function* (
+/**
+ * Whether the work at hand has a session of its own under a name: each customer
+ * organisation has one, and the operator's work another (the automations serving
+ * every organisation, staff working in none, a schedule, a webhook checking a
+ * secret). Any other work of no organisation has none.
+ */
+const hasSessions = Effect.map(OrganizationBoundary, hasBrowserSessions)
+
+/**
+ * What a run opens its named session with: the jar the last one left, and whose
+ * session it is, for a backend keeping its own. Nothing for work that has no
+ * session ({@link hasSessions}): it starts signed out. So does a run whose store
+ * cannot answer.
+ */
+export const storedSession = Effect.fn('automations.browser-load-session')(function* (
   name: string | undefined
 ) {
-  if (name === undefined) return undefined
+  if (name === undefined || !(yield* hasSessions)) return {}
+  const named = { name, ...(yield* organizationOfRun) }
   const repo = yield* BrowserSessionRepository
   const jar = yield* repo.load(name).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => logError('[browser] the stored session could not be read', cause))
     ),
     // effect-swallow: logged above; the run starts signed out, as with no stored session, and signs in with its own steps.
-    Effect.option
+    Effect.map((cookies) => (cookies === undefined ? {} : { cookies })),
+    Effect.orElseSucceed(() => ({}))
   )
-  return Option.getOrUndefined(jar)
+  return { named, ...jar }
 })
 
-/** Save the jar of a run that succeeded. Never fails the run. */
+/** Save the jar of a run that succeeded, when it has a session to keep. Never fails the run. */
 export const saveJar = Effect.fn('automations.browser-save-session')(
   function* (name: string | undefined, session: BrowserSession) {
-    if (name === undefined) return
+    if (name === undefined || !(yield* hasSessions)) return
     const jar = yield* session.exportCookies
     if (jar === undefined) return
     const repo = yield* BrowserSessionRepository
@@ -151,13 +169,9 @@ const sessionFor = (options: BrowserRunOptions, automation: AutomationContext, r
           } as const)
         : ({ kind: 'open', session: held } as const)
     }
-    const cookies = yield* storedJar(options.session)
+    const stored = yield* storedSession(options.session)
     const opened = yield* Effect.result(
-      driver.open({
-        allowedHosts: options.allowedHosts,
-        ...(cookies === undefined ? {} : { cookies }),
-        ...(options.session === undefined ? {} : { sessionName: options.session }),
-      })
+      driver.open({ allowedHosts: options.allowedHosts, ...stored })
     )
     return opened._tag === 'Success'
       ? ({ kind: 'open', session: opened.success } as const)

@@ -24,10 +24,11 @@
  * page of a signed-out visitor, and the ones that act on another member
  * (`setRole`, `resendInvitation`, `revokeInvitation`) the page of anyone who
  * may not administer accounts. A form that could only fail would advertise a
- * capability the reader does not have.
+ * capability the reader does not have. An administrator whose session no
+ * passkey opened, on an app that requires one, may not administer accounts.
  */
 
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { administratorAdmits } from '@/domain/models/app/auth/passkeys-service'
 import { isComponentReferenceNode } from './component-reference'
 import {
   componentField,
@@ -86,8 +87,7 @@ const mayRun = (
   session: SessionInfo | undefined,
   viewer: ViewerIdentity | undefined
 ): boolean => {
-  if (ADMIN_METHODS.has(method))
-    return session !== undefined && isAdminEquivalent(session.role, app)
+  if (ADMIN_METHODS.has(method)) return session !== undefined && administratorAdmits(session, app)
   return !SIGNED_IN_METHODS.has(method) || session !== undefined || viewer !== undefined
 }
 
@@ -111,7 +111,7 @@ export function bindAuthSource(
   const list = keyOf(componentField(component, 'dataSource'), 'auth')
   if (typeof list !== 'string') return component
   const readable =
-    session !== undefined && (!ADMIN_LISTS.has(list) || isAdminEquivalent(session.role, app))
+    session !== undefined && (!ADMIN_LISTS.has(list) || administratorAdmits(session, app))
   if (!readable) return withheldComponent(component)
   return rewriteComponent(component, {
     dataSource: {

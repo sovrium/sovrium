@@ -8,6 +8,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { isBunfsPath } from './package-paths'
+import { startedEnvironment, type StartedFor } from './started-program'
 
 /**
  * Build a database's schema by running `sovrium migrate` in a child process of
@@ -33,34 +34,18 @@ import { isBunfsPath } from './package-paths'
 const MIGRATE_TIMEOUT_MS = 10 * 60 * 1000
 
 /**
- * The only variables the schema-build child inherits from the operator's
- * environment. A config may come from an archive someone else made, and the
- * build needs none of the operator's storage, mail, AI, auth or encryption
- * secrets: the migrate path reads the database URL and pool size, the data and
- * lock directories (set to the restore's scratch below) and the runtime's own
- * basics. `NODE_EXTRA_CA_CERTS` is the runtime's TLS trust for a database
- * behind a private certificate authority, never a secret.
- *
- * `TMPDIR` is deliberately absent: the child gets a temporary directory of its
- * own inside its data directory ({@link migrateChildTemporaryDirectory}).
+ * One schema build: which database, which config, and where the child keeps its
+ * own files. The config is given by its path: the child never starts in its
+ * folder, which holds whatever the backup's project held.
  */
-export const MIGRATE_CHILD_ENVIRONMENT = [
-  'PATH',
-  'HOME',
-  'TZ',
-  'LANG',
-  'DATABASE_POOL_MAX',
-  'NODE_EXTRA_CA_CERTS',
-] as const
-
-/** One schema build: which database, which config, and where the child keeps its own files. */
 export interface MigrateChildRequest {
-  /** `file:<path>` for SQLite, the PostgreSQL URL otherwise. */
+  /** `file:<path>` for SQLite, the whole address of the PostgreSQL database otherwise. */
   readonly databaseUrl: string
   readonly configPath: string
-  /** A private scratch directory the child may use as its data directory. */
+  /** A private scratch directory: the child's data directory, and the folder it starts in. */
   readonly dataDirectory: string
-  readonly workingDirectory: string
+  /** The folder of the project the restore writes: no program of its own is started. */
+  readonly project: string
 }
 
 /** How the child ended: `ok`, or its combined output for the operator. */
@@ -80,22 +65,20 @@ export type MigrateChildOutcome =
 export const migrateChildTemporaryDirectory = (dataDirectory: string): string =>
   join(dataDirectory, 'tmp')
 
-/** The child's whole environment: the allowlisted variables of `inherited`, then the build's own. */
-export const migrateChildEnvironment = (
-  inherited: Readonly<Record<string, string | undefined>>,
-  request: Pick<MigrateChildRequest, 'databaseUrl' | 'dataDirectory'>
-): Record<string, string> => ({
-  ...Object.fromEntries(
-    MIGRATE_CHILD_ENVIRONMENT.flatMap((name) => {
-      const value = inherited[name]
-      return value === undefined ? [] : [[name, value]]
-    })
-  ),
-  DATABASE_URL: request.databaseUrl,
-  SOVRIUM_DATA_DIR: request.dataDirectory,
-  SOVRIUM_LOCK_DIR: request.dataDirectory,
-  TMPDIR: migrateChildTemporaryDirectory(request.dataDirectory),
-  NO_COLOR: '1',
+/** What the child is started for, and the settings the build gives it over its list's. */
+export const migrateChildStart = ({
+  databaseUrl,
+  dataDirectory,
+  project,
+}: Omit<MigrateChildRequest, 'configPath'>): StartedFor => ({
+  project,
+  own: {
+    DATABASE_URL: databaseUrl,
+    SOVRIUM_DATA_DIR: dataDirectory,
+    SOVRIUM_LOCK_DIR: dataDirectory,
+    TMPDIR: migrateChildTemporaryDirectory(dataDirectory),
+    NO_COLOR: '1',
+  },
 })
 
 /** A running schema build: the child process, and how it will end. */
@@ -118,8 +101,8 @@ export const startMigrateChild = (request: MigrateChildRequest): MigrateChild =>
   const child = Bun.spawn(
     [process.execPath, ...(viaScript ? [entry] : []), 'migrate', request.configPath],
     {
-      cwd: request.workingDirectory,
-      env: migrateChildEnvironment(process.env, request),
+      cwd: request.dataDirectory,
+      env: startedEnvironment('sovrium-migrate', migrateChildStart(request)),
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',

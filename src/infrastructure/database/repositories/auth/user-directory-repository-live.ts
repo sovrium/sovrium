@@ -13,18 +13,23 @@ import {
   type UserDirectoryEntry,
   type UserDirectoryQuery,
 } from '@/application/ports/repositories/auth/user-directory-repository'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import {
   authTeamMembersTable,
   authUsersTable,
 } from '@/infrastructure/database/drizzle/dialect-schema'
 import { Database } from '@/infrastructure/database/drizzle/layer'
-import { notAnAgentAccount } from '@/infrastructure/database/sql/auth-user-predicates'
+import {
+  notAnAgentAccount,
+  worksWithCaller,
+} from '@/infrastructure/database/sql/auth-user-predicates'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { containsInsensitive } from '@/infrastructure/database/sql/dialect-sql-helpers'
 import {
   isMissingUserAccessTable,
   userAccessTableSql,
 } from '@/infrastructure/database/sql/user-access-rows'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 import type { SQL } from 'drizzle-orm'
@@ -120,11 +125,15 @@ function scopeCondition(
 
 /**
  * The conditions a directory page adds to the pickable exclusions: the term,
- * the keyset cursor, the id, audience and scope narrowings — or `undefined`
- * when one of them admits no one.
+ * the keyset cursor, the id, audience and scope narrowings, and whom the caller
+ * works with — or `undefined` when one of them admits no one.
  */
 function pageConditions(
-  { db, dialect }: { readonly db: PortableDb; readonly dialect: Dialect },
+  {
+    db,
+    dialect,
+    reach,
+  }: { readonly db: PortableDb; readonly dialect: Dialect; readonly reach: OrganizationReach },
   users: Readonly<ReturnType<typeof authUsersTable>>,
   { term, after, ids, audience, scope, roles }: UserDirectoryQuery
 ) {
@@ -135,7 +144,8 @@ function pageConditions(
     scopeCondition(dialect, users, scope),
     rolesCondition(users, roles),
   ]
-  if (narrowings.includes(false)) return undefined
+  const colleagues = worksWithCaller(db, reach)
+  if (narrowings.includes(false) || colleagues === 'nobody') return undefined
   // Keyset on the ORDER BY: strictly after `(lower(name), id)` of the previous
   // page's last entry. Both values are bound parameters.
   const afterCursor = after
@@ -146,7 +156,33 @@ function pageConditions(
     afterCursor,
     amongIdsCondition(users, ids),
     ...narrowings,
+    colleagues,
   ].filter((condition): condition is SQL => condition !== undefined && condition !== false)
+}
+
+/** One page of the directory, as the caller `on` reaches it. */
+async function readPage(
+  on: { readonly db: PortableDb; readonly dialect: Dialect; readonly reach: OrganizationReach },
+  query: UserDirectoryQuery
+): Promise<readonly UserDirectoryEntry[]> {
+  const users = authUsersTable()
+  const conditions = pageConditions(on, users, query)
+  // A narrowing that admits no one is answered without touching the store.
+  if (conditions === undefined) return []
+  try {
+    const rows = await on.db
+      .select({ id: users.id, name: users.name, image: users.image })
+      .from(users)
+      .where(and(...pickable(users), ...conditions))
+      .orderBy(asc(sql`lower(${users.name})`), asc(users.id))
+      .limit(query.limit)
+    return rows.map(toEntry)
+  } catch (error) {
+    // A scope narrowing over a store with no assignments table shares
+    // no record with anyone, so it lists no one.
+    if (query.scope !== undefined && isMissingUserAccessTable(error)) return []
+    throw error
+  }
 }
 
 function toEntry(row: {
@@ -164,7 +200,7 @@ function toEntry(row: {
 /**
  * User Directory Repository Implementation.
  *
- * One Drizzle query-builder select, shaped by three predicates:
+ * One Drizzle query-builder select, shaped by five predicates:
  *
  *   - **not an agent** ({@link notAnAgentAccount}). AI agents are mirrored into
  *     the auth user table with `@agents.sovrium.local` addresses so they inherit
@@ -181,26 +217,18 @@ function toEntry(row: {
  *     ({@link scopeCondition}): in an app declaring `auth.scopeTables`, a
  *     non-admin reader is listed only the accounts whose `user_access`
  *     assignments name a record of a scope table her own assignments name too.
- *     That is the app's own partition, read from its assignments — unlike the
- *     organization, which holds every account (below).
+ *     That is the app's own partition, read from its assignments.
+ *   - **works where the caller does** ({@link worksWithCaller}), in an app
+ *     serving several customer organisations (`auth.organizations`): a person is
+ *     offered the people of the organisation she works in, somebody working in
+ *     none is offered nobody, and staff everybody.
  *
- * There is deliberately no organization-membership filter, and that is a
- * stronger position than it looks. Sovrium is single-organization by
- * construction: the organization plugin sets
- * `allowUserToCreateOrganization: false`, the id is the hard-coded
- * `SOVRIUM_ORGANIZATION_ID`, and a `user.create.after` hook enrols every new
- * account. A scope filter is only a control if the scope can hold more than one
- * value. Worse, both enrolment paths swallow their failures non-fatally, so a
- * transient database hiccup during signup would leave an account with no
- * membership row — and a membership-scoped query would then make that person
- * **permanently invisible in every user picker, silently**. The failure mode of
- * the "safer" query is worse than the exposure it prevents, and a live-looking
- * `.where(eq(members.organizationId, …))` would read to a future reviewer as
- * tenant isolation that was considered and handled. It would be neither.
- *
- * Note also that organization scoping would NOT have caught the agent accounts:
- * agents are enrolled into the organization like everyone else, so a membership
- * filter returns them in full.
+ * An app without that key has no membership filter, on purpose. The one
+ * organisation it holds is the engine's, for its groups: every account is
+ * enrolled in it at sign-up, and an enrolment that fails is swallowed. A filter
+ * on it would limit nothing, and would leave out of every picker, silently, the
+ * person whose enrolment had failed. It would not leave the agents out either:
+ * they are enrolled like everyone else.
  *
  * `email` is never selected. See the port's {@link UserDirectoryEntry}.
  */
@@ -209,26 +237,9 @@ export const UserDirectoryRepositoryLive = Layer.effect(
   Effect.map(Database, ({ client: db, dialect }) =>
     UserDirectoryRepository.of({
       listPickableUsers: (query) =>
-        wrap(async (): Promise<readonly UserDirectoryEntry[]> => {
-          const users = authUsersTable()
-          const conditions = pageConditions({ db, dialect }, users, query)
-          // A narrowing that admits no one is answered without touching the store.
-          if (conditions === undefined) return []
-          try {
-            const rows = await db
-              .select({ id: users.id, name: users.name, image: users.image })
-              .from(users)
-              .where(and(...pickable(users), ...conditions))
-              .orderBy(asc(sql`lower(${users.name})`), asc(users.id))
-              .limit(query.limit)
-            return rows.map(toEntry)
-          } catch (error) {
-            // A scope narrowing over a store with no assignments table shares
-            // no record with anyone, so it lists no one.
-            if (query.scope !== undefined && isMissingUserAccessTable(error)) return []
-            throw error
-          }
-        }),
+        Effect.flatMap(OrganizationBoundary, (reach) =>
+          wrap(() => readPage({ db, dialect, reach }, query))
+        ),
       findPickableUsersByIds: (ids) =>
         wrap(async (): Promise<readonly UserDirectoryEntry[]> => {
           if (ids.length === 0) return []

@@ -29,6 +29,7 @@ import {
   BUNDLE_MANIFEST_ENTRY,
 } from '@/application/use-cases/server/bundle-manifest'
 import { defineFlags, flag, type FlagsOf } from '@/cli/runtime/flag-schema'
+import { notCarriedNotices } from '@/cli/runtime/left-out-notice'
 import { CliRefusal, tryCommandPromise } from '@/cli/runtime/run-command'
 import { deployRequestSchema } from '@/domain/models/api/automations/automations'
 import { branchPreviewRequestSchema } from '@/domain/models/api/automations/cloud/branch-preview'
@@ -267,6 +268,7 @@ const shipFrom = <R>(
     yield* say(
       `Bundled ${manifest.app.name} (${inflect(manifest.entries.length, 'file')}, ${formatBytes(bytes.byteLength)}).`
     )
+    yield* Effect.forEach(notCarriedNotices(summary.leftOut), say)
     const objectKey = yield* upload(cloud, app, bytes, intake.outcome)
     yield* say(`Uploaded to ${cloud.origin.origin}.`)
     yield* report({ event: 'uploaded', objectKey })

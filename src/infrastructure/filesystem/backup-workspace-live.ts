@@ -28,20 +28,31 @@ import {
   type BackupArchiveEntry,
 } from '@/application/ports/services/backup-workspace'
 import { parseJsonRecord } from '@/domain/kernel/format/json-text'
+import { isEnvironmentFileName } from '@/domain/kernel/identity/environment-file'
+import {
+  addressProblem,
+  openedPostgresNames,
+  withoutOpenedPassword,
+} from '@/infrastructure/database/postgres-address'
+import { dumpPostgres } from '@/infrastructure/database/postgres-dump'
+import { startReplay } from '@/infrastructure/database/postgres-replay'
 import {
   dropRestoredObjects,
   inspectPostgresTarget,
-  withAppObjectsReplaced,
 } from '@/infrastructure/database/postgres-restore-target'
+import { readPsqlAbility } from '@/infrastructure/database/psql-ability'
 import {
   settlePostgresRestoredUploads,
   settleSqliteBackupUploads,
   type RestoredUploadsPlan,
 } from '@/infrastructure/database/restored-uploads'
+import { placesWithin } from '@/infrastructure/filesystem/folder-place'
 import { listFilesBelow } from '@/infrastructure/filesystem/list-files-below'
 import { PRIVATE_FILE_MODE } from '@/infrastructure/filesystem/private-modes'
 import { heldWithin } from '@/infrastructure/filesystem/project-files'
+import { serverPlacesIn } from '@/infrastructure/filesystem/server-places'
 import { scanContentDirFiles } from '@/infrastructure/markdown/content-dir-enumerator'
+import { findProgram } from '@/infrastructure/process/started-program'
 import { isProcessRunning, lockFilePathIn } from '@/infrastructure/server/lock-file'
 import { writeLocalMark } from '@/infrastructure/storage/store-mark'
 import { streamGzippedTar } from './backup-archive-stream'
@@ -59,6 +70,16 @@ const pickPlan = ({ restored, leftBehind, undescribed, folderStore }: RestoredUp
 /** Run a promise thunk, mapping any rejection to a {@link BackupIoError} naming `action`. */
 const attempt = <A>(action: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new BackupIoError({ action, cause }) })
+
+/** {@link attempt} on the database at `databaseUrl`: its password is in no failure. */
+const attemptOn = <A>(databaseUrl: string, action: string, run: () => Promise<A>) =>
+  attempt(action, () =>
+    run().catch((cause: unknown) => {
+      const message = cause instanceof Error ? cause.message : String(cause)
+      const shown = withoutOpenedPassword(databaseUrl, message)
+      throw shown === message ? cause : new Error(shown)
+    })
+  )
 
 const readIfExists = async (path: string): Promise<Uint8Array | undefined> => {
   try {
@@ -109,54 +130,6 @@ const snapshot = async (databasePath: string): Promise<Uint8Array> => {
     return new Uint8Array(await readFile(target))
   } finally {
     await rm(scratch, { recursive: true, force: true })
-  }
-}
-
-/** Run a PostgreSQL client tool to completion, refusing on a non-zero exit. */
-const runClientTool = async (
-  argv: readonly string[],
-  stdin: Uint8Array | undefined
-): Promise<Uint8Array> => {
-  const child = Bun.spawn([...argv], {
-    stdin: stdin === undefined ? 'ignore' : new Blob([new Uint8Array(stdin)]),
-    stdout: 'pipe',
-    stderr: 'pipe',
-  })
-  const [output, errors, exitCode] = await Promise.all([
-    new Response(child.stdout).arrayBuffer(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ])
-  if (exitCode !== 0) {
-    throw new Error(`${argv[0]} exited with code ${exitCode}: ${errors.trim()}`)
-  }
-  return new Uint8Array(output)
-}
-
-/**
- * Run a PostgreSQL client tool with its output sent straight to a new file at
- * `path`, readable by its owner only and created exclusively: the operating
- * system writes the bytes, so none of them pass through this process. Resolves
- * with the file's size; a non-zero exit removes the file and refuses with what
- * the tool reported.
- */
-export const runClientToolToFile = async (
-  argv: readonly string[],
-  path: string
-): Promise<number> => {
-  const handle = await open(path, 'wx', PRIVATE_FILE_MODE)
-  try {
-    const child = Bun.spawn([...argv], { stdin: 'ignore', stdout: handle.fd, stderr: 'pipe' })
-    const [errors, exitCode] = await Promise.all([new Response(child.stderr).text(), child.exited])
-    if (exitCode !== 0) {
-      throw new Error(`${argv[0]} exited with code ${exitCode}: ${errors.trim()}`)
-    }
-    await handle.close()
-    return (await stat(path)).size
-  } catch (cause) {
-    await handle.close().catch(() => undefined)
-    await rm(path, { force: true })
-    throw cause
   }
 }
 
@@ -271,12 +244,45 @@ const loadGraph = async (configPath: string) => {
   }
 }
 
+/** What starts another program, which is never one of `project`. */
+const programsFor = (project: string) =>
+  ({
+    findProgram: (name) => Effect.sync(() => findProgram(name, project).kind),
+    postgresAddressProblem: (databaseUrl) => Effect.sync(() => addressProblem(databaseUrl)),
+    postgresNames: (databaseUrl) => Effect.sync(() => openedPostgresNames(databaseUrl)),
+    psqlAbility: (timeoutMs) =>
+      // effect-promise: total -- readPsqlAbility answers `no-answer` for every failure
+      Effect.promise((signal) =>
+        readPsqlAbility(project, AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]))
+      ),
+    dumpPostgresToFile: (databaseUrl, path) =>
+      attemptOn(databaseUrl, 'dump the PostgreSQL database with pg_dump', () =>
+        dumpPostgres({ databaseUrl, project }, path)
+      ),
+    startPostgresReplay: (databaseUrl, dump, replace) =>
+      Effect.sync(() => {
+        const replay = startReplay({ databaseUrl, project }, dump, replace)
+        return {
+          // effect-promise: total -- startReplay answers `stopped` for every failure
+          ended: Effect.promise(() => replay.ended),
+          stop: Effect.sync(replay.stop),
+        }
+      }),
+    buildSchema: (request) => buildSchemaInChild(request, project),
+  }) satisfies Partial<BackupWorkspace['Service']>
+
 /**
  * The filesystem, SQLite, PostgreSQL-client and tar implementation of the
  * backup port. Nothing here leaves the machine except the PostgreSQL client
- * tools' own connection to the database `DATABASE_URL` names.
+ * tools' own connection to the database Sovrium opens.
+ *
+ * `project` is the folder the command restores into, or reads its config from: no
+ * program is started from it.
  */
-export const BackupWorkspaceLive = Layer.succeed(BackupWorkspace, {
+export const backupWorkspaceFor = (project: string) =>
+  Layer.succeed(BackupWorkspace, { ...withoutPrograms, ...programsFor(project) })
+
+const withoutPrograms: Omit<BackupWorkspace['Service'], keyof ReturnType<typeof programsFor>> = {
   loadConfigGraph: (configPath: string) =>
     attempt(`read the config ${configPath}`, () => loadGraph(configPath)),
   readFileIfExists: (path: string) => attempt(`read ${path}`, () => readIfExists(path)),
@@ -284,12 +290,16 @@ export const BackupWorkspaceLive = Layer.succeed(BackupWorkspace, {
   listContentDirFiles: (directory: string, include: string | undefined) =>
     attempt(`list ${directory}`, () => contentDirFilesOrNone(directory, include)),
   realPath: (path: string) => attempt(`resolve ${path}`, () => realPathIfExists(path)),
+  placesWithin: (folder: string, inner: string) =>
+    attempt(`compare ${folder} with ${inner}`, () => placesWithin(folder, inner)),
+  serverPlacesIn: (project, paths, files) =>
+    attempt(`read ${project}`, () => serverPlacesIn(project, paths, files)),
   isPageContent: (projectDir: string, path: string, env) =>
     attempt(`resolve ${path}`, async () => (await heldWithin(projectDir, path, env)) === undefined),
   isDirectoryOccupied: (directory: string) =>
     attempt(`list ${directory}`, () =>
       readdir(directory).then(
-        (entries) => entries.length > 0,
+        (entries) => entries.some((name) => !isEnvironmentFileName(name)),
         (cause: unknown) => {
           if (isMissing(cause)) return false
           throw cause
@@ -308,27 +318,6 @@ export const BackupWorkspaceLive = Layer.succeed(BackupWorkspace, {
     ),
   snapshotSqlite: (databasePath: string) =>
     attempt(`copy the SQLite database ${databasePath}`, () => snapshot(databasePath)),
-  hasExecutable: (name: string) => Effect.sync(() => Bun.which(name) !== null),
-  dumpPostgresToFile: (databaseUrl: string, path: string) =>
-    attempt('dump the PostgreSQL database with pg_dump', () =>
-      runClientToolToFile(
-        ['pg_dump', '--no-owner', '--no-privileges', '--format=plain', `--dbname=${databaseUrl}`],
-        path
-      )
-    ),
-  restorePostgres: (databaseUrl: string, dump: Uint8Array, replace: boolean) =>
-    attempt('replay the PostgreSQL dump with psql', () =>
-      runClientTool(
-        [
-          'psql',
-          '--quiet',
-          '--single-transaction',
-          '--set=ON_ERROR_STOP=1',
-          `--dbname=${databaseUrl}`,
-        ],
-        replace ? withAppObjectsReplaced(dump) : dump
-      ).then(() => undefined)
-    ),
   settleSqliteBackupUploads: (database, uploads) =>
     Effect.try({
       try: () => {
@@ -338,7 +327,7 @@ export const BackupWorkspaceLive = Layer.succeed(BackupWorkspace, {
       catch: (cause) => new BackupIoError({ action: "read the backup's SQLite database", cause }),
     }),
   settlePostgresRestoredUploads: (databaseUrl, uploads) =>
-    attempt('read the restored PostgreSQL database', () =>
+    attemptOn(databaseUrl, 'read the restored PostgreSQL database', () =>
       withShortLivedPostgres(
         databaseUrl,
         (sql) => settlePostgresRestoredUploads(sql, uploads.archivedKeys, uploads.folder),
@@ -351,7 +340,9 @@ export const BackupWorkspaceLive = Layer.succeed(BackupWorkspace, {
           try: () => countSqliteCatalogue(database.path),
           catch: (cause) => new BackupIoError({ action: 'count the stored files', cause }),
         })
-      : attempt('count the stored files', () => countPostgresCatalogue(database.url)),
+      : attemptOn(database.url, 'count the stored files', () =>
+          countPostgresCatalogue(database.url)
+        ),
   sha256: (bytes: Uint8Array) =>
     Effect.sync(() => new Bun.CryptoHasher('sha256').update(bytes).digest('hex')),
   sha256File: (path: string) => attempt(`hash ${path}`, () => sha256OfFile(path)),
@@ -379,16 +370,15 @@ export const BackupWorkspaceLive = Layer.succeed(BackupWorkspace, {
   inspectPostgresTarget: (databaseUrl: string) =>
     // effect-promise: total -- inspectPostgresTarget catches every failure into `reachable: false`
     Effect.promise(() => inspectPostgresTarget(databaseUrl)),
-  buildSchema: buildSchemaInChild,
   copySqliteToPostgres: copyRows,
   dropCreatedObjects: (
     databaseUrl: string,
     preExistingSchemas: readonly string[],
     preExistingRoutines: readonly string[]
   ) =>
-    attempt('empty the PostgreSQL database again', () =>
+    attemptOn(databaseUrl, 'empty the PostgreSQL database again', () =>
       dropRestoredObjects(databaseUrl, preExistingSchemas, preExistingRoutines)
     ),
   isServerRunning: (lockDirectory: string) =>
     attempt(`read the lock in ${lockDirectory}`, () => lockedByLiveServer(lockDirectory)),
-})
+}

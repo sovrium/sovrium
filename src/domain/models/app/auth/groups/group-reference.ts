@@ -21,6 +21,8 @@
  * can depend on it without crossing a boundary.
  */
 
+import { isOrganizationReference } from '../organizations-service'
+
 /** Prefix marking a group reference inside an access / permission array. */
 export const GROUP_PREFIX = 'group:'
 
@@ -30,19 +32,32 @@ export const isGroupReference = (entry: string): boolean => entry.startsWith(GRO
 /** Strip the `group:` prefix, yielding the bare group name. */
 export const stripGroupPrefix = (entry: string): string => entry.slice(GROUP_PREFIX.length)
 
-/** Prepend the `group:` prefix to a bare group name. */
-export const toGroupReference = (groupName: string): string => `${GROUP_PREFIX}${groupName}`
+/**
+ * The entry a role list names a membership by: `group:<name>` for a group. A
+ * role inside the caller's organisation is carried among her memberships as the
+ * entry it already is, so it is answered unchanged.
+ */
+export const toGroupReference = (groupName: string): string =>
+  isOrganizationReference(groupName) ? groupName : `${GROUP_PREFIX}${groupName}`
+
+/** True when `entry` names what a caller belongs to, rather than her account's role. */
+const namesMembership = (entry: string): boolean =>
+  isGroupReference(entry) || isOrganizationReference(entry)
 
 /**
  * Split an access / permission array into plain role names and bare group
- * names. `group:<name>` entries are extracted as group names (prefix removed);
- * every other entry is treated as a role name.
+ * names. `group:<name>` entries are extracted as group names (prefix removed),
+ * and so is a role inside an organisation, as the entry it is: both are matched
+ * against what the caller belongs to, never against her account's role. Every
+ * other entry is treated as a role name.
  */
 export const splitGroupReferences = (
   entries: readonly string[]
 ): { readonly roles: readonly string[]; readonly groups: readonly string[] } => ({
-  roles: entries.filter((entry) => !isGroupReference(entry)),
-  groups: entries.filter(isGroupReference).map(stripGroupPrefix),
+  roles: entries.filter((entry) => !namesMembership(entry)),
+  groups: entries
+    .filter(namesMembership)
+    .map((entry) => (isGroupReference(entry) ? stripGroupPrefix(entry) : entry)),
 })
 
 /**

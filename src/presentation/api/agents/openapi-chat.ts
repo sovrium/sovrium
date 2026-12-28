@@ -30,7 +30,7 @@ import { type StaticGroupSpec } from '../openapi/route-spec'
 const errorResponse = (description: string) => effectJsonResponse(errorResponseSchema, description)
 
 /** What the tool events of a stream carry for the person reading it. */
-const TOOL_PREVIEWS = `A tool_call carries id, name, arguments and input, arguments holding no value of a field the reader may not read; a tool_result carries id, name, ok, outcome, content, approvalId when the call is held, and output. input and output are previews for the reader, at most ${String(CHAT_TOOL_PREVIEW_MAX_CHARS)} characters, flagged inputTruncated or outputTruncated when cut: the arguments and the result as indented JSON, holding no value of a field the reader may not read. A call refused because of the reader's own permissions reads like a call on a table the agent cannot reach.`
+const TOOL_PREVIEWS = `A tool_call carries id, name, arguments and input, arguments holding no value of a field the reader may not read; a tool_result carries id, name, ok, outcome, content, approvalId when the call is held, rejectOnly when the reader may reject that call but not approve it, and output. input and output are previews for the reader, at most ${String(CHAT_TOOL_PREVIEW_MAX_CHARS)} characters, flagged inputTruncated or outputTruncated when cut: the arguments and the result as indented JSON, holding no value of a field the reader may not read. A call refused because of the reader's own permissions reads like a call on a table the agent cannot reach.`
 const chatRequestBody = effectJsonBody(chatRequestSchema)
 
 /** AI chat route group. */
@@ -143,6 +143,9 @@ export const aiChatGroup: StaticGroupSpec = {
         400: errorResponse('Invalid decision'),
         404: errorResponse('No such approval for the caller'),
         409: errorResponse('The approval was already decided or has expired'),
+        503: errorResponse(
+          'The decision could not be saved: nothing ran and the approval still waits, so try again'
+        ),
       },
     },
     {

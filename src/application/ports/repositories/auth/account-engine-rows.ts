@@ -5,6 +5,17 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import type { FileNamingTable } from '@/domain/models/app/tables/file-naming-columns-service'
+
+/**
+ * What tells a file of hers from a customer's: a record of `tables` naming it
+ * in any organisation but `organizations`, those she belongs to now.
+ */
+export interface FilesLeftBehind {
+  readonly organizations: readonly string[]
+  readonly tables: readonly FileNamingTable[]
+}
+
 /**
  * The caller's rows in the engine's own tables, read for the export: her
  * organisation membership, her groups, the invitations she sent or that were

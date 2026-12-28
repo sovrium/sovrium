@@ -28,6 +28,7 @@ import { chatReadableColumns, type ChatReader } from './chat-read-scope'
 import { chatReaderRows, keepListedTables } from './chat-reader-rows'
 import { projectAppTables, type ProjectedTable } from './chat-table-projection'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -105,7 +106,7 @@ export const buildChatContextPrompt = (
   app: App | undefined,
   caller: { readonly userRole: string; readonly reader: ChatReader },
   pageContext: ContextPageScope | undefined
-): Effect.Effect<string, never, DataSourceRepository> =>
+): Effect.Effect<string, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.map(toContextTables(app, caller.reader), (tables) =>
     buildAiChatContext({
       appName: app?.name ?? 'application',

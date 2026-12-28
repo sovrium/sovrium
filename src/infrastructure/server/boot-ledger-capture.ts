@@ -65,7 +65,7 @@ import {
 } from '@/application/use-cases/admin/boot-ledger-diff'
 import { redactSecretsForApp } from '@/application/use-cases/automations/redact-secrets'
 import { canonicalJson } from '@/domain/kernel/format/canonical-json'
-import { declaredApp } from '@/domain/models/app/pages/built-in-sign-in-page-service'
+import { declaredApp } from '@/domain/models/app/pages/engine-built-page-service'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
 import { readAppliedMigrations } from '@/infrastructure/database/drizzle/applied-migrations'
 import {

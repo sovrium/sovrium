@@ -14,22 +14,26 @@ import {
   checkUploadSize,
   resolveMaxFileSize,
 } from '@/application/use-cases/buckets/upload-policy'
+import { writeOwnerGoneIn } from '@/domain/errors/organization-erasing-error'
 import {
   boundColumnTypes,
   fileFieldNames,
   isFileField,
 } from '@/domain/models/app/forms/form-access-link-service'
 import { fieldSubmitIdentifier } from '@/domain/models/app/forms/form-field-helpers'
+import { fileColumnOf, isMappedQuestion } from '@/domain/models/app/forms/form-file-column-service'
 import {
   admitFormFile,
   type FormFileFieldLimits,
 } from '@/domain/models/app/forms/form-file-upload-validation'
 import { logError } from '@/infrastructure/logging/logger'
-import { SpooledFormFile } from '@/presentation/api/runtime/streamed-multipart-body'
+import { SpooledFormFile } from '@/presentation/api/runtime/spooled-form-file'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { StorageService, UploadContent } from '@/application/ports/services/storage-service'
 import type { ByteSample } from '@/domain/kernel/identity/attachment-content-type'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
+import type { FilesPastNumber } from '@/domain/models/app/forms/form-file-count-service'
 
 /**
  * The server-side gate every file of a form submission passes before anything
@@ -87,7 +91,16 @@ export class FormUndeclaredFileError extends Data.TaggedError('FormUndeclaredFil
   readonly message: string
 }> {}
 
-const UNDECLARED_FILE_MESSAGE = 'This form does not take a file under that name.'
+/**
+ * An answer naming more stored files than its field takes, answered as a file
+ * sent past that number is.
+ */
+export class FormFilesPastNumberError extends Data.TaggedError(
+  'FormFilesPastNumberError'
+)<FilesPastNumber> {}
+
+/** The one sentence a file under a name that takes none is answered with. */
+export const UNDECLARED_FILE_MESSAGE = 'This form does not take a file under that name.'
 
 /**
  * Refuse a submission that posts a file under any name other than a field the
@@ -116,7 +129,7 @@ export class FormStorageQuotaError extends Data.TaggedError('FormStorageQuotaErr
  */
 export const refuseOverStorageQuota = (
   incomingBytes: number
-): Effect.Effect<void, FormStorageQuotaError, StorageService> =>
+): Effect.Effect<void, FormStorageQuotaError, StorageService | OrganizationBoundary> =>
   checkStorageQuota(incomingBytes).pipe(
     Effect.flatMap((verdict) =>
       verdict.kind === 'exceeded'
@@ -125,20 +138,50 @@ export const refuseOverStorageQuota = (
     )
   )
 
-/** The upload limits the form declares on `field`; none for a key that takes no file. */
-const fieldLimits = (
+/** What the column `field` fills declares about its files, in the words of a form's field. */
+const columnLimits = (
   app: Readonly<App>,
   form: Readonly<Form>,
   field: string
 ): FormFileFieldLimits => {
+  const { allowedFileTypes, maxFileSize } = fileColumnOf(form, app.tables, field) ?? {}
+  return {
+    ...(allowedFileTypes === undefined ? {} : { accept: allowedFileTypes.join(',') }),
+    ...(maxFileSize === undefined ? {} : { maxFileSize }),
+  }
+}
+
+/**
+ * Every limit a file sent under `field` is held to; none for a key that takes
+ * no file. A field bound to a column says what it takes in the column's place,
+ * as the page draws it; a question `submitTo.mapping` sends to one is held to
+ * its own limits and to the column's.
+ */
+const limitsOf = (
+  app: Readonly<App>,
+  form: Readonly<Form>,
+  field: string
+): readonly FormFileFieldLimits[] => {
   const declared = form.fields.find((candidate) => fieldSubmitIdentifier(candidate) === field)
   if (declared === undefined || !isFileField(declared, boundColumnTypes(form, app.tables)))
-    return {}
-  if (declared.kind !== 'table-field' && declared.kind !== 'standalone') return {}
-  return {
+    return []
+  if (declared.kind !== 'table-field' && declared.kind !== 'standalone') return []
+  const own = {
     ...(declared.accept === undefined ? {} : { accept: declared.accept }),
     ...(declared.maxFileSize === undefined ? {} : { maxFileSize: declared.maxFileSize }),
   }
+  const column = columnLimits(app, form, field)
+  return isMappedQuestion(form, field) ? [own, column] : [{ ...column, ...own }]
+}
+
+/** The largest file the limits of `field` take, when one says. */
+const largestTaken = (
+  app: Readonly<App>,
+  form: Readonly<Form>,
+  field: string
+): number | undefined => {
+  const sizes = limitsOf(app, form, field).flatMap(({ maxFileSize }) => maxFileSize ?? [])
+  return sizes.length === 0 ? undefined : Math.min(...sizes)
 }
 
 /** The bucket a field's files go to, as `resolveFormBucket` names it, when the app declares it. */
@@ -154,7 +197,7 @@ export const fileCapOf =
   (field: string): number | undefined => {
     const bucket = resolveUploadBucket(app, bucketOf(field))
     const caps = [
-      fieldLimits(app, form, field).maxFileSize,
+      largestTaken(app, form, field),
       bucket === undefined ? undefined : resolveMaxFileSize(bucket, env)?.limit,
     ].filter((cap): cap is number => cap !== undefined)
     return caps.length === 0 ? undefined : Math.min(...caps)
@@ -164,7 +207,7 @@ export const fileCapOf =
 export const fileTooLargeRefusal =
   (app: Readonly<App>, form: Readonly<Form>, bucketOf: BucketOf, env: ProcessEnvShape) =>
   (field: string, size: number): FormUploadRefusedError => {
-    const { maxFileSize } = fieldLimits(app, form, field)
+    const maxFileSize = largestTaken(app, form, field)
     const bucket = resolveUploadBucket(app, bucketOf(field))
     const rejection = bucket === undefined ? undefined : checkUploadSize(bucket, size, env)
     const message =
@@ -185,11 +228,10 @@ export const admitReadFormFile = (
   read: Readonly<ReadFormFile>,
   bucketName: string
 ): Effect.Effect<AdmittedFormFile, FormUploadRefusedError> => {
-  const verdict = admitFormFile(fieldLimits(app, form, read.field), {
-    name: read.file.name,
-    declaredType: read.file.type,
-    bytes: read.bytes,
-  })
+  const posted = { name: read.file.name, declaredType: read.file.type, bytes: read.bytes }
+  const verdicts = limitsOf(app, form, read.field).map((limits) => admitFormFile(limits, posted))
+  const verdict =
+    verdicts.find(({ admitted }) => !admitted) ?? verdicts[0] ?? admitFormFile({}, posted)
   if (!verdict.admitted) {
     return Effect.fail(
       new FormUploadRefusedError({
@@ -222,9 +264,13 @@ export const admitReadFormFile = (
   })
 }
 
-/** A file of the submission the server could not read or store. */
+/**
+ * A file of the submission the server could not read or store. It carries a
+ * cause only when the submitter's account is gone, which has an answer of its own.
+ */
 export class FormUploadError extends Data.TaggedError('FormUploadError')<{
   readonly message: string
+  readonly cause?: unknown
 }> {}
 
 /** What the visitor is told when storing a file fails: the cause stays on the server. */
@@ -252,7 +298,10 @@ export const failGenerically =
           logError(`[forms] ${step} for form "${formName}" failed (${failureTag(cause)})`, cause)
         })
       ),
-      Effect.mapError(() => new FormUploadError({ message: UPLOAD_FAILED_MESSAGE }))
+      Effect.mapError((failure) => {
+        const cause = writeOwnerGoneIn(failure) ? { cause: failure } : {}
+        return new FormUploadError({ message: UPLOAD_FAILED_MESSAGE, ...cause })
+      })
     )
 
 /** The bytes of a posted file could not be read. */

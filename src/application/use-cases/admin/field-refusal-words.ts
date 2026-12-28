@@ -17,9 +17,15 @@
  */
 
 import { Effect } from 'effect'
-import { resolveOperatorLanguage, type ConsoleLanguage } from './operator-language'
+import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
+import {
+  resolveOperatorLanguage,
+  resolveOperatorLanguageOrEnglish,
+  type ConsoleLanguage,
+} from './operator-language'
 import type { AccountRepository } from '@/application/ports/repositories/auth/account-repository'
 import type { AdminReadRequest } from '@/application/use-cases/admin/admin-read-operation'
+import type { App } from '@/domain/models/app'
 
 /** A refusal that is about one field of the request. */
 export type FieldRefusalCode = 'LINK_SLUG_TAKEN' | 'LINK_RESERVED_SLUG' | 'EMAIL_ALREADY_REGISTERED'
@@ -83,4 +89,26 @@ export const phraseFieldRefusal = (
     Effect.orElseSucceed((): ConsoleLanguage => 'en'),
     Effect.map((language) => fieldRefusalIn(code, language)),
     Effect.withSpan('admin.phrase-field-refusal')
+  )
+
+/**
+ * An owner's address nobody signs in with, said on the `owner` field in the
+ * operator's console language, as the app rewords it.
+ */
+export const phraseOwnerWithoutAccount = (
+  app: App,
+  request: Pick<AdminReadRequest, 'actorUserId' | 'preferredLanguage'>
+): Effect.Effect<readonly FieldRefusal[], never, AccountRepository> =>
+  resolveOperatorLanguageOrEnglish(request).pipe(
+    Effect.map((language) => [
+      {
+        field: 'owner',
+        message: resolveInterpreterString(
+          'organizations.ownerWithoutAccount',
+          language,
+          app.languages
+        ),
+      },
+    ]),
+    Effect.withSpan('admin.phrase-owner-without-account')
   )

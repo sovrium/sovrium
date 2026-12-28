@@ -2188,10 +2188,14 @@ mod tests {
     fn a_checked_first_account_address_never_reaches_a_debug_line() {
         let checked = first_account_address(&address(), PORT).unwrap();
         let opening = Opening::FirstAccount(checked.clone());
-        for shown in [format!("{checked:?}"), format!("{opening:?}")] {
-            assert!(!shown.contains(&token()), "{shown}");
-            assert!(!shown.contains("first-account"), "{shown}");
-            assert!(shown.contains("<redacted>"), "{shown}");
+        // A failure names the line that was checked, never what it holds.
+        for (line, shown) in [
+            ("the address alone", format!("{checked:?}")),
+            ("the opening that carries it", format!("{opening:?}")),
+        ] {
+            assert!(!shown.contains(&token()), "{line} shows the token");
+            assert!(!shown.contains("first-account"), "{line} shows the path");
+            assert!(shown.contains("<redacted>"), "{line} is not redacted");
         }
         let signed_in = Opening::SignedIn {
             name: "better-auth.session_token".into(),
@@ -2244,11 +2248,19 @@ mod tests {
 
     #[test]
     fn the_first_account_address_is_asked_only_after_no_owner() {
-        for first in [granted(), refused("no-sign-in"), refused("refused"), None] {
-            let opening = decide_opening(PORT, engine(vec![first.clone()]), || {
-                panic!("asked for a first account after {first:?}")
+        for (case, first) in [
+            ("a session", granted()),
+            ("no sign-in", refused("no-sign-in")),
+            ("a refusal", refused("refused")),
+            ("no answer", None),
+        ] {
+            let mut asked = false;
+            let opening = decide_opening(PORT, engine(vec![first]), || {
+                asked = true;
+                Some(SessionAnswer::FirstAccount { url: address() })
             });
-            assert!(!matches!(opening, Opening::FirstAccount(_)));
+            assert!(!asked, "asked for a first account after {case}");
+            assert!(!matches!(opening, Opening::FirstAccount(_)), "{case}");
         }
     }
 

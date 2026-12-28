@@ -10,9 +10,11 @@ import { APIError } from 'better-auth/api'
 import { adminAc, userAc } from 'better-auth/plugins/admin/access'
 import { parseStoredApiKeyScope } from '@/domain/models/app/auth/api-key-scope-service'
 import { isBanInForce } from '@/domain/models/app/auth/ban-standing-service'
+import { API_KEY_NAME_MAX } from '@/domain/models/app/auth/organization-api-keys-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { logError } from '@/infrastructure/logging/logger'
 import { countRefusedPresentation, traceExpiredKeys } from '../api-key-tombstones'
+import { holdToLimits, keyGone, type KeyLimitPolicies } from './api-key-limits'
 import {
   API_KEY_SCOPE_FIELD,
   scopeAndTraceAfterHooks,
@@ -109,7 +111,13 @@ type ApiKeyPlugin = ReturnType<typeof apiKey>
 type BeforeHook = ApiKeyPlugin['hooks']['before'][number]
 type HookInput = Parameters<BeforeHook['handler']>[0]
 
-const rejectBannedOwner = (hook: BeforeHook, database?: DatabaseService): BeforeHook => ({
+/** What the key hooks consult: the database, and the application's word on a key's limits. */
+export interface ApiKeyHookContext {
+  readonly database: DatabaseService
+  readonly policies: KeyLimitPolicies
+}
+
+const rejectBannedOwner = (hook: BeforeHook, consulted?: ApiKeyHookContext): BeforeHook => ({
   ...hook,
   handler: (async (input: HookInput) => {
     const context = input as {
@@ -125,9 +133,11 @@ const rejectBannedOwner = (hook: BeforeHook, database?: DatabaseService): Before
       }
     }
     const presented = context.headers?.get('x-api-key') ?? undefined
-    const result = await presentKey(hook, input, presented, database)
+    const result = await presentKey(hook, input, presented, consulted?.database)
     refuseBannedOwner(context.context?.session?.user)
-    await attachScope(context.context?.session?.session, context.context?.adapter)
+    const session = context.context?.session?.session
+    await attachScope(session, context.context?.adapter)
+    await holdToLimits(session, consulted?.policies)
     return result
   }) as BeforeHook['handler'],
 })
@@ -168,9 +178,6 @@ const presentKey = async (
   }
 }
 
-/** The refusal of a key whose row is gone: as a revoked key, 401. */
-const keyGone = (): APIError => new APIError('UNAUTHORIZED', { message: 'Invalid API key' })
-
 /** A trace write failing never changes the answer: it is logged, with its cause. */
 const bestEffort = async (label: string, write: () => Promise<void>): Promise<void> => {
   try {
@@ -205,9 +212,12 @@ const attachScope = async (
   const row = (await adapter.findOne({
     model: 'apikey',
     where: [{ field: 'id', value: keyId }],
-  })) as { readonly scope?: unknown } | null
+  })) as { readonly scope?: unknown; readonly name?: unknown } | null
   if (row === null) throw keyGone()
-  Object.assign(session, { apiKeyScope: parseStoredApiKeyScope(row.scope ?? null) })
+  Object.assign(session, {
+    apiKeyScope: parseStoredApiKeyScope(row.scope ?? null),
+    apiKeyName: typeof row.name === 'string' ? row.name : null,
+  })
 }
 
 /**
@@ -260,16 +270,13 @@ const attachScope = async (
  * `authMiddleware` and `/mcp` narrow it by. The model gains the server-only
  * `scope` field, and the key routes the hooks of `api-key-scope.ts`.
  */
-export const buildApiKeyPlugin = (
-  authConfig?: Auth,
-  hookContext?: { readonly database: DatabaseService }
-) => {
+export const buildApiKeyPlugin = (authConfig?: Auth, hookContext?: ApiKeyHookContext) => {
   if (!authConfig?.apiKeys) return []
-  const database = hookContext?.database
 
   const plugin = apiKey({
     apiKeyHeaders: 'x-api-key',
     enableSessionForAPIKeys: true,
+    maximumNameLength: API_KEY_NAME_MAX,
     rateLimit: { enabled: false },
     // A key minted without `expiresIn` expires one year out. Better Auth reads
     // this value in SECONDS (`getDate(defaultExpiresIn, "sec")` in its create
@@ -297,10 +304,10 @@ export const buildApiKeyPlugin = (
       hooks: {
         ...plugin.hooks,
         before: [
-          ...plugin.hooks.before.map((hook) => rejectBannedOwner(hook, database)),
-          ...scopeAndTraceBeforeHooks(database),
+          ...plugin.hooks.before.map((hook) => rejectBannedOwner(hook, hookContext)),
+          ...scopeAndTraceBeforeHooks(hookContext),
         ],
-        after: scopeAndTraceAfterHooks(database),
+        after: scopeAndTraceAfterHooks(hookContext?.database),
       },
     },
   ]

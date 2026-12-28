@@ -21,6 +21,7 @@ import {
   withLabelsOf,
   type Row,
 } from './apply-write-rows'
+import { drawnInAnotherOrganization } from './drawn-in-another-organization'
 import {
   groupedBy as groupedByKey,
   plainListKey,
@@ -65,7 +66,7 @@ import type { Query, QueryClient } from '@tanstack/react-query'
 export const COALESCE_MS = 250
 
 /** How long a record someone else changed stays marked. */
-export const MARK_MS = 1500
+const MARK_MS = 1500
 
 /** A row event as the app connection carries it. */
 interface RowFrame {
@@ -77,11 +78,14 @@ interface RowFrame {
   readonly mutationId?: unknown
 }
 
+/** The record a frame names, empty when it names none. */
+const idIn = ({ recordId }: RowFrame): string => (recordId === undefined ? '' : String(recordId))
+
 /** What the next flush reads: per table, the records patched in place (`undefined`: every element). */
 const gathered = new Map<string, Set<string> | undefined>()
 /** The row lists that could not be patched and read themselves again, by hash. */
 const lists = new Map<string, Query>()
-/** The comment threads someone else changed, by table and record: their figures read once. */
+/** The comment threads someone else changed, by table and record: their figures read once per burst. */
 const threads = new Map<string, { readonly table: string; readonly recordId: string }>()
 const timer: { at?: ReturnType<typeof setTimeout> } = {}
 
@@ -191,8 +195,8 @@ const place = (client: QueryClient, query: Query, row: Row, frame: RowFrame): vo
  * cannot tell which group held it: it reads itself again. An element showing
  * that one record (a sheet open on it) reads it again, and is told it is gone.
  */
-const removeRemote = (client: QueryClient, table: string, id: string, frame: RowFrame): void => {
-  const removed = removeEverywhere(client, table, [id])
+const removeRemote = (client: QueryClient, table: string, frame: RowFrame): void => {
+  const removed = removeEverywhere(client, table, [idIn(frame)])
   removed
     .filter(({ query }) => shapeOf(query) === 'record')
     .forEach(({ query }) => rereadList(query))
@@ -226,7 +230,7 @@ const applyChange = (
   frame: RowFrame,
   only: (query: Query) => boolean = () => true
 ): void => {
-  const { id } = addressOf(frame)
+  const id = idIn(frame)
   const flat = flattenRecord(frame.record) ?? {}
   const { id: _id, ...values } = flat
   const row: Row = { ...flat, id }
@@ -256,6 +260,19 @@ const applyChange = (
   setTimeout(() => setRemoteChange(table, id, false), MARK_MS)
 }
 
+/** Apply a record's removal or change to every list of its table (`only` those); whether `frame` was one. */
+const applyToLists = (
+  client: QueryClient,
+  table: string,
+  frame: RowFrame,
+  only?: (query: Query) => boolean
+): boolean => {
+  if (frame.type === 'delete') removeRemote(client, table, frame)
+  else if (frame.type === 'change') applyChange(client, table, frame, only)
+  else return false
+  return true
+}
+
 /** Read what a burst of events asked for, once. */
 function flush(client: QueryClient): void {
   timer.at = undefined
@@ -279,14 +296,8 @@ function flush(client: QueryClient): void {
   threads.clear()
   written.forEach((thread) => void applyWrite({ receipt: { tables: [] }, thread }, client))
   tables.forEach(([table, ids]) => {
-    const patched = ids === undefined ? undefined : { table, ids: [...ids] }
-    void applyWrite(
-      {
-        receipt: { tables: [{ table, ...(patched === undefined ? {} : { ids: patched.ids }) }] },
-        patched,
-      },
-      client
-    )
+    const patched = ids && { table, ids: [...ids] }
+    void applyWrite({ receipt: { tables: [patched ?? { table }] }, patched }, client)
   })
   // After the figures, a list read once: one the refresh already reads again is not asked twice.
   stale.forEach(
@@ -318,9 +329,8 @@ const schedule = (client: QueryClient): void => {
  * cannot be told apart: the event is then applied as a new one.
  */
 function applyAgain(client: QueryClient, table: string, frame: RowFrame, found: Found): void {
-  const { id } = addressOf(frame)
   if ([...derivedReads].some((figure) => !found.figures.has(figure))) {
-    return applyFrame(client, table, id, frame)
+    return applyFrame(client, table, frame)
   }
   const arrived = (query: Query): boolean => !found.queries.has(query.queryHash)
   const write = { receipt: { tables: [{ table }] } }
@@ -330,22 +340,16 @@ function applyAgain(client: QueryClient, table: string, frame: RowFrame, found: 
     .filter((query) => arrived(query) && concerns(query, write))
     .filter((query) => frame.type === 'resync' || plannedOf(query)?.class !== 'rows')
     .forEach(rereadList)
-  if (frame.type === 'delete') removeRemote(client, table, id, frame)
-  else if (frame.type === 'change') applyChange(client, table, frame, arrived)
+  applyToLists(client, table, frame, arrived)
   if (lists.size > 0) schedule(client)
 }
 
 /** A change, a removal or a write of many rows, applied as it first arrives. */
-function applyFrame(client: QueryClient, table: string, id: string, frame: RowFrame): void {
-  if (frame.type === 'resync') return gather(client, table, undefined)
-  if (id !== '') applyRecordFrame(client, table, id, frame)
+function applyFrame(client: QueryClient, table: string, frame: RowFrame): void {
+  const id = idIn(frame)
+  if (frame.type === 'resync') gather(client, table, undefined)
+  else if (id && applyToLists(client, table, frame)) gather(client, table, id)
 }
-
-/** The table and the record a frame names, the record's id empty when it names none. */
-const addressOf = (frame: RowFrame): { readonly table?: string; readonly id: string } => ({
-  ...(typeof frame.table === 'string' ? { table: frame.table } : {}),
-  id: frame.recordId === undefined ? '' : String(frame.recordId),
-})
 
 /** The connection opened again after a drop: every element reading a table reads once (`apply-write-reconnect.ts`). */
 const applyRowReconnect = (client: QueryClient): void =>
@@ -361,34 +365,32 @@ const applyRowReconnect = (client: QueryClient): void =>
     (tables) => applyWrite({ receipt: { tables: tables.map((table) => ({ table })) } }, client)
   )
 
-/** Apply one row event the page's app connection received. */
+/**
+ * Apply one row event the page's app connection received; none on a page drawn
+ * in another organisation than its reader works in now: the page keeps what it
+ * shows. The server ends a connection opened where she no longer works; the one
+ * opened after it, once she is back, has the page read what it missed.
+ */
 export function applyRowEvent(detail: unknown, client = getPageQueryClient()): void {
+  if (drawnInAnotherOrganization()) return
   const frame = (detail ?? {}) as RowFrame
   if (frame.type === 'reconnect') return applyRowReconnect(client)
-  const { table, id } = addressOf(frame)
-  if (table === undefined) return
-  // A comment: its thread's figures read once per burst; the writer's own was read on its answer.
-  if (frame.type === 'comment') {
-    if (isOwnMutation(frame.mutationId)) return
-    threads.set(`${table}\u0000${id}`, { table, recordId: id })
-    return schedule(client)
-  }
+  const { table } = frame
+  if (typeof table !== 'string') return
+  // The writer's own echo is the write runtime's; a comment's says nothing its answer did not.
   if (isOwnMutation(frame.mutationId)) {
-    void noteChangeEvent(String(frame.mutationId), table, client)
+    if (frame.type !== 'comment') void noteChangeEvent(String(frame.mutationId), table, client)
     return
+  }
+  if (frame.type === 'comment') {
+    const recordId = idIn(frame)
+    threads.set(`${table}\u0000${recordId}`, { table, recordId })
+    return schedule(client)
   }
   const found = covered.get(frame)
   if (found !== undefined) return applyAgain(client, table, frame, found)
   awaiting.add(frame)
-  applyFrame(client, table, id, frame)
-}
-
-/** A record's change or removal: applied in every list, then its figures gathered. */
-function applyRecordFrame(client: QueryClient, table: string, id: string, frame: RowFrame): void {
-  if (frame.type === 'delete') removeRemote(client, table, id, frame)
-  else if (frame.type === 'change') applyChange(client, table, frame)
-  else return
-  gather(client, table, id)
+  applyFrame(client, table, frame)
 }
 
 /** An event an island hands the write runtime: someone else's change, or a write on the bus. */

@@ -16,6 +16,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { Effect, MutableRef } from 'effect'
+import { workerScriptUrl } from '@/domain/kernel/url/worker-script-url'
 import { logDebug, logError, logInfo, logWarning } from '@/infrastructure/logging/logger'
 import { countedCodeStepWorker } from '@/infrastructure/telemetry/automation-work-metrics'
 import { isTakenValueError } from './call-rejection'
@@ -51,19 +52,13 @@ export interface ActionsProxyDispatchers {
   ) => Promise<unknown>
 }
 
-/**
- * Where the worker script is. From source it sits beside this file; in the
- * compiled binary this module is bundled into the CLI's chunk, so
- * `import.meta.url` is the binary's root and the worker is embedded under its
- * path from `src/` (`scripts/build/build-binary.ts`, `compileEntryRoot`).
- */
+/** Where the worker script is: beside this module, or embedded in the compiled binary. */
 const workerUrl = (): Readonly<URL> =>
-  /\/\$bunfs\/|\/~BUN\//.test(import.meta.url)
-    ? new URL(
-        './application/use-cases/automations/action-handlers/code-step-worker.ts',
-        import.meta.url
-      )
-    : new URL('./code-step-worker.ts', import.meta.url)
+  workerScriptUrl(
+    import.meta.url,
+    new URL('./code-step-worker.ts', import.meta.url),
+    'application/use-cases/automations/action-handlers/code-step-worker.ts'
+  )
 
 /** The `console.*` level a worker forwarded, written to the server's log. */
 const SERVER_LOG: Readonly<Record<string, (message: string) => void>> = {
@@ -100,6 +95,8 @@ export interface WorkerSession {
   readonly reportUnhandled?: (detail: readonly string[]) => void
   /** Run in the sealed realm a read model's code runs in (`code-step-sealed-realm.ts`). */
   readonly sealed?: boolean
+  /** The code only computes: it is given no `actions`, and a call it makes anyway ends the step. */
+  readonly computesOnly?: boolean
   /**
    * Why an action call is refused outright, ending the run then, whatever the
    * code would do with the refusal; `undefined` lets it run. A read model's
@@ -248,6 +245,7 @@ const workerOptions = (
     source: session.source,
     data: session.data,
     ...(session.sealed === true ? { sealed: true } : {}),
+    ...(session.computesOnly === true ? { computesOnly: true } : {}),
   },
 })
 

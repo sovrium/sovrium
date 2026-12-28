@@ -7,7 +7,7 @@
 
 import { Effect } from 'effect'
 import { PdfEditor, type PdfFormValue } from '@/application/ports/services/pdf-editor'
-import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { parseSentJson } from '@/domain/kernel/format/sent-json-text'
 import { decodedHandler, type DecodedAction } from '../decoded-handler'
 import { isRecord, runDocumentAction, typedOwnProp, type Raw } from '../document/run'
 import { actionAttributes } from '../shared'
@@ -27,7 +27,7 @@ type FillFormProps = DecodedAction<typeof PdfFillFormSettings>['props']
 const fieldsMap = (value: unknown): Raw | undefined => {
   if (isRecord(value)) return value
   if (typeof value !== 'string' || !value.trim().startsWith('{')) return undefined
-  const parsed = parseJsonText(value)
+  const parsed = parseSentJson(value)
   return isRecord(parsed) ? parsed : undefined
 }
 

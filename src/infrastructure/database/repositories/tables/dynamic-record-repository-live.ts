@@ -44,7 +44,7 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 import {
   DynamicRecordError,
   DynamicRecordRepository,
@@ -53,7 +53,6 @@ import {
   type DynamicRecordReadScope,
 } from '@/application/ports/repositories/tables/dynamic-record-repository'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
-import { Database, type Dialect } from '@/infrastructure/database/drizzle/layer'
 import { makeDbWrap, passingFilterRefusal } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
 import { generateSqlConditionFragment } from '@/infrastructure/database/table-queries/filter-operators'
@@ -62,7 +61,11 @@ import {
   countAsIntSelectClause,
 } from '@/infrastructure/database/table-queries/query-helpers/aggregation-helpers'
 import { maskedRelation } from '@/infrastructure/database/table-queries/query-helpers/lookup-read-mask'
-import { tableIdentifier } from '@/infrastructure/database/table-queries/statement/validation'
+import {
+  layerWithinOrganization,
+  tenantRelation,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { LookupReadMask } from '@/application/ports/repositories/tables/table-repository'
 import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
@@ -83,7 +86,7 @@ const wrap = makeDbWrap(passingFilterRefusal((cause) => new DynamicRecordError({
  * but the structured-query path uses only `conditions`.
  */
 const conditionsClause = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   filter: DynamicRecordFilter | undefined,
   conditions: ReadonlyArray<DynamicRecordCondition> | undefined,
   readScope?: DynamicRecordReadScope | undefined
@@ -91,14 +94,14 @@ const conditionsClause = (
   const filterFragment =
     filter === undefined
       ? undefined
-      : generateSqlConditionFragment(dialect.kind, filter.column, 'equals', filter.value)
+      : generateSqlConditionFragment(dialect, filter.column, 'equals', filter.value)
   const conditionFragments = (conditions ?? []).map((c) =>
-    generateSqlConditionFragment(dialect.kind, c.column, c.operator, c.value)
+    generateSqlConditionFragment(dialect, c.column, c.operator, c.value)
   )
   // The caller's row-level read rule, rendered by the same tree walker the
   // records list uses for it, so both answer the same rows.
   const scopeFragments =
-    readScope === undefined ? [] : buildUserFilterConditions(dialect.kind, { and: [readScope] })
+    readScope === undefined ? [] : buildUserFilterConditions(dialect, { and: [readScope] })
   const all = [
     ...(filterFragment ? [filterFragment] : []),
     ...conditionFragments,
@@ -127,13 +130,13 @@ const selectClause = (columns: ReadonlyArray<string> | undefined) =>
  * value the reader may read.
  */
 const relationOf = (
-  database: { readonly db: PortableDb; readonly dialect: Dialect },
+  { db, dialect }: { readonly db: PortableDb; readonly dialect: TenantDialect },
   table: string,
   masks: readonly LookupReadMask[] | undefined
 ): Effect.Effect<Readonly<SQL>, DynamicRecordError | UncompilableFilterOperatorError> =>
   masks === undefined || masks.length === 0
-    ? Effect.succeed(sql`${tableIdentifier(table)}`)
-    : maskedRelation({ runner: database.db, dialect: database.dialect }, table, masks).pipe(
+    ? Effect.succeed(tenantRelation(dialect, table))
+    : maskedRelation({ runner: db, dialect }, table, masks).pipe(
         Effect.mapError(passingFilterRefusal((cause) => new DynamicRecordError({ cause })))
       )
 
@@ -143,52 +146,43 @@ const relationOf = (
  * Every method issues raw parameterised SQL against the `public`-schema table
  * the engine created from `app.tables[]`.
  */
-export const DynamicRecordRepositoryLive = Layer.effect(
-  DynamicRecordRepository,
-  Effect.map(Database, ({ client: db, dialect }) =>
-    DynamicRecordRepository.of({
-      count: (input) =>
-        Effect.flatMap(relationOf({ db, dialect }, input.table, input.lookupMasks), (relation) =>
-          wrap(async () => {
-            const query = sql`SELECT ${countAsIntSelectClause(dialect)} AS count FROM ${relation}${conditionsClause(dialect, input.filter, input.conditions, input.readScope)}`
-            const result = await executeRawTypedOn<{ readonly count: number }>(
-              dialect.kind,
-              db,
-              query
-            )
-            return toFiniteCount(result[0]?.count)
-          })
-        ),
+export const DynamicRecordRepositoryLive = layerWithinOrganization(DynamicRecordRepository, {
+  count: (db, dialect) => (input) =>
+    Effect.flatMap(relationOf({ db, dialect }, input.table, input.lookupMasks), (relation) =>
+      wrap(async () => {
+        const query = sql`SELECT ${countAsIntSelectClause(dialect)} AS count FROM ${relation}${conditionsClause(dialect, input.filter, input.conditions, input.readScope)}`
+        const result = await executeRawTypedOn<{ readonly count: number }>(dialect.kind, db, query)
+        return toFiniteCount(result[0]?.count)
+      })
+    ),
 
-      aggregate: (input) =>
-        Effect.flatMap(relationOf({ db, dialect }, input.table, input.lookupMasks), (relation) =>
-          wrap(async () => {
-            const aggExpr =
-              input.fn === 'AVG'
-                ? dialect.sql.castToFloat(sql`AVG(${sql.identifier(input.column)})`)
-                : dialect.sql.castToFloat(sql`SUM(${sql.identifier(input.column)})`)
-            const query = sql`SELECT ${aggExpr} AS value FROM ${relation}${conditionsClause(dialect, input.filter, undefined, input.readScope)}`
-            const result = await executeRawTypedOn<{ readonly value: number | null }>(
-              dialect.kind,
-              db,
-              query
-            )
-            const value = result[0]?.value
-            return value === null || value === undefined ? undefined : Number(value)
-          })
-        ),
+  aggregate: (db, dialect) => (input) =>
+    Effect.flatMap(relationOf({ db, dialect }, input.table, input.lookupMasks), (relation) =>
+      wrap(async () => {
+        const aggExpr =
+          input.fn === 'AVG'
+            ? dialect.sql.castToFloat(sql`AVG(${sql.identifier(input.column)})`)
+            : dialect.sql.castToFloat(sql`SUM(${sql.identifier(input.column)})`)
+        const query = sql`SELECT ${aggExpr} AS value FROM ${relation}${conditionsClause(dialect, input.filter, undefined, input.readScope)}`
+        const result = await executeRawTypedOn<{ readonly value: number | null }>(
+          dialect.kind,
+          db,
+          query
+        )
+        const value = result[0]?.value
+        return value === null || value === undefined ? undefined : Number(value)
+      })
+    ),
 
-      list: (input) =>
-        Effect.flatMap(relationOf({ db, dialect }, input.table, input.lookupMasks), (relation) =>
-          wrap(async () => {
-            const orderBy =
-              input.sortColumn !== undefined
-                ? sql` ORDER BY ${sql.identifier(input.sortColumn)} ${input.sortDirection === 'asc' ? sql.raw('ASC') : sql.raw('DESC')}`
-                : sql``
-            const query = sql`SELECT ${selectClause(input.columns)} FROM ${relation}${conditionsClause(dialect, input.filter, input.conditions, input.readScope)}${orderBy} LIMIT ${input.limit}`
-            return await executeRawTypedOn<Record<string, unknown>>(dialect.kind, db, query)
-          })
-        ),
-    })
-  )
-)
+  list: (db, dialect) => (input) =>
+    Effect.flatMap(relationOf({ db, dialect }, input.table, input.lookupMasks), (relation) =>
+      wrap(async () => {
+        const orderBy =
+          input.sortColumn !== undefined
+            ? sql` ORDER BY ${sql.identifier(input.sortColumn)} ${input.sortDirection === 'asc' ? sql.raw('ASC') : sql.raw('DESC')}`
+            : sql``
+        const query = sql`SELECT ${selectClause(input.columns)} FROM ${relation}${conditionsClause(dialect, input.filter, input.conditions, input.readScope)}${orderBy} LIMIT ${input.limit}`
+        return await executeRawTypedOn<Record<string, unknown>>(dialect.kind, db, query)
+      })
+    ),
+})

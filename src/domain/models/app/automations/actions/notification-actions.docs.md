@@ -46,6 +46,7 @@ automations:
 - Props: `kind`, `recipients`, `title`, optional `source`, `body`. Writes one notification per recipient; each recipient's preference for that kind decides whether it shows in the app or arrives by email.
 - `recipients` renders a list of user ids; an id naming nobody is skipped.
 - `source` names the record by table and id only: no field of it is copied.
+- In an app serving several customer organisations (**Organizations**), a run of one writes to its people and to staff; anybody else is skipped as an id naming nobody. A step of an automation declaring `organizations: all` that names a `source` is judged by the organisation of that record, and the notification belongs there. Once that organisation is closed, staff alone are told; a step naming no `source` writes to everyone it lists, so leave them out of the list. Without a `source` it writes to every recipient you name.
 - A recipient who chose a periodic digest gets nothing yet: the notification is neither listed nor emailed, and is removed after `notifications.retention.days`.
 
 ## Constraints on `sms`

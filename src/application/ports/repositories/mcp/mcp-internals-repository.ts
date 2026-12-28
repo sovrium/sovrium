@@ -5,8 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Context, Data, type Effect } from 'effect'
+import { Context, Data } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { InternalTableEntry } from '@/domain/models/app/tables/internal-tables'
+import type { Effect } from 'effect'
 
 /** Database error for the admin-internal MCP table reads. */
 export class McpInternalsDatabaseError extends Data.TaggedError('McpInternalsDatabaseError')<{
@@ -109,21 +111,29 @@ export class McpInternalsRepository extends Context.Service<
       entry: Readonly<InternalTableEntry>
     ) => Effect.Effect<ReadonlyArray<McpInternalColumn>, McpInternalsDatabaseError>
 
+    /** Whether each row of the table is filed with the organisation it belongs to. */
+    readonly carriesOrganization: (entry: Readonly<InternalTableEntry>) => Effect.Effect<boolean>
+
     /**
      * One page of an internal table: newest first by `query.timeColumn` (then
      * `id` descending as the tie-break), or `id` descending when there is none,
      * filtered by `since` and the `where` equalities, continuing after the
-     * `after` row.
+     * `after` row. A key naming one organisation reads that one's rows, of a
+     * table that files them (`carriesOrganization`).
      */
     readonly listRows: (
       entry: Readonly<InternalTableEntry>,
       query: McpInternalListQuery
-    ) => Effect.Effect<ReadonlyArray<McpInternalRow>, McpInternalsDatabaseError>
+    ) => Effect.Effect<
+      ReadonlyArray<McpInternalRow>,
+      McpInternalsDatabaseError,
+      OrganizationBoundary
+    >
 
-    /** The row with this `id`, or `undefined` for a miss. */
+    /** The row with this `id`, or `undefined` for a miss: one the caller does not reach is one. */
     readonly readRow: (
       entry: Readonly<InternalTableEntry>,
       id: string
-    ) => Effect.Effect<McpInternalRow | undefined, McpInternalsDatabaseError>
+    ) => Effect.Effect<McpInternalRow | undefined, McpInternalsDatabaseError, OrganizationBoundary>
   }
 >()('McpInternalsRepository') {}

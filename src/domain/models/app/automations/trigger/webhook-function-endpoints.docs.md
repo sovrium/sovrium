@@ -45,7 +45,7 @@ automations:
 
 ## Constraints on limits
 
-- A body over 1 MB: `413`, no run.
+- A body over 1 MB, or a JSON one listing thousands of objects keyed by high whole numbers alone (`{"999":0}`): `413`, no run.
 - A run still going at 30 s is cancelled and answered `504`; a database write already sent may still complete. Time waiting for a slot counts.
 - More calls than twice `concurrency.limit` (default 5) running and waiting: `503` with `Retry-After`, no run. The body must arrive within `API_TIMEOUT_MS`.
 - Refused by `sovrium validate`: a `Set-Cookie`, `Access-Control-*`, `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options` or `Cross-Origin-*` header (the engine sets them); a header name with a space, a colon or another invalid character; `respondImmediately`, `protocol` or `verification`; a `path` another automation uses or beside a page at or under `/fn`; `cors` or `auth: { type: public }` on a webhook without `path`.

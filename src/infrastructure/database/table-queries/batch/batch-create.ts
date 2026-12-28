@@ -9,11 +9,13 @@ import { Effect } from 'effect'
 import { reportCommittedRows } from '@/application/ports/services/record-change-feed'
 import { DatabaseError } from '@/infrastructure/database'
 import { withOutboxTransaction } from '@/infrastructure/webhooks/webhook-outbox-queries'
-import { confirmBatchAccounts } from '../mutation-helpers/account-confirmation'
 import { injectCreateAuthorship } from '../mutation-helpers/authorship-helpers'
 import { resolveArrayColumnTypes } from '../mutation-helpers/column-value-encoding'
 import { writeManyToManyLinksInTransaction } from '../mutation-helpers/many-to-many-helpers'
+import { confirmBatchReferences } from '../mutation-helpers/reference-confirmation'
 import { logCommittedRowChanges } from '../query-helpers/activity-log-helpers'
+import { rowChangeEntries } from '../query-helpers/row-change-entries'
+import { historyOf } from '../query-helpers/write-history'
 import {
   wrapDatabaseError,
   wrapDatabaseErrorWithValidation,
@@ -21,18 +23,22 @@ import {
 } from '../statement/error-handling'
 import { insertedRowChanges } from './batch-helpers'
 import { insertBatchRows } from './batch-insert'
+import type {
+  TenantDatabase,
+  TenantDialect,
+  TenantTransactionOn,
+} from '../statement/tenant-relation'
 import type { BatchCreateLink } from '@/application/ports/repositories/tables/batch-repository'
-import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
+import type { HeldReference } from '@/application/ports/repositories/tables/record-write-references'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { ValidationError } from '@/infrastructure/database'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
-/** What a batch create writes beside its rows: links, accounts, the columns it seals. */
+/** What a batch create writes beside its rows: links, references, the columns it seals. */
 interface BatchCreateWritten {
   readonly links?: readonly (readonly BatchCreateLink[])[] | undefined
-  readonly accounts?: readonly AccountReference[]
+  readonly references?: readonly HeldReference[]
   readonly encrypted: EncryptedColumns
 }
 
@@ -46,7 +52,7 @@ const batchCreateFailure = (tableName: string): string =>
  * records all land in the same table, so one answer serves each of them.
  */
 const authorshipForBatch = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   userId: string | undefined
 ): Effect.Effect<Readonly<Record<string, unknown>>, DatabaseError | ValidationError> =>
@@ -54,24 +60,6 @@ const authorshipForBatch = (
     try: () => injectCreateAuthorship({}, userId, on, tableName),
     catch: wrapDatabaseErrorWithValidation(batchCreateFailure(tableName)),
   })
-
-/**
- * Once the batch has committed: report every created record to the change
- * stream, then log one activity entry per record, in one multi-row INSERT.
- */
-function settleCreatedRecords(
-  db: PortableDb,
-  session: Readonly<Session>,
-  tableName: string,
-  createdRecords: readonly Record<string, unknown>[]
-): Effect.Effect<void> {
-  return Effect.gen(function* () {
-    // Reported first: its table moves before anything else runs after the commit.
-    const changes = insertedRowChanges(tableName)(createdRecords)
-    yield* reportCommittedRows(changes)
-    yield* logCommittedRowChanges(db, session, changes)
-  })
-}
 
 /**
  * Write one created record's many-to-many links on the batch's transaction.
@@ -82,7 +70,7 @@ function settleCreatedRecords(
  * batch back rather than leaving its records unlinked.
  */
 const linkCreatedRecord = (
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   record: Readonly<Record<string, unknown>>,
   links: readonly BatchCreateLink[]
@@ -102,6 +90,21 @@ const linkCreatedRecord = (
         catch: wrapDatabaseError(`Failed to link many-to-many records for ${tableName}`),
       }).pipe(Effect.asVoid)
 
+/** Why a batch of nothing is refused. */
+const emptyBatch = () => new DatabaseError('Cannot create batch with no records', undefined)
+
+/** The history of a batch create: one entry per record, in one multi-row INSERT. */
+const createdHistory = (
+  database: TenantDatabase,
+  session: Readonly<Session>,
+  changesOf: ReturnType<typeof insertedRowChanges>
+) =>
+  historyOf(
+    database,
+    (created: readonly Record<string, unknown>[]) => rowChangeEntries(session, changesOf(created)),
+    (created) => logCommittedRowChanges(database, session, changesOf(created))
+  )
+
 /**
  * Batch create records
  *
@@ -114,7 +117,7 @@ const linkCreatedRecord = (
  * @returns Effect resolving to array of created records
  */
 export const batchCreateRecords =
-  (db: PortableDb, dialect: Dialect) =>
+  (db: PortableDb, dialect: TenantDialect) =>
   (
     session: Readonly<Session>,
     tableName: string,
@@ -123,21 +126,22 @@ export const batchCreateRecords =
   ): Effect.Effect<readonly Record<string, unknown>[], DatabaseError | ValidationError> =>
     Effect.gen(function* () {
       const onFailure = wrapDatabaseErrorWithValidation(batchCreateFailure(tableName))
+      const database = { client: db, dialect }
+      const changesOf = insertedRowChanges(tableName)
+      const history = yield* createdHistory(database, session, changesOf)
       const createdRecords = yield* withOutboxTransaction(
-        { client: db, dialect },
-        insertedRowChanges(tableName)
+        database,
+        session.userId,
+        changesOf,
+        history.beforeCommit
       )(
         (tx) =>
           Effect.gen(function* () {
-            if (recordsData.length === 0) {
-              return yield* Effect.fail(
-                new DatabaseError('Cannot create batch with no records', undefined)
-              )
-            }
-            yield* confirmBatchAccounts(tx, dialect, written.accounts)
+            if (recordsData.length === 0) return yield* Effect.fail(emptyBatch())
+            const on = { tx, dialect }
+            yield* confirmBatchReferences(on, tableName, written.references)
 
             // The authorship stamps, probed once and carried by every record.
-            const on = { tx, dialect }
             const authorship = yield* authorshipForBatch(on, tableName, session.userId)
             const rows = recordsData.map((fields) => ({ ...fields, ...authorship }))
 
@@ -169,7 +173,9 @@ export const batchCreateRecords =
         onFailure
       )
 
-      yield* settleCreatedRecords(db, session, tableName, createdRecords)
+      // Reported first: its table moves before anything else runs after the commit.
+      yield* reportCommittedRows(changesOf(createdRecords))
+      yield* history.afterCommit(createdRecords)
 
       return createdRecords
     })

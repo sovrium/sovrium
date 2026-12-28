@@ -10,20 +10,27 @@ import {
   AutomationStateDatabaseError,
   AutomationStateRepository,
 } from '@/application/ports/repositories/automations/automation-state-repository'
+import { writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type Dialect,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import { automationState as automationStatePg } from '@/infrastructure/database/drizzle/schema/automation-state'
 import { automationState as automationStateSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation-state'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import {
+  organizationOfOwnedRow,
+  ownedWhereFiled,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
+import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 const automationState = resolveDialectSchema(automationStatePg, automationStateSqlite)
 
 /** Wrap a DB promise, adapting failures to AutomationStateDatabaseError. */
-const wrap = makeDbWrap((cause) => new AutomationStateDatabaseError({ cause }))
+const failed = (cause: unknown) => new AutomationStateDatabaseError({ cause })
+
+const wrap = makeDbWrap(failed)
 
 /**
  * Build a SQL fragment that writes a JS value into the `automation_state.value`
@@ -55,33 +62,45 @@ const wrap = makeDbWrap((cause) => new AutomationStateDatabaseError({ cause }))
 const encodeJsonbValue = (value: unknown, dialect: Dialect): unknown =>
   dialect.sql.jsonColumnValue(value)
 
-const members: MembersOverDatabase<typeof AutomationStateRepository> = {
+/** The unique key of a stored value: its automation, its key and its customer organisation. */
+const stateKeyTarget = (dialect: Dialect) =>
+  dialect.sql.organizationKeyTarget(
+    [automationState.automationId, automationState.key],
+    automationState.organizationId
+  )
+
+const members: MembersWithinBoundary<typeof AutomationStateRepository> = {
   set:
     (db, dialect) =>
     ({ automationId, key, value, ttlMs }) =>
-      wrap(async () => {
-        const ttlAt = ttlMs === undefined ? undefined : new Date(Date.now() + ttlMs)
-        const encodedValue = encodeJsonbValue(value, dialect)
-        await db
-          .insert(automationState)
-          .values({
-            automationId,
-            key,
-            value: encodedValue,
-            ...(ttlAt !== undefined ? { ttl: ttlAt } : {}),
-          })
-          .onConflictDoUpdate({
-            target: [automationState.automationId, automationState.key],
-            set: {
+      writeWhileOrganizationOpen(
+        { client: db, dialect },
+        async (held) => {
+          const ttlAt = ttlMs === undefined ? undefined : new Date(Date.now() + ttlMs)
+          const encodedValue = encodeJsonbValue(value, dialect)
+          await held
+            .insert(automationState)
+            .values({
+              ...organizationOfOwnedRow(dialect),
+              automationId,
+              key,
               value: encodedValue,
-              ttl: ttlAt,
-              updatedAt: new Date(),
-            },
-          })
-      }),
+              ...(ttlAt !== undefined ? { ttl: ttlAt } : {}),
+            })
+            .onConflictDoUpdate({
+              target: stateKeyTarget(dialect),
+              set: {
+                value: encodedValue,
+                ttl: ttlAt,
+                updatedAt: new Date(),
+              },
+            })
+        },
+        failed
+      ),
 
   get:
-    (db) =>
+    (db, dialect) =>
     ({ automationId, key }) =>
       wrap(async () => {
         const rows = await db
@@ -90,6 +109,7 @@ const members: MembersOverDatabase<typeof AutomationStateRepository> = {
           .where(
             and(
               eq(automationState.automationId, automationId),
+              ownedWhereFiled(dialect, automationState.organizationId),
               eq(automationState.key, key),
               or(isNull(automationState.ttl), gt(automationState.ttl, new Date()))
             )
@@ -102,7 +122,7 @@ const members: MembersOverDatabase<typeof AutomationStateRepository> = {
       }),
 
   list:
-    (db) =>
+    (db, dialect) =>
     ({ automationId, prefix }) =>
       wrap(async () => {
         const rows = await db
@@ -111,6 +131,7 @@ const members: MembersOverDatabase<typeof AutomationStateRepository> = {
           .where(
             and(
               eq(automationState.automationId, automationId),
+              ownedWhereFiled(dialect, automationState.organizationId),
               like(automationState.key, `${prefix}%`),
               or(isNull(automationState.ttl), gt(automationState.ttl, new Date()))
             )
@@ -119,61 +140,72 @@ const members: MembersOverDatabase<typeof AutomationStateRepository> = {
       }),
 
   delete:
-    (db) =>
+    (db, dialect) =>
     ({ automationId, key }) =>
       wrap(async () => {
         await db
           .delete(automationState)
-          .where(and(eq(automationState.automationId, automationId), eq(automationState.key, key)))
+          .where(
+            and(
+              eq(automationState.automationId, automationId),
+              ownedWhereFiled(dialect, automationState.organizationId),
+              eq(automationState.key, key)
+            )
+          )
       }),
 
   increment:
     (db, dialect) =>
     ({ automationId, key, amount }) =>
-      wrap(async () => {
-        // Atomic numeric increment, dialect-aware:
-        // - PG: `(((${value} #>> '{}')::numeric) + ${amount})::text::jsonb` —
-        //   `#>> '{}'` extracts the JSONB value as TEXT regardless of its
-        //   underlying shape (numeric `42` or string-encoded `"42"`); cast to
-        //   numeric, add the delta, then round-trip via `::text::jsonb` so the
-        //   stored value remains a numeric JSONB.
-        // - SQLite: `(CAST(json_extract(value, '$') AS REAL) + ${amount})` —
-        //   `json_extract(col, '$')` returns the underlying scalar (the row
-        //   value, not a JSON-quoted form); cast to REAL, add the delta. The
-        //   SQLite mirror's `text(mode:'json')` column re-encodes the bound
-        //   number as JSON on write, preserving the round-trip semantics.
-        const incrementExpr = dialect.sql.byEngine({
-          sqlite: sql`(CAST(json_extract(${automationState.value}, '$') AS REAL) + ${amount})`,
-          postgres: sql`(((${automationState.value} #>> '{}')::numeric) + ${amount})::text::jsonb`,
-        })
+      writeWhileOrganizationOpen(
+        { client: db, dialect },
+        async (held) => {
+          // Atomic numeric increment, dialect-aware:
+          // - PG: `(((${value} #>> '{}')::numeric) + ${amount})::text::jsonb` —
+          //   `#>> '{}'` extracts the JSONB value as TEXT regardless of its
+          //   underlying shape (numeric `42` or string-encoded `"42"`); cast to
+          //   numeric, add the delta, then round-trip via `::text::jsonb` so the
+          //   stored value remains a numeric JSONB.
+          // - SQLite: `(CAST(json_extract(value, '$') AS REAL) + ${amount})` —
+          //   `json_extract(col, '$')` returns the underlying scalar (the row
+          //   value, not a JSON-quoted form); cast to REAL, add the delta. The
+          //   SQLite mirror's `text(mode:'json')` column re-encodes the bound
+          //   number as JSON on write, preserving the round-trip semantics.
+          const incrementExpr = dialect.sql.byEngine({
+            sqlite: sql`(CAST(json_extract(${automationState.value}, '$') AS REAL) + ${amount})`,
+            postgres: sql`(((${automationState.value} #>> '{}')::numeric) + ${amount})::text::jsonb`,
+          })
 
-        const rows = await db
-          .insert(automationState)
-          .values({
-            automationId,
-            key,
-            // First-time insert: store the delta as the initial value.
-            value: encodeJsonbValue(amount, dialect),
-          })
-          .onConflictDoUpdate({
-            target: [automationState.automationId, automationState.key],
-            set: {
-              value: incrementExpr,
-              updatedAt: new Date(),
-            },
-          })
-          .returning({ value: automationState.value })
-        const next = Number(rows[0]?.value ?? 0)
-        return Number.isFinite(next) ? next : 0
-      }),
+          const rows = await held
+            .insert(automationState)
+            .values({
+              ...organizationOfOwnedRow(dialect),
+              automationId,
+              key,
+              // First-time insert: store the delta as the initial value.
+              value: encodeJsonbValue(amount, dialect),
+            })
+            .onConflictDoUpdate({
+              target: stateKeyTarget(dialect),
+              set: {
+                value: incrementExpr,
+                updatedAt: new Date(),
+              },
+            })
+            .returning({ value: automationState.value })
+          const next = Number(rows[0]?.value ?? 0)
+          return Number.isFinite(next) ? next : 0
+        },
+        failed
+      ),
 }
 
 /**
  * Automation State Repository Implementation (Drizzle).
  *
  * Backs the `state:*` action operators. All operations scoped by
- * `automation_id` (FK NOT NULL). The unique index on
- * `(automation_id, key)` enforces upsert semantics for `set` and
+ * `automation_id` (FK NOT NULL) and by the customer organisation the run is in. The unique index on
+ * `(automation_id, key, organization_id)` enforces upsert semantics for `set` and
  * `increment`.
  *
  * Expiration is lazy: `get` and `list` filter out rows whose `ttl` is
@@ -186,4 +218,7 @@ const members: MembersOverDatabase<typeof AutomationStateRepository> = {
  * shape, and the round-trip back through `text::jsonb` produces a numeric
  * jsonb on the way out.
  */
-export const AutomationStateRepositoryLive = layerOverDatabase(AutomationStateRepository, members)
+export const AutomationStateRepositoryLive = layerWithinOrganization(
+  AutomationStateRepository,
+  members
+)

@@ -14,6 +14,10 @@ import {
   type ChatInput,
   type EmbedInput,
 } from '@/application/ports/services/ai-service'
+import {
+  OrganizationBoundary,
+  withinReach,
+} from '@/application/ports/services/organization-boundary'
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { StorageService } from '@/application/ports/services/storage-service'
 import { readRecordedIn } from '@/application/ports/services/stored-file-read'
@@ -55,6 +59,10 @@ import { makeOllamaLanguageModel, OllamaCallConfig } from './ollama-language-mod
 import { getCachedOllamaReachable } from './ollama-reachability'
 import { openAiCompatCall, openAiCompatLanguageModelLayer } from './openai-compat-model'
 import { aiEnvRefusal, parseAiEnvConfig } from './parse-ai-env-config'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
+
+/** A turn naming no caller reads the files of no organisation. */
+const NO_ORGANIZATION: OrganizationReach = { kind: 'none', tables: new Set() }
 
 /**
  * AI Service Live adapter.
@@ -205,7 +213,7 @@ const makeCloudAdapter = (
   // calls reach cannot diverge (Mistral's public API is its default).
   const baseUrl = resolveBaseUrl(provider, env)
   const defaultModel = config.model ?? defaultModelForProvider(provider)
-  const scopeCall = openAiCompatCall({
+  const scopeCall = openAiCompatCall(provider, {
     temperature: config.temperature ?? DEFAULT_TEMPERATURE,
     maxTokens: config.maxTokens,
   })
@@ -314,7 +322,13 @@ export const AiServiceLive = Layer.effect(
       // The one recorded read every stored-file reader shares: no further than
       // the size the catalogue records (a key with no row: the store's size,
       // within the fixed ceiling), so bytes that outgrew it fail the read.
-      (storage) => (ref) => readRecordedIn(storage, ref.key, ref.bucket)
+      // The turn's own caller says whose files it reaches; with none named, nobody's alone.
+      (storage) => (ref) =>
+        Effect.flatMap(Effect.serviceOption(OrganizationBoundary), (reach) =>
+          readRecordedIn(storage, ref.key, ref.bucket).pipe(
+            withinReach(Option.getOrElse(reach, () => NO_ORGANIZATION))
+          )
+        )
     )
 
     /**

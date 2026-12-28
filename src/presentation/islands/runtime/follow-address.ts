@@ -26,6 +26,7 @@
  */
 
 import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
+import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 
 /** How the address is followed: the current tab, or a new one. */
 export interface FollowAddressOptions {
@@ -75,6 +76,19 @@ export function followDestination(
   if (safe === undefined || typeof window === 'undefined') return false
   if (to?.apart || newTab) window.open(safe, '_blank', 'noopener,noreferrer')
   else if (!askNavigation({ url: safe })) window.location.assign(safe)
+  return true
+}
+
+/**
+ * Load the document at `address`, a page of the app the server named, whatever
+ * the page's navigation could do in place: for a write after which nothing the
+ * page holds may stay (another organisation to work in). `false` when it is no
+ * safe address.
+ */
+export function loadDocumentAt(address: unknown): boolean {
+  const target = toSafeRedirectPath(address)
+  if (target === undefined || typeof window === 'undefined') return false
+  window.location.assign(target)
   return true
 }
 

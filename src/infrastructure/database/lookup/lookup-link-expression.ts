@@ -118,6 +118,7 @@ const generateManyToOneLookupExpression = (
   const throughSelf = readThroughSelfLookup(lookupField, relatedTable, {
     actualTableName,
     allFields,
+    allTables,
   })
   if (throughSelf !== undefined) return throughSelf
   return generateForwardLookupExpression({

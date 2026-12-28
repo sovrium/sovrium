@@ -6,7 +6,7 @@ Use when the person asks: "Claude says invalid_client", "sign-in to my app fails
 
 ## Operation
 
-No operation ships for this yet: register the client once with an admin session, as below, or let clients register themselves with `SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true`.
+No operation ships for this yet: register the client once with an admin session (opened with a passkey when `auth.passkeys.requireForAdmin` is on), as below, or let clients register themselves with `SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true`.
 
 ## Config
 

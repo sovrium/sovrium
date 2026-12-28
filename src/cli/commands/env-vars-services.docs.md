@@ -22,7 +22,7 @@ STORAGE_S3_SECRET_ACCESS_KEY=<secret key>
 ## Constraints on the provider
 
 - `STORAGE_PROVIDER` (default auto): `s3`, `local` or `bytea` (PostgreSQL only). Unset selects PostgreSQL bytes on PostgreSQL, local files otherwise. The same config runs on local disk in development and object storage in production.
-- `STORAGE_LOCAL_DIRECTORY` (default `<data dir>/storage`): the upload directory; required for `local`.
+- `STORAGE_LOCAL_DIRECTORY` (default `<data dir>/storage`): the upload directory; required for `local`. Give it a folder of its own, never the project folder: `sovrium restore` refuses that.
 - `STORAGE_S3_ENDPOINT`, `STORAGE_S3_BUCKET`, `STORAGE_S3_ACCESS_KEY_ID` and `STORAGE_S3_SECRET_ACCESS_KEY` are required for `s3`. `STORAGE_S3_REGION` defaults to `us-east-1`.
 - `STORAGE_S3_FORCE_PATH_STYLE` (default `false`): `true` for MinIO and other path-style endpoints.
 

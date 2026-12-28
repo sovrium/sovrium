@@ -285,7 +285,7 @@ const createCommentResponse = (c: Context, app: App) =>
     const loop = yield* Effect.result(refuseCommentLoop(app, table.name))
     if (loop._tag === 'Failure') return toErrorResponse(c, loop.failure)
     const depths = yield* InProcessDepths
-    const stored = yield* storeCommentPostFiles(c, session.userId, gate.files)
+    const stored = yield* storeCommentPostFiles(c, session.userId, gate)
     if (stored instanceof Response) return stored
     const thread = { tableName: table.name, recordId: c.req.param('recordId')! }
 

@@ -60,6 +60,7 @@ import { searchableTextColumns } from '@/domain/models/app/tables/searchable-tex
 import { isOutsideTable } from '@/domain/models/app/tables/source-service'
 import { defaultLanguageColumnsOf } from '@/domain/models/app/tables/translatable-query-service'
 import { SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
 import type { App } from '@/domain/models/app'
 import type { PageCapability } from '@/domain/models/app/pages/requires'
@@ -253,7 +254,7 @@ const recordHits = (
 ): Effect.Effect<
   readonly AdminSearchIndexHit[],
   UncompilableFilterOperatorError,
-  CommandSearchRepository
+  CommandSearchRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const records = yield* CommandSearchRepository
@@ -358,7 +359,7 @@ export const searchAdminGlobal = (
 ): Effect.Effect<
   AdminSearchProgramResponse,
   AdminSearchDatabaseError | UncompilableFilterOperatorError,
-  AdminSearchRepository | CommandSearchRepository
+  AdminSearchRepository | CommandSearchRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const query = rawQuery.trim()

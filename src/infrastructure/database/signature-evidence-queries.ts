@@ -113,6 +113,30 @@ export const readChainOn = async (
   }))
 }
 
+/** The canonical bytes of every `erased` event of `requestIds`, each with its request. */
+export const readErasedEventsOn = async (
+  runner: Readonly<RawSqlRunner>,
+  dialect: Dialect,
+  requestIds: readonly string[]
+): Promise<readonly { readonly requestId: string; readonly canonicalBytes: Uint8Array }[]> => {
+  if (requestIds.length === 0) return []
+  const ids = sql.join(
+    requestIds.map((id) => sql`${id}`),
+    sql`, `
+  )
+  const rows = await executeRawTypedOn<{ readonly request_id: unknown; readonly bytes: unknown }>(
+    dialect.kind,
+    runner,
+    sql`SELECT request_id, ${hexOf(dialect, 'canonical_bytes')} AS bytes
+        FROM ${evidenceTable(dialect, 'signature_evidence')}
+        WHERE event_type = ${'erased'} AND request_id IN (${ids})`
+  )
+  return rows.map((row) => ({
+    requestId: String(row.request_id),
+    canonicalBytes: Uint8Array.from(Buffer.from(String(row.bytes), 'hex')),
+  }))
+}
+
 /**
  * Insert `event` into its request's chain. Fails on `UNIQUE(request_id, seq)`
  * when the head moved since it was read: the compare-and-set lost.

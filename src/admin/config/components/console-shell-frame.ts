@@ -507,6 +507,15 @@ export const consoleShellFrame: TemplateNodeEncoded = {
               },
             },
             {
+              label: '$t:admin.crumb.organizations',
+              href: '/organizations',
+              icon: 'building-2',
+              activeMatch: 'prefix',
+              props: {
+                'data-testid': 'data-nav-organizations',
+              },
+            },
+            {
               label: '$t:admin.crumb.organisation',
               href: '/organisation',
               icon: 'network',

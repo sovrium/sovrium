@@ -22,6 +22,7 @@ import {
   type StoredRecordShare,
 } from '@/application/ports/repositories/tables/record-share-repository'
 import { synthesizeCallerSession } from '@/application/use-cases/tables/list-records-as-caller'
+import { writesBesideRecordsOf } from '@/application/use-cases/tables/permissions/unowned-create'
 import { rawGetRecordProgram } from '@/application/use-cases/tables/read-record-programs'
 import { sharerOperations } from '@/application/use-cases/tables/record-share-access'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
@@ -37,6 +38,12 @@ import {
   type ShareLevel,
   type ShareOperation,
 } from '@/domain/models/app/tables/record-share-service'
+import {
+  namesHolderOf,
+  shareContactsOf,
+  shareRecipientOf,
+  type ShareRecipient,
+} from './record-share-recipient'
 import type { RecordShare } from '@/domain/models/api/tables/shares'
 import type { App, Table } from '@/domain/models/app'
 
@@ -74,18 +81,23 @@ export const readerOf = (app: App, caller: ShareCaller): ShareFieldReader => ({
   adminEquivalent: isAdminEquivalent(caller.role, app),
 })
 
+/** Whether the caller may keep shares of the table's records: it declares them, and she writes there. */
+const keepsShares = (table: Table) =>
+  declaresShare(table) ? writesBesideRecordsOf(table.name) : Effect.succeed(false)
+
 /**
  * What the caller holds on the record now, on her own and through a live
  * share naming her, when she may list and change its shares: she reads it and
  * holds `share` on it, on her own (`permissions.share`) or through a `full`
- * share. A table that declares no `share` lists nobody's.
+ * share. A table that declares no `share` lists nobody's, and staff, who write
+ * in no organisation, share none of its records.
  */
 const sharingHolding = (app: App, table: Table, recordId: string, caller: ShareCaller) =>
-  Effect.map(sharerOperations(app, table, { userId: caller.userId, recordId }), (holding) =>
-    declaresShare(table) && holding.held.has('read') && holding.held.has('share')
-      ? holding
-      : undefined
-  )
+  Effect.gen(function* () {
+    if (!(yield* keepsShares(table))) return undefined
+    const holding = yield* sharerOperations(app, table, { userId: caller.userId, recordId })
+    return holding.held.has('read') && holding.held.has('share') ? holding : undefined
+  })
 
 /** {@link sharingHolding}, as the operations she holds. */
 const sharingHolds = (app: App, table: Table, recordId: string, caller: ShareCaller) =>
@@ -126,7 +138,6 @@ const toWireShares = (shares: readonly StoredRecordShare[], now: number, changer
     const live = shares.filter(
       (share) => share.expiresAt === null || share.expiresAt.getTime() > now
     )
-    const auth = yield* AuthRepository
     const ids = [
       ...new Set(
         live.flatMap((share) => [
@@ -135,8 +146,7 @@ const toWireShares = (shares: readonly StoredRecordShare[], now: number, changer
         ])
       ),
     ]
-    // effect-swallow: an account that cannot be named is named by nothing.
-    const contacts = yield* Effect.orElseSucceed(auth.findUserContactsByIds(ids), () => new Map())
+    const contacts = yield* shareContactsOf(ids)
     return live.flatMap((share): readonly RecordShare[] => {
       const recipient =
         share.recipientUserId === null
@@ -188,24 +198,6 @@ export interface ShareRequest {
   readonly expiresAt?: string | undefined
 }
 
-/** The account or group a request names, or why it is refused. */
-const recipientOf = (app: App, caller: ShareCaller, request: ShareRequest) =>
-  Effect.gen(function* () {
-    if (request.group !== undefined) {
-      const declared = (app.auth?.groups ?? []).some((group) => group.name === request.group)
-      return declared
-        ? { kind: 'group' as const, group: request.group }
-        : ({ kind: 'refused', code: 'share_recipient_unknown', group: true } as const)
-    }
-    const email = (request.email ?? '').trim().toLowerCase()
-    const auth = yield* AuthRepository
-    const found = yield* auth.findUserIdsByEmails([email])
-    const userId = found.get(email)
-    if (userId === undefined) return { kind: 'refused', code: 'share_recipient_unknown' } as const
-    if (userId === caller.userId) return { kind: 'refused', code: 'share_recipient_self' } as const
-    return { kind: 'user' as const, userId, email }
-  })
-
 /** A share made or changed: the stored row, whether it is new, and the recipient's account. */
 export interface ShareMade {
   readonly share: RecordShare
@@ -229,10 +221,6 @@ export interface ShareTarget {
   readonly caller: ShareCaller
 }
 
-type Recipient =
-  | { readonly kind: 'user'; readonly userId: string; readonly email: string }
-  | { readonly kind: 'group'; readonly group: string }
-
 /**
  * The first refusal of a share request judged before any recipient is looked
  * up, at `now`: the level against what she holds, how far the record has been
@@ -251,7 +239,11 @@ const requestRefusal = (
 /** The row a share request stores, as a new share: the store changes the recipient's own instead. */
 const rowFor = (
   target: ShareTarget,
-  input: { readonly recipient: Recipient; readonly request: ShareRequest; readonly now: number }
+  input: {
+    readonly recipient: ShareRecipient
+    readonly request: ShareRequest
+    readonly now: number
+  }
 ): StoredRecordShare => {
   const { recipient, request, now } = input
   const at = new Date(now)
@@ -270,7 +262,11 @@ const rowFor = (
 }
 
 /** Write the activity entry of a share made or changed. */
-const recordShareActivity = (target: ShareTarget, row: StoredRecordShare, recipient: Recipient) =>
+const recordShareActivity = (
+  target: ShareTarget,
+  row: StoredRecordShare,
+  recipient: ShareRecipient
+) =>
   Effect.flatMap(RecordShareRepository, (repo) =>
     repo.recordActivity({
       action: 'share',
@@ -285,25 +281,6 @@ const recordShareActivity = (target: ShareTarget, row: StoredRecordShare, recipi
       },
     })
   )
-
-/**
- * Whether the request names a recipient who already holds a share of the
- * record, judged from the record's own shares alone (no address is looked up
- * in the app's accounts): a full record still takes a change of one of them.
- */
-const namesHolderOf = (stored: readonly StoredRecordShare[], request: ShareRequest) =>
-  Effect.gen(function* () {
-    if (request.group !== undefined) {
-      return stored.some((share) => share.recipientGroup === request.group)
-    }
-    const email = (request.email ?? '').trim().toLowerCase()
-    const ids = stored.flatMap((share) => (share.recipientUserId ? [share.recipientUserId] : []))
-    if (ids.length === 0) return false
-    const auth = yield* AuthRepository
-    // effect-swallow: a recipient who cannot be named names no one here.
-    const contacts = yield* Effect.orElseSucceed(auth.findUserContactsByIds(ids), () => new Map())
-    return [...contacts.values()].some((contact) => contact.email.toLowerCase() === email)
-  })
 
 /** Whether the record holds its most live shares already and the request names none of their recipients. */
 const recordFull = (target: ShareTarget, request: ShareRequest, now: number) =>
@@ -336,7 +313,7 @@ export const mintRecordShareProgram = Effect.fn('tables.record-share.mint')(func
   if (yield* recordFull(target, request, now)) {
     return { kind: 'refused', code: 'share_limit_reached' } as const
   }
-  const recipient = yield* recipientOf(app, caller, request)
+  const recipient = yield* shareRecipientOf(target, request)
   if (recipient.kind === 'refused') return recipient
   const changer = { userId: caller.userId, adminEquivalent: isAdminEquivalent(caller.role, app) }
   const repo = yield* RecordShareRepository
@@ -368,7 +345,7 @@ export const removeRecordShareProgram = Effect.fn('tables.record-share.remove')(
   shareId: string
 ) {
   const { app, table, recordId, caller } = target
-  if (!declaresShare(table)) return NOT_FOUND
+  if (!(yield* keepsShares(table))) return NOT_FOUND
   const repo = yield* RecordShareRepository
   const stored = yield* repo.listForRecord(table.name, recordId)
   const share = stored.find((candidate) => candidate.id === shareId)

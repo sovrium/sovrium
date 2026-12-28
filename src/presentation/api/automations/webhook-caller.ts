@@ -45,14 +45,18 @@ export const resolveWebhookCaller = (c: Context, app: App, trigger: WebhookTrigg
  * caller without the declared `requiredRole` (judged as a manual trigger's).
  * Every other auth type is judged by `runWebhookAuth`, so this admits it.
  * The refusal is answered 404 before any run row exists (anti-enumeration).
+ * `held` are her roles inside the organisation she works in.
  */
 export const sessionWebhookRefuses = (
   trigger: WebhookTrigger,
   app: App,
-  caller: TriggerRequester | undefined
+  caller: TriggerRequester | undefined,
+  held: readonly string[] = []
 ): boolean => {
   const { auth } = trigger
   if (auth?.type !== 'session') return false
   if (caller === undefined) return true
-  return auth.requiredRole !== undefined && !holdsRequiredRole(auth.requiredRole, app, caller.role)
+  return (
+    auth.requiredRole !== undefined && !holdsRequiredRole(auth.requiredRole, app, caller.role, held)
+  )
 }

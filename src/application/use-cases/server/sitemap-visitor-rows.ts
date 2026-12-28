@@ -84,7 +84,7 @@ const visitorsIdsAmong = async (
   if (admission.kind === 'every-row' && ruled.rowRule === undefined) return undefined
   const keys = ids.filter((id) => isRecordKeyShaped(id, table, app.auth?.scopeTables))
   if (keys.length === 0) return new Set()
-  const rows = await fetchRecords(tableName, {
+  const wanted: Parameters<FetchSitemapRecords>[1] = {
     fields: ['id'],
     filter: [{ field: 'id', operator: 'in', value: keys }, ...grantedRowsFilter(admission)],
     sort: [{ field: 'id', direction: 'asc' }],
@@ -92,7 +92,8 @@ const visitorsIdsAmong = async (
     page: 1,
     liveOnly: true,
     ...ruled,
-  })
+  }
+  const rows = await fetchRecords(tableName, wanted, app)
   return new Set(rows.map((row) => String(row['id'])))
 }
 

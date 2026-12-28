@@ -25,7 +25,8 @@ DELETE /api/account/connected-apps/{id}   # { "disconnected": true }
 
 - `/oauth/connected-apps` lists the clients the signed-in user connected, newest first: who vouches for each, when she connected it, when it last obtained access, and its role.
 - When the server serves its AI tools (`MCP_ENABLED=true` on the default transport), each row says what it reaches: on a read-only connection the tables the account may read, on a read-and-change one every table the account can use and the manual automations it may start.
-- A signed-out visitor is sent to sign in and brought back. Reword it under `sovrium.oauthConnectedApps.<key>`.
+- In an app serving organisations, each row names the ones the client works in, and what it reaches there as the owner or member the user is, whichever organisation she works in herself. A client connected to several is one row, naming whatever it reaches in any of them.
+- A signed-out visitor is sent to sign in and brought back; so is a request made with an API key. Reword it under `sovrium.oauthConnectedApps.<key>`.
 
 ## Constraints
 

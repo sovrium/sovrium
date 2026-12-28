@@ -7,6 +7,7 @@
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { servesMountedOperator } from '@/domain/models/app/auth/anonymous-grant-service'
+import { isTableOfCustomers } from '@/domain/models/app/auth/console-table-view-service'
 import { deriveFilterBarFields } from '@/domain/models/app/pages/components/component-types/data/filter-bar-fields-from-service'
 import {
   callerReaderFromSession,
@@ -18,6 +19,8 @@ import {
   CANONICAL_READ_POLICY,
   type TableLike,
 } from '@/domain/models/app/tables/read-access-plan-service'
+import { keyOf } from './component-rewrite'
+import type { OrganizationFilter } from './record-organization'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Page } from '@/domain/models/app/pages'
@@ -37,7 +40,12 @@ import type { Page } from '@/domain/models/app/pages'
 export interface FilterBarFieldsFromContext {
   readonly app: App
   readonly session: SessionInfo | undefined
+  /** The choice of an organisation for a channel, for staff reading the records of every one. */
+  readonly organizationOf?: ((channel: unknown) => OrganizationFilter) | undefined
 }
+
+/** The render-time-only key a bar carries the choice of an organisation under. */
+export const ORGANIZATION_FILTER_KEY = '_organization'
 
 /** Whether the reader may read `field` of `table`, as the records API decides. */
 const readableBy =
@@ -70,7 +78,14 @@ function resolveBar(
   const table = (ctx.app.tables ?? []).find((candidate) => candidate.name === name)
   if (table === undefined) return rest
   const fields = deriveFilterBarFields(table.fields, readableBy(table as TableLike, ctx))
-  return { ...rest, fields }
+  const organization = isTableOfCustomers(ctx.app.tables, name)
+    ? ctx.organizationOf?.(keyOf(record['publishes'], 'bindTo'))
+    : undefined
+  return {
+    ...rest,
+    fields,
+    ...(organization === undefined ? {} : { [ORGANIZATION_FILTER_KEY]: organization }),
+  }
 }
 
 /** One node, its own bar resolved and every child walked. */

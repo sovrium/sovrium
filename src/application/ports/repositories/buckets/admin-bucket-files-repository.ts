@@ -6,6 +6,10 @@
  */
 
 import { Context, Data } from 'effect'
+import type {
+  OrganizationBoundary,
+  WithinOrganization,
+} from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { RowLevelFilterNode } from '@/domain/models/app/tables/row-level-evaluator-service'
 import type { Effect } from 'effect'
@@ -115,6 +119,8 @@ export interface AdminBucketFilesListFilters {
   readonly q?: string | undefined
   /** When set, only the keys that start with this text, compared case for case. */
   readonly keyPrefix?: string | undefined
+  /** The folders whose files are left out, lower-case, whatever letter case a key is stored in. */
+  readonly exceptFolders?: readonly string[] | undefined
   /**
    * When set, only the files a bucket's download condition admits: the
    * condition projected for the reader (`rowReadClauseOf`), its leaves naming
@@ -154,19 +160,35 @@ export interface AdminBucketUsageRow {
   readonly totalBytes: number
 }
 
+/**
+ * The reads that name files or records, each answered within the organisation
+ * of the caller: a member's listing holds the files of hers, and staff read
+ * every organisation's.
+ */
+type NamedFileReads = WithinOrganization<{
+  /**
+   * Cursor-paginated file-metadata read. Fetches `filters.limit + 1` rows
+   * ordered by the `(<sortKey>, id)` tuple in the requested direction,
+   * applying the optional mimeType filter immutably. The extra row lets the
+   * use case derive `hasMore` / `nextCursor`.
+   */
+  readonly listFiles: (
+    filters: AdminBucketFilesListFilters
+  ) => Effect.Effect<readonly AdminBucketFileRow[], AdminBucketFilesDatabaseError>
+
+  /**
+   * Every stored file an attachment cell of a live (not soft-deleted) record
+   * references, across every attachment column `app` declares — the files the
+   * built-in `system` bucket lists beside its own.
+   */
+  readonly listRecordAttachmentLinks: (
+    app: App
+  ) => Effect.Effect<readonly AdminRecordAttachmentLink[], AdminBucketFilesDatabaseError>
+}>
+
 export class AdminBucketFilesRepository extends Context.Service<
   AdminBucketFilesRepository,
-  {
-    /**
-     * Cursor-paginated file-metadata read. Fetches `filters.limit + 1` rows
-     * ordered by the `(<sortKey>, id)` tuple in the requested direction,
-     * applying the optional mimeType filter immutably. The extra row lets the
-     * use case derive `hasMore` / `nextCursor`.
-     */
-    readonly listFiles: (
-      filters: AdminBucketFilesListFilters
-    ) => Effect.Effect<readonly AdminBucketFileRow[], AdminBucketFilesDatabaseError>
-
+  NamedFileReads & {
     /**
      * `SUM(size)` across every file-metadata row in the scope. Invariant
      * across the `type` filter and pagination — backs the file browser's quota
@@ -174,7 +196,7 @@ export class AdminBucketFilesRepository extends Context.Service<
      */
     readonly sumTotalBytes: (
       scope: AdminBucketFilesScope
-    ) => Effect.Effect<number, AdminBucketFilesDatabaseError>
+    ) => Effect.Effect<number, AdminBucketFilesDatabaseError, OrganizationBoundary>
 
     /**
      * Object count and byte total per recorded bucket — the per-bucket usage the
@@ -182,17 +204,9 @@ export class AdminBucketFilesRepository extends Context.Service<
      */
     readonly usageByBucket: Effect.Effect<
       readonly AdminBucketUsageRow[],
-      AdminBucketFilesDatabaseError
+      AdminBucketFilesDatabaseError,
+      OrganizationBoundary
     >
-
-    /**
-     * Every stored file an attachment cell of a live (not soft-deleted) record
-     * references, across every attachment column `app` declares — the files the
-     * built-in `system` bucket lists beside its own.
-     */
-    readonly listRecordAttachmentLinks: (
-      app: App
-    ) => Effect.Effect<readonly AdminRecordAttachmentLink[], AdminBucketFilesDatabaseError>
 
     /**
      * The `{ size, createdAt }` pairs for every file stored on/after `since`.
@@ -209,7 +223,11 @@ export class AdminBucketFilesRepository extends Context.Service<
      */
     readonly listUploadsSince: (
       since: Date
-    ) => Effect.Effect<readonly AdminBucketUploadRow[], AdminBucketFilesDatabaseError>
+    ) => Effect.Effect<
+      readonly AdminBucketUploadRow[],
+      AdminBucketFilesDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * How many files the storage catalog records, and their bytes — one
@@ -219,7 +237,8 @@ export class AdminBucketFilesRepository extends Context.Service<
      */
     readonly summariseCatalog: Effect.Effect<
       { readonly files: number; readonly bytes: number },
-      AdminBucketFilesDatabaseError
+      AdminBucketFilesDatabaseError,
+      OrganizationBoundary
     >
 
     /**
@@ -232,7 +251,8 @@ export class AdminBucketFilesRepository extends Context.Service<
       readonly to: Date
     }) => Effect.Effect<
       { readonly files: number; readonly bytes: number },
-      AdminBucketFilesDatabaseError
+      AdminBucketFilesDatabaseError,
+      OrganizationBoundary
     >
   }
 >()('AdminBucketFilesRepository') {}

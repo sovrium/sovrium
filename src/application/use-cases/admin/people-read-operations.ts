@@ -48,6 +48,7 @@ import {
   type UsersDirectoryInput,
 } from '@/application/use-cases/admin/users-directory'
 import { buildUsersOverview } from '@/application/use-cases/admin/users-overview'
+import { ofWholeApp } from '@/application/use-cases/admin/whole-app-read'
 import { projectInvitations } from '@/application/use-cases/auth/admin-invitation-lifecycle'
 import { parseSortSpec } from '@/domain/kernel/format/sort-spec'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
@@ -329,7 +330,8 @@ const organisationGraph = defineAdminRead<AdminOrganisationGraphQuery>({
 
 /**
  * The account reads (overview and directory), the invitations, the assignable
- * roles and the declared groups.
+ * roles and the declared groups: who uses the whole app and how many they are,
+ * which belongs to no organisation.
  */
 export const USERS_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [
   usersOverview,
@@ -337,10 +339,12 @@ export const USERS_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [
   invitationsList,
   ...ROLES_READ_OPERATIONS,
   ...GROUPS_READ_OPERATIONS,
-]
+].map(ofWholeApp)
 
-/** The organisation graph. */
-export const ORGANISATION_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [organisationGraph]
+/** The organisation graph, which names every account. */
+export const ORGANISATION_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [
+  ofWholeApp(organisationGraph),
+]
 
 /** The people and access admin reads, in the order the registry lists them. */
 export const PEOPLE_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [

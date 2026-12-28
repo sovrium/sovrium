@@ -14,11 +14,13 @@
  * `migrate.ts` applies. This inspects. Keeping them apart is not tidiness — it
  * is the structural guarantee behind `--check`'s whole contract: a reader can
  * confirm the mode writes nothing by confirming every statement in this file is
- * a `SELECT`. Two of the three probes are the ones `runMigrations` already runs
- * before it applies; the third has no counterpart there at all.
+ * a `SELECT` or a `SHOW`. All but the rewritten-migration probe are the ones
+ * `runMigrations` already runs before it applies.
  *
- * ## The three refusals, and why each is worth a pre-flight
+ * ## The refusals, and why each is worth a pre-flight
  *
+ * 0. **A PostgreSQL older than the engine runs on.** Asked first: such a server
+ *    is refused by the start whatever its rows hold, so nothing else is read.
  * 1. **Duplicate account identities.** `drizzle/0011_crazy_beyonder.sql` adds a
  *    UNIQUE index over `(issuer, account_id)`. Colliding rows abort the upgrade
  *    mid-flight, and the operator learns it from a bare `duplicate key value`
@@ -57,6 +59,7 @@ import {
   detectSqliteOauthClientIdCollisions,
   type OauthClientIdCollisionRow,
 } from './oauth-client-id-preflight'
+import { readPostgresVersionRefusal } from './postgres-version'
 import type { MigrationError } from './migration-error'
 import type { DatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
 
@@ -68,8 +71,10 @@ export interface MigrationHashDrift {
   readonly expectedHash: string
 }
 
-/** Everything `--check` found. All three empty means "safe to attempt". */
+/** Everything `--check` found. Nothing in any of them means "safe to attempt". */
 export interface MigrationPreflightReport {
+  /** Why the engine does not run on this server; the rest was then not read. */
+  readonly versionRefusal?: string | undefined
   readonly accountCollisions: readonly AccountCollisionRow[]
   readonly oauthClientCollisions: readonly OauthClientIdCollisionRow[]
   readonly hashDrift: readonly MigrationHashDrift[]
@@ -168,6 +173,13 @@ const sqliteApplied = (
   return query(`SELECT ${projection} FROM __drizzle_migrations`) as readonly AppliedMigrationRow[]
 }
 
+/** Nothing found — the shape returned when there is nothing to inspect. */
+const NOTHING_FOUND: MigrationPreflightReport = {
+  accountCollisions: [],
+  oauthClientCollisions: [],
+  hashDrift: [],
+}
+
 /** Every probe, against one Postgres connection. */
 const postgresPreflight = async (
   databaseUrl: string,
@@ -176,6 +188,8 @@ const postgresPreflight = async (
   const client = new SQL(postgresClientOptions(databaseUrl, { max: 1 }))
   try {
     const query = (sql: string): Promise<unknown> => client.unsafe(sql)
+    const versionRefusal = await readPostgresVersionRefusal(query)
+    if (versionRefusal !== undefined) return { ...NOTHING_FOUND, versionRefusal }
     return {
       accountCollisions: await detectPostgresAccountCollisions(query),
       oauthClientCollisions: await detectPostgresOauthClientIdCollisions(query),
@@ -203,13 +217,6 @@ const sqlitePreflight = (path: string, migrationsFolder: string): MigrationPrefl
   } finally {
     client.close()
   }
-}
-
-/** Nothing found — the shape returned when there is nothing yet to inspect. */
-const NOTHING_FOUND: MigrationPreflightReport = {
-  accountCollisions: [],
-  oauthClientCollisions: [],
-  hashDrift: [],
 }
 
 /**

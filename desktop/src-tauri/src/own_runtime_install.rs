@@ -418,9 +418,13 @@ pub fn install_runtime(
         links,
     };
     let text = serde_json::to_vec_pretty(&receipt).map_err(|e| invalid(e.to_string()))?;
-    let mut out = File::create(staging.join(RECEIPT))?;
-    out.write_all(&text)?;
-    out.sync_all()?;
+    {
+        // Closed before the folder is renamed: Windows refuses to rename a
+        // folder while a file in it is open.
+        let mut out = File::create(staging.join(RECEIPT))?;
+        out.write_all(&text)?;
+        out.sync_all()?;
+    }
     if dir.exists() {
         fs::remove_dir_all(dir)?;
     }

@@ -45,6 +45,7 @@ import { SeedResetRepositoryLive } from '@/infrastructure/database/repositories/
 import { settleAccountPlan } from './account-plan'
 import { SeedStorageLive } from './database'
 import { loadSeedFiles } from './load'
+import { tablesOfOrganizations } from './organization'
 import { seedReportOf } from './report'
 import { silenced } from './silent'
 import type { HostAdmin } from '@/application/ports/repositories/seed/seed-reset-repository'
@@ -203,7 +204,14 @@ const planOf = (
     folder.comments,
     runAt
   )
-  return planned.ok ? planned.plan : refusal(`seed data was refused:\n${indent(planned.errors)}`)
+  if (!planned.ok) return refusal(`seed data was refused:\n${indent(planned.errors)}`)
+  const held = tablesOfOrganizations(app, planned.plan.order)
+  return held.length === 0
+    ? planned.plan
+    : refusal(
+        `${held.join(', ')} hold${held.length === 1 ? 's' : ''} the records of customer organisations, ` +
+          'which an automation does not seed: run `sovrium seed --organization <id>` for one of them.'
+      )
 }
 
 /** A self-seed in `if-empty`, `upsert` or `replace`: `sovrium seed`, silent. */

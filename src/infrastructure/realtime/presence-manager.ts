@@ -27,13 +27,15 @@
  * already documented in `channel-manager.ts`).
  */
 
+import { PRESENCE_ORGANIZATION } from '@/domain/models/app/auth/organization-presence-service'
 import { currentRealtimeHub } from './current-realtime-hub'
 import type { ChannelRegistry } from './channel-manager'
 import type {
+  PagePresence,
   PresenceAddress,
   PresenceMembership,
 } from '@/application/ports/services/realtime-channels'
-import type { RealtimePresenceEntry } from '@/domain/models/api/realtime/realtime'
+import type { OrganizationPresence } from '@/domain/models/app/auth/organization-presence-service'
 
 /**
  * Channel-name convention for a page's presence stream. A presence
@@ -47,7 +49,7 @@ export const presenceChannel = (appId: string, pagePath: string): string =>
 
 /** A live presence entry plus the last time its connection was seen. */
 interface TrackedEntry {
-  readonly entry: RealtimePresenceEntry
+  readonly entry: PagePresence
   /** Epoch ms of the entry's join / last heartbeat — drives stale cleanup. */
   lastSeen: number
 }
@@ -55,9 +57,7 @@ interface TrackedEntry {
 /** One hub's presence entries. */
 export interface PresenceRegistry {
   /** Register a presence entry for one connection on a page path; see {@link joinPresence}. */
-  readonly join: (
-    address: PresenceAddress & { readonly entry: RealtimePresenceEntry }
-  ) => PresenceMembership
+  readonly join: (address: PresenceAddress & { readonly entry: PagePresence }) => PresenceMembership
   /**
    * Look at a page without joining it: the page's entries as they are, and a
    * membership whose `touch` and `leave` do nothing, since nobody was added and
@@ -103,29 +103,44 @@ interface PresenceWiring {
   readonly maxEntriesPerPage: number
 }
 
+/** The organisation an entry was joined in, as each event about it carries it. */
+const organizationOf = (entry: PagePresence): OrganizationPresence => ({
+  [PRESENCE_ORGANIZATION]: entry[PRESENCE_ORGANIZATION],
+})
+
 const broadcastLeave = (
   wiring: PresenceWiring,
   channelKey: string,
   tracked: TrackedEntry,
   pagePath: string
 ): void => {
-  wiring.channels.publish(channelKey, { type: 'leave', userId: tracked.entry.id, pagePath })
+  wiring.channels.publish(channelKey, {
+    type: 'leave',
+    userId: tracked.entry.id,
+    pagePath,
+    ...organizationOf(tracked.entry),
+  })
 }
 
 /**
  * Evict the oldest entries from a page until there is room for one more within
  * the per-page cap. Each evicted entry broadcasts a `leave` event so other
- * connections drop it from their indicator.
+ * connections drop it from their indicator. Counted among the entries of the
+ * joining one's organisation: another's people never put hers off the page.
  */
 const evictOldestForCapacity = (
   wiring: PresenceWiring,
   page: Map<string, TrackedEntry>,
   channelKey: string,
-  pagePath: string
+  joining: PagePresence
 ): void => {
-  const overBy = page.size - (wiring.maxEntriesPerPage - 1)
+  const { pagePath } = joining
+  const alike = [...page.entries()].filter(
+    ([, { entry }]) => entry[PRESENCE_ORGANIZATION] === joining[PRESENCE_ORGANIZATION]
+  )
+  const overBy = alike.length - (wiring.maxEntriesPerPage - 1)
   if (overBy <= 0) return
-  const oldestFirst = [...page.entries()].toSorted(([, a], [, b]) => a.lastSeen - b.lastSeen)
+  const oldestFirst = alike.toSorted(([, a], [, b]) => a.lastSeen - b.lastSeen)
   oldestFirst.slice(0, overBy).forEach(([connectionId, tracked]) => {
     page.delete(connectionId)
     broadcastLeave(wiring, channelKey, tracked, pagePath)
@@ -155,17 +170,17 @@ const touchIn = (pages: PresencePages, address: PresenceAddress): void => {
 const joinIn = (
   pages: PresencePages,
   wiring: PresenceWiring,
-  address: PresenceAddress & { readonly entry: RealtimePresenceEntry }
+  address: PresenceAddress & { readonly entry: PagePresence }
 ): PresenceMembership => {
   const { appId, connectionId, pagePath, entry } = address
   const channelKey = presenceChannel(appId, pagePath)
   const page = pages.get(channelKey) ?? new Map<string, TrackedEntry>()
   pages.set(channelKey, page)
   // Evict the oldest entries so the new connection joins within the per-page cap.
-  evictOldestForCapacity(wiring, page, channelKey, pagePath)
+  evictOldestForCapacity(wiring, page, channelKey, entry)
   page.set(connectionId, { entry, lastSeen: Date.now() })
   // Announce the join to everyone already connected.
-  wiring.channels.publish(channelKey, { type: 'join', user: entry })
+  wiring.channels.publish(channelKey, { type: 'join', user: entry, ...organizationOf(entry) })
   return {
     snapshot: [...page.values()].map((tracked) => tracked.entry),
     touch: () => touchIn(pages, address),
@@ -238,7 +253,7 @@ export const makePresenceRegistry = (
  * server stopped never reaches into the next one's.
  */
 export const joinPresence = (
-  address: PresenceAddress & { readonly entry: RealtimePresenceEntry }
+  address: PresenceAddress & { readonly entry: PagePresence }
 ): PresenceMembership => currentRealtimeHub()?.presence.join(address) ?? NO_MEMBERSHIP
 
 /**

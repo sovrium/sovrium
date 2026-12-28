@@ -230,7 +230,11 @@ const openRequest = (opening: Opening, openMessage: string) =>
         },
       })
       .pipe(
-        Effect.catchTag('SignatureRequestAlreadyOpen', () => refuse('request-open', openMessage))
+        Effect.catchTags({
+          SignatureRequestAlreadyOpen: () => refuse('request-open', openMessage),
+          SignatureOrganizationClosed: () =>
+            refuse('record-missing', 'the organisation of the record was closed'),
+        })
       )
     return { invited, expiresAt: new Date(expiresAtMs).toISOString() }
   })

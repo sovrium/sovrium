@@ -11,6 +11,15 @@ import {
   type AiFact,
   type AiFactsDatabaseError,
 } from '@/application/ports/repositories/ai/ai-facts-repository'
+import {
+  AiMemoryRepository,
+  type AiMemoryDatabaseError,
+} from '@/application/ports/repositories/ai/ai-memory-repository'
+import {
+  factsShownTo,
+  type WithheldConversations,
+} from '@/domain/models/app/agents/withheld-conversation-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /**
  * Application use-cases for persistent learned-facts memory.
@@ -33,7 +42,7 @@ export const extractAndStoreFact = (input: {
   readonly maxFacts: number
   /** The tables the answer this fact was learned from read. */
   readonly tables?: ReadonlyArray<string> | undefined
-}): Effect.Effect<void, AiFactsDatabaseError, AiFactsRepository> =>
+}): Effect.Effect<void, AiFactsDatabaseError, AiFactsRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const repo = yield* AiFactsRepository
     yield* repo.storeFact(input)
@@ -42,13 +51,22 @@ export const extractAndStoreFact = (input: {
 /**
  * Recall the facts stored for a `(namespace, userId)` pair, oldest first.
  * Per-user scoped so user X never recalls user Y's facts even within a
- * shared namespace.
+ * shared namespace, and less those of the conversations `withheld` names.
  */
 export const recallAgentFacts = (input: {
   readonly namespace: string
   readonly userId: string
-}): Effect.Effect<ReadonlyArray<AiFact>, AiFactsDatabaseError, AiFactsRepository> =>
+  /** `undefined` when nothing is withheld; a required key, so no read forgets to say. */
+  readonly withheld: WithheldConversations | undefined
+}): Effect.Effect<
+  ReadonlyArray<AiFact>,
+  AiFactsDatabaseError | AiMemoryDatabaseError,
+  AiFactsRepository | AiMemoryRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
-    const repo = yield* AiFactsRepository
-    return yield* repo.recallFacts(input)
+    const { userId, withheld } = input
+    const facts = yield* (yield* AiFactsRepository).recallFacts(input)
+    if (withheld === undefined || facts.length === 0) return facts
+    const readFiles = yield* (yield* AiMemoryRepository).listAgentsThatReadFiles({ userId })
+    return factsShownTo(withheld, readFiles, facts)
   }).pipe(Effect.withSpan('ai.recall-agent-facts'))

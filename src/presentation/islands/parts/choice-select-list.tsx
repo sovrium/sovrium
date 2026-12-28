@@ -57,11 +57,16 @@ const leavesAtOnce = (state: { readonly open: boolean }) => (state.open ? undefi
  * shadcn/ui `SelectContent`: below the trigger, pinned to its left edge and
  * placed against the viewport, as the page `select` places it (see
  * `select/plain-select`). Inside a modal dialog or a drawer it portals into
- * that dialog, so it shares the top layer the dialog is drawn in.
+ * that dialog, so it shares the top layer the dialog is drawn in; the element
+ * that holds it is out of the dialog's flow, which would give it a row, and the
+ * gap before it, while the list is closed too.
  */
 function ChoiceList({ items }: { readonly items: readonly ChoiceItem[] }): ReactElement {
   return (
-    <Select.Portal container={modalPortalContainer}>
+    <Select.Portal
+      container={modalPortalContainer}
+      className="absolute"
+    >
       <Select.Positioner
         className={computeSelectPositionerClasses()}
         sideOffset={4}

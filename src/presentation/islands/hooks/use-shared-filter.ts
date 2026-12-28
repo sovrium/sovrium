@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   EMPTY_PARAMS,
+  openingChannelValue,
   selectParams,
   subscribeSharedFilter,
   type PublishedValue,
@@ -52,7 +53,9 @@ export function useSharedFilter({
   sharedFilter,
 }: SharedFilterBindingConfig): Record<string, string> {
   const active = Boolean(bindTo) && sharedFilter !== undefined
-  const [published, setPublished] = useState<PublishedValue | undefined>(undefined)
+  const [published, setPublished] = useState<PublishedValue | undefined>(() =>
+    active && bindTo !== undefined ? openingChannelValue(bindTo) : undefined
+  )
   // Stable identity for the params array so the merge memo only recomputes when
   // the publisher value (or the declared param set) actually changes.
   const paramsKey = sharedFilter?.params ? sharedFilter.params.join(',') : ''

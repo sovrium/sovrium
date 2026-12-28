@@ -27,6 +27,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -51,7 +52,7 @@ type ChainedRead = (scope: {
 }) => Effect.Effect<
   readonly Readonly<Record<string, unknown>>[],
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 >
 
 /**

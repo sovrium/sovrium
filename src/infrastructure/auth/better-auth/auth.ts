@@ -35,6 +35,7 @@ import { makeHeldSignUps } from './held-sign-ups'
 import { withInviteeMailGate } from './invitee-sign-in-gate'
 import { buildInviteeVerifyGuardPlugin } from './invitee-verify-road-guard'
 import { buildMailedAuthorizeRequestPlugin } from './mailed-authorize-request'
+import { withFirstPasskeyOnly } from './passkey-change-guard'
 import { buildAdminPlugin } from './plugins/admin'
 import { buildAnonymousPlugin } from './plugins/anonymous'
 import { buildApiKeyPlugin } from './plugins/api-key'
@@ -45,7 +46,7 @@ import {
 import { buildEmailOtpPlugin } from './plugins/email-otp'
 import { buildMagicLinkPlugin } from './plugins/magic-link'
 import { buildOauthServerPlugin } from './plugins/oauth-server'
-import { buildOrganizationPlugin } from './plugins/organization'
+import { buildOrganizationPlugin, closedOrganizationPaths } from './plugins/organization'
 import { buildPasskeyPlugin } from './plugins/passkey'
 import { buildPhoneNumberPlugin } from './plugins/phone-number'
 import { buildPlatformSsoPlugin } from './plugins/platform-sso'
@@ -96,7 +97,11 @@ export const buildAuthPlugins = (
   openAPI({ disableDefaultReference: true }),
   ...buildAdminPlugin(authConfig),
   ...buildApiKeyPlugin(authConfig, extras.hookContext),
-  ...buildDeviceAuthorizationPlugin(authConfig, extras.mintDeviceKey ?? NO_KEY_MINTER),
+  ...buildDeviceAuthorizationPlugin(
+    authConfig,
+    extras.mintDeviceKey ?? NO_KEY_MINTER,
+    extras.hookContext
+  ),
   ...buildMagicLinkPlugin(handlers.magicLink, authConfig),
   ...buildEmailOtpPlugin(handlers.emailOtp, authConfig),
   ...buildOauthServerPlugin(authConfig, extras.hookContext),
@@ -242,8 +247,9 @@ const authHookContextOf = ({
 
 /**
  * The adapter the instance writes through: its session reads judged by the
- * session limits, and a sign-up from a guest session keeping the guest account
- * (`guest-accounts.ts`).
+ * session limits, a sign-up from a guest session keeping the guest account
+ * (`guest-accounts.ts`), and an administrator held for a passkey storing her
+ * first one alone (`passkey-change-guard.ts`).
  */
 const authAdapterOf = (
   database: DatabaseService,
@@ -254,7 +260,7 @@ const authAdapterOf = (
   withGuestUpgrades(
     // Read with the resolved environment: a session opened through an identity
     // provider that is not on any more has ended.
-    limitedAuthAdapter(database, sessionLimitsOf(authConfig, envLookup)),
+    withFirstPasskeyOnly(limitedAuthAdapter(database, sessionLimitsOf(authConfig, envLookup))),
     hookContext.guestUpgrades ?? makeGuestUpgrades()
   )
 
@@ -280,10 +286,10 @@ const mailersOf = (authConfig: Auth | undefined, { appMeta, database }: AuthInst
  * own failure page, by a path on the origin the browser is already on, never
  * an address built from the server's start URL (`oauth-failure-doors.ts`).
  */
-const requestAnswerOptions = () => ({
+const requestAnswerOptions = (authConfig: Auth | undefined) => ({
   rateLimit: buildRateLimitConfig(),
   onAPIError: { errorURL: '/api/auth/error' },
-  disabledPaths: [...UNSERVED_AUTH_PATHS],
+  disabledPaths: [...UNSERVED_AUTH_PATHS, ...closedOrganizationPaths(authConfig)],
 })
 
 /**
@@ -297,7 +303,7 @@ export const UNSERVED_AUTH_PATHS: readonly string[] = ['/open-api/generate-schem
 /**
  * The device flow mints its API key through this instance's own server API,
  * which exists only once `betterAuth` returns: bound late, read per call. It is
- * bound with only `userId` and `name`, and no headers: the API-key plugin's
+ * bound with only `userId`, `name` and `scope`, and no headers: the API-key plugin's
  * server path, which takes the owner from the body and its grant from that
  * owner's role.
  */
@@ -357,6 +363,7 @@ export function createAuthInstance(authConfig: Auth | undefined, wiring: AuthIns
         sendConfirmation: handlers.accountDeletion,
         ...erasureScopeOf(appMeta),
         database: wiring.database,
+        eraseRowsElsewhere: policies.eraseRowsElsewhere,
         appName: appMeta?.name,
       }),
     },
@@ -368,13 +375,13 @@ export function createAuthInstance(authConfig: Auth | undefined, wiring: AuthIns
       hookContext,
       declaredBaseUrl,
     }),
-    ...requestAnswerOptions(),
+    ...requestAnswerOptions(authConfig),
     // The server-built policies are the guards' reads, rail and records; the
     // app supplies a preference's languages and the sign-out automations.
     hooks: buildAuthHooks(handlers, authConfig, policies, { hookContext }),
     databaseHooks: buildDatabaseHooks(handlers, authConfig, hookContext),
   })
-  deviceKeys.bind(({ userId, name }) => instance.api.createApiKey({ body: { userId, name } }))
+  deviceKeys.bind((body) => instance.api.createApiKey({ body }))
   late.bind(instance.$context)
   return instance
 }

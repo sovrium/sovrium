@@ -312,6 +312,27 @@ fn the_end_of_a_builder_is_told_only_during_a_request_it_did_not_finish() {
     let watch = RequestWatch::default();
     watch.sent("read");
     assert!(!watch.ended());
+    // A request sent once the end was looked at: its sender tells, once.
+    let watch = RequestWatch::default();
+    assert!(!watch.ended());
+    watch.sent("message");
+    assert!(watch.missed());
+    assert!(!watch.missed());
+    // One the end already answered, or a builder still there: not missed.
+    let watch = RequestWatch::default();
+    watch.sent("message");
+    assert!(!watch.missed());
+    assert!(watch.ended());
+    assert!(!watch.missed());
+    // A message the writer refused opened nothing; a second one of a request
+    // under way does not close it.
+    let watch = RequestWatch::default();
+    assert!(watch.sent("message"));
+    watch.refused();
+    assert!(!watch.ended());
+    let watch = RequestWatch::default();
+    assert!(watch.sent("message"));
+    assert!(!watch.sent("message"));
     // The shell stopped it (a window closed): nothing to tell.
     let watch = RequestWatch::default();
     watch.sent("message");
@@ -347,11 +368,33 @@ IFS= read -r line
 exit 3
 "#;
 
+/// The same, its output closed a moment before it exits.
+#[cfg(unix)]
+const DYING_SLOWLY_STUB: &str = r#"
+IFS= read -r hello
+IFS= read -r provider
+IFS= read -r line
+exec 1>&-
+sleep 0.4
+exit 3
+"#;
+
 #[cfg(unix)]
 #[test]
 fn a_builder_that_dies_during_a_request_gives_the_panel_an_error_and_the_box_back() {
+    the_panel_is_told_once_the_builder_ended(DYING_STUB);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_panel_is_told_after_the_builder_exited_not_when_its_output_closed() {
+    the_panel_is_told_once_the_builder_ended(DYING_SLOWLY_STUB);
+}
+
+#[cfg(unix)]
+fn the_panel_is_told_once_the_builder_ended(stub: &str) {
     let mut command = Command::new("/bin/sh");
-    command.args(["-c", DYING_STUB]);
+    command.args(["-c", stub]);
     let (tx, rx) = mpsc::channel();
     let tx = Mutex::new(tx);
     let sink: FrameSink = Box::new(move |kind, frame| {

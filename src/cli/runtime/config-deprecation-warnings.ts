@@ -101,9 +101,9 @@ export const collectConfigDeprecationWarnings = (
   ...collectNavigationDepthWarnings(config),
   // A clickable card or item holding controls with no title: the keyboard cannot open it.
   ...collectUntitledLinkedBoxWarnings(config),
-  // A field named after an engine-kept date with another type: that date, refused from 0.52.0.
+  // A field named after an engine-kept date with another type: that date, refused from 0.53.0.
   ...collectEngineDateNameWarnings(config),
-  // A form question, appointment or date dependency writing an engine-kept date: refused from 0.52.0.
+  // A form question, appointment or date dependency writing an engine-kept date: refused from 0.53.0.
   ...collectEngineDateWriterWarnings(config),
   // A date or datetime default that names no date: kept as written.
   ...collectDateDefaultWarnings(config),
@@ -115,13 +115,13 @@ export const collectConfigDeprecationWarnings = (
   ...collectCurrentUserReferenceDeprecations(config),
   // A standalone question named like a column the mapping does not name: its answer is not written there.
   ...collectStandaloneColumnWarnings(config),
-  // A default role that administers the app: every new account would administer it, refused from 0.52.0.
+  // A default role that administers the app: every new account would administer it, refused from 0.53.0.
   ...collectDefaultRoleWarnings(config),
-  // A design colour reference naming a colour the design does not declare: drawn as written, refused from 0.52.0.
+  // A design colour reference naming a colour the design does not declare: drawn as written, refused from 0.53.0.
   ...collectUndeclaredDesignColorWarnings(config),
-  // A template placed in a card that holds a data component: left out of the card, refused from 0.52.0.
+  // A template placed in a card that holds a data component: left out of the card, refused from 0.53.0.
   ...collectCardTemplateDataComponentWarnings(config),
-  // A bulk action whose confirm is empty: it asks the engine's question, refused from 0.52.0.
+  // A bulk action whose confirm is empty: it asks the engine's question, refused from 0.53.0.
   ...collectEmptyBulkConfirmWarnings(config),
 ]
 

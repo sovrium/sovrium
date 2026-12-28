@@ -13,8 +13,9 @@
  * record step of the run judges it; otherwise the step fails naming the first
  * table it may not read. A locking request naming a table another waiting
  * locking request already freezes fails too, saying the table is awaiting
- * approval: a table is frozen by one request at a time. A request that does
- * not lock may be raised beside it.
+ * approval: a table is frozen by one request at a time, or by one for each
+ * customer organisation, which freezes its own records. A request that does not
+ * lock may be raised beside it.
  */
 
 import { Effect } from 'effect'
@@ -23,6 +24,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { runReadAccess } from './record/caller-gate'
 import type { StepRequirements } from '../run/types'
 import type { ActionHandler, AutomationContext } from './shared'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** The whole tables a request is raised on, in the order it names them. */
 export interface ApprovalTablesTarget {
@@ -67,7 +69,7 @@ const firstUnreadable = (
 /** The first of `names` a waiting locking request already freezes. */
 const alreadyFrozen = (
   names: readonly string[]
-): Effect.Effect<string | undefined, never, AutomationApprovalRepository> =>
+): Effect.Effect<string | undefined, never, AutomationApprovalRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const repo = yield* AutomationApprovalRepository
     return yield* repo.frozenTableAmong(names)

@@ -29,6 +29,8 @@ import type { Bucket } from '@/domain/models/app/buckets'
  */
 export interface BucketFileCaller {
   readonly role?: string
+  /** Her roles inside the organisation she works in, as `organization:<role>` entries. */
+  readonly held?: readonly string[]
 }
 
 /** Whether `permission` is a role list, the one rung that reads the caller's role. */
@@ -52,7 +54,11 @@ export const permitsBucketFileAction = (
       ? undefined
       : caller.role === undefined
         ? SESSION_WITH_UNRESOLVED_ROLE
-        : { role: caller.role, adminEquivalent: isAdminEquivalent(caller.role, input.app) }
+        : {
+            role: caller.role,
+            groups: caller.held ?? [],
+            adminEquivalent: isAdminEquivalent(caller.role, input.app),
+          }
   return permits(
     evaluatePermission(permission, judged, {
       whenUndeclared: grantWhenUndeclared(input.undeclaredGrant),

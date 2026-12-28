@@ -20,7 +20,7 @@
  * list and a single record never disagree.
  */
 
-import { parseJsonText } from '../format/json-text'
+import { parseSentJson } from '../format/sent-json-text'
 
 /** Whether an operator keeps a field holding ANY of the compared values, or NONE of them. */
 export type HeldComparison = 'any' | 'none'
@@ -84,7 +84,7 @@ export const heldValuesOf = (stored: unknown): readonly string[] => {
   if (typeof stored !== 'string') return isScalar(stored) ? [String(stored)] : []
   const text = stored.trim()
   if (text === '') return []
-  const parsed = text.startsWith('[') ? parseJsonText(text) : undefined
+  const parsed = text.startsWith('[') ? parseSentJson(text) : undefined
   return Array.isArray(parsed) ? parsed.filter(isScalar).map(String) : [stored]
 }
 
@@ -102,7 +102,8 @@ export const heldValuesMatch = (
 ): boolean => {
   const held = heldValuesOf(stored)
   if (held.length === 0) return false
-  const holdsOne = held.some((value) => values.includes(value))
+  const wanted = new Set(values)
+  const holdsOne = held.some((value) => wanted.has(value))
   if (comparison === 'any') return holdsOne
   return !holdsOne && !(Array.isArray(stored) && stored.some(isUnreadable))
 }

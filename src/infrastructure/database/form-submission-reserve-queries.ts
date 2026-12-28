@@ -6,9 +6,17 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import { optionLimitsGuard } from '@/infrastructure/database/form-option-stock-queries'
+import {
+  andOwned,
+  organizationColumnSql,
+  organizationOfOwnedRow,
+  ownedTowardsLimit,
+  ownedWhereFiled,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
 import { devTimelineCreatedAt, onDevTimeline } from '@/infrastructure/process/server-boot-instant'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
+import type { TenantDialect } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /**
  * The insert values of a top-level row of the submission ledger, and its
@@ -79,9 +87,10 @@ export const devTimelineSubmittedAt = (): { readonly submittedAt?: Date } => {
 
 /** The Drizzle insert values of one top-level ledger row. */
 export const buildTopLevelInsertValues = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   input: Readonly<TopLevelInsertInput>
 ) => ({
+  ...organizationOfOwnedRow(dialect),
   ...devTimelineSubmittedAt(),
   formName: input.formName,
   formId: input.formId,
@@ -149,11 +158,12 @@ const postgresGeneratedColumns = () => {
  * is the flat `system_form_submissions` there. A hardcoded dotted name made
  * every capped submission fail on the zero-config default engine.
  */
-export const reserveInsertSql = (dialect: Dialect, input: ReserveInput) => {
+export const reserveInsertSql = (dialect: TenantDialect, input: ReserveInput) => {
   const ledger = dialect.sql.systemTableRef('form_submissions')
   const generated =
     dialect.kind === 'sqlite' ? sqliteGeneratedColumns() : postgresGeneratedColumns()
-  const statusList = buildStatusListFragment(input.countStatuses)
+  const ledgerRows = { ledger, statusList: buildStatusListFragment(input.countStatuses) }
+  const filed = organizationColumnSql(organizationOfOwnedRow(dialect).organizationId)
   // Optional text columns bind as SQL NULL via `sql.raw('NULL')` (avoids
   // passing a JS `null` literal, which the project's lint rules forbid).
   const linkedTable =
@@ -170,38 +180,47 @@ export const reserveInsertSql = (dialect: Dialect, input: ReserveInput) => {
   const classification =
     input.classification === undefined ? sql.raw('NULL') : sql`${input.classification}`
   return sql`INSERT INTO ${ledger}
-          (form_name, form_id, status, data, linked_record_table, linked_record_id, submitter_ip_hash, user_agent, submitter_user_id, classification${generated.columns})
+          (form_name, form_id, status, data, linked_record_table, linked_record_id, submitter_ip_hash, user_agent, submitter_user_id, classification${generated.columns}${filed.column})
         SELECT ${input.formName}, ${input.formId}, ${input.status}, ${dialect.sql.bindJsonb(input.data)},
-               ${linkedTable}, ${linkedId}, ${ipHash}, ${ua}, ${submitter}, ${classification}${generated.values}
-        WHERE ${capGuard(ledger, statusList, input)} AND ${submitterGuard(ledger, statusList, input)}
+               ${linkedTable}, ${linkedId}, ${ipHash}, ${ua}, ${submitter}, ${classification}${generated.values}${filed.value}
+        WHERE ${capGuard(dialect, ledgerRows, input)} AND ${submitterGuard(dialect, ledgerRows, input)}
           AND ${optionLimitsGuard(dialect, input)}
         RETURNING *`
 }
 
+/** The ledger, and the statuses counted in it, as the two guards write them. */
+interface LedgerRows {
+  readonly ledger: SQL
+  readonly statusList: SQL
+}
+
+/** The ledger's own organisation column, inside a guard's subquery. */
+const ORGANIZATION = sql.identifier(ORGANIZATION_COLUMN)
+
 /** The cap half of the guard: counted rows strictly under `maxSubmissions`, or none without a cap. */
-const capGuard = (ledger: SQL, statusList: SQL, input: ReserveInput): SQL =>
+const capGuard = (dialect: TenantDialect, rows: LedgerRows, input: ReserveInput): SQL =>
   input.maxSubmissions === undefined
     ? sql.raw('1 = 1')
     : sql`(
-          SELECT COUNT(*) FROM ${ledger}
+          SELECT COUNT(*) FROM ${rows.ledger}
           WHERE form_name = ${input.formName}
-            AND status IN (${statusList})
-            AND deleted_at IS NULL
+            AND status IN (${rows.statusList})
+            AND deleted_at IS NULL${andOwned(ownedTowardsLimit(dialect, input.linkedRecordTable, ORGANIZATION))}
         ) < ${input.maxSubmissions}`
 
 /**
  * The one-answer-per-account half: no counted row of this form already names
- * the submitter. Without a submitter id the guard never passes, so a form
+ * the submitter, in the organisation it is sent from. Without a submitter id the guard never passes, so a form
  * asking one answer per account fails closed for a caller with no account.
  */
-const submitterGuard = (ledger: SQL, statusList: SQL, input: ReserveInput): SQL => {
+const submitterGuard = (dialect: TenantDialect, rows: LedgerRows, input: ReserveInput): SQL => {
   if (input.onePerSubmitter !== true) return sql.raw('1 = 1')
   if (input.submitterUserId === undefined) return sql.raw('1 = 0')
   return sql`NOT EXISTS (
-          SELECT 1 FROM ${ledger}
+          SELECT 1 FROM ${rows.ledger}
           WHERE form_name = ${input.formName}
             AND submitter_user_id = ${input.submitterUserId}
-            AND status IN (${statusList})
-            AND deleted_at IS NULL
+            AND status IN (${rows.statusList})
+            AND deleted_at IS NULL${andOwned(ownedWhereFiled(dialect, ORGANIZATION))}
         )`
 }

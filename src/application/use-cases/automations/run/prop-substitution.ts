@@ -50,23 +50,20 @@ export const referenceAuthoredProps = <A>(
 
 /**
  * Render a named template's authored props for handler dispatch, once,
- * against the run's template context. `code` actions skip this pass: their
- * handler renders `inputData` against its own context, and their source is
- * never a template.
+ * against the run's template context. `kept` names the props the caller's
+ * handler fills in itself.
  */
 export const renderAuthoredTemplateProps = (
   action: Readonly<Record<string, unknown>>,
   context: Readonly<Record<string, unknown>>,
-  templates: TemplateRenderer
-): RenderedActionProps => {
-  const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-  return String(action['type'] ?? '') === 'code'
-    ? { props }
-    : renderActionProps({
-        type: String(action['type'] ?? ''),
-        operator: String(action['operator'] ?? ''),
-        authored: props,
-        context,
-        templates,
-      })
-}
+  templates: TemplateRenderer,
+  kept: readonly string[] = []
+): RenderedActionProps =>
+  renderActionProps({
+    type: String(action['type'] ?? ''),
+    operator: String(action['operator'] ?? ''),
+    authored: action['props'] ?? {},
+    context,
+    templates,
+    kept,
+  })

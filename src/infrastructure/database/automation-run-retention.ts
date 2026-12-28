@@ -23,6 +23,10 @@ import {
 import { logInfo } from '@/infrastructure/logging/logger'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
 import { onDevTimeline } from '@/infrastructure/process/server-boot-instant'
+import { holdErasuresOverRequests } from './approval-request-erasure-sweep'
+import { holdErasuresOverRuns } from './automation-run-erasure-sweep'
+import { dropRunsNoLongerHeld } from './automation-run-held-calls'
+import type { RunPeopleApp } from '@/domain/models/app/automations/run-named-people-service'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
@@ -150,4 +154,31 @@ export async function pruneExpiredAutomationRuns(
     `[automation-run-retention] Deleted ${String(deleted)} run(s) that ended before ${cutoff.toISOString()}`
   )
   return deleted
+}
+
+/**
+ * The whole run sweep: delete the runs past the window, and those kept for a
+ * held call alone that waits no more (`automation-run-held-calls.ts`), then hold the erasures of accounts and
+ * signers over those that stay (`automation-run-erasure-sweep.ts`) and over the
+ * approval requests (`approval-request-erasure-sweep.ts`).
+ * The window sets how long a run is kept and has no say in the second half,
+ * which runs even when the delete is refused; the refusal is then raised.
+ *
+ * @param app - the app, for its tables and automations; without one only the deletes run.
+ * @returns the number of runs deleted.
+ */
+export async function sweepAutomationRuns(
+  database: DatabaseService,
+  app: RunPeopleApp | undefined,
+  env?: Readonly<Record<string, string | undefined>>
+): Promise<number> {
+  try {
+    const expired = await pruneExpiredAutomationRuns(database, env)
+    return expired + (await dropRunsNoLongerHeld(database))
+  } finally {
+    if (app !== undefined) {
+      await holdErasuresOverRequests(database)
+      await holdErasuresOverRuns(database, app)
+    }
+  }
 }

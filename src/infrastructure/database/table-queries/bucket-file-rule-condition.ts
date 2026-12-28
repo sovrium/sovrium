@@ -8,8 +8,8 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { fileStorageMetadataTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { buildUserFilterConditions } from '@/infrastructure/database/table-queries/query-helpers/aggregation-helpers'
+import type { TenantDialect } from './statement/tenant-relation'
 import type { RowLevelFilterNode } from '@/domain/models/app/tables/row-level-evaluator-service'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * A bucket's download condition as a WHERE condition over the file catalogue.
@@ -26,7 +26,7 @@ import type { Dialect } from '@/infrastructure/database/drizzle/layer'
  * comparison, `neq` included, on both sides.
  */
 export const bucketFileRuleCondition = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   bucket: string,
   rule: RowLevelFilterNode
 ): SQL => {
@@ -34,7 +34,9 @@ export const bucketFileRuleCondition = (
   const slash =
     dialect.kind === 'sqlite' ? sql`instr(${files.key}, '/')` : sql`strpos(${files.key}, '/')`
   const folder = sql`CASE WHEN ${slash} > 0 THEN substr(${files.key}, 1, ${slash} - 1) END`
-  const [predicate = sql`(1 = 0)`] = buildUserFilterConditions(dialect.kind, { and: [rule] })
+  const [predicate = sql`(1 = 0)`] = buildUserFilterConditions(dialect, {
+    and: [rule],
+  })
   const id = sql.identifier('id')
   const facts = sql`SELECT ${files.id} AS ${id}, ${files.key} AS ${sql.identifier('key')}, ${files.uploadedById} AS ${sql.identifier('uploadedBy')}, ${files.mimeType} AS ${sql.identifier('mimeType')}, ${folder} AS ${sql.identifier('folder')} FROM ${files} WHERE ${files.bucket} = ${bucket}`
   return sql`${files.id} IN (SELECT ${id} FROM (${facts}) AS ${sql.identifier('bucket_file_facts')} WHERE ${predicate})`

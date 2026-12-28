@@ -22,8 +22,7 @@
  * page cannot drive. A moment past the end is clamped by the browser itself.
  */
 
-import { bindActionButtons } from './client-event-delegate'
-import { readActionConfig } from './fill-runtime'
+import { bindActionButtons, readActionConfig } from './client-event-delegate'
 import type { SeekDetail } from './event-bus'
 
 /** Move the player and, unless told otherwise, play it from there. */

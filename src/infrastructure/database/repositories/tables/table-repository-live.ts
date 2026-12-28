@@ -9,7 +9,7 @@ import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { fieldDecryptionError } from '@/domain/errors/field-decryption-error'
 import { plaintextRows } from '@/infrastructure/crypto/field-encrypt'
-import { layerOverDatabase } from '@/infrastructure/database/drizzle/layer'
+import { isFileNamedByAnyRecord } from '@/infrastructure/database/files-runs-may-give-back'
 import {
   listRecords,
   listTrash,
@@ -24,15 +24,21 @@ import {
   readDayWindow,
   readManyToMany,
   readRelatedLabels,
-  isFileNamedByAnyRecord,
+  recordsNamingFile,
 } from '@/infrastructure/database/table-queries'
+import {
+  layerWithinOrganization,
+  type UnboundedMember,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
+import {
+  removeFileUnlessNamed,
+  settleRemovedFiles,
+} from '@/infrastructure/database/unnamed-file-removal'
 
 /** The stored write-only values of `rows` read as their plaintext, or the field that cannot be. */
-const readWriteOnlyPlaintext: TableRepository['Service']['readWriteOnlyPlaintext'] = (
-  tableName,
-  rows,
-  columns
-) =>
+const readWriteOnlyPlaintext: UnboundedMember<
+  TableRepository['Service']['readWriteOnlyPlaintext']
+> = (tableName, rows, columns) =>
   Effect.suspend(() => {
     const read = plaintextRows(rows, columns)
     return read.kind === 'rows'
@@ -47,7 +53,7 @@ const readWriteOnlyPlaintext: TableRepository['Service']['readWriteOnlyPlaintext
  * writes through the service's client, and branches on its dialect.
  * Session types are structurally compatible (UserSession ≅ Session).
  */
-export const TableRepositoryLive = layerOverDatabase(TableRepository, {
+export const TableRepositoryLive = layerWithinOrganization(TableRepository, {
   listRecords: (db, dialect) => (config) => listRecords(db, dialect, config),
   listTrash: (db, dialect) => (config) => listTrash(db, dialect, config),
   getRecord,
@@ -65,6 +71,10 @@ export const TableRepositoryLive = layerOverDatabase(TableRepository, {
     readRelatedLabels({ client: db, dialect }, requests),
   isFileNamedByAnyRecord: (db, dialect) => (app, key, except) =>
     isFileNamedByAnyRecord({ client: db, dialect }, app, key, except),
+  recordsNamingFile: (db, dialect) => (app, file) =>
+    recordsNamingFile({ client: db, dialect }, app, file),
+  removeFileUnlessNamed: (db, dialect) => removeFileUnlessNamed({ client: db, dialect }),
+  settleRemovedFiles: (db, dialect) => settleRemovedFiles({ client: db, dialect }),
   // Decrypts, never queries: the rows were already read; the repository owns the envelope.
   readWriteOnlyPlaintext: () => readWriteOnlyPlaintext,
 })

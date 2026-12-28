@@ -40,6 +40,7 @@ import type {
   LookupReadMask,
   QueryFilter,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { NotFoundError } from '@/domain/errors'
 import type { App } from '@/domain/models/app'
 import type { BinCut } from '@/domain/models/app/tables/aggregate-bins-service'
@@ -199,7 +200,7 @@ export function createAggregateRecordsProgram(
 ): Effect.Effect<
   AggregateRecordsAnswer,
   TableReadError | ValidationError | NotFoundError,
-  TableRepository | AuthRepository | DataSourceRepository
+  TableRepository | AuthRepository | DataSourceRepository | OrganizationBoundary
 > {
   return Effect.gen(function* () {
     const [repo, config] = [yield* TableRepository, yield* narrowToReaderRows(input)]

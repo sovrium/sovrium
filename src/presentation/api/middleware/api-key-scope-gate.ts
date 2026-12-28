@@ -21,6 +21,8 @@
  *    what the request does rather than by which route answers it
  *    (`isReadOnlyRequest`): the answer is the 404 a reader whose role cannot
  *    write gets on the records API, and nothing runs.
+ *  - **A key limited to some records or automations** is held to them
+ *    (`key-limits-gate.ts`).
  */
 
 import { markApiTimingCaller } from '@/application/ports/contracts/api-timing-caller'
@@ -28,8 +30,10 @@ import {
   isReadOnlyRequest,
   sessionAdmitsSurface,
 } from '@/domain/models/app/auth/api-key-scope-service'
+import { drawnOrganizationRefusal } from '@/presentation/api/auth/drawn-organization-gate'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { keyLimitsRefusal } from './key-limits-gate'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { Context, MiddlewareHandler, Next } from 'hono'
 
@@ -46,7 +50,9 @@ const readKeyChangeRefusal = (
 /**
  * `middleware` (the session extraction), narrowed by the scope of the key the
  * session stands for: once the session is read, a key that does not work here
- * drops it, and a read key's change is answered before the handler runs.
+ * drops it, and a read key's change is answered before the handler runs. So is
+ * what a page drawn in another customer organisation sends
+ * (`auth/drawn-organization-gate.ts`).
  */
 export const withKeyScope =
   (middleware: (c: Context, next: Next) => Promise<void>): MiddlewareHandler =>
@@ -58,7 +64,11 @@ export const withKeyScope =
         c.set('session', undefined)
         markApiTimingCaller(c, false)
       }
-      refused.response = readKeyChangeRefusal(c, getSessionContext(c))
+      const admitted = getSessionContext(c)
+      refused.response =
+        readKeyChangeRefusal(c, admitted) ??
+        (await keyLimitsRefusal(c, admitted)) ??
+        (await drawnOrganizationRefusal(c, admitted))
       if (refused.response === undefined) await next()
     })
     return refused.response

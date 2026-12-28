@@ -17,6 +17,8 @@ import {
   McpInternalsRepository,
   type McpInternalListQuery,
 } from '@/application/ports/repositories/mcp/mcp-internals-repository'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import { isHeldToOrganization } from '@/domain/models/app/auth/organization-reach-service'
 import type { InternalTableEntry } from '@/domain/models/app/tables/internal-tables'
 
 /** The columns the engine's catalogue lists for the table. */
@@ -25,6 +27,18 @@ export const listInternalColumns = Effect.fn('mcp.list-internal-columns')(functi
 ) {
   const repository = yield* McpInternalsRepository
   return yield* repository.listColumns(entry)
+})
+
+/**
+ * Whether the table is withheld from the caller: she is held to one
+ * organisation, and its rows are filed with none, so nothing in it could be
+ * told to be hers. No statement is run to say so.
+ */
+export const internalTableIsWithheld = Effect.fn('mcp.internal-table-is-withheld')(function* (
+  entry: Readonly<InternalTableEntry>
+) {
+  if (!isHeldToOrganization(yield* OrganizationBoundary)) return false
+  return !(yield* (yield* McpInternalsRepository).carriesOrganization(entry))
 })
 
 /** One page of the table's rows, for a query the caller has already validated. */

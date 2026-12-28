@@ -15,6 +15,8 @@
 
 import { Effect, Option } from 'effect'
 import { AgentApprovalStore } from '@/application/ports/services/agent-approval-store'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import { readsFiledUnder } from '@/domain/models/app/auth/organization-reach-service'
 import type {
   AgentActionFeedEntry,
   ApprovalDecisionFeedEntry,
@@ -26,16 +28,17 @@ const onStore = <A>(
 ): Effect.Effect<A, never, AgentApprovalStore> =>
   Effect.flatMap(Effect.service(AgentApprovalStore), use)
 
-/** Keep an approval that paused no turn. */
-export const openApproval = (
-  record: ApprovalRecord
-): Effect.Effect<void, never, AgentApprovalStore> => onStore((store) => store.open(record))
-
-/** The approval as of now, or `undefined` for an unknown id. */
+/** The approval as of now, or `undefined` for an unknown id and for one of another organisation. */
 export const readApproval = (
   id: string
-): Effect.Effect<ApprovalRecord | undefined, never, AgentApprovalStore> =>
-  onStore((store) => Effect.map(store.get(id), Option.getOrUndefined))
+): Effect.Effect<ApprovalRecord | undefined, never, AgentApprovalStore | OrganizationBoundary> =>
+  Effect.gen(function* () {
+    const record = Option.getOrUndefined(yield* onStore((store) => store.get(id)))
+    const reach = yield* OrganizationBoundary
+    return record !== undefined && readsFiledUnder(reach, record.organizationId)
+      ? record
+      : undefined
+  })
 
 /** Apply a decision's `patch` to a pending approval; `undefined` when it is unknown or no longer pending. */
 export const decideApproval = (

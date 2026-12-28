@@ -58,7 +58,7 @@ pages:
 - An `automation`, `fetch` or `crud` button is disabled with a spinner and "Saving…", "Running…" or "Sending…" until the answer; `pendingLabel` renames it. A second press sends nothing.
 - Without `await`, `onSuccess` shows once the run is accepted. A run that ends `failed` runs `onError`. A form shows `onError.toast`, keeps what was typed and stays on the page.
 - A run outlasting the request (about 8 seconds) answers `202`. With `await: true`, the button reads "Started. It finishes in the background." (`sovrium.action.startedInBackground`) and runs neither handler.
-- Each automation press sends a random `Idempotency-Key`. A repeat within five minutes gets the first answer with `Idempotency-Replayed: true`; the same key with other `inputData` answers `422` `IDEMPOTENCY_MISMATCH`. Answers over 64 KB are not kept.
+- Each automation press sends a random `Idempotency-Key`. A repeat within five minutes, in the same organisation, gets the first answer with `Idempotency-Replayed: true`; the same key with other `inputData` answers `422` `IDEMPOTENCY_MISMATCH`. Answers over 64 KB are not kept.
 - A `fetch`, `automation`, `auth` or `toast` button stays disabled until the page's script has run; an automation button stays disabled with JavaScript off.
 
 ## Prove it live

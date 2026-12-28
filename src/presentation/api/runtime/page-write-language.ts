@@ -6,6 +6,7 @@
  */
 
 import { getCookie } from 'hono/cookie'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import {
   detectLanguageIfEnabled,
   LANGUAGE_PREFERENCE_COOKIE,
@@ -48,7 +49,7 @@ export const pageWriteLanguage = (c: Context, app: App): string | undefined => {
 
 /** The language the page that posted the request was served in. */
 const servedLanguageOf = (c: Context, app: App): string => {
-  const path = refererPath(c.req.header('referer'))
+  const path = pageSentFrom(c)?.pathname
   const address = path === undefined ? undefined : validateLanguageSubdirectory(app, path)
   const remembered = resolvePreferredLanguage(
     app.languages,
@@ -62,9 +63,11 @@ const servedLanguageOf = (c: Context, app: App): string => {
   })
 }
 
-/** The path of a `Referer`, if it is an address at all. */
-const refererPath = (referer: string | undefined): string | undefined =>
-  referer !== undefined && URL.canParse(referer) ? new URL(referer).pathname : undefined
+/** The address of the page a request was sent from: its `Referer`, if that is an address at all. */
+export const pageSentFrom = (c: Context): URL | undefined => {
+  const referer = c.req.header('referer')
+  return referer === undefined ? undefined : parseUrl(referer)
+}
 
 /** A page's path patterns: one, or one per language when it translates its path. */
 const patternsOf = (pattern: string | Readonly<Record<string, string>>): readonly string[] =>

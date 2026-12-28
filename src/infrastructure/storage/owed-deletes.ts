@@ -47,16 +47,17 @@
  */
 
 import { and, eq } from 'drizzle-orm'
-import { Clock, Effect } from 'effect'
+import { Array as Arr, Clock, Effect } from 'effect'
 import { UNATTRIBUTED_BUCKET } from '@/application/ports/services/storage-service'
-import { isUnknownLocationStore, providerOfStore } from '@/domain/kernel/identity/store-identity'
 import { fileStorageMetadataTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { logError } from '@/infrastructure/logging/logger'
 import { CLAIM_PROVIDER_PREFIX, isSentClaim } from './catalog-claim'
-import { keyInFlight, rowAt, type GuardedByteDelete } from './owed-delete-guard'
+import { keyInFlight, rowsAt, type GuardedByteDelete, type RowAtKey } from './owed-delete-guard'
+import { logOutcome, type OwedDeletesOutcome, type OwedElsewhere } from './owed-deletes-outcome'
 import {
   clearOwedDelete,
+  clearOwedDeletes,
   isOwedDeleteDue,
   oldestOwedOn,
   owedElsewhere,
@@ -125,16 +126,19 @@ export const removeCatalogRowOwingBytes = (
         bucket === UNATTRIBUTED_BUCKET
           ? eq(files.key, key)
           : and(eq(files.key, key), eq(files.bucket, bucket))
-      const deleted = await tx
-        .delete(files)
-        .where(predicate)
-        .returning({ provider: files.storageProvider, store: files.store })
+      const deleted = await tx.delete(files).where(predicate).returning({
+        provider: files.storageProvider,
+        store: files.store,
+        organizationId: files.organizationId,
+      })
       const provider = deleted[0]?.provider
       if (provider === undefined) return undefined
       if (!owesBytesOnRemoval(provider)) return {}
       // Owed where the bytes were written; only the configured store deletes now.
       const owing = owingStoreOf(provider, store, deleted[0]?.store)
-      const tokens = await oweByteDeletes(tx, owing, [key])
+      const tokens = await oweByteDeletes(tx, owing, [key], {
+        organizationId: deleted[0]?.organizationId ?? null,
+      })
       const token = tokens.get(key)
       return owing === store.identity && token !== undefined ? { token } : {}
     },
@@ -173,72 +177,75 @@ export const deleteOwedBytes = (
 /** Delete one owed key's bytes; succeeds when the store confirms it, or finds nothing there. */
 type DeleteBytes = (key: string) => Effect.Effect<void, StorageError>
 
-/** One owed entry of this store: `'cleared'`, or the store's refusal (a write in flight included). */
+/**
+ * How many entries are looked at and cleared together. A server stopped before
+ * a clear finds those bytes gone at its next pass, and clears them then.
+ */
+const SETTLED_TOGETHER = 100
+
+/** One owed entry of this store, whose key held `row`: done, or the store's refusal (a write in flight included). */
 const settleOne = (
-  client: Readonly<PortableDb>,
-  entry: OwedEntry,
+  { key }: OwedEntry,
+  row: RowAtKey | undefined,
   deleteBytes: DeleteBytes
-): Effect.Effect<'cleared', StorageError> =>
-  // A cheap first look; the live stores' `deleteBytes` repeats it under a claim
-  // ({@link deleteBytesUnlessHeld}), which is what makes it race-free.
-  attemptStorage(() => rowAt(client, entry.key, entry.store)).pipe(
-    Effect.flatMap((row) => {
-      // A settled row holds the key again: the bytes there are that row's now.
-      if (row === 'settled') return Effect.void
-      // A write is in flight: whether its bytes land is not known yet.
-      if (row === 'claimed') return Effect.fail(keyInFlight())
-      return deleteBytes(entry.key)
-    }),
-    // Only while the entry still holds the token read before the delete: a
-    // debt owed again meanwhile is newer than this attempt, and stays owed.
-    Effect.andThen(attemptStorage(() => clearOwedDelete(client, entry.key, entry.token))),
-    Effect.as('cleared' as const),
-    // Every key's cached transforms go, whatever the outcome: the download
-    // path answers from that cache before it reaches storage.
-    Effect.ensuring(Effect.sync(() => evictTransformCacheForKey(entry.key)))
-  )
-
-/** The deletes owed on one store other than the configured one. */
-export interface OwedElsewhere {
-  /** The store's identity: its provider and location, never a credential. */
-  readonly store: string
-  readonly owed: number
+): Effect.Effect<void, StorageError> => {
+  // A settled row holds the key again: the bytes there are that row's now.
+  if (row === 'settled') return Effect.void
+  // A write is in flight: whether its bytes land is not known yet.
+  return row === 'claimed' ? Effect.fail(keyInFlight()) : deleteBytes(key)
 }
-
-/** What one pass over owed keys did: how many were cleared, how many stay owed. */
-export interface OwedDeletesOutcome {
-  readonly cleared: number
-  /** The configured store's deletes still owed after the pass, those that wait included. */
-  readonly owed: number
-  /** Of {@link owed}, the deletes not attempted because their time has not come. */
-  readonly waiting: number
-  /** The store's error for the first key still owed, as {@link storeErrorLabel} names it. */
-  readonly error?: string
-  /** The deletes owed on other stores, which this pass did not attempt. */
-  readonly elsewhere: readonly OwedElsewhere[]
-}
-
-/** Every delete the outcome leaves owed, on this store and on the others. */
-export const totalOwed = (outcome: OwedDeletesOutcome): number =>
-  outcome.elsewhere.reduce((sum, other) => sum + other.owed, outcome.owed)
 
 /**
- * Try each of `entries` (all of this store, all due): one key the store refuses
- * never keeps the others. `waiting` entries of this store were not attempted.
+ * Settle `entries` (all of `store`): one look at their rows, each key's delete
+ * on its own, then one clear of those that are done. Answers why each of the
+ * others is still owed; one key the store refuses never keeps the others.
+ */
+const settleTogether = (
+  client: Readonly<PortableDb>,
+  store: string,
+  entries: readonly OwedEntry[],
+  deleteBytes: DeleteBytes
+): Effect.Effect<readonly StorageError[]> => {
+  const keys = entries.map((entry) => entry.key)
+  return Effect.gen(function* () {
+    // A cheap first look; the live stores' `deleteBytes` repeats it under a claim
+    // ({@link deleteBytesUnlessHeld}), which is what makes it race-free.
+    const rows = yield* attemptStorage(() => rowsAt(client, keys, store))
+    const [done, refusals] = yield* Effect.partition(entries, (entry) =>
+      settleOne(entry, rows.get(entry.key), deleteBytes).pipe(Effect.as(entry))
+    )
+    // Only while an entry still holds the token read before its delete: a debt
+    // owed again meanwhile is newer than this attempt, and stays owed.
+    return yield* attemptStorage(() => clearOwedDeletes(client, done)).pipe(
+      Effect.as(refusals),
+      Effect.catch((failure) => Effect.succeed([...refusals, ...done.map(() => failure)]))
+    )
+  }).pipe(
+    // effect-swallow: nothing is lost; every entry stays owed, and the failure is answered as the reason of each.
+    Effect.catch((failure) => Effect.succeed(entries.map(() => failure))),
+    // Every key's cached transforms go, whatever the outcome: the download
+    // path answers from that cache before it reaches storage.
+    Effect.ensuring(Effect.sync(() => keys.forEach(evictTransformCacheForKey)))
+  )
+}
+
+/**
+ * Try each of `entries` (all of `store`, all due), {@link SETTLED_TOGETHER} at a
+ * time. `waiting` entries of this store were not attempted.
  */
 const settleEntries = (
   client: Readonly<PortableDb>,
-  entries: readonly OwedEntry[],
+  { store, entries }: { readonly store: string; readonly entries: readonly OwedEntry[] },
   deleteBytes: DeleteBytes,
   others: { readonly elsewhere: readonly OwedElsewhere[]; readonly waiting: number }
 ): Effect.Effect<OwedDeletesOutcome> =>
-  Effect.forEach(entries, (entry) => Effect.result(settleOne(client, entry, deleteBytes))).pipe(
-    Effect.map((results) => {
-      const failures = results.flatMap((result) =>
-        result._tag === 'Failure' ? [result.failure] : []
-      )
+  Effect.forEach(Arr.chunksOf(entries, SETTLED_TOGETHER), (some) =>
+    settleTogether(client, store, some, deleteBytes)
+  ).pipe(
+    Effect.map((refused) => {
+      const failures = refused.flat()
       return {
-        cleared: results.length - failures.length,
+        cleared: entries.length - failures.length,
         owed: failures.length + others.waiting,
         waiting: others.waiting,
         ...(failures[0] === undefined ? {} : { error: storeErrorLabel(failures[0]) }),
@@ -279,7 +286,7 @@ export const settleOwedDeletes = (
     Effect.flatMap(([entries, now]) => {
       const here = entries.filter((entry) => entry.store === store)
       const due = here.filter((entry) => isOwedDeleteDue(entry, now))
-      return settleEntries(client, due, deleteBytes, {
+      return settleEntries(client, { store, entries: due }, deleteBytes, {
         elsewhere: countElsewhere(entries, store),
         waiting: here.length - due.length,
       })
@@ -290,32 +297,6 @@ export const settleOwedDeletes = (
 
 /** How many owed keys one retry pass reads: a backlog larger than this drains over several passes. */
 const RETRY_BATCH = 1000
-
-/**
- * The line for deletes owed on another store. A named store is carried out
- * once it is configured again; an `<provider>:unknown-location` identity
- * matches no configuration, so its deletes are left to the operator.
- */
-const elsewhereLine = ({ store, owed }: { readonly store: string; readonly owed: number }) =>
-  isUnknownLocationStore(store)
-    ? `[storage] ${String(owed)} stored object(s) owed a delete on a ${providerOfStore(store)} store this server can no longer reach (${store}); they are not carried out automatically: delete them from that store yourself`
-    : `[storage] ${String(owed)} stored object(s) owed a delete on another store (${store}); they are carried out once that store is configured again`
-
-/** The lines a pass logs: the configured store's refusals, then each other store's count. */
-const logOutcome = (outcome: OwedDeletesOutcome, log: (message: string) => void): void => {
-  const refused = outcome.owed - outcome.waiting
-  if (refused > 0) {
-    log(
-      `[storage] ${String(refused)} stored object(s) still owed a delete (${outcome.error ?? 'unknown error'}); the next sweep retries them`
-    )
-  }
-  if (outcome.waiting > 0) {
-    log(
-      `[storage] ${String(outcome.waiting)} stored object(s) owed a delete wait for an upload that timed out, whose request may still arrive; a sweep carries them out once the wait is over`
-    )
-  }
-  outcome.elsewhere.forEach((other) => log(elsewhereLine(other)))
-}
 
 /**
  * Release every stale replace hold before a pass reads the ledger, so the keys
@@ -365,7 +346,7 @@ export const retryOwedDeletes = (
       )
     ),
     Effect.flatMap(([entries, elsewhere, waiting]) =>
-      settleEntries(client, entries, deleteBytes, { elsewhere, waiting })
+      settleEntries(client, { store, entries }, deleteBytes, { elsewhere, waiting })
     ),
     Effect.tap((outcome) => Effect.sync(() => logOutcome(outcome, log))),
     Effect.withSpan('storage.retry-owed-deletes')

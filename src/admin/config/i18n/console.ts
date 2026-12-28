@@ -374,7 +374,7 @@ export default {
   // Action column: what happened, in words; the code stays as the caption.
   'admin.auditLog.action.account.deletion.scheduled': 'Scheduled an account deletion',
   'admin.auditLog.action.account.deletion.requested': 'Asked to delete an account',
-  'admin.auditLog.action.account.deletion.deferred': 'Postponed deleting the last admin account',
+  'admin.auditLog.action.account.deletion.deferred': 'Postponed deleting an account still needed',
   'admin.auditLog.action.account.deletion.purged': 'Deleted an account for good',
   'admin.auditLog.action.account.erasure_deferred':
     'Postponed an account deletion, waiting on an outside database',
@@ -421,6 +421,10 @@ export default {
   'admin.auditLog.action.user.anonymous.expired': 'Inactive guest accounts deleted',
   'admin.auditLog.action.user.phone.confirmed': 'Phone number confirmed',
   'admin.auditLog.action.auth.sms.limit_reached': 'Hourly text limit reached',
+  'admin.auditLog.action.organization.member.role_changed': 'Changed a role in an organisation',
+  'admin.auditLog.action.organization.created': 'Opened an organisation',
+  'admin.auditLog.action.organization.closed': 'Closed an organisation',
+  'admin.auditLog.action.organization.erased': 'Erased an organisation',
   'admin.auditLog.action.access_request.created': 'Asked for access',
   'admin.auditLog.action.access_request.approved': 'Approved an access request',
   'admin.auditLog.action.access_request.declined': 'Declined an access request',
@@ -508,6 +512,7 @@ export default {
   'admin.auditLog.resource.storageStore': 'File store',
   'admin.auditLog.resource.auditLog': 'Audit log',
   'admin.auditLog.resource.sms': 'Text messages',
+  'admin.auditLog.resource.organization': 'Organisation',
   'admin.auditLog.resource.accessRequest': 'Access request',
   'admin.auditLog.resource.inboundMail': 'Received email',
   'admin.auditLog.resource.emailSuppression': 'Email block list',

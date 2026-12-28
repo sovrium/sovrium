@@ -312,6 +312,9 @@ jobs:
           fi
           echo "OK: binary served $(printf '%s' "$CSS" | wc -c) bytes of compiled CSS"
 
+      - name: Smoke test - binary starts an app and runs a code step
+        run: bun run scripts/build/smoke-binary-start.ts --exe ./sovrium-darwin-arm64
+
       - name: Package and checksum both arches
         run: |
           VERSION="${{ steps.version.outputs.version }}"
@@ -453,6 +456,10 @@ jobs:
           fi
           echo "OK: binary served $(printf '%s' "$CSS" | wc -c) bytes of compiled CSS"
 
+      - name: Smoke test - binary starts an app and runs a code step
+        if: matrix.target == 'linux-x64'
+        run: bun run scripts/build/smoke-binary-start.ts --exe ./sovrium-linux-x64
+
       # BEFORE the packaging step below, which renames the file to a bare
       # `sovrium`. Only x64: the desktop bundle has no Linux arm64 lane yet.
       # See the macOS job for why this is an artifact and not a release download.
@@ -577,6 +584,14 @@ jobs:
 
       - name: Build binary
         run: bun run build:binary -- --target windows-x64
+
+      # Release gate: 0.51.0's Windows binary could not start any app on the
+      # default SQLite database, and every check of the time passed, because
+      # `--version`, `init` and `validate` never open it. BEFORE the uploads, so
+      # a red leaves nothing of this lane on the draft: `sign-release`,
+      # `smoke-windows-install` and `publish-release` all need this job.
+      - name: Smoke test - binary starts an app and runs a code step
+        run: bun run scripts/build/smoke-binary-start.ts --exe ./sovrium-windows-x64.exe
 
       # See the macOS job for why this is an artifact and not a release download.
       - name: Upload the engine for the desktop bundle
@@ -785,7 +800,7 @@ jobs:
             build-essential curl wget file \
             libxdo-dev libssl-dev \
             libayatana-appindicator3-dev librsvg2-dev \
-            xvfb
+            xvfb patchelf
 
       - name: Add the Rust target
         run: rustup target add ${{ matrix.rust-target }}
@@ -976,6 +991,14 @@ jobs:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          # `tauri build --verbose`, for Linux only. At the default level the
+          # bundler drops what linuxdeploy printed, and a red says no more than
+          # `failed to run linuxdeploy` (0.51.0).
+          TAURI_CLI_VERBOSITY: ${{ runner.os == 'Linux' && '1' || '0' }}
+          # linuxdeploy sets an rpath on every executable of the AppImage, the
+          # engine included, and the patchelf 0.19.1 it carries writes an engine
+          # built by Bun 1.5 that the loader cannot load. Ubuntu's 0.14.3 can.
+          PATCHELF: /usr/bin/patchelf
         run: |
           # A random passphrase made at run time, so no literal sits in this file.
           # Bun rather than `openssl`: Git Bash on the Windows lane does not
@@ -1201,6 +1224,9 @@ jobs:
               cp "${OUT}/Sovrium-${VERSION}-linux-x64.AppImage" "${UPDATER}/"
               take "$(find "${BUNDLE}/deb" -maxdepth 1 -name '*.deb' | head -n 1)" \
                 "sovrium-${VERSION}-linux-amd64.deb" "sovrium-linux-amd64.deb"
+              # A payload of its own: a copy installed from the .deb updates
+              # with dpkg, and refuses the AppImage (`linux-x86_64-deb` below).
+              cp "${OUT}/sovrium-${VERSION}-linux-amd64.deb" "${UPDATER}/"
               printf '%s\n' "Sovrium-${VERSION}-linux-x64.*" "sovrium-${VERSION}-linux-amd64.deb" >> "${PATTERNS}"
               ;;
           esac
@@ -1278,17 +1304,18 @@ jobs:
   # ONE job rather than a step in each matrix lane, and that is the whole reason
   # it exists separately: four lanes appending to one `latest.json` is a
   # read-modify-write race with no lock, and the loser's platform silently stops
-  # receiving updates. Here the four signatures arrive as artifacts and one
+  # receiving updates. Here the five signatures arrive as artifacts and one
   # process writes one file.
   #
   # It runs while the release is still a draft, because a published GitHub
   # release rejects new assets — and an updater manifest that cannot be uploaded
   # after the fact is an updater that never starts.
   #
-  # It holds no key: the signatures come from `sign-release`, which only writes
-  # them when the desktop lanes all succeeded AND the updater key is configured.
-  # Without the key the installers are complete and installable; they simply
-  # will not self-update (key custody: docs/infrastructure/release/release-script.md).
+  # It holds no key: the signatures come from `sign-release`, which writes them
+  # for the desktop lanes that succeeded, and fails when the updater key is
+  # not configured (key custody: docs/infrastructure/release/release-script.md).
+  # `publish-release` requires `latest.json` in that case, so a red here keeps
+  # the release a recoverable draft.
   assemble-updater-manifest:
     name: Assemble Updater Manifest
     permissions:
@@ -1303,10 +1330,13 @@ jobs:
           name: updater-sigs
           path: sigs
 
-      # Every platform or none. A manifest missing one key is not a smaller
-      # manifest — it is an updater that reports "you are up to date" forever to
-      # everyone on that platform, which is indistinguishable from working.
+      # Every platform, unless a desktop lane is red. A platform left out finds
+      # no update, so when every lane succeeded a missing signature is a fault
+      # and fails here. After a red lane the manifest names the platforms that
+      # built, and `publish-release` decides whether that may ship.
       - name: Write latest.json
+        env:
+          COMPLETE: ${{ needs.sign-release.outputs.complete }}
         run: |
           TAG="${{ github.ref_name }}"
           VERSION="${TAG#v}"
@@ -1321,12 +1351,22 @@ jobs:
           # updater downloads the same file a human would; on macOS it does NOT —
           # it replaces the .app bundle from a tarball, so the .dmg is the
           # download and the .app.tar.gz is the update.
+          #
+          # Linux has two rows because it has two installed forms. The updater
+          # looks for `{os}-{arch}-{installer}` before `{os}-{arch}`, so a .deb
+          # installation takes the .deb and an AppImage falls through to the
+          # AppImage. Without the first row the .deb installation was handed
+          # the AppImage, which its installer refuses.
           PLATFORMS='{}'
           MISSING=0
           while read -r KEY ASSET; do
             [ -n "${KEY}" ] || continue
             FILE="sigs/${ASSET}.sig"
             if [ ! -s "${FILE}" ]; then
+              if [ "${COMPLETE}" != "true" ]; then
+                echo "LEFT OUT: ${KEY} — its desktop lane did not succeed"
+                continue
+              fi
               echo "MISSING: ${FILE}"
               MISSING=1
               continue
@@ -1342,6 +1382,7 @@ jobs:
           darwin-x86_64 Sovrium-${VERSION}-mac-x64.app.tar.gz
           windows-x86_64 Sovrium-${VERSION}-windows-x64-setup.exe
           linux-x86_64 Sovrium-${VERSION}-linux-x64.AppImage
+          linux-x86_64-deb sovrium-${VERSION}-linux-amd64.deb
           EOF
           if [ "${MISSING}" -ne 0 ]; then
             echo "FAIL: at least one platform has no updater signature. A partial latest.json"
@@ -1479,8 +1520,9 @@ jobs:
   #
   # Runs once the CLI lanes succeeded, whatever the desktop lanes did: a broken
   # installer must not hold the engine's signatures hostage (same contract as
-  # `publish-release`). The updater payloads are signed only when every desktop
-  # lane succeeded, because a partial `latest.json` is never written anyway.
+  # `publish-release`). What the green desktop lanes produced is signed whatever
+  # the others did; whether an incomplete set may ship is `publish-release`'s
+  # decision alone, so an override there needs nothing rebuilt or re-signed.
   sign-release:
     name: Sign Release Assets
     permissions:
@@ -1500,7 +1542,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
+      # `updater`: there is a `latest.json` to write. `complete`: it names every
+      # platform, because every desktop lane succeeded.
       updater: ${{ steps.updater.outputs.updater }}
+      complete: ${{ needs.build-desktop.result == 'success' }}
     steps:
       # Sparse: the two signers and the updater public key are all this job
       # reads from the tree.
@@ -1590,8 +1635,9 @@ jobs:
             assets/install.ps1
             assets/install.ps1.sig
 
+      # A pattern that matches nothing downloads nothing and succeeds, which is
+      # the case when no desktop lane did. The same goes for the payloads below.
       - name: Download the desktop installers
-        if: needs.build-desktop.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: desktop-installers-*
@@ -1603,10 +1649,11 @@ jobs:
       # The installers carry no OS code signature until a publisher
       # certificate exists, which makes this signature the way to tell a
       # genuine installer from a substituted one. sign-asset.ts exits 1 on a
-      # missing file, so a lane that dropped an installer fails here.
+      # missing file, so a green lane that dropped an installer fails here; the
+      # files of a red lane are simply not there.
       - name: Sign the desktop installers
-        if: needs.build-desktop.result == 'success'
         env:
+          DESKTOP_RESULT: ${{ needs.build-desktop.result }}
           SOVRIUM_RELEASE_SIGNING_KEY: ${{ secrets.SOVRIUM_RELEASE_SIGNING_KEY }}
         run: |
           VERSION="${{ steps.version.outputs.version }}"
@@ -1617,19 +1664,31 @@ jobs:
             "Sovrium-${VERSION}-linux-x64.AppImage"
             "sovrium-${VERSION}-linux-amd64.deb"
           )
-          bun run scripts/build/sign-asset.ts \
-            "${VERSIONED[@]/#/installers/}" \
-            "installers/Sovrium-${VERSION}-mac-arm64.app.tar.gz" \
-            "installers/Sovrium-${VERSION}-mac-x64.app.tar.gz"
+          TARBALLS=(
+            "Sovrium-${VERSION}-mac-arm64.app.tar.gz"
+            "Sovrium-${VERSION}-mac-x64.app.tar.gz"
+          )
+          TO_SIGN=()
+          for FILE in "${VERSIONED[@]}" "${TARBALLS[@]}"; do
+            if [ "${DESKTOP_RESULT}" = "success" ] || [ -f "installers/${FILE}" ]; then
+              TO_SIGN+=("installers/${FILE}")
+            fi
+          done
+          if [ "${#TO_SIGN[@]}" -eq 0 ]; then
+            echo "Desktop lanes: ${DESKTOP_RESULT} — no installer to sign."
+            exit 0
+          fi
+          bun run scripts/build/sign-asset.ts "${TO_SIGN[@]}"
           # The version-less copies are byte-identical (`take` in build-desktop
           # copies one file twice), and an Ed25519 signature is deterministic,
           # so each one's signature is the versioned one's.
           for FILE in "${VERSIONED[@]}"; do
-            cp "installers/${FILE}.sig" "installers/${FILE/-${VERSION}-/-}.sig"
+            if [ -f "installers/${FILE}.sig" ]; then
+              cp "installers/${FILE}.sig" "installers/${FILE/-${VERSION}-/-}.sig"
+            fi
           done
 
       - name: Download the updater payloads
-        if: needs.build-desktop.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: updater-payload-*
@@ -1646,23 +1705,35 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           DESKTOP_RESULT: ${{ needs.build-desktop.result }}
         run: |
-          if [ "${DESKTOP_RESULT}" != "success" ]; then
+          VERSION="${{ steps.version.outputs.version }}"
+          PAYLOADS=(
+            "Sovrium-${VERSION}-mac-arm64.app.tar.gz"
+            "Sovrium-${VERSION}-mac-x64.app.tar.gz"
+            "Sovrium-${VERSION}-windows-x64-setup.exe"
+            "Sovrium-${VERSION}-linux-x64.AppImage"
+            "sovrium-${VERSION}-linux-amd64.deb"
+          )
+          # All of them when every lane succeeded, so a payload a green lane
+          # dropped fails the signer; otherwise those of the lanes that did.
+          TO_SIGN=()
+          for FILE in "${PAYLOADS[@]}"; do
+            if [ "${DESKTOP_RESULT}" = "success" ] || [ -f "updater/${FILE}" ]; then
+              TO_SIGN+=("updater/${FILE}")
+            fi
+          done
+          if [ "${#TO_SIGN[@]}" -eq 0 ]; then
             echo "Desktop lanes: ${DESKTOP_RESULT} — no updater payload to sign."
             echo "updater=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ -z "${TAURI_SIGNING_PRIVATE_KEY}" ]; then
-            echo "No TAURI_SIGNING_PRIVATE_KEY in the release environment — the installers"
-            echo "ship complete and installable, but will not self-update."
-            echo "updater=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            # FAIL CLOSED, like the archive key above: the installers would ship
+            # without `latest.json`, and a published release rejects the asset
+            # that would repair it.
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY is not set in the release environment — refusing to publish installers that no installed app could update to (ADR-036 D8)."
+            exit 1
           fi
-          VERSION="${{ steps.version.outputs.version }}"
-          bun run scripts/build/sign-tauri-updater.ts --version "${VERSION}" \
-            "updater/Sovrium-${VERSION}-mac-arm64.app.tar.gz" \
-            "updater/Sovrium-${VERSION}-mac-x64.app.tar.gz" \
-            "updater/Sovrium-${VERSION}-windows-x64-setup.exe" \
-            "updater/Sovrium-${VERSION}-linux-x64.AppImage"
+          bun run scripts/build/sign-tauri-updater.ts --version "${VERSION}" "${TO_SIGN[@]}"
           echo "updater=true" >> "$GITHUB_OUTPUT"
 
       # Every `<asset>.sig` on the release is a release-key Ed25519 signature,
@@ -1994,6 +2065,54 @@ jobs:
           compare install.ps1 https://sovrium.com/install.ps1 notice || FAILED=1
           exit "${FAILED}"
 
+  # ── Verify sovrium.com serves this release's updater manifest ─
+  # Every installed desktop app reads this one address
+  # (`plugins.updater.endpoints` in desktop/src-tauri/tauri.conf.json). The
+  # release only uploads `latest.json`; the website redirects the address to
+  # GitHub's latest release. If either half stops following, every installed
+  # copy reports "up to date" forever, and nothing else in this run would say
+  # so. The release is already public here: a red asks for a repair of the
+  # address, never of the release (release-script.md § "The updater manifest").
+  #
+  # Skipped when the release has no manifest: published by override after every
+  # desktop lane failed. An incomplete manifest is compared like a complete one.
+  verify-updater-manifest:
+    name: Verify the served updater manifest
+    permissions:
+      contents: read
+    needs: [sign-release, publish-release]
+    # See update-homebrew for why this is not the implicit `success()`.
+    if: ${{ !cancelled() && needs.sign-release.outputs.updater == 'true' && needs.publish-release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Ten attempts, 30 seconds apart: GitHub may take a moment to serve a
+      # release it just published as its latest.
+      - name: Compare the served latest.json with the released one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          URL="https://sovrium.com/desktop/latest.json"
+          ATTEMPTS=10
+          gh release download "${TAG}" --repo "${{ github.repository }}" \
+            --pattern latest.json --output released-latest.json --clobber
+          for ATTEMPT in $(seq 1 "${ATTEMPTS}"); do
+            rm -f served-latest.json
+            if ! curl --proto '=https' --tlsv1.2 --max-time 30 -fsSL "${URL}" -o served-latest.json; then
+              SEEN="nothing (the request failed)"
+            elif cmp -s released-latest.json served-latest.json; then
+              echo "OK: ${URL} serves ${TAG}'s latest.json"
+              exit 0
+            else
+              SEEN="version $(jq -r '.version // "unknown"' served-latest.json 2>/dev/null || echo 'unreadable')"
+            fi
+            echo "Attempt ${ATTEMPT}/${ATTEMPTS}: ${URL} serves ${SEEN}"
+            if [ "${ATTEMPT}" -lt "${ATTEMPTS}" ]; then sleep 30; fi
+          done
+          echo "::error::${URL} does not serve ${TAG}'s latest.json; last seen: ${SEEN}. The release is public, but installed desktop apps cannot find it. Repair the address, then re-run this job."
+          exit 1
+
   # ── Build and push multi-arch Docker image ──────────────────
   # Pushes the VERSIONED tag only. `:latest` is what `docker pull` with no tag
   # serves, so it moves in `tag-docker-latest`, after `publish-release` accepted
@@ -2111,9 +2230,9 @@ jobs:
   # leaving a recoverable draft. Homebrew/Scoop are best-effort tap pushes
   # and must NOT gate publication. The `if:` states the real contract: the
   # three CLI binary lanes must have SUCCEEDED (a red engine lane leaves the
-  # draft alone, and that lane already turns the run red), while the desktop
-  # lanes and the checksum aggregate may have failed — `!cancelled()` stops
-  # their failure from propagating, as for the distribution jobs below.
+  # draft alone, and that lane already turns the run red). `!cancelled()` lets
+  # the job run after a red desktop lane too, so that its first step can refuse
+  # to publish and say how to repair it, or honour the override.
   publish-release:
     name: Publish GitHub Release
     permissions:
@@ -2146,17 +2265,19 @@ jobs:
       - name: Verify all binary assets present
         env:
           GH_TOKEN: ${{ github.token }}
-          # The desktop installers are required only when the job that builds
-          # them SUCCEEDED. The alternative — requiring them unconditionally —
-          # would mean a broken desktop lane blocks the engine release too, and
-          # the engine is what every existing install and every Docker pull
-          # depends on. A failed lane still turns the whole run red; it just
-          # does not hold the binaries hostage.
+          # A red desktop lane BLOCKS publication. A published release is
+          # immutable, so installers and updates missing from it are missing
+          # for good; a draft is repaired by re-running the lane.
           #
-          # This IS a product trade-off and it is worth naming: a release can
-          # publish with five binaries and no installers, and the download page
-          # would then serve the previous version's installers through its
-          # version-less redirects. The run being red is the only signal.
+          # The override, for an engine fix that cannot wait while a platform
+          # is truly broken: the `release` environment's variable
+          # RELEASE_WITHOUT_FAILED_DESKTOP, holding this exact tag. One left
+          # behind names an older tag, so it can never apply to the next
+          # release. How to use it, and what users then get:
+          # docs/infrastructure/release/release-script.md
+          # ("What a failed desktop lane does to the release").
+          OVERRIDE: ${{ vars.RELEASE_WITHOUT_FAILED_DESKTOP }}
+          UPDATER: ${{ needs.sign-release.outputs.updater }}
           DESKTOP_RESULT: ${{ needs.build-desktop.result }}
         run: |
           TAG="${{ github.ref_name }}"
@@ -2184,32 +2305,58 @@ jobs:
             "install.ps1"
             "install.ps1.sig"
           )
-          if [ "${DESKTOP_RESULT}" = "success" ]; then
-            INSTALLERS=(
-              "Sovrium-${VERSION}-mac-arm64.dmg"
-              "Sovrium-mac-arm64.dmg"
-              "Sovrium-${VERSION}-mac-x64.dmg"
-              "Sovrium-mac-x64.dmg"
-              "Sovrium-${VERSION}-windows-x64-setup.exe"
-              "Sovrium-windows-x64-setup.exe"
-              "Sovrium-${VERSION}-linux-x64.AppImage"
-              "Sovrium-linux-x64.AppImage"
-              "sovrium-${VERSION}-linux-amd64.deb"
-              "sovrium-linux-amd64.deb"
-            )
-            # Each installer and its release-key signature (sign-release).
-            for INSTALLER in "${INSTALLERS[@]}"; do
-              REQUIRED+=("${INSTALLER}" "${INSTALLER}.sig")
-            done
-            echo "Desktop lane succeeded — its 10 installer assets and their signatures are required."
-          else
-            echo "Desktop lane result is '${DESKTOP_RESULT}' — installers are not required."
-            echo "The release will publish the engine binaries only, and this run is red."
-          fi
+          INSTALLERS=(
+            "Sovrium-${VERSION}-mac-arm64.dmg"
+            "Sovrium-mac-arm64.dmg"
+            "Sovrium-${VERSION}-mac-x64.dmg"
+            "Sovrium-mac-x64.dmg"
+            "Sovrium-${VERSION}-windows-x64-setup.exe"
+            "Sovrium-windows-x64-setup.exe"
+            "Sovrium-${VERSION}-linux-x64.AppImage"
+            "Sovrium-linux-x64.AppImage"
+            "sovrium-${VERSION}-linux-amd64.deb"
+            "sovrium-linux-amd64.deb"
+          )
           ASSETS=$(gh release view "${TAG}" \
             --repo "${{ github.repository }}" \
             --json assets \
             --jq '.assets[].name')
+          TRACE=""
+          if [ "${DESKTOP_RESULT}" = "success" ]; then
+            # Each installer and its release-key signature (sign-release).
+            for INSTALLER in "${INSTALLERS[@]}"; do
+              REQUIRED+=("${INSTALLER}" "${INSTALLER}.sig")
+            done
+            # The updater manifest (assemble-updater-manifest). Published
+            # without it, no installed app can find this release, and the asset
+            # cannot be added afterwards.
+            REQUIRED+=("latest.json")
+            echo "Desktop lane succeeded — its 10 installer assets, their signatures and latest.json are required."
+          elif [ "${OVERRIDE}" = "${TAG}" ]; then
+            # What the green lanes produced, and nothing unsigned: an installer
+            # on the draft without its signature came from a lane that failed
+            # after uploading it, and has to be deleted from the draft first.
+            ABSENT=""
+            for INSTALLER in "${INSTALLERS[@]}"; do
+              if echo "${ASSETS}" | grep -qxF "${INSTALLER}"; then
+                REQUIRED+=("${INSTALLER}.sig")
+              else
+                ABSENT+="- \`${INSTALLER}\`"$'\n'
+              fi
+            done
+            if [ "${UPDATER}" = "true" ]; then
+              REQUIRED+=("latest.json")
+              IMPACT="Installed apps on a platform listed above find no update until the next release that builds it. The other platforms update as usual."
+            else
+              IMPACT="There is no \`latest.json\`: installed desktop apps find no update, on any platform, until the next release with a manifest."
+            fi
+            TRACE="## ${TAG} is published without its failed desktop lanes"$'\n\n'
+            TRACE+="Override: \`RELEASE_WITHOUT_FAILED_DESKTOP=${OVERRIDE}\`, run by ${GITHUB_TRIGGERING_ACTOR}. Missing:"$'\n\n'
+            TRACE+="${ABSENT}"$'\n'"${IMPACT}"
+          else
+            echo "::error::Desktop lanes: ${DESKTOP_RESULT}. ${TAG} stays a draft. Re-run the failed lane: gh run rerun ${GITHUB_RUN_ID} --repo ${{ github.repository }} --failed. To publish without it on purpose, set the variable RELEASE_WITHOUT_FAILED_DESKTOP of the release environment to ${TAG}, then re-run this job alone (release-script.md, 'What a failed desktop lane does to the release')."
+            exit 1
+          fi
           MISSING=0
           for ASSET in "${REQUIRED[@]}"; do
             if ! echo "${ASSETS}" | grep -qxF "${ASSET}"; then
@@ -2222,6 +2369,10 @@ jobs:
             exit 1
           fi
           echo "OK: ${#REQUIRED[@]} required assets present"
+          if [ -n "${TRACE}" ]; then
+            echo "::warning::${TAG} is published without its failed desktop lanes, by override. The run summary lists what is missing."
+            printf '%s\n' "${TRACE}" >> "${GITHUB_STEP_SUMMARY}"
+          fi
 
       - name: Publish release (un-draft)
         env:

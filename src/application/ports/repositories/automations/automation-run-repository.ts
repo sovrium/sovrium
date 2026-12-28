@@ -8,12 +8,17 @@
 import { Context, Data } from 'effect'
 import type { RunOriginColumns, StoredRunOrigin } from './automation-run-origin'
 import type { RunRefsHandOver, RunRefsToIndex } from './automation-run-refs'
+import type { CutRunMethods } from './cut-run-methods'
 import type { HeldRunMethods } from './held-run-methods'
+import type { RunByIdMethods } from './run-by-id-methods'
+import type { RunReaderMethods } from './run-reader-methods'
 import type { RunEndForget, RunWriteJournalMethods } from './run-write-journal-methods'
 import type { SoleSlotMethods } from './sole-slot-methods'
+import type { RunWithheldValues } from '@/domain/models/app/automations/run-withheld-values-service'
 import type { Effect } from 'effect'
 
 export type { HeldRunRow } from './held-run-methods'
+export type { UnendedRun } from './run-reader-methods'
 
 /** Database error for automation run operations */
 export class AutomationRunDatabaseError extends Data.TaggedError('AutomationRunDatabaseError')<{
@@ -21,7 +26,7 @@ export class AutomationRunDatabaseError extends Data.TaggedError('AutomationRunD
 }> {}
 
 /** Persisted run row, as `system.automation_runs` stores it, `status` in the public API enum. */
-export interface PersistedRun extends StoredRunOrigin {
+export interface PersistedRun extends StoredRunOrigin, RunWithheldValues {
   readonly id: string
   readonly automationId: string
   readonly automationName: string
@@ -37,6 +42,8 @@ export interface PersistedRun extends StoredRunOrigin {
   readonly error: string | null
   /** The account whose action caused the run, or `null` (the system, or an erased account). */
   readonly triggeredByUserId: string | null
+  /** The customer organisation it runs in; absent for a run of none. */
+  readonly organizationId?: string
   /** A person started the run by hand, so its record actions write as `triggeredByUserId`. */
   readonly startedByHand: boolean
   /** Its hand-starter was a visitor who was not signed in: its record actions act as a visitor. */
@@ -53,8 +60,6 @@ export interface PersistedRun extends StoredRunOrigin {
   readonly resumeCursor?: unknown
   /** While the run is paused: the files it stored and read (`StoredRunLedgers`, raw), else `null`. */
   readonly filesLedger: unknown
-  /** While it may go on: the values an in-process start handed it, masked by every read. */
-  readonly handedValues?: readonly string[]
   readonly occurrences?: number // a read model's kept failure: how often in its hour
   /** For a run abandoned on an internal error: what titles its bug report. Absent otherwise. */
   readonly defect?: RunDefect
@@ -103,6 +108,7 @@ export interface PersistedStep {
  */
 export interface CreateRunInput extends RunOriginColumns {
   readonly automationId: string
+  readonly organizationId?: string // the customer organisation it runs in
   readonly status: string
   readonly triggerData?: unknown
   /**
@@ -128,7 +134,7 @@ export interface CreateRunInput extends RunOriginColumns {
   readonly triggerName?: string
   /** The run that handed this one its trigger data (`RunRelay`). Omitted for any other run. */
   readonly relay?: unknown
-  readonly handedValues?: readonly string[] // `PersistedRun.handedValues`
+  readonly withheld?: RunWithheldValues // masked by every read of its trigger data
   /** When the run was queued; absent, the column's default stamps it. */
   readonly createdAt?: Date
   readonly startedAt?: Date
@@ -140,9 +146,10 @@ export interface CreateRunInput extends RunOriginColumns {
   readonly refs?: readonly RunRecordRef[]
   /** The runs whose refs this run inherits — the runs its synchronous calls started. */
   readonly refsFromRuns?: readonly string[]
+  readonly forgetsErased?: true // see `RunRefsToIndex`
 }
 
-type RunWrite = Effect.Effect<void, AutomationRunDatabaseError>
+type RunWrite<A = void> = Effect.Effect<A, AutomationRunDatabaseError>
 
 /** One record a run read: its table and its id, or `'*'` for the whole table. */
 export interface RunRecordRef {
@@ -225,22 +232,12 @@ export interface ListRunsResult {
 
 export class AutomationRunRepository extends Context.Service<
   AutomationRunRepository,
-  HeldRunMethods &
+  CutRunMethods &
+    HeldRunMethods &
+    RunByIdMethods &
+    RunReaderMethods &
     RunWriteJournalMethods &
     SoleSlotMethods & {
-      readonly findById: (
-        id: string
-      ) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
-      readonly listByAutomationName: (
-        automationName: string,
-        readableBy?: RunReaderScope
-      ) => Effect.Effect<readonly PersistedRun[], AutomationRunDatabaseError>
-      readonly listAll: (
-        options: ListRunsOptions
-      ) => Effect.Effect<ListRunsResult, AutomationRunDatabaseError>
-      readonly findStepsByRunId: (
-        runId: string
-      ) => Effect.Effect<readonly PersistedStep[], AutomationRunDatabaseError>
       readonly create: (
         input: CreateRunInput
       ) => Effect.Effect<PersistedRun, AutomationRunDatabaseError>
@@ -256,6 +253,7 @@ export class AutomationRunRepository extends Context.Service<
         readonly id: string
         readonly status: string
         readonly startedAt?: Date
+        readonly error?: string // why, when the status says too little
         readonly forgetWrites?: RunEndForget // an end keeping the run's writes
       }) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
       /**
@@ -289,12 +287,15 @@ export class AutomationRunRepository extends Context.Service<
         readonly steps?: readonly CreateStepInput[]
         readonly refs?: readonly RunRecordRef[]
         readonly refsFromRuns?: readonly string[]
+        readonly forgetsErased?: true // see `RunRefsToIndex`
         /** A run parking on a long wait: when it resumes and where. Absent, both are cleared. */
         readonly park?: { readonly resumeAt: Date | null; readonly cursor: unknown }
         /** A run pausing: the files it stored and read so far. Absent, the column is cleared. */
         readonly filesLedger?: unknown
         /** A run pausing: the trigger data its resume reads. Absent, the column is left as it is. */
         readonly triggerData?: unknown
+        /** What its row withholds of that data from now on. Absent, the column is left as it is. */
+        readonly withheld?: RunWithheldValues
         /** An end keeping the run's writes: its journal is deleted with it (`RunEndForget`). */
         readonly forgetWrites?: RunEndForget
       }) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
@@ -331,21 +332,21 @@ export class AutomationRunRepository extends Context.Service<
       }) => Effect.Effect<readonly string[], AutomationRunDatabaseError>
       /**
        * Replace the trigger data a run's row keeps: a resumed `minimal` or `none` run's,
-       * without its request body; with `endHandOff`, an ended run's, its handed values
-       * masked, and their list dropped (only on a row that still keeps one).
+       * without its request body; with `withheld`, an ended run's, what the row withholds
+       * replaced with it (only on a row that still withholds something).
        */
       readonly replaceTriggerData: (
         runId: string,
         triggerData: unknown,
-        options?: { readonly endHandOff?: boolean }
+        options?: { readonly withheld?: RunWithheldValues }
       ) => Effect.Effect<void, AutomationRunDatabaseError>
       /** Record the account a run's steps act as (`acted_as`): its `runAs` account or its starter. */
       readonly recordActedAs: (
         runId: string,
         userId: string
       ) => Effect.Effect<void, AutomationRunDatabaseError>
-      /** Delete a run and all it keeps (a `none` run that succeeded); see `RunRefsHandOver`. */
-      readonly deleteRun: (runId: string, options?: RunRefsHandOver) => RunWrite
+      /** Delete a `none` run that succeeded; `false`, and kept, while its agent holds a call. */
+      readonly deleteRun: (runId: string, options?: RunRefsHandOver) => RunWrite<boolean>
       /**
        * Whether any run is `waiting-delay`, due or not — a probe that stops at the
        * first row, asked once per boot to decide whether the resume sweep is needed.

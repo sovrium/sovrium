@@ -45,6 +45,7 @@ export const aiConversations = systemSchema.table(
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('ai_conversations_userId_idx').on(table.userId),
@@ -111,6 +112,7 @@ export const aiChatAttachments = systemSchema.table(
     size: integer('size').notNull(),
     mimeType: text('mime_type').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('ai_chat_attachments_userId_idx').on(table.userId),
@@ -141,6 +143,7 @@ export const aiEmbeddings = systemSchema.table(
     embedding: vector('embedding', 1536),
     metadata: jsonb('metadata'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('ai_embeddings_source_idx').on(table.sourceType, table.sourceId),
@@ -153,6 +156,10 @@ export const aiEmbeddings = systemSchema.table(
       'hnsw',
       table.embedding.op('vector_cosine_ops')
     ),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('ai_embeddings_organization_agent_idx')
+      .on(table.organizationId, table.agentName)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 
@@ -261,6 +268,7 @@ export const aiToolCalls = systemSchema.table(
     requestId: text('request_id'),
     oauthClientId: text('oauth_client_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('ai_tool_calls_toolName_idx').on(table.toolName),
@@ -269,39 +277,6 @@ export const aiToolCalls = systemSchema.table(
     index('ai_tool_calls_createdAt_idx').on(table.createdAt),
     index('ai_tool_calls_sessionId_idx').on(table.sessionId),
     index('ai_tool_calls_errorCode_idx').on(table.errorCode),
-  ]
-)
-
-/**
- * AI Facts Table
- *
- * Persistent learned facts extracted from agent conversations
- * Each row is an atomic fact scoped by
- * `namespace` (declared on the agent's `memory.facts.namespace`),
- * `agentName`, and `userId` so facts never leak across namespaces or users.
- *
- * The `maxFacts` cap declared on the agent is enforced FIFO by `created_at`.
- */
-export const aiFacts = systemSchema.table(
-  'ai_facts',
-  {
-    id: text('id')
-      .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    namespace: text('namespace').notNull(),
-    agentName: text('agent_name').notNull(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    fact: text('fact').notNull(),
-    metadata: jsonb('metadata'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [
-    index('ai_facts_namespace_idx').on(table.namespace),
-    index('ai_facts_agentName_idx').on(table.agentName),
-    index('ai_facts_userId_idx').on(table.userId),
-    index('ai_facts_createdAt_idx').on(table.createdAt),
   ]
 )
 
@@ -334,6 +309,7 @@ export const aiActivityLogs = systemSchema.table(
     /** The surface that started the agent turn: `chat`, `automation` or `schedule`. */
     surface: text('surface'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('ai_activity_logs_action_idx').on(table.action),
@@ -389,8 +365,6 @@ export type NewAiComputeStatus = typeof aiComputeStatus.$inferInsert
 export type AiMessage = typeof aiMessages.$inferSelect
 export type NewAiMessage = typeof aiMessages.$inferInsert
 export type AiChatAttachment = typeof aiChatAttachments.$inferSelect
-export type AiFact = typeof aiFacts.$inferSelect
-export type NewAiFact = typeof aiFacts.$inferInsert
 export type AiEmbedding = typeof aiEmbeddings.$inferSelect
 export type AiKnowledgeSource = typeof aiKnowledgeSources.$inferSelect
 export type AiFieldCacheEntry = typeof aiFieldCache.$inferSelect

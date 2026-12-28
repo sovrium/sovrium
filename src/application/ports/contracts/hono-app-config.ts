@@ -21,6 +21,7 @@ import type {
 } from '@/application/ports/services/page-renderer'
 import type { PageSections } from '@/application/ports/services/page-sections'
 import type { App } from '@/domain/models/app'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { ViewerIdentity } from '@/domain/models/app/pages/component-session-visibility-service'
 import type { CallerCapability } from '@/domain/models/app/pages/components/visibility'
@@ -86,6 +87,8 @@ export interface HonoAppConfig {
     requestContext?: {
       readonly detectedLanguage?: string
       readonly session?: SessionInfo
+      /** Whose records the page's reads reach; absent, those its `session` reaches in the app. */
+      readonly reach?: OrganizationReach | undefined
       readonly cookies?: Readonly<Record<string, string>>
       readonly previewMode?: boolean
       readonly requestQuery?: Readonly<Record<string, string>>
@@ -133,7 +136,7 @@ export interface HonoAppConfig {
       readonly callerCapabilities?: readonly CallerCapability[]
       /** The mounted console caller's role and groups, for her record sheet's field access only: see the port (`page-renderer.ts`). */
       readonly callerFieldReader?: CallerFieldReader | undefined
-      /** That caller's id and email, for a `$user.id` / `$user.email` condition only: see the port. */
+      /** Who that caller is, for the conditions and the `when` answered without a session: see the port. */
       readonly viewerIdentity?: ViewerIdentity | undefined
       /** A design-system specimen, drawn on sample readers: see the port (`page-renderer.ts`). */
       readonly specimen?: boolean

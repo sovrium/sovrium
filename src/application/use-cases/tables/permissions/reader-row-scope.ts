@@ -34,6 +34,7 @@ import type {
   QueryFilterNode,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ReaderRows } from '@/application/use-cases/tables/row-read-admission'
 import type { App, Table } from '@/domain/models/app'
 import type { RowReadAdmission } from '@/domain/models/app/tables/row-read-admission-service'
@@ -69,10 +70,11 @@ export type AdmittedRowsOf = (
   app: App | undefined,
   tableName: string,
   reader: RowScopeReader
-) => Effect.Effect<ReaderRows | undefined, never, DataSourceRepository>
+) => Effect.Effect<ReaderRows | undefined, never, DataSourceRepository | OrganizationBoundary>
 
 /** What judging a reader's rows needs from the server. */
-export type ReaderRowScopeRequirements = AuthRepository | DataSourceRepository | TableRepository
+export type ReaderRowScopeRequirements =
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 
 /**
  * The rows of `tableName` `reader` may be answered with (see above): those her

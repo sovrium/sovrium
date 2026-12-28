@@ -39,6 +39,7 @@ import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 import type { RelatedReader } from '@/domain/models/app/tables/related-field-read-service'
 
@@ -105,7 +106,7 @@ export const readableRows = (
 ): Effect.Effect<
   ReadonlyMap<string, Readonly<Record<string, unknown>>> | undefined,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const rlp = relatedTable.rowLevelPermissions
@@ -147,7 +148,7 @@ export const readableKeys = (
 ): Effect.Effect<
   ReadonlySet<string> | undefined,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const rows = yield* readableRows(app, relatedTable, keys, reader)
@@ -169,7 +170,11 @@ export const narrowLinkedRecordIds = <F>(
   app: App,
   filter: F,
   reader: LinkReader
-): Effect.Effect<F, TableReadError, TableRepository | DataSourceRepository | AuthRepository> =>
+): Effect.Effect<
+  F,
+  TableReadError,
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const wanted = linkedIdsByRelatedTable(filter)
     if (wanted.size === 0 || isAdminEquivalent(reader.role, app)) return filter
@@ -197,7 +202,7 @@ export const filterReadableLinks = (
 ): Effect.Effect<
   LinkMap,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     if (app === undefined || reader === undefined) return linkMap

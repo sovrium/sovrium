@@ -21,6 +21,7 @@
 
 import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import { emailDomainAllowed } from './allowed-email-domains-service'
+import { adminPlaneAdmits } from './passkeys-service'
 import { assignableRoleNames, canEditOperations, isAdminTier } from './roles/role'
 import { roleSegments } from './roles/role-write-validation'
 import { unreachableAddressRefusal } from './strategies/oauth/provider-address-service'
@@ -104,6 +105,22 @@ export const isAccessRequestApprover = (
   roleSegments(role).some(
     (segment) => policy.approvers.includes(segment) && canEditOperations(segment, app)
   )
+
+/**
+ * Whether a caller sees and decides other people's requests through the API:
+ * an approver role, on a session opened with a passkey where the app requires
+ * one of its administrators. An API key says nothing of how a session was
+ * opened, so there it sees only its owner's own.
+ *
+ * An emailed decision link opens no session and is judged by
+ * {@link isAccessRequestApprover} alone.
+ */
+export const administersAccessRequests = (
+  policy: AccessRequestPolicy,
+  caller: { readonly role: string | undefined; readonly signInMethod: string | null | undefined },
+  app: AdminRoleResolvable & { readonly auth?: object }
+): boolean =>
+  adminPlaneAdmits(isAccessRequestApprover(policy, caller.role, app), app, caller.signInMethod)
 
 /** Whether a stored role grants a requester role, and no approver role. */
 export const isAccessRequestRequester = (

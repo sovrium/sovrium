@@ -26,7 +26,12 @@
  * auth-event dispatch never rejects.
  */
 
+import type { AccountRemovalRefusal } from '@/application/ports/contracts/account-removal-refusal'
+import type { ElsewhereStepOutcome } from '@/application/ports/services/retention-sweeps'
+import type { ApiKeyScopeAnswer } from '@/domain/models/api/auth/api-keys'
+import type { OrganizationMembership } from '@/domain/models/api/auth/organizations'
 import type { App } from '@/domain/models/app'
+import type { OrganizationsAppLike } from '@/domain/models/app/auth/organizations-service'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
 
 /** The auth lifecycle events an `auth` automation trigger subscribes to. */
@@ -95,6 +100,24 @@ export interface AuthEventDispatch {
   readonly data?: Readonly<Record<string, unknown>>
 }
 
+/**
+ * The scope an API key is minted with, its organisation written out, or why the
+ * limits asked for are refused: a table or an automation the app lacks, a
+ * record its owner cannot read, an organisation she is not in, or an
+ * organisation named in an app that serves none.
+ */
+export type KeyLimitsJudgement =
+  | { readonly ok: true; readonly scope: ApiKeyScopeAnswer }
+  | {
+      readonly ok: false
+      readonly reason:
+        'unknown-name' | 'unreadable-record' | 'unknown-organization' | 'no-organizations'
+    }
+
+/** A sign-in from a program judged as its approval: a key's judgement, or an organisation left to choose. */
+export type ProgramApprovalJudgement =
+  KeyLimitsJudgement | { readonly ok: false; readonly reason: 'unnamed-organization' }
+
 export interface AuthHookPolicies {
   /** How many non-banned accounts hold an admin-capable role; `undefined` when unreadable. */
   readonly countActiveAdmins: (adminRoles: readonly string[]) => Promise<number | undefined>
@@ -114,11 +137,23 @@ export interface AuthHookPolicies {
     readonly userId: string
     readonly ended: number
   }) => Promise<void>
-  /** The last-admin rail's message when removing `userId` would leave no admin, `undefined` otherwise. */
+  /** The refusal when removing `userId` would leave no admin, or an open organisation no owner. */
   readonly refuseAccountRemoval: (
     userId: string,
-    app: AdminRoleResolvable
-  ) => Promise<string | undefined>
+    app: AdminRoleResolvable & OrganizationsAppLike
+  ) => Promise<AccountRemovalRefusal | undefined>
+  /**
+   * Erase the account's rows in the app's outside tables, before an erasure at
+   * once erases the account: the last-admin rail is asked first, so a refused
+   * erasure touches none. `undefined` when the app's outside tables hold no
+   * person's rows. An outside database that failed is a `deferred` outcome; it
+   * rejects when the app's own database could not be read, before any of those
+   * rows was touched.
+   */
+  readonly eraseRowsElsewhere: (
+    userId: string,
+    app: Pick<App, 'auth' | 'tables'>
+  ) => Promise<ElsewhereStepOutcome | undefined>
   readonly recordAccountDeletionRequest: (userId: string) => Promise<void>
   /** Record a guest account kept by a sign-up from its guest session. */
   readonly recordGuestAccountUpgrade: (userId: string) => Promise<void>
@@ -154,6 +189,36 @@ export interface AuthHookPolicies {
     readonly userId: string
     readonly clientId: string
   }) => Promise<void>
+  /** Judge the limits of an API key its owner asks for. REJECTS when they cannot be read. */
+  readonly judgeKeyLimits: (input: {
+    readonly ownerId: string
+    /** The organisation she works in now, taken when the scope names none. */
+    readonly activeOrganizationId: string | null | undefined
+    readonly scope: ApiKeyScopeAnswer
+  }) => Promise<KeyLimitsJudgement>
+  /**
+   * Whether an API key limited to an organisation or to some records still
+   * stands: its owner belongs to the one, and one of the others exists. Asked
+   * of no key without either limit. REJECTS when it cannot be read.
+   */
+  readonly keyLimitsStand: (input: {
+    readonly ownerId: string
+    readonly scope: ApiKeyScopeAnswer
+  }) => Promise<boolean>
+  /**
+   * The organisations a person may approve a sign-in for, with her role in
+   * each; `undefined` in an app serving none. REJECTS when unreadable.
+   */
+  readonly approvableOrganizations: (
+    userId: string
+  ) => Promise<readonly OrganizationMembership[] | undefined>
+  /** Judge a person's approval of a sign-in from a program. REJECTS when it cannot be read. */
+  readonly judgeProgramApproval: (input: {
+    readonly userId: string
+    readonly organization: string | undefined
+    /** The limits the program asked for; `undefined` when it asked for none. */
+    readonly scope: ApiKeyScopeAnswer | undefined
+  }) => Promise<ProgramApprovalJudgement>
   /** Start the app's `auth` automations for an event. Never rejects. */
   readonly dispatchAuthEvent: (input: AuthEventDispatch) => Promise<void>
 }

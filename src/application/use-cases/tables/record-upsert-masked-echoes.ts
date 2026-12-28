@@ -21,6 +21,7 @@ import { checkedWriteRows, writerMaskedChange } from './record-write-values'
 import type { LinkReader } from './linked-row-visibility'
 import type { BatchScope } from './record-batch-steps'
 import type { UpsertRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DataProtectionBlockedError } from '@/domain/errors/data-protection-blocked-error'
 
 type Row = Readonly<Record<string, unknown>>
@@ -62,7 +63,7 @@ const judgedRow = (
 ): Effect.Effect<
   JudgedRow,
   DataProtectionBlockedError | DatabaseError | UpsertMatchDatabaseError,
-  TableRepository | UpsertMatchRepository
+  TableRepository | UpsertMatchRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const matches = yield* UpsertMatchRepository
@@ -102,7 +103,7 @@ export const withoutUpsertMaskedEchoes = (
 ): Effect.Effect<
   UpsertMaskJudgement,
   DataProtectionBlockedError | DatabaseError | UpsertMatchDatabaseError,
-  TableRepository | UpsertMatchRepository
+  TableRepository | UpsertMatchRepository | OrganizationBoundary
 > => {
   const role = input.linkReader?.role
   const masked =

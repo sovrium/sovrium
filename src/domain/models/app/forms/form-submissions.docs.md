@@ -30,6 +30,7 @@ forms:
 - A bound automation runs after the commit; the submitter does not wait. An automation failure keeps the submission.
 - `storeSubmission` omitted: stored on the form's own route, not through a `formRef` placement. `true`: stored on both. `false`: on neither. Table rows and automations are unaffected.
 - Refused: `storeSubmission: false` with neither a table nor an automation.
+- The ledger keeps each answer as typed, a password in an ordinary question included. Do not ask for one: invite the person with `auth/inviteUser` (**Auth Actions**).
 - With no ledger row, `$submission.id` is empty in the success message and redirect.
 - A form with `availability.maxSubmissions` always writes its ledger row, since the cap counts those rows.
 - Sent twice: **Duplicate Submissions**. A public summary: **Form Results Summary**.

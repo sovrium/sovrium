@@ -22,7 +22,7 @@
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { prepareProjectData, randomAccountPassword } from '@/cli/runtime/project-data'
+import { prepareReceivedProjectData, randomAccountPassword } from '@/cli/runtime/project-data'
 import { resolvePasswordPolicy } from '@/domain/models/app/auth/password-policy'
 import { parseDataDir } from '@/domain/models/process-env/data-dir'
 import type { AppEncoded } from '@/domain/models/app'
@@ -77,7 +77,7 @@ export const loadDemoData = (targetDir: string, config: unknown): DemoDataOutcom
   process.env['SOVRIUM_DATA_DIR'] = demoDataDir(targetDir)
   const { auth } = config as AppEncoded
   const password = randomAccountPassword(resolvePasswordPolicy(auth).minLength)
-  const prepared = prepareProjectData({
+  const prepared = prepareReceivedProjectData({
     hasAuth: auth !== undefined,
     configFile: join(targetDir, 'app.yaml'),
     email: DEMO_ADMIN_EMAIL,

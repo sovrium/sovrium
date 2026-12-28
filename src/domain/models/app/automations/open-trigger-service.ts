@@ -7,6 +7,7 @@
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { isEmbeddedAgent } from '@/domain/models/app/agent-embed'
+import { ORGANIZATION_ROLE_REFERENCES } from '@/domain/models/app/auth/organizations-service'
 import {
   isOpenToEveryone,
   requiresOnlyASession,
@@ -54,7 +55,9 @@ import { rawTriggersOf } from './trigger-entries-service'
  *
  * The roles anyone can obtain on their own are the role every new account
  * receives (`auth.defaultRole`, `member` when none is declared) and the role an
- * anonymous sign-in hands out, when the app declares one.
+ * anonymous sign-in hands out, when the app declares one. Both roles inside an
+ * organisation count with them: a customer opens one, or is invited to one, and
+ * the team never vouches for her.
  *
  * An automation is closed when every one of its triggers is closed. Runs over
  * the config as written. Pure.
@@ -86,13 +89,14 @@ const nameOf = (automation: RawRecord): string => String(automation['name'] ?? '
 
 const isTemplated = (value: unknown): boolean => typeof value === 'string' && value.includes('{{')
 
-/** The roles anyone can hold by signing up or signing in anonymously. */
+/** The roles anyone can hold by signing up, signing in anonymously or joining an organisation. */
 const selfServiceRolesOf = (config: RawRecord): ReadonlySet<string> => {
   const auth = isRecord(config['auth']) ? config['auth'] : {}
   const defaultRole = typeof auth['defaultRole'] === 'string' ? auth['defaultRole'] : 'member'
   const guest = recordsOf(auth['strategies']).find((strategy) => strategy['type'] === 'anonymous')
   const guestRole = typeof guest?.['role'] === 'string' ? [guest['role']] : []
-  return new Set([defaultRole, ...guestRole])
+  const inside = auth['organizations'] === undefined ? [] : ORGANIZATION_ROLE_REFERENCES
+  return new Set([defaultRole, ...guestRole, ...inside])
 }
 
 const propsOf = (step: RawRecord): RawRecord => (isRecord(step['props']) ? step['props'] : {})

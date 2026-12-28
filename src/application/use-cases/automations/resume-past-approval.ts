@@ -12,7 +12,9 @@ import { toleratedInRows } from './run/resume-plan'
 import { clearBodyUnderWay } from './run/run-body-storage'
 import { dropEndedTargetHistory } from './run/run-history-drop'
 import { restoreRunLedgers } from './run/run-ledger-persistence'
+import { readsGoneOnWith } from './run/run-refs-hand-over'
 import { executeAutomationRun, resolveAutomationId } from './run-automation'
+import { toGoOnFrom } from './run-password-view'
 import type {
   ApplyApprovalOutcomeInput,
   ResolveApprovalError,
@@ -55,9 +57,12 @@ export const resumePastApproval = (
       target.stepIndex
     )
     // The resumed run reads the body from memory: a minimal or none parent takes it off its row.
-    yield* clearBodyUnderWay(target.trigger, runId, target.triggerData)
+    yield* clearBodyUnderWay(target.trigger, { ...target, id: runId })
     const stored = yield* runRepo.findStepsByRunId(runId)
     const before = stored.filter((row) => row.stepIndex < target.stepIndex)
+    const { triggerData, relay } = target
+    const parked = { automationName: name, triggerData, relay, error: null }
+    const { run: from } = yield* toGoOnFrom(app, parked, undefined)
     // The files the run stored and read before it paused, less any changed meanwhile.
     const ledgers = yield* restoreRunLedgers(target.filesLedger)
     const result = yield* executeAutomationRun({
@@ -66,7 +71,7 @@ export const resumePastApproval = (
       trigger: target.trigger,
       automationId,
       app,
-      triggerData: target.triggerData,
+      triggerData: from.triggerData,
       handlers: input.handlers ?? defaultActionHandlers,
       // The persisted `triggerData`, never a session: a hand-started run resumes as
       // its caller, any other system-side. A failure tolerated before the pause counts.
@@ -82,6 +87,7 @@ export const resumePastApproval = (
       // and who decided as `{{<approval step>.result.resolvedBy}}`.
       ...(approvalStepName === undefined ? {} : { seedOutputs: { [approvalStepName]: output } }),
       ...(target.relay === undefined ? {} : { relay: target.relay }),
+      ...(yield* readsGoneOnWith(app, runId)),
     })
     yield* dropEndedTargetHistory(target, result.status, runId) // the paused parent
     return { decision, runId, approvalId, result } as const

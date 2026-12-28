@@ -46,9 +46,9 @@ const LISTENER_FLOOR_BYTES = 25 * 1024 * 1024
  * larger is refused by Bun with `413` before Hono sees it.
  *
  * This is NOT what keeps sign-in or a JSON route small. That is the per-route
- * limit (`request-body-limit.ts`): every `/api/*` route that does not take a
- * file is refused past `API_BODY_LIMIT_BYTES`, 1 MiB by default, before it
- * reads its body.
+ * limit (`request-body-limit.ts`), held ahead of every route: a body that is no
+ * file is refused past `API_BODY_LIMIT_BYTES`, 1 MiB by default, before
+ * anything reads it.
  *
  * Pure in `app` and `env`, so a `--watch` reload recomputes it from the new
  * config and a test can pin each case.

@@ -39,6 +39,7 @@ import {
 } from '@/domain/models/api/signatures/deliveries'
 import { mailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import { signatureRequestEvidenceKey } from '@/domain/models/app/signatures/signature-capture-service'
+import { inRequestOrganization } from './request-organization'
 import { nowInstant } from './signature-request-effects'
 import type { InvitedSigner } from '@/application/ports/repositories/signatures/signature-request-repository'
 import type { App } from '@/domain/models/app'
@@ -130,7 +131,7 @@ const notFound = Effect.fail(new NotFoundError('Document not found', 'delivery')
 
 /** The document a delivery link opens: its bytes and name, or the uniform not-found. */
 export const readDeliveredDocument = Effect.fn('signatures.read-delivered-document')(
-  function* (input: { readonly token: string; readonly file: string }) {
+  function* (input: { readonly app: App; readonly token: string; readonly file: string }) {
     const token = Schema.decodeOption(deliveryTokenSchema)(input.token)
     const file = Schema.decodeUnknownOption(deliveredFileSchema)(input.file)
     if (token._tag === 'None' || file._tag === 'None') return yield* notFound
@@ -152,6 +153,8 @@ export const readDeliveredDocument = Effect.fn('signatures.read-delivered-docume
         MAX_DELIVERED_BYTES
       )
       .pipe(
+        // The copy is a file of the organisation the request was sent in.
+        inRequestOrganization(input.app, { requestId: session.request.id }),
         Effect.tapCause((cause) =>
           Effect.logWarning('A delivered document could not be read', cause)
         ),

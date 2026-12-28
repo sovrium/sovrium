@@ -13,6 +13,7 @@ import {
   isWithinFormLinkWindow,
 } from '@/domain/models/app/forms/form-access-link-service'
 import { validResumeStep, withResumeStep } from '@/domain/models/app/forms/form-resume-step-service'
+import { draftLedgerData } from './judge-form-files'
 import { refuseBlockedAnswers } from './refuse-blocked-answers'
 import { keptDraftAnswers } from './save-form-draft'
 import { FormNotFoundError } from './submit-form'
@@ -58,12 +59,12 @@ export const autosaveFormDraftProgram = (config: {
       formName: form.name,
       formId: form.id,
       submitterUserId,
-      data: {
-        ...withResumeStep(
+      data: draftLedgerData(
+        withResumeStep(
           keptDraftAnswers(app, form, config.answers),
           validResumeStep(form, config.step)
-        ),
-      },
+        )
+      ),
     })
   }).pipe(Effect.withSpan('forms.autosave-form-draft', { attributes: { form: config.form.name } }))
 

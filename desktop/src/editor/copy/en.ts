@@ -33,8 +33,8 @@ const gigabytes = (n: number, decimal: boolean): string =>
 export const EN = {
   language: { en: 'English', fr: 'Français' },
 
-  /** What cannot be chosen yet says so the same way everywhere: Cloud AI. */
-  notAvailableYet: 'Not available yet',
+  /** What is on its way but cannot be chosen yet says so the same way everywhere: Cloud AI. */
+  availableSoon: 'Available soon',
 
   panel: {
     label: 'Editor',
@@ -161,7 +161,7 @@ export const EN = {
 
   welcome: {
     title: 'Make an app for your business',
-    body: 'Choose how to start. You can change everything later by asking.',
+    body: 'Choose how to start.',
     languageLabel: 'Language',
     aiInUse: (ai: string): string => `The AI that builds with you: ${ai}.`,
     changeAi: 'Change it in Settings.',
@@ -174,7 +174,7 @@ export const EN = {
       },
       template: {
         title: 'Start from a ready-made app',
-        body: 'Pick an app made for a kind of business, then shape it by asking.',
+        body: 'Pick an app made for a kind of business. It opens with sample records to try.',
       },
       describe: {
         title: 'Describe your business',

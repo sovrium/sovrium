@@ -31,7 +31,7 @@ import {
 } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { sourceDeclaresWrite } from '@/domain/models/app/tables/source-service'
 import { authorised, tableRef } from './outside-query-brand'
-import { idCanExist, requestRefusal } from './outside-request-checks'
+import { idCanExist, requestRefusal, valuesRefusal } from './outside-request-checks'
 import { resolveAuthorizationCaller } from './permissions/authorization-caller'
 import { authorizeRead, tableGrantAdmits } from './permissions/authorize-record-verbs'
 import { buildReadListFilter } from './permissions/row-level-read-filter'
@@ -45,6 +45,7 @@ import type {
   AuthorisedQuery,
   AuthorisedSort,
 } from '@/application/ports/repositories/tables/table-source'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 import type { FieldWriter } from '@/domain/models/app/tables/field-write-permission-service'
 import type { SourcedTable } from '@/domain/models/app/tables/source-service'
@@ -62,7 +63,8 @@ export interface OutsideCaller {
 export type OutsideTable = SourcedTable<Table>
 
 /** What resolving the caller reads, and the key's column type the start read. */
-export type OutsideAuthorisationRequirements = DataSourceRepository | AuthRepository | TableSource
+export type OutsideAuthorisationRequirements =
+  DataSourceRepository | AuthRepository | TableSource | OrganizationBoundary
 
 /** A list the caller asked for, before the compiler narrows it. */
 export interface OutsideListRequest {
@@ -263,7 +265,8 @@ const writableValues = (
     const kept = Object.fromEntries(
       Object.entries(declared).filter(([name]) => !forbidden.has(name))
     )
-    return Object.keys(kept).length === 0 ? Effect.fail(missing()) : Effect.succeed(kept)
+    const refused = Object.keys(kept).length === 0 ? missing() : valuesRefusal(table, kept)
+    return refused === undefined ? Effect.succeed(kept) : Effect.fail(refused)
   })
 }
 

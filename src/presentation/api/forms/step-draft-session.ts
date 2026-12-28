@@ -31,10 +31,11 @@
  * second account (or a signed-out visitor after her) opens the form as on a
  * first visit, with its own prefetched values, and never reads the answers
  * the first one advanced through. Signing back in reaches her draft again
- * while it lives.
+ * while it lives. Somebody working for several organisations has one in each.
  */
 
 import { getCookie, setCookie } from 'hono/cookie'
+import { publishedReach } from '@/infrastructure/logging/request-effect'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
   consumeDraft,
@@ -57,7 +58,9 @@ const OWNER_SEPARATOR = '\u0001'
 /** The sign-in state of this request, as a draft is keyed by it. */
 const draftOwnerOf = (c: Context): string => {
   const userId = getSessionContext(c)?.userId
-  return userId === undefined ? 'signed-out' : `account:${userId}`
+  if (userId === undefined) return 'signed-out'
+  const reach = publishedReach(c)
+  return reach?.kind === 'one' ? `account:${userId}:${reach.organizationId}` : `account:${userId}`
 }
 
 /**

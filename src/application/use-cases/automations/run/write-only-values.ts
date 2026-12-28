@@ -33,6 +33,7 @@ import { redactSecretsInValue, runHistorySecretValues } from '../redact-secrets'
 import { runSecretValues } from './secret-props'
 import type { ActionIdentity } from './action-identity'
 import type { App } from '@/domain/models/app'
+import type { RunWord } from '@/domain/models/app/automations/run-withheld-values-service'
 
 /** The string values `row` holds at `names`, at its top level and under `fields`. */
 const valuesIn = (row: unknown, names: readonly string[]): readonly string[] => {
@@ -334,6 +335,14 @@ export interface CalledWriteOnlyValues {
   readonly record: (values: readonly string[]) => void
   /** Every value noted so far. */
   readonly values: () => readonly string[]
+  /**
+   * Note the password an account of the chain is being opened with. Kept apart:
+   * a run may still answer it to the caller that started it (`account-passwords.ts`).
+   */
+  readonly recordPassword: (password: string) => void
+  /** Every password noted so far. */
+  readonly passwords: () => readonly string[]
+  readonly tookPassword?: () => boolean // in the run it serves (`run-word.ts#ledgerOfRun`)
 }
 
 /** A fresh, empty ledger for a run started by its trigger (a callee shares its caller's). */
@@ -341,12 +350,18 @@ export const createCalledWriteOnlyValues = (): CalledWriteOnlyValues => {
   // A mutable set is the point: each call notes what its run read as the caller
   // goes on, and every later step record of the chain masks it.
   const noted = new Set<string>()
+  const opened = new Set<string>()
   return {
     record: (values) => {
       // eslint-disable-next-line functional/immutable-data -- the chain's ledger; see above
       values.forEach((value) => noted.add(value))
     },
     values: () => [...noted],
+    recordPassword: (password) => {
+      // eslint-disable-next-line functional/immutable-data, functional/no-expression-statements -- the chain's ledger; see above
+      opened.add(password)
+    },
+    passwords: () => [...opened],
   }
 }
 
@@ -377,4 +392,5 @@ export interface WriteOnlyInheritance {
    * asked, and the ledger keeps flowing one way. Handed on down the chain.
    */
   readonly handed?: readonly string[] | undefined
+  readonly before?: RunWord | undefined // what a run going on, or replayed, said so far: its own
 }

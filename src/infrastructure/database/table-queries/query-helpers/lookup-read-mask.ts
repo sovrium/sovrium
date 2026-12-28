@@ -47,10 +47,10 @@ import { passingFilterRefusal } from '@/infrastructure/database/sql/db-effect'
 import { stringAggExpression } from '@/infrastructure/database/sql/dialect-ddl'
 import { listTableColumns } from '@/infrastructure/database/sql/dialect-introspection'
 import { junctionKeyColumns } from '@/infrastructure/database/sql/sql-generators'
-import { validateColumnName, tableIdentifier, databaseTableName } from '../statement/validation'
+import { tenantRelation, type TenantDialect } from '../statement/tenant-relation'
+import { validateColumnName, databaseTableName } from '../statement/validation'
 import { buildUserFilterConditions, type FilterNode } from './aggregation-helpers'
 import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 import type { RawSqlRunner } from '@/infrastructure/database/sql/dialect-execute'
 
 /** A lookup to mask — the structural twin of the port's `LookupReadMask`. */
@@ -91,8 +91,8 @@ type ChainHop = Extract<LookupReadMaskSpec['link'], { readonly kind: 'chain' }>[
 const SOURCE = 'sovrium_masked_source'
 
 /** `<a> AND <b> …` over the rendered nodes, or `TRUE`-equivalent when none. */
-const conditionOf = (dialect: Dialect, nodes: readonly FilterNode[]): Readonly<SQL> => {
-  const parts = buildUserFilterConditions(dialect.kind, { and: nodes })
+const conditionOf = (dialect: TenantDialect, nodes: readonly FilterNode[]): Readonly<SQL> => {
+  const parts = buildUserFilterConditions(dialect, { and: nodes })
   return parts.length === 0 ? sql`(1 = 1)` : sql.join([...parts], sql` AND `)
 }
 
@@ -103,7 +103,7 @@ const conditionOf = (dialect: Dialect, nodes: readonly FilterNode[]): Readonly<S
  * resolve to it, as the `column` shape's `EXISTS` relies on.
  */
 const hopCondition = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   hops: readonly ChainHop[],
   index: number,
   key: Readonly<SQL>
@@ -122,12 +122,12 @@ const hopCondition = (
     ...(hop.readable === undefined ? [] : [conditionOf(dialect, [hop.readable])]),
     ...nextCondition,
   ]
-  return sql`EXISTS (SELECT 1 FROM ${tableIdentifier(hop.relatedTable)} AS ${alias} WHERE ${sql.join(conditions, sql` AND `)})`
+  return sql`EXISTS (SELECT 1 FROM ${tenantRelation(dialect, hop.relatedTable, alias)} WHERE ${sql.join(conditions, sql` AND `)})`
 }
 
 /** The masked expression of one lookup on `dialect`, aliased to its own name. */
 const maskedColumn = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   tableName: string,
   mask: LookupReadMaskSpec
 ): Readonly<SQL> => {
@@ -149,7 +149,7 @@ const maskedColumn = (
   }
   // Keeps the column's type on both dialects, where a bare NULL would not.
   if (mask.readable === undefined) return sql`CASE WHEN 1 = 0 THEN ${own} END AS ${alias}`
-  const related = tableIdentifier(mask.relatedTable)
+  const related = tenantRelation(dialect, mask.relatedTable)
   if (mask.link.kind === 'column') {
     validateColumnName(mask.link.column)
     const key = sql`${sql.identifier(SOURCE)}.${sql.identifier(mask.link.column)}`
@@ -160,7 +160,7 @@ const maskedColumn = (
 
 /** A chain walked hop by hop to the list it copies, on one dialect. */
 interface ChainWalk {
-  readonly dialect: Dialect
+  readonly dialect: TenantDialect
   readonly hops: readonly ChainHop[]
   readonly list: ListSpec
 }
@@ -188,7 +188,7 @@ const hopValue = (walk: ChainWalk, index: number, key: Readonly<SQL>): Readonly<
     sql`${alias}.${sql.identifier('deleted_at')} IS NULL`,
     ...(hop.readable === undefined ? [] : [conditionOf(dialect, [hop.readable])]),
   ]
-  return sql`(SELECT ${value} FROM ${tableIdentifier(hop.relatedTable)} AS ${alias} WHERE ${sql.join(conditions, sql` AND `)})`
+  return sql`(SELECT ${value} FROM ${tenantRelation(dialect, hop.relatedTable, alias)} WHERE ${sql.join(conditions, sql` AND `)})`
 }
 
 /**
@@ -197,7 +197,7 @@ const hopValue = (walk: ChainWalk, index: number, key: Readonly<SQL>): Readonly<
  * the related rows whose back-link column holds the row's id.
  */
 const recomputedColumn = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   tableName: string,
   mask: LookupReadMaskSpec,
   link: Exclude<LookupReadMaskSpec['link'], { readonly kind: 'column' | 'chain' }>
@@ -232,14 +232,14 @@ const PG_NUMBER_TYPES = ['smallint', 'integer', 'real', 'double precision'] as c
  * and only a column the driver reads as a number keeps its numeric order —
  * judged per value with `pg_typeof`, so one expression serves every type.
  */
-const displayOrder = (dialect: Dialect, value: string): string => {
+const displayOrder = (dialect: TenantDialect, value: string): string => {
   if (dialect.kind === 'sqlite') return value
   const numberTypes = PG_NUMBER_TYPES.map((type) => `'${type}'::regtype`).join(', ')
   return `CASE WHEN pg_typeof(${value}) IN (${numberTypes}) THEN (${value})::text::double precision END, (${value})::text COLLATE "C"`
 }
 
 /** A listed value that is neither missing nor empty text. */
-const nonEmpty = (dialect: Dialect, value: string): string =>
+const nonEmpty = (dialect: TenantDialect, value: string): string =>
   dialect.kind === 'sqlite'
     ? `${value} IS NOT NULL AND CAST(${value} AS TEXT) <> ''`
     : `${value} IS NOT NULL AND (${value})::text <> ''`
@@ -251,12 +251,13 @@ const nonEmpty = (dialect: Dialect, value: string): string =>
  * carries none) and the lookup's own filters; `NULL` when none does.
  */
 const listAggregate = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   list: ListSpec,
   sourceId: Readonly<SQL>
 ): Readonly<SQL> => {
   validateColumnName(list.relatedField)
-  const related = tableIdentifier(list.relatedTable)
+  const related = tenantRelation(dialect, list.relatedTable)
+  const listed = tenantRelation(dialect, list.relatedTable, sql.identifier('sovrium_mask_related'))
   const scope = [
     ...(list.readable === undefined ? [] : [list.readable]),
     ...(list.filters === undefined ? [] : [list.filters]),
@@ -279,7 +280,7 @@ const listAggregate = (
     // on. Measured on PostgreSQL over 20 000 rows, judging it through the
     // `id IN` self-subquery below instead cost ~1.4x without JIT and ~4-10x
     // once the plan crossed the JIT threshold.
-    return sql`(SELECT ${aggregated} FROM ${related} AS "sovrium_mask_related" WHERE "sovrium_mask_related".${sql.identifier(column)} = ${sourceId} AND ${live} AND ${conditionOf(dialect, scope)})`
+    return sql`(SELECT ${aggregated} FROM ${listed} WHERE "sovrium_mask_related".${sql.identifier(column)} = ${sourceId} AND ${live} AND ${conditionOf(dialect, scope)})`
   }
   // Joined to the junction, an unqualified name could be ambiguous, so the
   // rule is judged in a self-subquery. (Moving the junction into a nested
@@ -289,13 +290,13 @@ const listAggregate = (
   const sourceKey = sql.identifier(sourceColumn)
   const relatedKey = sql.identifier(relatedColumn)
   const readableRelated = sql`${live} AND "sovrium_mask_related"."id" IN (SELECT ${sql.identifier('id')} FROM ${related} WHERE ${conditionOf(dialect, scope)})`
-  return sql`(SELECT ${aggregated} FROM ${junction} AS "sovrium_mask_junction" INNER JOIN ${related} AS "sovrium_mask_related" ON "sovrium_mask_related"."id" = "sovrium_mask_junction".${relatedKey} WHERE "sovrium_mask_junction".${sourceKey} = ${sourceId} AND ${readableRelated})`
+  return sql`(SELECT ${aggregated} FROM ${junction} AS "sovrium_mask_junction" INNER JOIN ${listed} ON "sovrium_mask_related"."id" = "sovrium_mask_junction".${relatedKey} WHERE "sovrium_mask_junction".${sourceKey} = ${sourceId} AND ${readableRelated})`
 }
 
 /** A connection or transaction to read the catalog through, with the dialect it speaks. */
 export interface MaskingRunner {
   readonly runner: Readonly<RawSqlRunner>
-  readonly dialect: Dialect
+  readonly dialect: TenantDialect
 }
 
 /**
@@ -312,8 +313,8 @@ export const maskedRelation = (
   // derived relation takes the table's own name and the bare table stands.
   const bare =
     alias === undefined
-      ? sql`${tableIdentifier(tableName)}`
-      : sql`${tableIdentifier(tableName)} AS ${sql.identifier(alias)}`
+      ? tenantRelation(dialect, tableName)
+      : tenantRelation(dialect, tableName, sql.identifier(alias))
   if (masks === undefined || masks.length === 0) return Effect.succeed(bare)
   return Effect.tryPromise({
     try: async () => {
@@ -329,7 +330,7 @@ export const maskedRelation = (
         [...passed, ...applied.map((mask) => maskedColumn(dialect, tableName, mask))],
         sql`, `
       )
-      return sql`(SELECT ${list} FROM ${tableIdentifier(tableName)} AS ${sql.identifier(SOURCE)}) AS ${sql.identifier(alias ?? databaseTableName(tableName))}`
+      return sql`(SELECT ${list} FROM ${tenantRelation(dialect, tableName, sql.identifier(SOURCE))}) AS ${sql.identifier(alias ?? databaseTableName(tableName))}`
     },
     catch: passingFilterRefusal(
       (error) => new DatabaseError(`Failed to mask the lookups of ${tableName}`, error)

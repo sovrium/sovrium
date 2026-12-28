@@ -33,6 +33,7 @@ import {
 } from '@/application/ports/repositories/signatures/signature-request-repository'
 import { StorageService, UNATTRIBUTED_BUCKET } from '@/application/ports/services/storage-service'
 import { buildSystemSession } from '@/application/use-cases/automations/build-guest-session'
+import { NAMES_NO_FILE } from '@/application/use-cases/buckets/files-named-by'
 import { updateRecordWithSideEffects } from '@/application/use-cases/tables/record-write-roads'
 import { engineAuthoredSignature } from '@/application/use-cases/tables/signature-write-once-check'
 import { NotFoundError, ValidationError } from '@/domain/errors'
@@ -115,8 +116,7 @@ const replayedSignature = (session: SigningSession) =>
       current === undefined ||
       !mayReplaySignature({
         ...stateOf(session),
-        signerStatus: 'signed',
-        requestStatus: current.status,
+        ...{ signerStatus: 'signed', requestStatus: current.status },
       })
     ) {
       return yield* notFound()
@@ -330,7 +330,7 @@ export const signSignatureRequest = Effect.fn('signatures.sign-request')(functio
   const { request } = session
   const write = updateRecordWithSideEffects({
     ...{ session: buildSystemSession(), app: input.app, tableName: request.tableName },
-    ...{ recordId: request.recordId, replacedAttachments: 'keep' },
+    ...{ recordId: request.recordId, replacedFiles: 'keep', filesNamedBy: NAMES_NO_FILE },
     fields: { [field]: engineAuthoredSignature(record.value) },
     forgetDerivedVariants: input.forgetDerivedVariants,
   })

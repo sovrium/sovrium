@@ -124,6 +124,7 @@ const turnCaller = (input: ChatTurnInput): AgentCaller | undefined => {
     userId: person.userId,
     grantOn: (table) => ({
       role: person.role,
+      signInMethod: person.signInMethod,
       effectiveRoles:
         table === undefined ? [person.role] : chatTableRoles(input.app, table, person),
       signedOut: person.userId === undefined,
@@ -252,6 +253,7 @@ export const chatTurnSpec = (input: ChatTurnInput, options: ChatTurnSpecOptions)
       requestedById,
       chatActor: input.actorName,
       caller,
+      setGoingBy: undefined,
       tools: turnTools(input, { tables, agent, caller, onTurnRecords, chargeMember }),
       messages: [
         { role: 'system', content: input.systemPrompt },

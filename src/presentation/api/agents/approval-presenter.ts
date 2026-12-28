@@ -11,34 +11,55 @@
  * by the domain (`approval-record-service.ts`).
  */
 
+import { maskHeldArguments } from '@/application/use-cases/automations/run/secret-props'
 import {
   agentApprovalListResponseSchema,
   executeResultSchema,
   serializedApprovalSchema,
 } from '@/domain/models/api/agents/agents'
+import { ApiErrorCode } from '@/domain/models/api/error'
 import {
   approvalArguments,
+  type ApprovalOrigin,
   type ApprovalRecord,
 } from '@/domain/models/app/agents/approval-record-service'
+import { errorBody } from '@/presentation/api/runtime/auth-helpers'
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
+import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
 /**
  * What only a person who may decide the request reads: the held call's
- * arguments, and where it came from.
+ * arguments, its secret ones as `***` whatever her role, and where it came from.
  */
-const decidersView = (record: ApprovalRecord): Record<string, unknown> => ({
-  arguments: approvalArguments(record),
-  ...(record.origin === undefined ? {} : { origin: record.origin }),
+const decidersView = (record: ApprovalRecord, app: App | undefined): Record<string, unknown> => ({
+  arguments: approvalArguments({
+    actionPayload: maskHeldArguments(app, record.action, record.actionPayload),
+  }),
+  ...(record.origin === undefined ? {} : { origin: shownOrigin(record.origin) }),
 })
+
+/** Where a call came from, as it is answered: a visitor's mark is the engine's own. */
+const shownOrigin = ({ kind, runId, automation, messageId }: ApprovalOrigin): ApprovalOrigin => ({
+  kind,
+  runId,
+  automation,
+  messageId,
+})
+
+/** Who reads an approval: whether she may decide it, and the app that names its secrets. */
+interface ApprovalReader {
+  readonly app: App | undefined
+  readonly mayDecide: boolean
+}
 
 /**
  * Serialize an approval record for API responses. `mayDecide` adds what only
  * a person who may decide it reads.
  */
-export const serializeApproval = (
+const serializeApproval = (
   record: ApprovalRecord,
-  mayDecide = false
+  { app, mayDecide }: ApprovalReader
 ): Record<string, unknown> => ({
   approvalId: record.id,
   id: record.id,
@@ -52,24 +73,38 @@ export const serializeApproval = (
   escalatedTo: record.escalated ? record.escalatedTo : undefined,
   createdAt: new Date(record.createdAtMs).toISOString(),
   expiresAt: new Date(record.expiresAtMs).toISOString(),
-  ...(mayDecide ? decidersView(record) : {}),
+  ...(mayDecide ? decidersView(record, app) : {}),
   ...(record.execution === undefined ? {} : { execution: record.execution }),
 })
 
 /** Answer one approval. */
-export const answerApproval = (c: Context, record: ApprovalRecord, mayDecide = false): Response =>
-  shapedJson(c, serializeApproval(record, mayDecide), serializedApprovalSchema)
+export const answerApproval = (
+  c: Context,
+  record: ApprovalRecord,
+  reader: ApprovalReader
+): Response => shapedJson(c, serializeApproval(record, reader), serializedApprovalSchema)
 
 /** Answer a list of approvals. */
 export const answerApprovals = (
   c: Context,
   records: readonly ApprovalRecord[],
-  mayDecide = false
+  reader: ApprovalReader
 ): Response =>
   shapedJson(
     c,
-    { approvals: records.map((record) => serializeApproval(record, mayDecide)) },
+    { approvals: records.map((record) => serializeApproval(record, reader)) },
     agentApprovalListResponseSchema
+  )
+
+/** Answer a decision whose row could not be written: the call waits on, and nothing ran. */
+export const answerUnsavedDecision = (c: Readonly<Context>): Response =>
+  c.json(
+    errorBody({
+      error:
+        'The decision could not be saved, so nothing ran and the call still waits. Try again in a moment.',
+      code: ApiErrorCode.SERVICE_UNAVAILABLE,
+    }),
+    503
   )
 
 /** Answer an action that ran without waiting for anyone. */

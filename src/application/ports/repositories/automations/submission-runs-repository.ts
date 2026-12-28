@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { RecordTriggerSource } from '@/domain/models/app/automations/trigger-entries-service'
 import type { Effect } from 'effect'
 
@@ -67,10 +68,18 @@ export class SubmissionRunsRepository extends Context.Service<
     /** The matched runs, newest first. */
     readonly listRuns: (
       filter: SubmissionRunsFilter
-    ) => Effect.Effect<readonly SubmissionRunRow[], SubmissionRunsDatabaseError>
+    ) => Effect.Effect<
+      readonly SubmissionRunRow[],
+      SubmissionRunsDatabaseError,
+      OrganizationBoundary
+    >
     /** The matched runs counted per submission and per record, in ONE grouped read. */
     readonly countRuns: (
       filter: SubmissionRunsFilter
-    ) => Effect.Effect<readonly SubmissionRunCount[], SubmissionRunsDatabaseError>
+    ) => Effect.Effect<
+      readonly SubmissionRunCount[],
+      SubmissionRunsDatabaseError,
+      OrganizationBoundary
+    >
   }
 >()('SubmissionRunsRepository') {}

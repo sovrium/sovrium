@@ -83,6 +83,7 @@ export const automationApprovalRequests = systemTable(
     origin: text('origin', { mode: 'json' }),
     /** What happened when the approved call ran: `{ outcome, code?, message? }`; null until it ran. */
     execution: text('execution', { mode: 'json' }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('automation_approval_requests_runId_idx').on(table.runId),
@@ -105,6 +106,10 @@ export const automationApprovalRequests = systemTable(
     uniqueIndex('automation_approval_requests_record_lock_idx')
       .on(table.recordTable, table.recordId)
       .where(sql`status = 'pending' AND record_lock = 1`),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('automation_approval_requests_organization_status_idx')
+      .on(table.organizationId, table.status)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 
@@ -149,6 +154,11 @@ export const automationApprovalTables = systemTable(
     tableName: text('table_name').notNull(),
     lock: integer('lock', { mode: 'boolean' }).notNull().default(false),
     freezing: integer('freezing', { mode: 'boolean' }).notNull().default(false),
+    /**
+     * The organisation whose records it freezes; empty when it freezes the
+     * whole table: a shared one, or an app serving no organisations.
+     */
+    freezeScope: text('freeze_scope').notNull().default(''),
   },
   (table) => [
     uniqueIndex('automation_approval_tables_requestId_position_idx').on(
@@ -157,7 +167,7 @@ export const automationApprovalTables = systemTable(
     ),
     index('automation_approval_tables_tableName_idx').on(table.tableName, table.lock),
     uniqueIndex('automation_approval_tables_freeze_idx')
-      .on(table.tableName)
+      .on(table.tableName, table.freezeScope)
       .where(sql`freezing = 1`),
   ]
 )

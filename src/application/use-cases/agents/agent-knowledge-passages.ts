@@ -13,6 +13,7 @@ import {
   searchesKnowledge,
 } from '@/domain/models/app/agents/knowledge-citation-service'
 import type { EmbeddingSearchResult } from '@/application/ports/repositories/ai/ai-embedding-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { Agent } from '@/domain/models/app/agents/agent'
 
 /**
@@ -57,7 +58,11 @@ export const retrieveAgentKnowledge = (input: {
   readonly agent: Agent
   readonly question: string
   readonly limits: KnowledgeRetrievalLimits
-}): Effect.Effect<ReadonlyArray<EmbeddingSearchResult>, never, AiService | AiEmbeddingRepository> =>
+}): Effect.Effect<
+  ReadonlyArray<EmbeddingSearchResult>,
+  never,
+  AiService | AiEmbeddingRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { agent, question, limits } = input
     if (!searchesKnowledge(agent) || limits.maxResults <= 0) return []

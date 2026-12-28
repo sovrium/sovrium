@@ -11,7 +11,8 @@ import {
   readUserAccessGrant,
   revokeUserAccessGrant,
 } from '@/application/use-cases/tables/user-access-grants'
-import { userAccessRecordSchema } from '@/domain/models/api/tables'
+import { unknownNameIn } from '@/domain/kernel/config-parsing/unknown-name'
+import { grantChangeContractOf, userAccessRecordSchema } from '@/domain/models/api/tables'
 import { isRecordKeyShaped } from '@/domain/models/app/tables/record-id-service'
 import { validateUserAccessChange } from '@/domain/models/app/tables/user-access-validation'
 import {
@@ -82,7 +83,8 @@ const getGrantResponse = (c: Context, app: App) =>
  *
  * Body: `{ fields: { record_ids?, role? } }`. Validated as a new grant is — a
  * record id that is no record of the grant's table is refused (400) — and a
- * body naming `user_id` or `table_slug` is refused (400) and changes nothing.
+ * body naming `user_id` or `table_slug`, or a name a change does not take, is
+ * refused (400) and changes nothing.
  * A role change onto a role the account already holds over the table folds the
  * grant into the held one, and the answer is that grant.
  * The account reads what the grant now names on its next request: the
@@ -103,6 +105,8 @@ const updateGrantResponse = (c: Context, app: App) =>
 
     const parsed = yield* parseJsonBody(c)
     if (!parsed.success) return respondValidationError(c, 'Invalid JSON body')
+    const unknown = unknownNameIn(grantChangeContractOf(parsed.value))(parsed.value)
+    if (unknown) return respondValidationError(c, unknown.message, unknown.path)
     const fields = extractFields(parsed.value)
     const invalid = validateUserAccessChange(fields, {
       scopeTables: collectScopeTables(app),

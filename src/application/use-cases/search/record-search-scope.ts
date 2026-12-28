@@ -35,6 +35,7 @@ import { searchableTextColumns } from '@/domain/models/app/tables/searchable-tex
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { RecordSearchReader } from '@/domain/models/app/pages/record-search-box-service'
 import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
@@ -112,7 +113,11 @@ const rowContextFor = (
   app: App,
   table: NonNullable<App['tables']>[number],
   reader: RecordReader
-): Effect.Effect<CurrentUserContext | undefined, never, DataSourceRepository | AuthRepository> =>
+): Effect.Effect<
+  CurrentUserContext | undefined,
+  never,
+  DataSourceRepository | AuthRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const rlp = table.rowLevelPermissions
     if (rlp?.read?.when === undefined) return undefined
@@ -165,7 +170,11 @@ const visitorScan = (
   table: NonNullable<App['tables']>[number],
   columns: readonly string[],
   scope: Extract<RecordSearchScope, { readonly kind: 'visitor' }>
-): Effect.Effect<TableScan | undefined, never, DataSourceRepository | AuthRepository> =>
+): Effect.Effect<
+  TableScan | undefined,
+  never,
+  DataSourceRepository | AuthRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { unlockedReadPasswords } = scope
     // The one predicate the page drawing a records search box asks too.
@@ -198,7 +207,11 @@ export const tableScanFor = (
   app: App,
   table: NonNullable<App['tables']>[number],
   scope: RecordSearchScope
-): Effect.Effect<TableScan | undefined, never, DataSourceRepository | AuthRepository> =>
+): Effect.Effect<
+  TableScan | undefined,
+  never,
+  DataSourceRepository | AuthRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     if (scope.kind === 'pages-only') return undefined
     const columns = searchableColumns(table)

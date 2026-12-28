@@ -77,6 +77,7 @@ export const automationApprovalRequests = systemSchema.table(
     origin: jsonb('origin'),
     /** What happened when the approved call ran: `{ outcome, code?, message? }`; null until it ran. */
     execution: jsonb('execution'),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('automation_approval_requests_runId_idx').on(table.runId),
@@ -99,6 +100,10 @@ export const automationApprovalRequests = systemSchema.table(
     uniqueIndex('automation_approval_requests_record_lock_idx')
       .on(table.recordTable, table.recordId)
       .where(sql`status = 'pending' AND record_lock = true`),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('automation_approval_requests_organization_status_idx')
+      .on(table.organizationId, table.status)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 
@@ -138,7 +143,8 @@ export const automationApprovalVotes = systemSchema.table(
  * One row per table an approval request raised on whole tables
  * (`props.tables`) names, in the order it named them. `lock` is what the
  * request declared; `freezing` is set with it and holds the partial unique
- * index on `table_name`: one waiting freeze per table. A request that stopped
+ * index on `table_name` and `freeze_scope`: one waiting freeze per table, or
+ * per organisation on a table whose records each belong to one. A request that stopped
  * waiting (decided, expired, its run cancelled) keeps its rows; their
  * `freezing` is cleared before a new locking request on the table is inserted,
  * and the freeze itself (the table's lock trigger) reads the request and its
@@ -161,6 +167,11 @@ export const automationApprovalTables = systemSchema.table(
     lock: boolean('lock').notNull().default(false),
     /** Set with `lock` while the request may still wait; cleared once it no longer does. */
     freezing: boolean('freezing').notNull().default(false),
+    /**
+     * The organisation whose records it freezes; empty when it freezes the
+     * whole table: a shared one, or an app serving no organisations.
+     */
+    freezeScope: text('freeze_scope').notNull().default(''),
   },
   (table) => [
     uniqueIndex('automation_approval_tables_requestId_position_idx').on(
@@ -169,9 +180,9 @@ export const automationApprovalTables = systemSchema.table(
     ),
     // A table's requests, and the write path's one read of whether a waiting one freezes it.
     index('automation_approval_tables_tableName_idx').on(table.tableName, table.lock),
-    // One waiting freeze per table: of two locking requests raised at once, the second fails.
+    // One waiting freeze per table and organisation: of two locking requests raised at once, the second fails.
     uniqueIndex('automation_approval_tables_freeze_idx')
-      .on(table.tableName)
+      .on(table.tableName, table.freezeScope)
       .where(sql`freezing = true`),
   ]
 )

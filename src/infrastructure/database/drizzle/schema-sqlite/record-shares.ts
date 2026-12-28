@@ -32,6 +32,7 @@ export const recordShares = systemTable(
       .notNull()
       .$defaultFn(() => new Date()),
     expiresAt: integer('expires_at', { mode: 'timestamp_ms' }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     uniqueIndex('record_shares_user_uidx').on(

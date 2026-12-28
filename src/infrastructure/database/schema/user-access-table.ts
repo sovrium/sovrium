@@ -28,6 +28,7 @@ import { executeSQL, type SQLExecutionError, type TransactionLike } from '../sql
  * | role        | TEXT   | App-defined role from `auth.roles`             |
  * | created_at  | TIMESTAMPTZ | Audit                                     |
  * | created_by  | TEXT   | Audit                                          |
+ * | organization_id | TEXT | The customer organisation the grant is inside; NULL in an app serving none |
  *
  * Z-1 ($currentUser.assignments.<table>) reads this table at request time
  * and flattens `record_ids` across all rows for the active user matching
@@ -64,7 +65,8 @@ CREATE TABLE IF NOT EXISTS "system"."user_access" (
   "record_ids" TEXT[] NOT NULL,
   "role" TEXT NOT NULL,
   "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  "created_by" TEXT
+  "created_by" TEXT,
+  "organization_id" TEXT
 )
 `.trim()
 
@@ -97,7 +99,8 @@ CREATE TABLE IF NOT EXISTS system_user_access (
   record_ids TEXT NOT NULL,
   role TEXT NOT NULL,
   created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER) * 1000),
-  created_by TEXT
+  created_by TEXT,
+  organization_id TEXT
 )
 `.trim()
 

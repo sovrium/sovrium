@@ -24,6 +24,13 @@
  * replies naming their parent by an id made here, so a thread is written whole
  * or not at all. The ids are UUIDv7, made in file order, so comments sharing
  * an instant keep the order they are listed in.
+ *
+ * ## Whose they are
+ *
+ * A thread goes with its record: one on a record of the customer organisation
+ * the run seeds is that organisation's, one on a record of a shared table is
+ * nobody's. The first is written in a transaction that holds the organisation,
+ * as its records are: refused once the erasure of it has begun.
  */
 
 import { and, eq, inArray } from 'drizzle-orm'
@@ -32,6 +39,9 @@ import { commentTableKeysOf } from '@/domain/models/app/tables/comment-address-s
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import { recordComments as recordCommentsPg } from '@/infrastructure/database/drizzle/schema/record-comments'
 import { recordComments as recordCommentsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/record-comments'
+import { holdOrganizationNamed } from '@/infrastructure/database/organizations/organization-hold'
+import { inReadWriteTransaction } from '@/infrastructure/database/read-write-sweep'
+import { organizationHeldIn } from './organization'
 import { resolveReferenceId } from './resolve'
 import type { SeedKeyIndex, SeedResolveContext } from './resolve'
 import type {
@@ -39,6 +49,7 @@ import type {
   PlannedSeedComment,
 } from '@/application/use-cases/seed/seed-comments-plan'
 import type { App } from '@/domain/models/app'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 
 const recordComments = resolveDialectSchema(recordCommentsPg, recordCommentsSqlite)
 
@@ -54,13 +65,15 @@ const rowsOf = (
     readonly table: string
     readonly recordId: string
     readonly accounts: ReadonlyMap<string, string>
+    /** The organisation the record belongs to, if any. */
+    readonly organizationId: string | undefined
   },
   comments: readonly PlannedSeedComment[],
   parentId: string | null
 ): readonly (typeof recordComments.$inferInsert)[] =>
   comments.flatMap((comment) => {
     const id = Bun.randomUUIDv7()
-    const { table, recordId, accounts } = target
+    const { table, recordId, accounts, organizationId } = target
     const userId = comment.author === undefined ? null : accounts.get(comment.author.toLowerCase())
     return [
       {
@@ -74,6 +87,7 @@ const rowsOf = (
         status: 'approved',
         createdAt: new Date(comment.at.getTime()),
         updatedAt: new Date(comment.at.getTime()),
+        ...(organizationId === undefined ? {} : { organizationId }),
       },
       ...rowsOf(target, comment.replies, id),
     ]
@@ -93,10 +107,17 @@ const holdsComment = async (
   return found.length > 0
 }
 
+/** What the threads of a run are written with. */
+interface CommentRun {
+  readonly app: Readonly<App>
+  readonly context: SeedResolveContext
+  /** The organisation the run seeds, in an app serving several. */
+  readonly reach: OrganizationReach
+}
+
 /** Write one thread unless its record holds a comment; how many it wrote, and the index after. */
 const writeThread = async (
-  app: Readonly<App>,
-  context: SeedResolveContext,
+  { app, context, reach }: CommentRun,
   index: SeedKeyIndex,
   thread: PlannedCommentThread
 ): Promise<{ readonly written: number; readonly index: SeedKeyIndex }> => {
@@ -105,9 +126,16 @@ const writeThread = async (
   const table = (app.tables ?? []).find((candidate) => candidate.name === thread.table)
   const keys = commentTableKeysOf({ id: table?.id, name: thread.table })
   if (await holdsComment(context, keys, recordId)) return { written: 0, index: resolved.index }
-  const target = { table: thread.table, recordId, accounts: context.accounts }
+  const organizationId = organizationHeldIn(reach, thread.table)
+  const target = { table: thread.table, recordId, accounts: context.accounts, organizationId }
   const rows = rowsOf(target, thread.comments, null)
-  await context.client.insert(recordComments).values([...rows])
+  if (organizationId === undefined) await context.client.insert(recordComments).values([...rows])
+  else {
+    await inReadWriteTransaction(context, async (tx) => {
+      await holdOrganizationNamed(tx, context.dialect, organizationId)
+      await tx.insert(recordComments).values([...rows])
+    })
+  }
   return { written: rows.length, index: resolved.index }
 }
 
@@ -116,18 +144,17 @@ const writeThread = async (
  * the run reports. No line when the folder holds no thread.
  */
 export const writeSeedComments = async (
-  app: Readonly<App>,
-  context: SeedResolveContext,
+  run: CommentRun,
   index: SeedKeyIndex
 ): Promise<readonly string[]> => {
-  const threads = threadsInScope(context)
+  const threads = threadsInScope(run.context)
   if (threads.length === 0) return []
   const outcome = await threads.reduce<
     Promise<{ written: number; threads: number; index: SeedKeyIndex }>
   >(
     (previous, thread) =>
       previous.then(async (carried) => {
-        const done = await writeThread(app, context, carried.index, thread)
+        const done = await writeThread(run, carried.index, thread)
         return {
           written: carried.written + done.written,
           threads: carried.threads + (done.written > 0 ? 1 : 0),

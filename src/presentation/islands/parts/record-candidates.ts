@@ -139,7 +139,7 @@ export function buildCandidatesUrl(args: {
  * resort rather than a blank row nobody can aim at.
  */
 export function rowToCandidate(row: RecordRow, displayField: string | undefined): ListboxCandidate {
-  const flat = { ...row, ...(row.fields ?? {}) }
+  const flat = { ...row, ...row.fields }
   const key = String(flat['id'] ?? '')
   const label = displayField ? flat[displayField] : undefined
   return { value: key, label: label === undefined || label === null ? key : String(label) }
@@ -259,7 +259,7 @@ function refusalMessage(body: unknown): string {
 /** The id of a record the create endpoint just returned, at root or under `fields`. */
 function createdId(body: unknown): string {
   const created = body as RecordRow | undefined
-  return String({ ...(created ?? {}), ...(created?.fields ?? {}) }['id'] ?? '')
+  return String({ ...created, ...created?.fields }['id'] ?? '')
 }
 
 /**

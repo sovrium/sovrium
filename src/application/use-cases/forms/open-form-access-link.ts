@@ -48,10 +48,13 @@ export const openResumeDraftProgram = (input: {
  * Open an edit link: the submission it was issued for, while the form's
  * `editAfterSubmit.window` — counted from the submission — is still open.
  * Past the window, for a draft, and for a token never issued, `undefined`.
+ * `toWrite` opens it to be changed: staff read what a customer organisation
+ * answered and change none of it, so for them it then opens nothing.
  */
 export const openEditableSubmissionProgram = (input: {
   readonly form: Readonly<Form>
   readonly tokenHash: string
+  readonly toWrite?: true
 }) =>
   Effect.gen(function* () {
     const { form, tokenHash } = input
@@ -60,6 +63,7 @@ export const openEditableSubmissionProgram = (input: {
     const row = yield* repo.findByAccessToken({
       formName: form.name,
       accessTokenHash: tokenHash,
+      ...(input.toWrite === true ? { toWrite: true } : {}),
     })
     if (row === undefined || row.status === 'draft') return undefined
     if (

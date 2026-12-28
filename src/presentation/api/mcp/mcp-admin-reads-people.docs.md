@@ -22,6 +22,8 @@ No operation ships for this yet: an admin's AI client calls the tools below once
 - `{app}_admin_roles_list`: `GET /api/admin/roles`; no argument.
 - `{app}_admin_groups_list`: `GET /api/admin/groups`; no argument.
 - `{app}_admin_organisation_graph`: `GET /api/admin/organisation/graph`; `node`.
+- `{app}_admin_customer_organizations_list`: `GET /api/admin/organizations`; `status`, `search`, `sort`, `order`, `limit`, `offset`, `page`. Offered only by an app declaring `auth.organizations`.
+- `{app}_admin_customer_organizations_get`: `GET /api/admin/organizations/{id}`; `id`. Offered by the same apps.
 - `{app}_admin_record_access_read`: `GET /api/admin/tables/:table/records/:recordId/access`; `table`, `recordId`.
 
 ## Constraints on the audit log, reports and signatures

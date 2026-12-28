@@ -7,9 +7,9 @@
 
 import { Effect } from 'effect'
 import { readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import { filterChangesReadableByAny } from '@/domain/models/app/tables/field-read-filter-service'
 import { callersOfRow } from '@/domain/models/app/tables/row-read-admission-service'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { admissionOf, planTables, readableRecordIds, REFUSED } from './activity-table-plan'
 import { checkRecordReadGateFor } from './record-read-gate'
@@ -65,12 +65,13 @@ interface PublicActor {
 }
 
 /**
- * `true` when the caller is admin-equivalent — the built-in `admin` or the
- * app's top role, the one predicate every admin door asks — for whom the feed
- * is whole.
+ * `true` when the caller administers the app — the built-in `admin` or the
+ * app's top role, with a passkey where the app requires one: the one question
+ * every admin door asks — for whom the feed is whole. Anyone else reads the
+ * entries her role reads, as a member does.
  */
 export function readerIsAdmin(c: Context, app: App): boolean {
-  return isAdminEquivalent(getTableContext(c).userRole, app)
+  return callerAdministers(c, getTableContext(c).userRole, app)
 }
 
 /**
@@ -133,15 +134,16 @@ export function projectActivityActor<A extends EntryActor>(
  * An activity `entries` item as this caller may see it: another user's email
  * is dropped for a non-admin, her id (and name, when the entry carries one)
  * kept. An admin, and the caller on her own entries, read it whole. An actor
- * carrying no email — an agent — passes unchanged.
+ * carrying no email — an agent — passes unchanged, as does an entry whose
+ * author's account is gone.
  */
-export function projectEntryActor<E extends { readonly actor: object }>(
+export function projectEntryActor<E extends { readonly actor: object | null }>(
   c: Context,
   app: App,
   entry: E
 ): E | (Omit<E, 'actor'> & { readonly actor: Partial<E['actor']> }) {
-  const { actor } = entry
-  if (readerIsAdmin(c, app) || !('email' in actor)) return entry
+  const { actor }: { readonly actor: object | null } = entry
+  if (actor === null || readerIsAdmin(c, app) || !('email' in actor)) return entry
   if ('id' in actor && actor.id === getTableContext(c).session.userId) return entry
   const { email: _email, ...withoutEmail } = actor
   return { ...entry, actor: withoutEmail }
@@ -178,13 +180,15 @@ export const projectActivityChanges = (
 type AudienceEntry =
   | {
       readonly approvalId: string
-      readonly actor: { readonly id: string }
+      readonly decidedById: string
       readonly runStartedById: string | undefined
+      readonly organizationId?: string | undefined
     }
   | {
       readonly targetTable: string | undefined
       readonly recordId: string | undefined
       readonly runStartedById: string | undefined
+      readonly organizationId?: string | undefined
     }
 
 /** The table and row an agent action is judged on, as one memo key. */
@@ -230,8 +234,9 @@ const agentActionVerdicts = (
   })
 
 /**
- * Keep the agent `entries` this caller may read, in order (the audience rule
- * above). Each table is judged once, however many actions touched it.
+ * Keep the agent entries this caller may read, in order (the audience rule
+ * above), among those of the organisation she works in. Each table is judged
+ * once, however many actions touched it.
  */
 export const filterAudienceEntries = <E extends AudienceEntry>(
   c: Context,
@@ -249,15 +254,17 @@ export const filterAudienceEntries = <E extends AudienceEntry>(
     const verdicts = yield* agentActionVerdicts(c, app, targets)
     return entries.filter((entry) => {
       if ('approvalId' in entry) {
-        return entry.actor.id === callerId || entry.runStartedById === callerId
+        return entry.decidedById === callerId || entry.runStartedById === callerId
       }
       if (entry.targetTable === undefined) return entry.runStartedById === callerId
       return verdicts.get(actionKey(entry.targetTable, entry.recordId)) === true
     })
   })
 
-/** An `entries` item as it goes on the wire: who started its run stays here. */
-export function toWireEntry<E extends AudienceEntry>(entry: E): Omit<E, 'runStartedById'> {
-  const { runStartedById: _startedBy, ...wire } = entry
+/** An `entries` item as it goes on the wire: who started its run, and in which organisation, stay here. */
+export function toWireEntry<E extends Pick<AudienceEntry, 'runStartedById' | 'organizationId'>>(
+  entry: E
+): Omit<E, 'runStartedById' | 'organizationId'> {
+  const { runStartedById: _startedBy, organizationId: _organization, ...wire } = entry
   return wire
 }

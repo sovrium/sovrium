@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { Effect, Option } from 'effect'
 
 /**
@@ -42,6 +43,8 @@ export interface UserAccessInsertInput {
   readonly tableSlug: string
   readonly recordIds: readonly string[]
   readonly role: string
+  /** The column the table's records are keyed by; `id` when left out. */
+  readonly primaryKey?: string
 }
 
 /**
@@ -52,6 +55,8 @@ export interface UserAccessInsertInput {
 export interface UserAccessChange {
   readonly recordIds?: readonly string[]
   readonly role?: string
+  /** The column the table's records are keyed by; `id` when left out. */
+  readonly primaryKey?: string
 }
 
 /** One record of a scope table, granted to (or taken from) one account. */
@@ -140,17 +145,19 @@ export class UserAccessRepository extends Context.Service<
     readonly mintGrant: (
       input: Readonly<UserAccessInsertInput>,
       createdBy: string
-    ) => Effect.Effect<UserAccessMinted, UserAccessDatabaseError>
+    ) => Effect.Effect<UserAccessMinted, UserAccessDatabaseError, OrganizationBoundary>
 
     /**
      * The ids among `ids` that name a record of the source table outside the
-     * trash, in ONE query, compared as text. An empty `ids` answers an empty
+     * trash, in ONE query, compared as text, within the caller's organisation.
+     * One grant opens records of one organisation: for a caller reaching several,
+     * the ids of any but the first found's are left out. An empty `ids` answers an empty
      * list without touching the store.
      */
     readonly findRecordIds: (
       source: Readonly<RecordKeySource>,
       ids: readonly string[]
-    ) => Effect.Effect<readonly string[], UserAccessDatabaseError>
+    ) => Effect.Effect<readonly string[], UserAccessDatabaseError, OrganizationBoundary>
 
     /**
      * List user_access rows ordered by `created_at ASC`, narrowed by each
@@ -158,7 +165,7 @@ export class UserAccessRepository extends Context.Service<
      */
     readonly list: (
       filter: Readonly<UserAccessFilter>
-    ) => Effect.Effect<readonly UserAccessRow[], UserAccessDatabaseError>
+    ) => Effect.Effect<readonly UserAccessRow[], UserAccessDatabaseError, OrganizationBoundary>
 
     /**
      * The accounts among `ids`, in ONE query. Ids naming no account are absent
@@ -178,12 +185,12 @@ export class UserAccessRepository extends Context.Service<
     readonly labelRecords: (
       source: Readonly<RecordLabelSource>,
       ids: readonly string[]
-    ) => Effect.Effect<readonly RecordLabel[], UserAccessDatabaseError>
+    ) => Effect.Effect<readonly RecordLabel[], UserAccessDatabaseError, OrganizationBoundary>
 
     /** The grant with this id, or none. */
     readonly get: (
       id: string
-    ) => Effect.Effect<Option.Option<UserAccessRow>, UserAccessDatabaseError>
+    ) => Effect.Effect<Option.Option<UserAccessRow>, UserAccessDatabaseError, OrganizationBoundary>
 
     /**
      * Apply `change` to the grant with this id, ATOMICALLY with the account's
@@ -197,7 +204,7 @@ export class UserAccessRepository extends Context.Service<
     readonly update: (
       id: string,
       change: Readonly<UserAccessChange>
-    ) => Effect.Effect<Option.Option<UserAccessRow>, UserAccessDatabaseError>
+    ) => Effect.Effect<Option.Option<UserAccessRow>, UserAccessDatabaseError, OrganizationBoundary>
 
     /**
      * Add one record to the account's grant over the table under `role`,
@@ -210,7 +217,7 @@ export class UserAccessRepository extends Context.Service<
     readonly grantRecord: (
       grant: Readonly<UserAccessRecordGrant & { readonly role: string }>,
       createdBy: string
-    ) => Effect.Effect<boolean, UserAccessDatabaseError>
+    ) => Effect.Effect<boolean, UserAccessDatabaseError, OrganizationBoundary>
 
     /**
      * Take one record out of EVERY grant the account holds over the table — or,
@@ -220,7 +227,7 @@ export class UserAccessRepository extends Context.Service<
      */
     readonly revokeRecord: (
       grant: Readonly<UserAccessRecordRevocation>
-    ) => Effect.Effect<boolean, UserAccessDatabaseError>
+    ) => Effect.Effect<boolean, UserAccessDatabaseError, OrganizationBoundary>
 
     /**
      * Erase the grant with this id — a hard delete, never a soft one: a revoked
@@ -229,6 +236,6 @@ export class UserAccessRepository extends Context.Service<
      */
     readonly remove: (
       id: string
-    ) => Effect.Effect<Option.Option<UserAccessRow>, UserAccessDatabaseError>
+    ) => Effect.Effect<Option.Option<UserAccessRow>, UserAccessDatabaseError, OrganizationBoundary>
   }
 >()('UserAccessRepository') {}

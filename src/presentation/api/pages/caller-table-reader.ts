@@ -57,6 +57,8 @@ import { logError } from '@/infrastructure/logging/logger'
 import { unlockedReadPasswordsOf } from '@/presentation/api/middleware/read-password-unlocks'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import { answeredFormsReader } from './answered-forms-reader'
+import { organizationFactsReader } from './organization-facts-reader'
+import { organizationPagesReaders } from './organization-pages-reader'
 import { outsideRowsReader } from './outside-page-reader'
 import { readPositionReader } from './read-position-reader'
 import type {
@@ -368,6 +370,7 @@ export const callerTableReaders = (c: Context, app?: App) => {
   const readReaderRows = readerRowsReader(c)
   return {
     ...(app === undefined ? {} : { unlockedReadPasswords: unlockedReadPasswordsOf(c, app) }),
+    ...(app === undefined ? {} : organizationPagesReaders(c, app)),
     readTableAsCaller: tableAsCallerReader(readReaderRows),
     // A table held in an outside database is read through the records API's own compiler.
     readOutsideRows: outsideRowsReader(c),
@@ -377,5 +380,6 @@ export const callerTableReaders = (c: Context, app?: App) => {
     readQueryMasks: queryMasksReader(c),
     readReadPosition: readPositionReader(c),
     readAnsweredForms: answeredFormsReader(c),
+    readOrganizationFacts: organizationFactsReader(c),
   }
 }

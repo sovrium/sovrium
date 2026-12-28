@@ -244,6 +244,22 @@ export const ACTION_CATALOG: Readonly<Record<string, string>> = {
   //   at most once per clock hour; the system is the actor and nothing names a number.
   'user.phone.confirmed': 'user',
   'auth.sms.limit_reached': 'auth.sms',
+  // Customer organisations (`auth.organizations`), on the resource type
+  // `organization`:
+  // - `organization.member.role_changed` — staff gave a person of an
+  //   organisation the other role there; the resource is the organisation and
+  //   `metadata: { userId, previousRole, role }` names the person by id. What
+  //   an owner does in her own organisation is no act of staff and writes none.
+  // - `organization.created` — one was opened, by the person who asked or by
+  //   the operator from the command line.
+  // - `organization.closed` — access to it ended: the actor is its owner, the
+  //   automation, or the operator. Closing it again writes nothing.
+  // - `organization.erased` — everything it held is deleted. The entry names
+  //   the organisation by id, and nobody who belonged to it.
+  'organization.member.role_changed': 'organization',
+  'organization.created': 'organization',
+  'organization.closed': 'organization',
+  'organization.erased': 'organization',
   // Access requests (`auth.accessRequests`), on the resource type
   // `access_request`: made, approved, declined, withdrawn, expired. The actor
   // is who acted (the requester, the approver, or the system for an expiry);
@@ -498,6 +514,10 @@ export const AUDIT_ACTIONS = {
   USER_ANONYMOUS_UPGRADED: 'user.anonymous.upgraded',
   USER_ANONYMOUS_EXPIRED: 'user.anonymous.expired',
   USER_PHONE_CONFIRMED: 'user.phone.confirmed',
+  ORGANIZATION_MEMBER_ROLE_CHANGED: 'organization.member.role_changed',
+  ORGANIZATION_CREATED: 'organization.created',
+  ORGANIZATION_CLOSED: 'organization.closed',
+  ORGANIZATION_ERASED: 'organization.erased',
   AUTH_SMS_LIMIT_REACHED: 'auth.sms.limit_reached',
   ACCESS_REQUEST_CREATED: 'access_request.created',
   ACCESS_REQUEST_APPROVED: 'access_request.approved',

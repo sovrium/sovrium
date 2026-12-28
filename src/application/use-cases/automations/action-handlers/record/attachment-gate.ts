@@ -10,7 +10,7 @@
  *
  * A record step that writes a storage key into an attachment column is held to
  * the rule a write through the records API is held to
- * (`validateAttachmentReferences`): the key must name a file catalogued in the
+ * (`judgeAttachmentReferences`): the key must name a file catalogued in the
  * column's own bucket, and the writer must be allowed to download it. The
  * writer is the person the step writes as — the triggering person under
  * `runAs: 'triggering-user'`, the starter of a run started by hand. A step that
@@ -27,29 +27,39 @@
  * uploaded by the person the step writes as (by nobody when it writes as the
  * app), held to the bucket's and the column's upload rules, and the column
  * then holds the key. A value the rules refuse fails the step.
+ *
+ * A file the run made for nobody in particular (a job serving every
+ * organisation) becomes the file of the organisation whose record takes it
+ * ({@link fileUnderRecordOrganization}): read, exported, closed and erased with it.
  */
 
 import { Effect } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import { ProcessEnv } from '@/application/ports/services/process-env'
+import { StorageService, type StorageError } from '@/application/ports/services/storage-service'
+import {
+  attachmentFieldsOf,
+  bucketForField,
+} from '@/application/use-cases/buckets/attachment-fields'
 import { uploadInlineAttachmentContent } from '@/application/use-cases/buckets/upload-inline-attachments'
 import {
-  validateAttachmentReferences,
+  judgeAttachmentReferences,
+  type AttachmentReferenceRequirements,
   type AttachmentWriter,
 } from '@/application/use-cases/buckets/validate-attachment-references'
 import { readHeldAttachmentRows } from '@/application/use-cases/tables/held-attachment-rows'
 import { SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
+import { belongsToOrganizations } from '@/domain/models/app/auth/organizations-service'
 import { toGrantingRole } from '@/domain/models/app/auth/roles/granting-role-service'
-import { resolveStoragePublicAccess } from '@/domain/models/process-env/storage/storage-public-access'
+import { extractAttachmentReferences } from '@/domain/models/app/buckets/attachment-reference-service'
+import { logError } from '@/infrastructure/logging/logger'
 import { buildSystemSession } from '../../build-guest-session'
 import {
   createRunWrittenFiles,
   recordInlineStored,
   type RunWrittenFiles,
 } from '../run-written-files'
-import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
-import type { StorageService } from '@/application/ports/services/storage-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { FilesNamedBy } from '@/application/use-cases/buckets/files-named-by'
 import type { CallerWriteRequest } from '@/application/use-cases/tables/permissions/caller-write-authority'
 import type { App } from '@/domain/models/app'
 
@@ -81,34 +91,44 @@ const writerFor = (
 const valuesOf = (request: CallerWriteRequest): Readonly<Record<string, unknown>> | undefined =>
   request.op === 'create' ? request.fields : request.op === 'update' ? request.change : undefined
 
-/**
- * The failed outcome for a step whose writes reference a file the rule
- * refuses, or `undefined` when every reference is admissible. A catalog that
- * cannot be read fails the step too: an unjudged reference is never written.
- */
-export const attachmentRefusal = (input: {
+/** The writes a step is about to make, and who makes them. */
+interface StepWrites {
   readonly app: App
   readonly actorId: string
   readonly requests: readonly CallerWriteRequest[]
   /** The files the step's run stored so far; absent, a nobody-writer may name none. */
   readonly written?: RunWrittenFiles | undefined
-}): Effect.Effect<
-  { readonly status: 'failure'; readonly error: string } | undefined,
-  never,
-  AuthRepository | DataSourceRepository | StorageService | TableRepository
-> =>
+}
+
+type Refused = { readonly status: 'failure'; readonly error: string }
+
+/**
+ * The failed outcome for a step whose writes reference a file the rule
+ * refuses, or `undefined` when every reference is admissible. A catalog that
+ * cannot be read fails the step too: an unjudged reference is never written.
+ */
+export const attachmentRefusal = (
+  input: StepWrites
+): Effect.Effect<Refused | undefined, never, AttachmentReferenceRequirements> =>
+  Effect.flatMap(writerFor(input.app, input.actorId, input.written), (writer) =>
+    refusalFor(input, writer)
+  ).pipe(Effect.withSpan('automations.attachment-refusal'))
+
+/** {@link attachmentRefusal}, once the writer the step is judged as is known. */
+const refusalFor = (
+  input: StepWrites,
+  writer: AttachmentWriter
+): Effect.Effect<Refused | undefined, never, AttachmentReferenceRequirements> =>
   Effect.gen(function* () {
-    const writer = yield* writerFor(input.app, input.actorId, input.written)
-    const publicAccess = resolveStoragePublicAccess(yield* ProcessEnv)
-    const checks = input.requests.flatMap((request) => {
-      const fields = valuesOf(request)
-      // A step writing as nobody reads nothing: it keeps to its own run's files, no key is held.
-      const recordIds =
-        request.op === 'update' && input.actorId !== SYSTEM_USER_ID ? [request.recordId] : []
-      return fields === undefined ? [] : [{ tableName: request.tableName, fields, recordIds }]
-    })
-    const verdicts = yield* Effect.forEach(checks, ({ tableName, fields, recordIds }) =>
-      Effect.flatMap(
+    const rows = yield* Effect.forEach(
+      input.requests.flatMap((request) => {
+        const fields = valuesOf(request)
+        // A step writing as nobody reads nothing: it keeps to its own run's files, no key is held.
+        const recordIds =
+          request.op === 'update' && input.actorId !== SYSTEM_USER_ID ? [request.recordId] : []
+        return fields === undefined ? [] : [{ tableName: request.tableName, fields, recordIds }]
+      }),
+      ({ tableName, fields, recordIds }) =>
         // An update's record: a file a field of it already holds is no new reference.
         readHeldAttachmentRows({
           session: buildSystemSession(),
@@ -118,47 +138,84 @@ export const attachmentRefusal = (input: {
           fields,
           // The person the step writes as: what her read serves her is what is held.
           servedTo: { userId: input.actorId },
-        }),
-        (held) =>
-          validateAttachmentReferences({
-            scope: { app: input.app, tableName },
-            ...{ fields, writer, publicAccess, held },
-          })
-      ).pipe(
-        Effect.as(undefined),
-        Effect.catch((refused) => Effect.succeed(refused.message))
+        }).pipe(Effect.map((held) => ({ tableName, fields, held })))
+    )
+    const failures = yield* judgeAttachmentReferences({ app: input.app, writer, rows })
+    const error = failures.find((failure) => failure !== undefined)?.message
+    return error === undefined ? undefined : ({ status: 'failure', error } as const)
+  })
+
+/**
+ * File `keys` under the organisation the step works in, when it attaches them
+ * to a record of a customer table: a file of nobody becomes that customer's.
+ * A shared table takes a file and leaves it nobody's.
+ */
+export const fileUnderRecordOrganization = (input: {
+  readonly app: App
+  readonly tableName: string
+  readonly keys: readonly string[]
+}): Effect.Effect<void, StorageError, StorageService | OrganizationBoundary> =>
+  Effect.gen(function* () {
+    if (input.keys.length === 0 || !belongsToOrganizations(input.app, input.tableName)) return
+    yield* (yield* StorageService).fileUnderOrganization(input.keys)
+  }).pipe(Effect.withSpan('automations.file-under-record-organization'))
+
+/** The keys of the run's own files that `requests` attach to records of `tableName`. */
+const ownKeysAttached = (input: {
+  readonly app: App
+  readonly tableName: string
+  readonly requests: readonly CallerWriteRequest[]
+  readonly written?: RunWrittenFiles | undefined
+}): readonly string[] => {
+  const { app, tableName, written } = input
+  if (written === undefined) return []
+  const scope = { app, tableName }
+  return input.requests.flatMap((request) => {
+    const fields = valuesOf(request) ?? {}
+    return attachmentFieldsOf(scope).flatMap(({ name }) =>
+      extractAttachmentReferences(fields[name]).filter((key) =>
+        written.has(bucketForField(scope, name), key)
       )
     )
-    const error = verdicts.find((verdict) => verdict !== undefined)
-    return error === undefined ? undefined : ({ status: 'failure', error } as const)
-  }).pipe(Effect.withSpan('automations.attachment-refusal'))
+  })
+}
 
-/** A step's write once its attachments are judged: the values to write, or why it fails. */
+/** A step's write once its attachments are judged: what to write and for whom, or why it fails. */
 export type AttachmentAdmission =
-  | { readonly status: 'failure'; readonly error: string }
-  | { readonly status: 'admitted'; readonly values: Record<string, unknown> }
+  | Refused
+  | {
+      readonly status: 'admitted'
+      readonly values: Record<string, unknown>
+      /** Whom the files were judged for: the write is asked again for the same one. */
+      readonly filesNamedBy: FilesNamedBy
+    }
 
 /**
  * Judge the references a step's write carries ({@link attachmentRefusal}),
- * then store its inline `{ name, content }` values in their columns' buckets.
+ * file the run's own files among them under the record's organisation, then
+ * store its inline `{ name, content }` values in their columns' buckets.
  * `values` is the payload `requests` write; what comes back in its place holds
  * each stored file's key where the inline value stood.
  */
-export const admitAttachments = (input: {
-  readonly app: App
-  readonly actorId: string
-  readonly tableName: string
-  readonly values: Readonly<Record<string, unknown>>
-  readonly requests: readonly CallerWriteRequest[]
-  readonly written?: RunWrittenFiles | undefined
-}): Effect.Effect<
-  AttachmentAdmission,
-  never,
-  AuthRepository | DataSourceRepository | StorageService | TableRepository
-> =>
+export const admitAttachments = (
+  input: StepWrites & {
+    readonly tableName: string
+    readonly values: Readonly<Record<string, unknown>>
+  }
+): Effect.Effect<AttachmentAdmission, never, AttachmentReferenceRequirements> =>
   Effect.gen(function* () {
-    const refused = yield* attachmentRefusal(input)
+    const judgedAs = yield* writerFor(input.app, input.actorId, input.written)
+    const refused = yield* refusalFor(input, judgedAs)
     if (refused !== undefined) return refused
+    const { app, tableName } = input
+    const filed = yield* Effect.result(
+      fileUnderRecordOrganization({ app, tableName, keys: ownKeysAttached(input) })
+    )
+    if (filed._tag === 'Failure') {
+      logError('[automations] a file could not be filed with its record', filed.failure)
+      return { status: 'failure', error: 'the storage catalog could not be written' } as const
+    }
+    const filesNamedBy = { asks: 'writer', writer: judgedAs } as const
     const writer = input.actorId === SYSTEM_USER_ID ? {} : { writerId: input.actorId }
     const scope = { app: input.app, tableName: input.tableName, ...writer }
     return yield* uploadInlineAttachmentContent({ scope, fields: { ...input.values } }).pipe(
@@ -168,7 +225,7 @@ export const admitAttachments = (input: {
           recordInlineStored(input.written, { scope, supplied: input.values, stored })
         )
       ),
-      Effect.map((values): AttachmentAdmission => ({ status: 'admitted', values })),
+      Effect.map((values): AttachmentAdmission => ({ status: 'admitted', values, filesNamedBy })),
       Effect.catch((error) =>
         Effect.succeed<AttachmentAdmission>({ status: 'failure', error: error.message })
       )

@@ -19,10 +19,14 @@
 
 import { sql, type SQL } from 'drizzle-orm'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import { evidenceInstant, evidenceTable } from './signature-evidence-queries'
+import { OPEN_REQUEST_STATUSES } from './signature-request-ending'
 import { executeRawOn, executeRawTypedOn, type RawSqlRunner } from './sql/dialect-execute'
+import { andOwned, ownedBesideRecord } from './table-queries/statement/owned-rows'
 import type { Dialect } from './drizzle/layer'
 import type { StoredRequestTable } from './signature-request-table-names'
+import type { TenantDialect } from './table-queries/statement/tenant-relation'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
 
 type Runner = Readonly<RawSqlRunner>
@@ -35,41 +39,11 @@ const listOf = (values: readonly string[]): SQL =>
     sql`, `
   )
 
-/** The statuses of a request still taking signatures, declines, a cancel or an expiry. */
-const OPEN = ['pending', 'signing'] as const
-
 /** The statuses of a request that has not ended. */
 const UNENDED = ['pending', 'signing', 'sealing'] as const
 
-/** Insert one request row, `pending`, with its frozen statements and document. */
-export const insertRequestOn = (
-  runner: Runner,
-  dialect: Dialect,
-  input: {
-    readonly id: string
-    readonly flowName: string
-    readonly tableName: string
-    readonly recordId: string
-    readonly signingOrder: string
-    readonly statements: Readonly<Record<string, string>>
-    readonly documentHash: string
-    readonly documentKey: string
-    readonly createdAtMs: number
-    readonly expiresAtMs: number
-  }
-) =>
-  executeRawOn(
-    dialect.kind,
-    runner,
-    sql`INSERT INTO ${evidenceTable(dialect, 'signature_requests')}
-          (id, flow_name, table_name, record_id, status, signing_order, statements,
-           document_hash, document_key, created_at, expires_at)
-        VALUES (${input.id}, ${input.flowName}, ${input.tableName}, ${input.recordId}, 'pending',
-                ${input.signingOrder}, ${dialect.sql.bindJsonb(input.statements)},
-                ${input.documentHash}, ${input.documentKey},
-                ${evidenceInstant(dialect, input.createdAtMs)},
-                ${evidenceInstant(dialect, input.expiresAtMs)})`
-  )
+/** The request's own organisation column. */
+const ORGANIZATION = sql.identifier(ORGANIZATION_COLUMN)
 
 /** Insert one signer row: waiting, or invited with her token's digest. */
 export const insertSignerOn = (
@@ -106,7 +80,7 @@ export const insertSignerOn = (
 /** The id and status of the unended request of `flowName` on one record, under any name of its table. */
 export const unendedRequestOn = async (
   runner: Runner,
-  dialect: Dialect,
+  dialect: TenantDialect,
   input: { readonly flowName: string; readonly tableName: string; readonly recordId: string },
   table: StoredRequestTable
 ): Promise<Row | undefined> =>
@@ -117,7 +91,7 @@ export const unendedRequestOn = async (
       sql`SELECT id, status, table_name, created_at
           FROM ${evidenceTable(dialect, 'signature_requests')}
           WHERE flow_name = ${input.flowName} AND table_name IN (${listOf(table.names)})
-            AND record_id = ${input.recordId} AND status IN (${listOf(UNENDED)})
+            AND record_id = ${input.recordId} AND status IN (${listOf(UNENDED)})${andOwned(ownedBesideRecord(dialect, input.tableName, ORGANIZATION))}
           ORDER BY created_at DESC`
     )
   ).find(table.denotes)
@@ -232,45 +206,9 @@ export const advanceOpenRequestOn = (
     dialect.kind,
     runner,
     sql`UPDATE ${evidenceTable(dialect, 'signature_requests')} SET status = ${input.status}
-        WHERE id = ${input.requestId} AND status IN (${listOf(OPEN)})
+        WHERE id = ${input.requestId} AND status IN (${listOf(OPEN_REQUEST_STATUSES)})
         RETURNING id`
   )
-
-/**
- * End a request that stands in one of `from`: its status, `completed_at` for a
- * completed one, the level its seal reached, and the date its evidence may
- * go. The rows it changed.
- */
-export const endRequestFromOn = (
-  runner: Runner,
-  dialect: Dialect,
-  input: {
-    readonly requestId: string
-    readonly from: readonly string[]
-    readonly status: 'completed' | 'declined' | 'cancelled' | 'expired'
-    readonly endedAtMs: number
-    readonly keepUntilMs: number
-    /** The level a completion's seal reached; the column is left as it stands when absent. */
-    readonly sealLevel?: 'none' | 'b-b' | 'b-t' | undefined
-  }
-) => {
-  const ended = evidenceInstant(dialect, input.endedAtMs)
-  const completedAt = input.status === 'completed' ? sql`${ended}` : sql`completed_at`
-  const sealLevel = input.sealLevel === undefined ? sql`seal_level` : sql`${input.sealLevel}`
-  return executeRawOn(
-    dialect.kind,
-    runner,
-    sql`UPDATE ${evidenceTable(dialect, 'signature_requests')}
-        SET status = ${input.status}, completed_at = ${completedAt}, seal_level = ${sealLevel},
-            keep_until = ${evidenceInstant(dialect, input.keepUntilMs)}
-        WHERE id = ${input.requestId} AND status IN (${listOf(input.from)})
-          AND keep_until IS NULL
-        RETURNING id`
-  )
-}
-
-/** The open statuses, for a caller ending an open request. */
-export const OPEN_REQUEST_STATUSES: readonly string[] = OPEN
 
 /** How many signers of a request have not signed. */
 export const unsignedCountOn = async (
@@ -326,7 +264,7 @@ export const overdueRequestIdsOn = async (
       dialect.kind,
       runner,
       sql`SELECT id FROM ${evidenceTable(dialect, 'signature_requests')}
-          WHERE status IN (${listOf(OPEN)}) AND expires_at IS NOT NULL
+          WHERE status IN (${listOf(OPEN_REQUEST_STATUSES)}) AND expires_at IS NOT NULL
             AND expires_at < ${evidenceInstant(dialect, nowMs)}
           ORDER BY expires_at ASC LIMIT 500`
     )

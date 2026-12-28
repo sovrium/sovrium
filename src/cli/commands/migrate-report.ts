@@ -365,6 +365,7 @@ export const checkBlocks = (
  * the first caller, so the wording lives here until a second one needs it.
  */
 export const checkFindingRows = (findings: MigrationPreflightReport): readonly string[] => [
+  ...(findings.versionRefusal === undefined ? [] : [findings.versionRefusal]),
   ...(findings.accountCollisions.length > 0
     ? formatAccountCollisionMessage(findings.accountCollisions).split('\n')
     : []),

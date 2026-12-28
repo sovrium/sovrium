@@ -63,25 +63,24 @@ import {
   automationStatesBlock,
   bucketSplit,
   failedRunsBlock,
-  invitationsPendingBlock,
   linksBlock,
   recentSubmissionsBlock,
   tableFieldsCount,
   teamsCount,
   tokensExpiredBlock,
-  usersBannedBlock,
   variablesUnsetCell,
 } from './attention-blocks'
 import { DETAIL_SEPARATOR, EMPTY_CELL, unread } from './attention-cells'
 import { FINDINGS_SOURCE, findingsBlock } from './attention-findings'
 import { attentionNouns, type AttentionNouns } from './attention-nouns'
+import { invitationsPendingBlock, usersBannedBlock } from './attention-people-blocks'
 import type { AutomationStates, LinkSplit } from './attention-blocks'
-import type { Cell, Sourced } from './attention-cells'
+import type { Cell, RunReads, Sourced } from './attention-cells'
 import type { ConsoleLanguage } from './operator-language'
+import type { OneOrganizationCounts } from './overview-of-one-organization'
 import type { AnalyticsRepository } from '@/application/ports/repositories/analytics/analytics-repository'
 import type { InvitationTokenRepository } from '@/application/ports/repositories/auth/invitation-token-repository'
 import type { OrganizationTeamRepository } from '@/application/ports/repositories/auth/organization-team-repository'
-import type { AdminAutomationsRepository } from '@/application/ports/repositories/automations/admin-automations-repository'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { ConnectionRepository } from '@/application/ports/repositories/connections/connection-repository'
@@ -107,7 +106,7 @@ export type AdminAttentionServices =
   // bare sink, so a test can assert on the reason a cell went grey instead of
   // reading stdout.
   | Logger
-  | AdminAutomationsRepository
+  | RunReads
   | AutomationPauseRepository
   | AutomationRunRepository
   | AdminFormsRepository
@@ -117,6 +116,7 @@ export type AdminAttentionServices =
   | LinkRepository
   | AnalyticsRepository
   | UsersDirectoryRepository
+  | OneOrganizationCounts
   // The pending-invitation ledger behind the `invitationsPending` cell.
   | InvitationTokenRepository
   // The team memberships the findings item derives the single-bridge finding

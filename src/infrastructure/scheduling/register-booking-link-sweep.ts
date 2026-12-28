@@ -7,7 +7,9 @@
 
 import { Cause, Effect } from 'effect'
 import { CronScheduler } from '@/application/ports/services/cron-scheduler'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { sweepStartedBookingLinks } from '@/application/use-cases/forms/sweep-started-booking-links'
+import { reachOfInstanceJob } from '@/domain/models/app/auth/organization-reach-service'
 import { describeSweepFailure } from '@/infrastructure/database/read-write-sweep'
 import { logError, logInfo } from '@/infrastructure/logging/logger'
 import { armSweepSchedule } from './arm-sweep-schedule'
@@ -29,7 +31,7 @@ const booksSlots = (app: App): boolean =>
  * One sweep: a line when it deleted something, nothing when it deleted nothing;
  * a failure logged and swallowed, so the next day retries.
  */
-const sweepOnce = (when: 'boot' | 'scheduled') =>
+const sweepOnce = (app: App, when: 'boot' | 'scheduled') =>
   sweepStartedBookingLinks().pipe(
     Effect.tap((removed) =>
       removed === 0
@@ -50,7 +52,9 @@ const sweepOnce = (when: 'boot' | 'scheduled') =>
     ),
     // effect-swallow: logged above; a failed sweep never fails the boot, and the next day retries.
     Effect.catchCause(() => Effect.void),
-    Effect.asVoid
+    Effect.asVoid,
+    // Every organisation's bookings start the same way.
+    withinReach(reachOfInstanceJob(app))
   )
 
 /**
@@ -64,13 +68,13 @@ export const registerBookingLinkSweepScheduler = (
     if (!booksSlots(app)) return undefined
     const services = yield* Effect.context<BookingRepository>()
     const scheduler = yield* CronScheduler
-    yield* scheduler.runOnce(() => sweepOnce('boot').pipe(Effect.provide(services)), {
+    yield* scheduler.runOnce(() => sweepOnce(app, 'boot').pipe(Effect.provide(services)), {
       jobId: BOOT_SWEEP_JOB_ID,
     })
     return yield* armSweepSchedule(scheduler, {
       cronExpression: SWEEP_CRON_EXPRESSION,
       jobId: SWEEP_JOB_ID,
       armFailure: '[booking-links] failed to arm the booking-link sweep',
-      sweep: sweepOnce('scheduled').pipe(Effect.provide(services)),
+      sweep: sweepOnce(app, 'scheduled').pipe(Effect.provide(services)),
     })
   }).pipe(Effect.withSpan('scheduling.register-booking-link-sweep'))

@@ -46,6 +46,7 @@ import {
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
+import { conversationsWithheldHere } from './conversation-standing'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type { Hono, Context } from 'hono'
@@ -237,11 +238,15 @@ const factsRecallProgram = (c: Context, app?: App) =>
 const handleFactsRecall = (c: Context, app?: App): Promise<Response> =>
   runHandlerEffect(c, answerFailures(c, factsRecallProgram(c, app)))
 
-/** The caller's facts for `agent`, less those learned from a table she no longer lists. */
+/**
+ * The caller's facts for `agent`, less those learned from a table she no longer
+ * lists, and those of a conversation this session is not shown.
+ */
 const recalledFacts = (c: Context, app: App | undefined, agent: Agent, userId: string) =>
   Effect.gen(function* () {
+    const withheld = yield* conversationsWithheldHere(c, app)
     const result = yield* Effect.result(
-      recallAgentFacts({ namespace: resolveNamespace(agent), userId })
+      recallAgentFacts({ namespace: resolveNamespace(agent), userId, withheld })
     )
     if (result._tag === 'Failure') {
       logError('[ai] recall-facts failed', result.failure)

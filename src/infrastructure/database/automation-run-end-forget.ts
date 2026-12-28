@@ -29,7 +29,7 @@ import { automationRuns as runsSqlite } from '@/infrastructure/database/drizzle/
 import { automationRunWrites as runWritesSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation-run-writes'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import type { RunEndForget } from '@/application/ports/repositories/automations/run-write-journal-methods'
-import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import type { PortableDb, PortableTx } from '@/infrastructure/database/drizzle/db'
 import type { Effect } from 'effect'
 
 const runs = resolveDialectSchema(runsPg, runsSqlite)
@@ -47,7 +47,7 @@ export const stillOwnedBy = (forget: RunEndForget | undefined) =>
 export const endForgettingWrites = <A>(
   db: Readonly<PortableDb>,
   runId: string,
-  end: (tx: PortableDb) => Promise<A>,
+  end: (tx: PortableTx) => Promise<A>,
   moved: (ended: A) => boolean
 ): Effect.Effect<A, AutomationRunDatabaseError> =>
   withPromiseTransaction(

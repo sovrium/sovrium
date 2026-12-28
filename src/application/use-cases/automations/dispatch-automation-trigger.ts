@@ -5,12 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Effect } from 'effect'
+import { Effect, identity } from 'effect'
 import { AutomationRepository } from '@/application/ports/repositories/automations/automation-repository'
 import { firstTrigger } from '@/domain/models/app/automations/trigger-entries-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { defaultActionHandlers } from './action-handlers'
 import { handedSignals } from './run/follower-signals'
+import { asEventStart } from './run/run-organization-reach'
 import {
   executeAutomationRun,
   type ExecuteAutomationRunInput,
@@ -142,6 +143,8 @@ export const dispatchAutomationOnce = (input: {
     const automationId = yield* resolveAutomationIdSilent(automation.name, automation)
     if (automationId === undefined) return undefined
 
+    // Set off by what happened, unless a person pressed for it.
+    const start = input.startedByHand === true ? identity : asEventStart
     return yield* executeAutomationRun({
       name: automation.name,
       automation,
@@ -160,5 +163,5 @@ export const dispatchAutomationOnce = (input: {
       ...handedSignals(input),
       ...(input.mailOrigin === undefined ? {} : { mailOrigin: input.mailOrigin }),
       ...input.handOver,
-    })
+    }).pipe(start)
   }).pipe(Effect.withSpan('automations.dispatch-automation-once'))

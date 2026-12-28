@@ -58,7 +58,7 @@ import {
   withLabelLanguage,
 } from './relationship-display-fields'
 import { readManyToManyLinks, type ManyToManyLinkMap } from './to-many-link-reads'
-import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { RecordReadServices } from './record-read-services'
 import type { RecordLinkWrite } from '@/application/ports/repositories/tables/record-links'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type { App } from '@/domain/models/app'
@@ -161,11 +161,7 @@ const linksToClear = (input: {
   readonly recordId: string | number
   readonly cleared: readonly ManyToManyFieldSpec[]
   readonly reader: LinkReader | undefined
-}): Effect.Effect<
-  readonly ManyToManyWriteLink[],
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+}): Effect.Effect<readonly ManyToManyWriteLink[], TableReadError, RecordReadServices> =>
   Effect.gen(function* () {
     const { app, tableName, recordId, cleared, reader } = input
     if (cleared.length === 0) return []
@@ -233,11 +229,7 @@ export const enrichRecordsWithManyToMany = (
   tableName: string,
   records: readonly TransformedRecord[],
   options: { readonly fields?: string; readonly reader?: LinkReader } = {}
-): Effect.Effect<
-  readonly TransformedRecord[],
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+): Effect.Effect<readonly TransformedRecord[], TableReadError, RecordReadServices> =>
   Effect.gen(function* () {
     const linkMap = yield* readManyToManyLinks(
       app,
@@ -275,11 +267,7 @@ const readableLabelRequests = (
   app: App | undefined,
   requests: readonly LabelRequest[],
   linkReader: LinkReader | undefined
-): Effect.Effect<
-  readonly LabelRequest[],
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+): Effect.Effect<readonly LabelRequest[], TableReadError, RecordReadServices> =>
   Effect.forEach(requests, (request) => {
     const related = findTableByName(app?.tables, request.relatedTable)
     if (app === undefined || related === undefined || linkReader === undefined) {
@@ -303,11 +291,7 @@ const readRelationshipLabels = (
   tableName: string,
   records: readonly TransformedRecord[],
   audience: LabelAudience
-): Effect.Effect<
-  ReadonlyMap<string, RecordDisplayLabels>,
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+): Effect.Effect<ReadonlyMap<string, RecordDisplayLabels>, TableReadError, RecordReadServices> =>
   Effect.gen(function* () {
     const specs = getRelationshipDisplaySpecs(app, tableName, audience.reader, audience.requested)
     const collected = specs.length === 0 ? [] : collectReferencedKeys(specs, records)
@@ -375,11 +359,7 @@ export const enrichRecordsWithRelatedLabels = (
   tableName: string,
   records: readonly TransformedRecord[],
   audience: LabelAudience
-): Effect.Effect<
-  readonly TransformedRecord[],
-  TableReadError,
-  TableRepository | AuthRepository | DataSourceRepository
-> =>
+): Effect.Effect<readonly TransformedRecord[], TableReadError, RecordReadServices> =>
   Effect.gen(function* () {
     if (records.length === 0) return records
     const [related, users] = yield* Effect.all(

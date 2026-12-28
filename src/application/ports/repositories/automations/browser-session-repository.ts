@@ -15,10 +15,15 @@
  * jar as the opaque text the browser driver exported.
  *
  * Sessions are named app-wide: two automations naming the same session share
- * it, as the schema documents.
+ * it, as the schema documents. In an app serving customer organisations the name
+ * is kept once for each of them, and once more for the operator's work: the
+ * automations serving them all, staff working in none, a schedule, a webhook
+ * checking a secret. Both members read and write the one of the caller's reach.
+ * Any other work of no organisation has no session, and asks nothing here.
  */
 
 import { Context, Data } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 export class BrowserSessionDatabaseError extends Data.TaggedError('BrowserSessionDatabaseError')<{
@@ -29,8 +34,13 @@ export class BrowserSessionRepository extends Context.Service<
   BrowserSessionRepository,
   {
     /** The jar stored under `name`, or `undefined` when none is (or it cannot be opened). */
-    readonly load: (name: string) => Effect.Effect<string | undefined, BrowserSessionDatabaseError>
+    readonly load: (
+      name: string
+    ) => Effect.Effect<string | undefined, BrowserSessionDatabaseError, OrganizationBoundary>
     /** Store `jar` under `name`, replacing the one before. */
-    readonly save: (name: string, jar: string) => Effect.Effect<void, BrowserSessionDatabaseError>
+    readonly save: (
+      name: string,
+      jar: string
+    ) => Effect.Effect<void, BrowserSessionDatabaseError, OrganizationBoundary>
   }
 >()('BrowserSessionRepository') {}

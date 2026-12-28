@@ -20,10 +20,13 @@
 import { Effect } from 'effect'
 import { SignatureEvidenceRepository } from '@/application/ports/repositories/signatures/signature-evidence-repository'
 import { SignatureRequestRepository } from '@/application/ports/repositories/signatures/signature-request-repository'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import { wholeAppIsWithheld } from '@/application/use-cases/admin/whole-app-read'
 import { signatureRecordsTheReaderReaches } from '@/application/use-cases/signatures/signature-record-reach'
 import { getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { NotFoundError } from '@/domain/errors'
+import { readsFiledUnder } from '@/domain/models/app/auth/organization-reach-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import {
   requestStatusOf,
@@ -93,16 +96,43 @@ export const signatureRequestTheReaderOpens = Effect.fn('signatures.request-the-
 )
 
 /**
- * Whether the evidence of `requestId` and its export answer the caller: an
- * admin-equivalent reader reads every request's evidence, its record kept or
- * not; anyone else exactly when the request's own page opens for her
+ * Whether the request `requestId` is an administrator's to read whole, its
+ * record kept or not: any request, unless she is held to one organisation, who
+ * has those sent in it.
+ */
+const isOneAnAdministratorReads = (requestId: string) =>
+  Effect.gen(function* () {
+    if (!(yield* wholeAppIsWithheld)) return true
+    const sentIn = yield* (yield* SignatureRequestRepository).organizationOf({ requestId })
+    return sentIn !== undefined && readsFiledUnder(yield* OrganizationBoundary, sentIn)
+  })
+
+/**
+ * Whether a caller holding `role` reads the evidence of `requestId` as an
+ * administrator, its record kept or not ({@link isOneAnAdministratorReads}).
+ */
+export const administratorReadsEvidence = Effect.fn('signatures.administrator-reads-evidence')(
+  function* (input: { readonly app: App; readonly role: string; readonly requestId: string }) {
+    return (
+      isAdminEquivalent(input.role, input.app) &&
+      (yield* isOneAnAdministratorReads(input.requestId))
+    )
+  }
+)
+
+/**
+ * Whether the evidence of `requestId`, its export and the erasure of a signer
+ * answer the caller: an admin-equivalent reader reads the evidence of every
+ * request that is hers ({@link administratorReadsEvidence}); anyone else exactly
+ * when the request's own page opens for her
  * ({@link signatureRequestTheReaderOpens}), else the uniform not-found.
  */
 export const signatureEvidenceTheReaderOpens = Effect.fn('signatures.evidence-the-reader-opens')(
   function* (input: RequestReadInput) {
-    const { app, session } = input
-    if (session === undefined) return yield* notFound(input.requestId)
-    if (isAdminEquivalent(yield* getUserRole(session.userId, app), app)) return
+    const { app, requestId, session } = input
+    if (session === undefined) return yield* notFound(requestId)
+    const role = yield* getUserRole(session.userId, app)
+    if (yield* administratorReadsEvidence({ app, role, requestId })) return
     yield* signatureRequestTheReaderOpens(input)
   }
 )

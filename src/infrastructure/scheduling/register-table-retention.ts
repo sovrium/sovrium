@@ -11,6 +11,7 @@ import { expireAiComputeProposals } from '@/infrastructure/database/ai-compute-s
 import { declaresAiFields } from '@/infrastructure/database/ai-status-orphans'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { purgeReadNotifications } from '@/infrastructure/database/notification-retention'
+import { declaresLegalKeep } from '@/infrastructure/database/organizations/organization-keep-sweep'
 import { describeSweepFailure } from '@/infrastructure/database/read-write-sweep'
 import { purgeExpiredTableRows } from '@/infrastructure/database/table-retention'
 import { logError } from '@/infrastructure/logging/logger'
@@ -49,12 +50,14 @@ const TABLE_RETENTION_JOB_ID = 'table-retention'
 /**
  * Whether any table of the app declares a retention window, the app sends
  * notifications, whose read ones are kept `notifications.retention.days` (90
- * by default), or it declares an AI field, whose statuses outliving their
- * record are deleted: all swept by the same daily run.
+ * by default), it declares an AI field, whose statuses outliving their
+ * record are deleted, or it keeps records of erased organisations for a number
+ * of years: all swept by the same daily run.
  */
 const declaresRetention = (app: App): boolean =>
   app.notifications !== undefined ||
   declaresAiFields(app) ||
+  declaresLegalKeep(app) ||
   (app.tables ?? []).some((table) => table.retention !== undefined)
 
 /** One half of the daily sweep, its failure logged with its cause and then left behind. */

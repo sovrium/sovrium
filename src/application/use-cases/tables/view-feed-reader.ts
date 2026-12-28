@@ -11,6 +11,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { getUserGroups } from './user-groups'
 import { getUserRole } from './user-role'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** The account a view's feed reads as: who it is, her role and her groups. */
@@ -34,7 +35,7 @@ export interface FeedReaderAccount {
 export const resolveFeedReader = (
   app: App,
   address: string
-): Effect.Effect<FeedReaderAccount | undefined, never, AuthRepository> =>
+): Effect.Effect<FeedReaderAccount | undefined, never, AuthRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const resolved = yield* resolveRunAs({ app, declared: address })
     if (resolved.kind !== 'account') return undefined

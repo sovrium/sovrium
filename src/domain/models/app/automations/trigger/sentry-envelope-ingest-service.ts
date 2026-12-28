@@ -27,6 +27,10 @@
  */
 
 import { Option, Schema } from 'effect'
+import {
+  createLeftOutNumbersCounter,
+  type LeftOutNumbersCounter,
+} from '@/domain/kernel/format/json-left-out-numbers'
 import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import {
   sentryEnvelopeHeaderSchema,
@@ -77,34 +81,24 @@ const textOf = (bytes: Uint8Array): Decoded<string> => {
   }
 }
 
-const parseJson = (bytes: Uint8Array): Decoded<unknown> => {
+/** The bytes as JSON, unparsed once the envelope's texts leave out too many whole numbers. */
+const parseJson = (bytes: Uint8Array, counter: LeftOutNumbersCounter): Decoded<unknown> => {
+  if (counter.takeText(bytes)) return MALFORMED
   const text = textOf(bytes)
   return text === MALFORMED ? MALFORMED : parseJsonOr(text, MALFORMED)
 }
 
 const decodeAs = <S extends Schema.Top & { readonly DecodingServices: never }>(
   schema: S,
-  bytes: Uint8Array
+  bytes: Uint8Array,
+  counter: LeftOutNumbersCounter
 ): Decoded<S['Type']> => {
-  const value = parseJson(bytes)
+  const value = parseJson(bytes, counter)
   if (value === MALFORMED) return MALFORMED
   return Option.getOrElse(
     Schema.decodeUnknownOption(schema)(value),
     (): typeof MALFORMED => MALFORMED
   )
-}
-
-/** The item a payload starts, `undefined` for a type that starts none. */
-const decodeItem = (type: string, payload: Uint8Array): Decoded<SentryEnvelopeItem | undefined> => {
-  if (type === 'event') {
-    const event = decodeAs(sentryIngestEventSchema, payload)
-    return event === MALFORMED ? MALFORMED : { kind: 'event', payload: event }
-  }
-  if (type === 'transaction') {
-    const transaction = decodeAs(sentryIngestTransactionSchema, payload)
-    return transaction === MALFORMED ? MALFORMED : { kind: 'transaction', payload: transaction }
-  }
-  return undefined
 }
 
 interface Framed {
@@ -113,10 +107,31 @@ interface Framed {
   readonly next: number
 }
 
+/** The item a payload starts, `undefined` for a type that starts none. */
+const decodeItem = (
+  { type, payload }: Framed,
+  counter: LeftOutNumbersCounter
+): Decoded<SentryEnvelopeItem | undefined> => {
+  if (type === 'event') {
+    const event = decodeAs(sentryIngestEventSchema, payload, counter)
+    return event === MALFORMED ? MALFORMED : { kind: 'event', payload: event }
+  }
+  if (type === 'transaction') {
+    const transaction = decodeAs(sentryIngestTransactionSchema, payload, counter)
+    return transaction === MALFORMED ? MALFORMED : { kind: 'transaction', payload: transaction }
+  }
+  return undefined
+}
+
 /** Frame one item at `offset`: its header line, then its payload by length or by line. */
-const frameItem = (bytes: Uint8Array, offset: number): Decoded<Framed> => {
+const frameItem = (
+  bytes: Uint8Array,
+  offset: number,
+  counter: LeftOutNumbersCounter
+): Decoded<Framed> => {
   const headerEnd = lineEndOf(bytes, offset)
-  const itemHeader = decodeAs(sentryEnvelopeItemHeaderSchema, bytes.subarray(offset, headerEnd))
+  const headerLine = bytes.subarray(offset, headerEnd)
+  const itemHeader = decodeAs(sentryEnvelopeItemHeaderSchema, headerLine, counter)
   if (itemHeader === MALFORMED) return MALFORMED
   const start = Math.min(headerEnd + 1, bytes.length)
   const { length } = itemHeader
@@ -139,9 +154,15 @@ const skipBlankLines = (bytes: Uint8Array, offset: number): number =>
 const repeatsKind = (read: readonly SentryEnvelopeItem[], kind: SentryEnvelopeItem['kind']) =>
   read.some((item) => item.kind === kind)
 
+/** An envelope's bytes, and the count its JSON texts add to. */
+interface EnvelopeReading {
+  readonly bytes: Uint8Array
+  readonly counter: LeftOutNumbersCounter
+}
+
 /** Read every item from `offset` to the end; `MALFORMED` when any is. */
 const readItems = (
-  bytes: Uint8Array,
+  { bytes, counter }: EnvelopeReading,
   offset: number,
   read: readonly SentryEnvelopeItem[],
   count: number
@@ -149,25 +170,30 @@ const readItems = (
   const at = skipBlankLines(bytes, offset)
   if (at >= bytes.length) return read
   if (count >= MAX_ITEMS) return MALFORMED
-  const framed = frameItem(bytes, at)
+  const framed = frameItem(bytes, at, counter)
   if (framed === MALFORMED) return MALFORMED
-  const item = decodeItem(framed.type, framed.payload)
+  const item = decodeItem(framed, counter)
   if (item === MALFORMED) return MALFORMED
   if (item !== undefined && repeatsKind(read, item.kind)) return MALFORMED
-  return readItems(bytes, framed.next, item === undefined ? read : [...read, item], count + 1)
+  const items = item === undefined ? read : [...read, item]
+  return readItems({ bytes, counter }, framed.next, items, count + 1)
 }
 
 /**
  * Parse an envelope's bytes. `undefined` when the bytes are not an envelope:
  * a header that is not a JSON object, an item header without a type, a length
  * running past the end, an event or transaction payload that is not JSON, a
- * second event or a second transaction, or more than {@link MAX_ITEMS} items.
+ * second event or a second transaction, more than {@link MAX_ITEMS} items, or
+ * texts that carry `counter` past its limit, which the caller reads back from it.
  */
-export const parseSentryEnvelope = (bytes: Uint8Array): SentryEnvelope | undefined => {
+export const parseSentryEnvelope = (
+  bytes: Uint8Array,
+  counter: LeftOutNumbersCounter = createLeftOutNumbersCounter()
+): SentryEnvelope | undefined => {
   const headerEnd = lineEndOf(bytes, 0)
-  const header = decodeAs(sentryEnvelopeHeaderSchema, bytes.subarray(0, headerEnd))
+  const header = decodeAs(sentryEnvelopeHeaderSchema, bytes.subarray(0, headerEnd), counter)
   if (header === MALFORMED) return undefined
-  const items = readItems(bytes, headerEnd + 1, [], 0)
+  const items = readItems({ bytes, counter }, headerEnd + 1, [], 0)
   return items === MALFORMED ? undefined : { header, items }
 }
 

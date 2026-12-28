@@ -20,7 +20,9 @@ import {
   type UserAccessMinted,
   type UserAccessRow,
 } from '@/application/ports/repositories/auth/user-access-repository'
+import { ForeignKeyViolationError } from '@/domain/errors/foreign-key-violation-error'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** A grant refused because a value it names does not exist, naming the field to fix. */
@@ -28,6 +30,10 @@ export interface GrantValueRefusal {
   readonly field: 'user_id' | 'record_ids'
   readonly message: string
 }
+
+/** The column the records of `tableSlug` are keyed by. */
+const keyColumnOf = (app: App, tableSlug: string): string =>
+  findTableByName(app.tables, tableSlug)?.primaryKey?.field || 'id'
 
 /**
  * The refusal of record ids that name no record of `tableSlug`, or `undefined`
@@ -38,7 +44,11 @@ export const grantRecordsRefusal = (
   app: App,
   tableSlug: string,
   recordIds: readonly string[]
-): Effect.Effect<GrantValueRefusal | undefined, UserAccessDatabaseError, UserAccessRepository> =>
+): Effect.Effect<
+  GrantValueRefusal | undefined,
+  UserAccessDatabaseError,
+  UserAccessRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const table = findTableByName(app.tables, tableSlug)
     const found =
@@ -48,7 +58,8 @@ export const grantRecordsRefusal = (
             { tableName: table.name, primaryKey: table.primaryKey?.field || 'id' },
             recordIds
           )
-    const missing = [...new Set(recordIds)].filter((id) => !found.includes(id))
+    const existing = new Set(found)
+    const missing = [...new Set(recordIds)].filter((id) => !existing.has(id))
     if (missing.length === 0) return undefined
     return {
       field: 'record_ids' as const,
@@ -71,20 +82,26 @@ export const mintUserAccessGrant = (
 ): Effect.Effect<
   GrantValueRefusal | UserAccessMinted,
   UserAccessDatabaseError,
-  UserAccessRepository
+  UserAccessRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* UserAccessRepository
-    const accounts = yield* repo.findAccounts([input.userId])
-    if (accounts.length === 0) {
-      return {
-        field: 'user_id' as const,
-        message: `user_id '${input.userId}' names no account`,
-      }
+    const noAccount: GrantValueRefusal = {
+      field: 'user_id' as const,
+      message: `user_id '${input.userId}' names no account`,
     }
+    const accounts = yield* repo.findAccounts([input.userId])
+    if (accounts.length === 0) return noAccount
     const refused = yield* grantRecordsRefusal(app, input.tableSlug, input.recordIds)
     if (refused !== undefined) return refused
-    return yield* repo.mintGrant(input, createdBy)
+    const minted = { ...input, primaryKey: keyColumnOf(app, input.tableSlug) }
+    return yield* repo.mintGrant(minted, createdBy).pipe(
+      // The account was erased since it was read: the answer it gets a moment later.
+      Effect.catchIf(
+        ({ cause }) => cause instanceof ForeignKeyViolationError,
+        () => Effect.succeed(noAccount)
+      )
+    )
   }).pipe(Effect.withSpan('tables.mint-user-access-grant'))
 
 /**
@@ -101,23 +118,27 @@ export const changeUserAccessGrant = (
 ): Effect.Effect<
   GrantValueRefusal | Option.Option<UserAccessRow>,
   UserAccessDatabaseError,
-  UserAccessRepository
+  UserAccessRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* UserAccessRepository
-    if (change.recordIds !== undefined) {
-      const held = yield* repo.get(id)
-      if (Option.isNone(held)) return Option.none()
-      const refusal = yield* grantRecordsRefusal(app, held.value.tableSlug, change.recordIds)
-      if (refusal !== undefined) return refusal
-    }
-    return yield* repo.update(id, change)
+    if (change.recordIds === undefined) return yield* repo.update(id, change)
+    const held = yield* repo.get(id)
+    if (Option.isNone(held)) return Option.none()
+    const { tableSlug } = held.value
+    const refusal = yield* grantRecordsRefusal(app, tableSlug, change.recordIds)
+    if (refusal !== undefined) return refusal
+    return yield* repo.update(id, { ...change, primaryKey: keyColumnOf(app, tableSlug) })
   }).pipe(Effect.withSpan('tables.change-user-access-grant'))
 
 /** Read one grant for the access-grant routes; none when no grant has the id. */
 export const readUserAccessGrant = (
   id: string
-): Effect.Effect<Option.Option<UserAccessRow>, UserAccessDatabaseError, UserAccessRepository> =>
+): Effect.Effect<
+  Option.Option<UserAccessRow>,
+  UserAccessDatabaseError,
+  UserAccessRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     return yield* (yield* UserAccessRepository).get(id)
   }).pipe(Effect.withSpan('tables.read-user-access-grant'))
@@ -129,7 +150,11 @@ export const readUserAccessGrant = (
  */
 export const revokeUserAccessGrant = (
   id: string
-): Effect.Effect<Option.Option<UserAccessRow>, UserAccessDatabaseError, UserAccessRepository> =>
+): Effect.Effect<
+  Option.Option<UserAccessRow>,
+  UserAccessDatabaseError,
+  UserAccessRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     return yield* (yield* UserAccessRepository).remove(id)
   }).pipe(Effect.withSpan('tables.revoke-user-access-grant'))
@@ -142,7 +167,7 @@ export const revokeUserAccessGrant = (
 export const accessibleRecordIdsOf = (
   userId: string,
   tableSlug: string
-): Effect.Effect<readonly string[], never, UserAccessRepository> =>
+): Effect.Effect<readonly string[], never, UserAccessRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const repo = yield* UserAccessRepository
     return yield* repo.list({ userId })

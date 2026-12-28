@@ -71,6 +71,7 @@ export const webhookDeliveries = systemTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('webhook_deliveries_webhookId_idx').on(table.webhookId),
@@ -101,6 +102,7 @@ export const webhookOutbox = systemTable(
       .notNull()
       .$defaultFn(() => new Date()),
     settledAt: integer('settled_at', { mode: 'timestamp_ms' }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('webhook_outbox_status_nextAttemptAt_idx').on(table.status, table.nextAttemptAt),

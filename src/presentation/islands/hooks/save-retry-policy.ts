@@ -64,9 +64,13 @@ export function isRetriableSaveError(error: unknown): boolean {
   return status === undefined || status >= 500
 }
 
-/** Whether the server refused this save because the record changed underneath it. */
+/**
+ * Whether the server refused this save because the record changed underneath it.
+ * A refusal with no words is not one: the page said why itself (it was drawn in
+ * another organisation), and the record is as it was.
+ */
 export function isConflictError(error: unknown): boolean {
-  return statusOf(error) === 409
+  return statusOf(error) === 409 && (error as Error).message !== ''
 }
 
 /** TanStack Query `retry` predicate: a bounded budget spent only on transient failures. */

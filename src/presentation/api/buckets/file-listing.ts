@@ -16,7 +16,8 @@ import {
 } from '@/domain/models/api/buckets/files'
 import { CURSOR_MAX_LENGTH } from '@/domain/models/api/text-parameter-bounds'
 import { declaresBucketFileRule } from '@/domain/models/app/buckets/bucket-file-rule-service'
-import { notFound, storageErrorBody } from '@/presentation/api/runtime/auth-helpers'
+import { bucketNotFound } from '@/presentation/api/buckets/write-gate'
+import { storageErrorBody } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
   answerFailures,
@@ -29,6 +30,7 @@ import type {
   AuthDatabaseError,
   AuthRepository,
 } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { BucketFileRuleCaller } from '@/application/use-cases/buckets/file-rule-judgement'
 import type { App } from '@/domain/models/app'
 import type { Bucket } from '@/domain/models/app/buckets'
@@ -73,7 +75,7 @@ export function createHandleListBucketFiles(
   mayDownload: (
     bucket: Bucket,
     session: UserSession
-  ) => Effect.Effect<boolean, AuthDatabaseError, AuthRepository>
+  ) => Effect.Effect<boolean, AuthDatabaseError, AuthRepository | OrganizationBoundary>
 ) {
   return (c: Context): Promise<Response> | Response => {
     // Only a bucket the app declares, and only one that states a download
@@ -83,7 +85,7 @@ export function createHandleListBucketFiles(
     const bucket = app.buckets?.find((declared) => declared.name === name)
     const session = getSessionContext(c)
     if (!bucket || !declaresBucketFileRule(bucket, 'download') || session === undefined) {
-      return notFound(c, 'Bucket not found')
+      return bucketNotFound(c)
     }
     return runHandlerEffect(
       c,
@@ -91,7 +93,7 @@ export function createHandleListBucketFiles(
         c,
         Effect.gen(function* () {
           const allowed = yield* mayDownload(bucket, session)
-          if (!allowed) return notFound(c, 'Bucket not found')
+          if (!allowed) return bucketNotFound(c)
           return yield* answerFileListing(c, { app, bucket, userId: session.userId })
         })
       )

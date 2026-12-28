@@ -7,21 +7,14 @@
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { isAcceptedMediaType } from '@/domain/kernel/identity/attachment-content-type'
-import {
-  placedTemplatesOf,
-  renderedNodesWhere,
-  type ComponentTreeSource,
-  type TreeNode,
-} from '../../../component-tree-has-type'
+import type { ComponentTreeSource } from '../../../component-tree-has-type'
 
 /**
  * The upload rules of one `ai-chat`, and the judgement of one upload against them.
  *
  * A chat names its attachment rules in its `attachments` block: the bucket the
- * files land in, the media types it takes, and the largest file. The upload
- * route addresses the chat by its `id`, so the rules are looked up from the
- * page tree as RENDERED — on a page, inside a placed template, or only in a
- * breakpoint's children — through the one walker every component search uses.
+ * files land in, the media types it takes, and the largest file. Which chat a
+ * file is for, drawn where and for whom, is `page-chat-drawing-service.ts`'s.
  */
 
 /** Media types a chat takes when its `attachments` block names none: the ones the parser reads. */
@@ -46,8 +39,14 @@ export interface ChatAttachmentPolicy {
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0
 
-/** The policy an `attachments` block declares, or `undefined` when the node carries none. */
-const policyOf = (node: TreeNode): ChatAttachmentPolicy | undefined => {
+/**
+ * The policy an `attachments` block declares, or `undefined` when the node
+ * carries none: a chat with `allowAttachments` alone keeps its files in the
+ * browser.
+ */
+export const chatAttachmentPolicyOf = (
+  node: Readonly<Record<string, unknown>>
+): ChatAttachmentPolicy | undefined => {
   const block = node['attachments']
   if (block === null || typeof block !== 'object') return undefined
   const { bucket, accept, maxSizeMb } = block as Readonly<Record<string, unknown>>
@@ -63,26 +62,6 @@ const policyOf = (node: TreeNode): ChatAttachmentPolicy | undefined => {
         ? maxSizeMb
         : DEFAULT_CHAT_ATTACHMENT_MAX_SIZE_MB,
   }
-}
-
-/**
- * The attachment rules of the `ai-chat` whose `id` is `chatId`, or `undefined`
- * when no drawn chat has that id or the chat declares no `attachments` block —
- * a chat with `allowAttachments` alone keeps its files in the browser.
- */
-export const findChatAttachmentPolicy = (
-  app: ComponentTreeSource,
-  chatId: string
-): ChatAttachmentPolicy | undefined => {
-  const templates = app.components ?? []
-  const matches = (node: TreeNode): boolean => node['type'] === 'ai-chat' && node['id'] === chatId
-  const chat = (app.pages ?? [])
-    .flatMap((page) => {
-      const items = page.components ?? []
-      return renderedNodesWhere(items, placedTemplatesOf(items, templates), matches)
-    })
-    .find((node) => policyOf(node) !== undefined)
-  return chat === undefined ? undefined : policyOf(chat)
 }
 
 /** The verdict on one upload: kept as the type its bytes announce, or refused and why. */

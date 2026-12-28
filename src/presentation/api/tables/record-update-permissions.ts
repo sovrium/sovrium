@@ -17,6 +17,7 @@ import { validateFieldWritePermissions } from '@/presentation/api/runtime/field-
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
 import { handleRouteError } from './error-handlers'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { FieldWriter } from '@/domain/models/app/tables/field-write-permission-service'
 import type { Context } from 'hono'
@@ -74,8 +75,9 @@ export function filterAllowedFieldsWithRole(
   // NOT applied here: stripping a name-matched column from the write silently
   // dropped it while the PATCH still reported 200. The set's remaining, valid
   // purpose is 403/404-suppression in `handleNoAllowedFields` below.
+  const forbidden = new Set(forbiddenFields)
   const allowedData = Object.fromEntries(
-    Object.entries(data).filter(([fieldName]) => !forbiddenFields.includes(fieldName))
+    Object.entries(data).filter(([fieldName]) => !forbidden.has(fieldName))
   )
 
   return { allowedData, forbiddenFields }
@@ -90,7 +92,7 @@ export const noAllowedFieldsResponse = (config: {
   readonly forbiddenFields: readonly string[]
   readonly app: App
   readonly c: Context
-}): Effect.Effect<Response, never, TableRepository> => {
+}): Effect.Effect<Response, never, TableRepository | OrganizationBoundary> => {
   const { recordId, forbiddenFields, app, c } = config
   // Both callers derive these from the same `getTableContext(c)`, so reading
   // them here keeps the caller-supplied set down to what is genuinely local.

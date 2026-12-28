@@ -13,8 +13,8 @@ import {
   type ManyToManyLink,
 } from '../mutation-helpers/many-to-many-helpers'
 import { fetchRecordsByIds } from '../mutation-helpers/record-fetch-helpers'
+import type { TenantTransactionOn } from '../statement/tenant-relation'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
-import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * The many-to-many links of a batch update.
@@ -60,7 +60,7 @@ const rowOf = (change: CommittedRowChange): readonly Row[] =>
 
 /** Write one record's link changes and answer whether a link was added or removed. */
 const writeRecordLinks = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   sourceId: string | number,
   change: BatchRecordLinks
@@ -108,7 +108,7 @@ const announcedFor =
  * name written on the same transaction.
  */
 export const withBatchLinks = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   batch: {
     readonly updates: readonly { readonly id: string }[]

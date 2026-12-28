@@ -16,6 +16,7 @@ import { chatResponseSchema } from '@/domain/models/api/ai/chat'
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
 import { readApproval } from './approval-store-access'
 import type { AgentApprovalStore } from '@/application/ports/services/agent-approval-store'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ChatAction, ChatResponse } from '@/domain/models/api/ai/chat'
 import type { Context } from 'hono'
 
@@ -97,7 +98,11 @@ interface TurnToolResult {
  */
 export const heldRecordWrites = (
   results: ReadonlyArray<TurnToolResult>
-): Effect.Effect<ChatResponse['pendingApprovals'], never, AgentApprovalStore> =>
+): Effect.Effect<
+  ChatResponse['pendingApprovals'],
+  never,
+  AgentApprovalStore | OrganizationBoundary
+> =>
   Effect.map(
     Effect.forEach(results, (result) => {
       const operation = HELD_RECORD_WRITES.get(result.name)

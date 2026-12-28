@@ -6,11 +6,11 @@
  */
 
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
+import { resolveInvitationExpiryMs } from '@/domain/models/app/auth/invitation-expiry-service'
 import { MAGIC_LINK_LIFETIME_MINUTES } from '@/domain/models/app/auth/magic-link-lifetime-service'
 import { withoutDisplayControls } from '@/domain/models/app/display-name-service'
 import {
   buildInvitationDefaultEmail,
-  buildInviteLinkReminderEmail,
   buildMagicLinkDefaultEmail,
   withTokenOnce,
 } from '../../email/auth-link-emails'
@@ -25,7 +25,9 @@ import {
 } from '../../email/templates'
 import { createEmailHandler, type SendAuthEmail, type WordsFor } from './auth-email-handler-factory'
 import { choosePasswordHandler } from './choose-password-email-handler'
+import { createInviteLinkReminderHandler } from './invite-link-reminder-email-handler'
 import { logMailFailure } from './mail-failure-log'
+import { createOrganizationInvitationHandler } from './organization-invitation-email-handler'
 import { createTwoFactorLockoutHandler } from './two-factor-lockout-email-handler'
 import type { Auth, AuthEmailTemplate } from '@/domain/models/app/auth'
 import type { Languages } from '@/domain/models/app/languages'
@@ -338,26 +340,6 @@ const createInvitationEmailHandler = (
 }
 
 /**
- * The reminder an address with an account receives when it is asked through
- * an invite link, in the app's default language. A refusal of the transport is
- * logged, never thrown: the asker's answer was given before it.
- */
-const createInviteLinkReminderHandler =
-  (appName: string | undefined, send: SendAuthEmail, wordsFor: WordsFor) =>
-  async ({ email, signInUrl }: Readonly<{ email: string; signInUrl: string }>) => {
-    try {
-      const words = wordsFor()
-      await send({
-        to: email,
-        fromName: appName,
-        ...buildInviteLinkReminderEmail({ signInUrl, appName, words }),
-      })
-    } catch (error) {
-      logMailFailure('invite-link reminder', email, error)
-    }
-  }
-
-/**
  * Create email handlers from auth configuration. The app's name reaches the
  * sender, the subjects and the bodies without its display controls, so it
  * never reads as something else in a mailbox.
@@ -393,6 +375,12 @@ export const createEmailHandlers = (
     ),
     accountDeletion: createAccountDeletionHandler(templates.accountDeletion, appName, send),
     invitation: createInvitationEmailHandler(templates.invitation, appName, send, wordsFor),
+    organizationInvitation: createOrganizationInvitationHandler(
+      templates.invitation,
+      appName,
+      send,
+      { wordsFor, lastsMs: resolveInvitationExpiryMs(authConfig) }
+    ),
     inviteLinkReminder: createInviteLinkReminderHandler(appName, send, wordsFor),
     twoFactorLockout: createTwoFactorLockoutHandler(appName, send, wordsFor),
   }

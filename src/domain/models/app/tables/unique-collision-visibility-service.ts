@@ -56,7 +56,10 @@ export type UniqueCollisionAnswer = 'conflict' | 'out-of-reach'
 /** The structural slice of a table declaration this module reads. */
 export interface UniqueBearingTable {
   readonly fields: readonly { readonly name: string; readonly unique?: boolean }[]
-  readonly unique?: readonly { readonly fields: readonly string[] }[]
+  readonly unique?: readonly {
+    readonly fields: readonly string[]
+    readonly across?: string | undefined
+  }[]
 }
 
 /**
@@ -67,6 +70,24 @@ export const uniqueFieldSetsOf = (table: UniqueBearingTable): readonly (readonly
   ...table.fields.filter((field) => field.unique === true).map((field) => [field.name]),
   ...(table.unique ?? []).map((entry) => entry.fields),
 ]
+
+/**
+ * Whether one of `probes` is written into a rule holding over every
+ * organisation of the app. The record holding the value may then be another
+ * customer's, which no lookup of hers finds: she is told the value is taken,
+ * as the rule says, and nothing of the record.
+ */
+export const probesAcrossOrganizations = (
+  table: UniqueBearingTable,
+  probes: readonly UniqueProbe[]
+): boolean => {
+  const across = new Set(
+    (table.unique ?? [])
+      .filter((entry) => entry.across !== undefined)
+      .map((entry) => JSON.stringify(entry.fields))
+  )
+  return probes.some((probe) => across.has(JSON.stringify(probe.fields)))
+}
 
 /** The table's uniqueness rules, each field set once — a value collides on any of them. */
 export const distinctUniqueFieldSetsOf = (
@@ -205,13 +226,15 @@ export const decideUniqueCollisionAnswer = (input: {
   readonly fieldReadable: (field: string) => boolean
   readonly holders: readonly UniqueHolder[] | undefined
   readonly requestRepeats: boolean
+  /** A value may be taken by a record of another organisation ({@link probesAcrossOrganizations}). */
+  readonly heldElsewhere?: boolean
 }): UniqueCollisionAnswer => {
   if (input.callerReadsEverything) return 'conflict'
   if (!input.tableReadable) return 'out-of-reach'
   const { holders } = input
   if (holders === undefined) return 'conflict'
   if (input.probes.length === 0 || holders.length === 0) {
-    return input.requestRepeats ? 'conflict' : 'out-of-reach'
+    return input.requestRepeats || input.heldElsewhere === true ? 'conflict' : 'out-of-reach'
   }
   return holders.every((holder) => holder.rowReadable && holder.fields.every(input.fieldReadable))
     ? 'conflict'

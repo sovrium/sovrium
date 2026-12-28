@@ -190,10 +190,14 @@ const jsonTextOf = (value: unknown): string | undefined | typeof UNSERIALISABLE 
 }
 
 /** Run the operator's `execute(context)` in a restricted `vm` context. */
-const execute = async (source: string, data: CodeStepData): Promise<unknown> => {
+const execute = async ({ source, data, computesOnly }: CodeStepStart): Promise<unknown> => {
   const wrapper = `${source}\n; if (typeof execute !== 'function') { throw new Error('code action must define a function named "execute"') } execute;`
   const script = new vm.Script(wrapper, { filename: 'code-action.js' })
-  const context = { ...data, actions: actionsProxy(), log: logFunctions() }
+  const context = {
+    ...data,
+    ...(computesOnly === true ? {} : { actions: actionsProxy() }),
+    log: logFunctions(),
+  }
   // Limited globals, as before the move to a thread: no `require`, no
   // `import`, no `process`, `fs` or network module.
   const sandbox: Readonly<Record<string, unknown>> = {
@@ -250,9 +254,14 @@ const settleCall = (message: ToWorker): void => {
 /** The start the server created this worker with, or `undefined` when it is not one. */
 const startOf = (value: unknown): CodeStepStart | undefined => {
   if (value === null || typeof value !== 'object') return undefined
-  const { source, data, sealed } = value as Readonly<Record<string, unknown>>
+  const { source, data, sealed, computesOnly } = value as Readonly<Record<string, unknown>>
   return typeof source === 'string' && data !== null && typeof data === 'object'
-    ? { source, data: data as CodeStepData, sealed: sealed === true }
+    ? {
+        source,
+        data: data as CodeStepData,
+        sealed: sealed === true,
+        computesOnly: computesOnly === true,
+      }
     : undefined
 }
 
@@ -306,7 +315,7 @@ const runStep = (start: CodeStepStart | undefined): void => {
     if (error === undefined && event.message !== 'undefined') return
     port.postMessage({ ...failedWith(error), unhandled: describeError(error) })
   })
-  execute(start.source, start.data).then(
+  execute(start).then(
     (value) => {
       port.postMessage({ type: 'done', ok: true, output: plainOutput(value) })
     },

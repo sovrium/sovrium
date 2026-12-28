@@ -16,6 +16,7 @@ import { aiChatAttachmentGroup } from '../ai/openapi-attachments'
 import { analyticsGroup } from '../analytics/openapi'
 import { authGroup } from '../auth/openapi'
 import { accountGroup } from '../auth/openapi-account'
+import { organizationsGroup } from '../auth/openapi-organizations'
 import { scimGroup } from '../auth/openapi-scim'
 import { automationCollectionGroup, automationGroupSpec } from '../automations/openapi'
 import { bucketGroupSpec } from '../buckets/openapi'
@@ -73,6 +74,7 @@ export const STATIC_GROUPS: readonly StaticGroupSpec[] = [
   analyticsGroup,
   authGroup,
   accountGroup,
+  organizationsGroup,
   scimGroup,
   aiChatGroup,
   aiChatAttachmentGroup,

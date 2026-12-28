@@ -21,6 +21,7 @@ MCP_RATE_LIMIT_PER_DAY=5000  # the default, per credential
 - A request carrying a valid OAuth token is counted only against its person's budget, never against its address, so everyone whose assistant calls from the same hosted service keeps working when one of them runs past their own limit.
 - Every request presenting such a token spends that budget, served or refused. Once it is spent, the next one is refused before the token is checked further.
 - A request with no credential, an API key, or a token this app did not issue is counted against the instance's per-address limit, `API_IP_RATE_LIMIT`, shared with the HTTP API. Past it, the same `429`, `Retry-After` and JSON-RPC error.
+- A request over `API_BODY_LIMIT_BYTES` (1 MB by default), or listing thousands of objects keyed by high whole numbers alone, answers `413` with a JSON-RPC `-32600` error, before its token is checked: send it in parts.
 - A token this app issued is never refused for its address: once it has expired or its connection has ended, it gets `401` and the client signs in again.
 
 ## Prove it live

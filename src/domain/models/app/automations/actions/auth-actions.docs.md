@@ -41,7 +41,10 @@ automations:
 
 - `inviteUser` (`email`, `role`, optional `name`, `expiresIn`, `ifExists`) emails a single-use link; the invitee chooses a password and signs in with the role the step named. `name` defaults to the part of the address before `@`, and `expiresIn` (`48h`, `7d`) overrides `auth.invitationTokenExpiry`.
 - `createUser` (`email`, `name`, optional `password`, `role`) creates an account directly, with the default role when `role` is omitted. The password is generated when omitted, and a generated password is never sent: invite the person, or send a reset link.
-- Other operators: `assignRole`, `banUser`, `unbanUser`, `addToGroup`, `removeFromGroup` (see **Auth Actions: Roles, Bans and Groups**); `grantAccess`, `revokeAccess`, `listGrantees` (see **Auth Actions: Record Access Grants**); `registerOAuthClient`, `rotateOAuthClientSecret`, `deleteOAuthClient` (see **Auth Actions: Sign-in Clients**).
+- The run history, and the answer to whoever starts the automation, show `***` for the password of `createUser`. To hand it over, send it in an email step or name it in a `webhook/response` step.
+- A password under 8 characters is hidden only where it stands alone: use 8 or more. One a step rewrote (upper case, an encoding) is not recognised: pass it on as it is. A date or address equal to the password reads `***` too.
+- A replay reuses a password the run was sent; one a step made up is not kept, so the replayed step fails: start the automation again.
+- Other operators: `assignRole`, `banUser`, `unbanUser`, `addToGroup`, `removeFromGroup` (see **Auth Actions: Roles, Bans and Groups**); `grantAccess`, `revokeAccess`, `listGrantees` (see **Auth Actions: Record Access Grants**); `registerOAuthClient`, `rotateOAuthClientSecret`, `deleteOAuthClient` (see **Auth Actions: Sign-in Clients**); `listOrganizations`, `closeOrganization`, `eraseOrganization` (see **Erasing an Organization**).
 
 ## Constraints on what `inviteUser` answers
 

@@ -33,7 +33,7 @@ Every template is optional: the defaults work and speak in the app's `displayNam
 - `choosePassword`: a sign-up on a claimed domain (`auth.domains`) completes; it links to choosing the first password of an account that has none (one hour, single use).
 - `twoFactorBackupCodes`: backup codes are delivered at enrolment.
 - `accountDeletion`: an immediate account deletion is asked; it carries the link that confirms it (24 hours, single use). Nothing is mailed after the erasure.
-- `invitation`: an admin issues an invitation.
+- `invitation`: an administrator invites to the app, or an owner to a customer organisation.
 
 ## Constraints
 

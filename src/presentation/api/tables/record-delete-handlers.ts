@@ -15,6 +15,7 @@ import {
 import { restoreRecordWithSideEffects } from '@/application/use-cases/tables/record-restore-orchestration'
 import { deleteRecordWithSideEffects } from '@/application/use-cases/tables/record-write-roads'
 import { isDriverOriginatedFailure } from '@/domain/errors/driver-failure'
+import { writeOwnerGoneIn } from '@/domain/errors/organization-erasing-error'
 import { resolveRedirectAgainst } from '@/domain/kernel/url/redirect-resolution'
 import {
   deleteRecordResponseSchema,
@@ -81,7 +82,8 @@ function deleteFailureResponse(c: Context, error: unknown): Response {
     error !== null &&
     '_tag' in error &&
     (error._tag === 'ValidationError' || error._tag === 'BusinessRuleViolationError')
-  if (isDriverOriginatedFailure(error) || isValidationRefusal) return handleRouteError(c, error)
+  const says = isDriverOriginatedFailure(error) || isValidationRefusal || writeOwnerGoneIn(error)
+  if (says) return handleRouteError(c, error)
   return notFound(c)
 }
 

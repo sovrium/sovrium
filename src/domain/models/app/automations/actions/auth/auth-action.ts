@@ -9,11 +9,14 @@ import { Schema } from 'effect'
 import { AuthAddToGroupActionSchema } from './add-to-group'
 import { AuthAssignRoleActionSchema } from './assign-role'
 import { AuthBanUserActionSchema } from './ban-user'
+import { AuthCloseOrganizationActionSchema } from './close-organization'
 import { AuthCreateUserActionSchema } from './create-user'
 import { AuthDeleteOAuthClientActionSchema } from './delete-oauth-client'
+import { AuthEraseOrganizationActionSchema } from './erase-organization'
 import { AuthGrantAccessActionSchema } from './grant-access'
 import { AuthInviteUserActionSchema } from './invite-user'
 import { AuthListGranteesActionSchema } from './list-grantees'
+import { AuthListOrganizationsActionSchema } from './list-organizations'
 import { AuthRegisterOAuthClientActionSchema } from './register-oauth-client'
 import { AuthRemoveFromGroupActionSchema } from './remove-from-group'
 import { AuthRevokeAccessActionSchema } from './revoke-access'
@@ -37,12 +40,15 @@ export const AuthActionSchema = Schema.Union([
   AuthRevokeAccessActionSchema,
   AuthListGranteesActionSchema,
   AuthInviteUserActionSchema,
+  AuthListOrganizationsActionSchema,
+  AuthCloseOrganizationActionSchema,
+  AuthEraseOrganizationActionSchema,
 ]).pipe(
   Schema.annotate({
     identifier: 'AuthAction',
     title: 'Auth Action',
     description:
-      'Authentication operations (create user, invite user by email, assign role, ban/unban, add to or remove from a group, register, rotate or delete a sign-in client, grant or revoke access to a scoped record, list who holds it)',
+      'Authentication operations (create user, invite user by email, assign role, ban/unban, add to or remove from a group, register, rotate or delete a sign-in client, grant or revoke access to a scoped record, list who holds it, list, close or erase a customer organisation)',
   })
 )
 

@@ -219,12 +219,8 @@ export const evaluateMutationTurn = (input: MutationTurnInput) =>
     // bounded by `AI_CONFIRMATION_TTL_MS`.
     // Assignment roles too: the records route counts them on a table with
     // row-level rules, so the AI door admits the same callers.
-    const [userEmail, userGroups, userAccessRoles] = yield* Effect.all(
-      [
-        resolveUserEmail(input.userId),
-        getUserGroups(input.userId),
-        getUserAccessRoles(input.userId),
-      ],
+    const [userGroups, userAccessRoles] = yield* Effect.all(
+      [getUserGroups(input.userId), getUserAccessRoles(input.userId)],
       { concurrency: 'unbounded' }
     )
     // The command is read against the fields she may read or write: one she may
@@ -238,7 +234,6 @@ export const evaluateMutationTurn = (input: MutationTurnInput) =>
       userRole: input.userRole,
       userGroups,
       userAccessRoles,
-      userEmail,
       tables,
       app,
     })

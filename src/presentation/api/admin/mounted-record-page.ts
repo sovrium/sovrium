@@ -28,6 +28,13 @@
  * not read is not named, as `_display` leaves it out on the records API.
  */
 
+import { Effect } from 'effect'
+import { organizationNamesOf } from '@/application/use-cases/tables/record-organizations'
+import { isStaffAmongCustomers } from '@/domain/models/app/auth/organization-reach-service'
+import { ORGANIZATION_RECORD_KEY } from '@/domain/models/app/auth/organizations-service'
+import { logError } from '@/infrastructure/logging/logger'
+import { publishedReach } from '@/infrastructure/logging/request-effect'
+import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import type { HonoAppConfig } from '@/application/ports/contracts/hono-app-config'
 import type { BoundRecordOperator } from '@/application/ports/services/bound-record-operator'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -56,6 +63,27 @@ interface RecordPageRequest {
   readonly posture: { readonly session?: SessionInfo | undefined }
 }
 
+/** The names of the organisations a records page draws, read on this request's services. */
+const organizationNamesReader =
+  (c: Context, tableName: string): NonNullable<BoundRecordOperator['readOrganizationNames']> =>
+  async (ids) => {
+    const answer = await runOnRequest(
+      c,
+      organizationNamesOf(
+        tableName,
+        ids.map((id) => ({ fields: { [ORGANIZATION_RECORD_KEY]: id } }))
+      ).pipe(
+        Effect.tapCause((cause) =>
+          Effect.sync(() => {
+            logError(`[console] organisations of ${tableName} records could not be named`, cause)
+          })
+        )
+      )
+    )
+    // effect-swallow: see the tap above. The page still renders its record, saying nothing of whose it is.
+    return answer._tag === 'Success' ? answer.success : undefined
+  }
+
 /**
  * Who the records page at `mountPath` is read for: her reading, and `undefined`
  * on every other console path — and for a table the host app does not
@@ -79,5 +107,8 @@ export const recordPageOperator = (
     readReaderRows,
     loadRowRuleContext,
     readRecordLabels,
+    ...(isStaffAmongCustomers(publishedReach(c), table.name)
+      ? { readOrganizationNames: organizationNamesReader(c, table.name) }
+      : {}),
   }
 }

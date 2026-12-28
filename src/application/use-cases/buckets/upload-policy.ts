@@ -23,8 +23,8 @@
 
 import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
 import {
+  engineFolderOf,
   isCanonicalStorageKey,
-  isPrivateAttachmentKey,
   isStagingName,
   isStoreMarkName,
   STORAGE_KEY_MAX_BYTES,
@@ -155,14 +155,22 @@ const checkPathSpelling = (path: string): UploadRejection | undefined => {
 }
 
 /**
+ * Whether `path` is in a folder its feature alone writes in: the chat's, the
+ * comments' and the signing files', in any spelling. No upload creates or
+ * replaces a file there.
+ */
+export const isReservedUploadPath = (path: string): boolean => {
+  const folder = engineFolderOf(path)
+  return folder === 'chat' || folder === 'comment' || folder === 'signature'
+}
+
+/**
  * Reject an explicit upload `path` — the storage key a file is stored at,
  * verbatim — whose spelling a provider would rewrite (see the check above), or
- * which falls under the chat or comment attachment prefix: those keys are
- * written by the chat's or the comment's own route alone, so no bucket upload
- * may create or replace one.
+ * which falls in a folder a feature writes in alone ({@link isReservedUploadPath}).
  */
 export const checkUploadPath = (path: string): UploadRejection | undefined => {
-  if (isPrivateAttachmentKey(path)) {
+  if (isReservedUploadPath(path)) {
     return { reason: 'invalid-path', message: 'Invalid path: this prefix is reserved' }
   }
   // Named before the spelling rules, which refuse it too but would not say why.

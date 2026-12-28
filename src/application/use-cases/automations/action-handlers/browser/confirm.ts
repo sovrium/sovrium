@@ -14,7 +14,7 @@ import { hasRunEnded } from '@/domain/models/app/automations/trigger/trigger-his
 import { logError } from '@/infrastructure/logging/logger'
 import { endHandOff } from '../../run/handed-values'
 import { dropEndedRunHistory } from '../../run/run-history-drop'
-import { insertApprovalRequest, pinRequestApprovers } from '../approval'
+import { insertApprovalRequest, messageAsRead, pinRequestApprovers } from '../approval'
 import { fillValue } from './step-values'
 import type { StepRequirements } from '../../run/types'
 import type { BrowserProgress, BrowserRunScope } from './run-scope'
@@ -125,13 +125,13 @@ export const parkForConfirmation = (input: {
     const confirm = step?.do === 'click' ? step.confirm : undefined
     if (confirm === undefined) return { refusal: `step ${String(index + 1)} asks no confirmation` }
     const holdMs = holdMsOf(confirm, input.holdMaxMs)
-    const message = fillValue(
+    const filled = fillValue(
       { runContext: scope.runContext, stepName: scope.stepName, extracted: progress.extracted },
       confirm.message
     )
     const now = yield* Clock.currentTimeMillis
     yield* insertApprovalRequest({
-      message,
+      message: messageAsRead(scope.runContext, filled),
       timeoutSeconds: Math.ceil(holdMs / 1000),
       expiresAt: new Date(now + holdMs),
       runId,

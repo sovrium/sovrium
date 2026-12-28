@@ -55,7 +55,7 @@ import { redactSecretsForApp } from '@/application/use-cases/automations/redact-
 import { ENV_REFERENCE_PATTERN } from '@/application/use-cases/automations/resolve-env-vars'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { REDACTION_PLACEHOLDER } from '@/domain/models/api/admin/config'
-import { declaredApp } from '@/domain/models/app/pages/built-in-sign-in-page-service'
+import { declaredApp } from '@/domain/models/app/pages/engine-built-page-service'
 import type { App } from '@/domain/models/app'
 
 /** An opaque config node. The `App` object is walked structurally, not by type. */

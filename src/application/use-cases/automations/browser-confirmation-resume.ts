@@ -21,11 +21,13 @@ import { Clock, Effect } from 'effect'
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
 import { BrowserDriver } from '@/application/ports/services/browser-driver'
+import { keptForResumeOf } from '@/domain/models/app/automations/run-resume-cursor-service'
 import { defaultActionHandlers } from './action-handlers'
 import { expandRefActions, type ActionTemplateLike } from './expand-action-refs'
 import { planConfirmationResume } from './run/resume-plan'
 import { runResumedSegment } from './run/resume-segment'
 import { dropEndedTargetHistory } from './run/run-history-drop'
+import { forgetsErasedOverlay } from './run/run-refs-hand-over'
 import { withHoldWritten } from './run/step-cancellation'
 import type { ApprovalRunTarget } from './approval-run-target'
 import type {
@@ -76,6 +78,7 @@ const resumeApproved = (input: {
       steps: yield* runs.findStepsByRunId(input.runId),
       stepIndex: input.target.stepIndex,
       resumedAt: now.toISOString(),
+      kept: keptForResumeOf(run.resumeCursor).kept,
     })
     if (plan.kind === 'cancel') {
       yield* runs.finaliseRun({
@@ -83,6 +86,7 @@ const resumeApproved = (input: {
         status: 'cancelled',
         error: plan.error,
         completedAt: now,
+        ...forgetsErasedOverlay({ source: input }),
       })
       yield* dropEndedTargetHistory(input.target, 'cancelled', input.runId)
       return

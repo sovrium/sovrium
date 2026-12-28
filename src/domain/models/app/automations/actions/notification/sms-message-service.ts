@@ -5,7 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { parseJsonRecord, parseJsonText } from '@/domain/kernel/format/json-text'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
+import { parseSentJson } from '@/domain/kernel/format/sent-json-text'
 import { MAX_SMS_RECIPIENTS } from './sms'
 import type { SmsGateway } from '@/domain/models/process-env/sms-gateway'
 
@@ -36,7 +37,7 @@ const entriesOf = (raw: unknown): readonly unknown[] => {
   if (typeof raw !== 'string') return raw === undefined || raw === null ? [] : [raw]
   const text = raw.trim()
   // Not a JSON list: read it as comma-separated text below.
-  const parsed = text.startsWith('[') ? parseJsonText(text) : undefined
+  const parsed = text.startsWith('[') ? parseSentJson(text) : undefined
   if (Array.isArray(parsed)) return parsed
   return text === '' ? [] : text.split(',')
 }

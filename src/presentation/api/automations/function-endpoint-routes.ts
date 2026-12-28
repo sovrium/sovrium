@@ -6,10 +6,10 @@
  */
 
 import { declaresFunctionEndpoint } from '@/domain/models/app/automations/trigger/webhook-function-validation'
-import { formBodyLimit } from '@/presentation/api/middleware/request-body-limit'
+import { handsFilesOn, holdsBodyTo } from '@/presentation/api/middleware/request-body-limit'
 import { handleFunctionEndpoint } from './function-endpoint-handler'
 import type { App } from '@/domain/models/app'
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 
 /** The largest body a function endpoint accepts: 1 MB, answered `413` past it, before any run. */
 export const FUNCTION_BODY_LIMIT_BYTES = 1024 * 1024
@@ -24,9 +24,11 @@ export const FUNCTION_BODY_LIMIT_BYTES = 1024 * 1024
  */
 export const chainFunctionEndpointRoutes = <T extends Hono>(honoApp: T, app: App): T =>
   declaresFunctionEndpoint(app)
-    ? (honoApp
-        .use('/fn/*', formBodyLimit(FUNCTION_BODY_LIMIT_BYTES))
-        .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], '/fn/*', (c) =>
-          handleFunctionEndpoint(c, app)
-        ) as T)
+    ? (honoApp.on(
+        ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        '/fn/*',
+        holdsBodyTo(FUNCTION_BODY_LIMIT_BYTES)(
+          handsFilesOn((c: Context) => handleFunctionEndpoint(c, app))
+        )
+      ) as T)
     : honoApp

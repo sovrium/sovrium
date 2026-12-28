@@ -19,7 +19,13 @@ import {
   type LoopTally,
   withinLoopOutputBound,
 } from './loop-tally'
-import { runNestedSequence, type SequenceResume, type SequenceRun } from './nested-sequence'
+import {
+  failureFactsOf,
+  runNestedSequence,
+  type FailureFacts,
+  type SequenceResume,
+  type SequenceRun,
+} from './nested-sequence'
 import { laterResponse } from './response-precedence'
 import {
   asArray,
@@ -105,11 +111,7 @@ const fail = (message: string): ActionOutcome =>
 /** What happened to one loop item. */
 type IterationOutcome = (
   | { readonly kind: 'ok'; readonly output: unknown }
-  | {
-      readonly kind: 'failed'
-      readonly error: string
-      readonly refusedWrite?: ActionOutcome['refusedWrite']
-    }
+  | ({ readonly kind: 'failed'; readonly error: string } & FailureFacts)
   | { readonly kind: 'halted'; readonly output: unknown; readonly halt: ActionOutcome }
 ) & { readonly steps: readonly ExecutedStep[]; readonly tolerated: number }
 
@@ -167,7 +169,7 @@ const foldIteration = (
     ],
     failed: tally.failed + 1,
     firstError: tally.firstError ?? outcome.error,
-    firstRefusedWrite: first ? outcome.refusedWrite : tally.firstRefusedWrite,
+    firstFacts: first ? failureFactsOf(outcome) : tally.firstFacts,
     stopped: !rule.continueOnItemError,
   }
 }
@@ -214,8 +216,7 @@ const runIteration = async (input: IterationInput): Promise<IterationOutcome> =>
   const { cancelRun, runCeiling } = run.halt
   if (run.halt.status === 'failure' && cancelRun === undefined && runCeiling === undefined) {
     const error = run.halt.error ?? 'loop.each: an item failed'
-    const { refusedWrite } = run.halt
-    return { kind: 'failed', error, steps, tolerated, ...(refusedWrite ? { refusedWrite } : {}) }
+    return { kind: 'failed', error, steps, tolerated, ...failureFactsOf(run.halt) }
   }
   const halt = { ...run.halt, ...pickOverride(run) }
   return { kind: 'halted', output: run.last, halt, steps, tolerated }

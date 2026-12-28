@@ -751,6 +751,15 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     },
                     {
                       activeMatch: 'prefix',
+                      href: '/organizations',
+                      icon: 'building-2',
+                      label: '$t:admin.crumb.organizations',
+                      props: {
+                        'data-testid': 'data-nav-organizations',
+                      },
+                    },
+                    {
+                      activeMatch: 'prefix',
                       href: '/organisation',
                       icon: 'network',
                       label: '$t:admin.crumb.organisation',
@@ -1138,6 +1147,15 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   href: '/users',
                   icon: 'users',
                   label: '$t:admin.crumb.users',
+                },
+                {
+                  description: '$t:admin.nav.group.people',
+                  href: '/organizations',
+                  icon: 'building-2',
+                  label: '$t:admin.crumb.organizations',
+                  visibility: {
+                    declares: 'auth.organizations',
+                  },
                 },
                 {
                   description: '$t:admin.nav.group.people',
@@ -1836,8 +1854,12 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
               menuItems: [
                 {
                   action: {
+                    bindTo: 'records-filter',
                     filename: '$param.table.csv',
                     mode: 'download',
+                    sharedFilter: {
+                      params: ['organization'],
+                    },
                     type: 'fetch',
                     url: '/api/tables/$param.table/export?format=csv',
                   },
@@ -4276,7 +4298,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.action.access_request.expired': 'Access request expired',
         'admin.auditLog.action.access_request.withdrawn': 'Withdrew an access request',
         'admin.auditLog.action.account.deletion.deferred':
-          'Postponed deleting the last admin account',
+          'Postponed deleting an account still needed',
         'admin.auditLog.action.account.deletion.purged': 'Deleted an account for good',
         'admin.auditLog.action.account.deletion.requested': 'Asked to delete an account',
         'admin.auditLog.action.account.deletion.scheduled': 'Scheduled an account deletion',
@@ -4349,6 +4371,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.action.link.disabled': 'Disabled a link',
         'admin.auditLog.action.link.enabled': 'Enabled a link',
         'admin.auditLog.action.link.updated': 'Re-pointed a link',
+        'admin.auditLog.action.organization.closed': 'Closed an organisation',
+        'admin.auditLog.action.organization.created': 'Opened an organisation',
+        'admin.auditLog.action.organization.erased': 'Erased an organisation',
+        'admin.auditLog.action.organization.member.role_changed':
+          'Changed a role in an organisation',
         'admin.auditLog.action.records.export.emailed': 'Records emailed as a file',
         'admin.auditLog.action.scim.group.members.updated': 'Updated a group’s members',
         'admin.auditLog.action.scim.user.created': 'Provisioned an account',
@@ -4460,6 +4487,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.resource.group': 'Group',
         'admin.auditLog.resource.inboundMail': 'Received email',
         'admin.auditLog.resource.link': 'Link',
+        'admin.auditLog.resource.organization': 'Organisation',
         'admin.auditLog.resource.record': 'Record',
         'admin.auditLog.resource.sms': 'Text messages',
         'admin.auditLog.resource.storageStore': 'File store',
@@ -4723,6 +4751,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.common.agents': 'Agents',
         'admin.common.askApp': 'Ask about this app…',
         'admin.common.automations': 'Automations',
+        'admin.common.back.organizations': 'Back to Organisations',
         'admin.common.back.runs': 'Back to Runs',
         'admin.common.back.users': 'Back to Users',
         'admin.common.brand': 'Brand',
@@ -4846,6 +4875,10 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.count.invitations.other': '{count} invitations',
         'admin.count.links.one': '{count} link',
         'admin.count.links.other': '{count} links',
+        'admin.count.organizations.one': '{count} organisation',
+        'admin.count.organizations.other': '{count} organisations',
+        'admin.count.people.one': '{count} person',
+        'admin.count.people.other': '{count} people',
         'admin.count.records.one': '{count} record',
         'admin.count.records.other': '{count} records',
         'admin.count.runs.one': '{count} run',
@@ -4876,6 +4909,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.crumb.links': 'Links',
         'admin.crumb.mcp': 'MCP',
         'admin.crumb.organisation': 'Access',
+        'admin.crumb.organizations': 'Organisations',
         'admin.crumb.profile': 'My profile',
         'admin.crumb.records': 'Records',
         'admin.crumb.report': 'Report a problem',
@@ -5557,6 +5591,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.meta.mcp': '$app.label — MCP',
         'admin.meta.notFound': '$app.label — Page not found',
         'admin.meta.organisation': '$app.label — Access',
+        'admin.meta.organization': '$app.label — Organisation',
+        'admin.meta.organizations': '$app.label — Organisations',
         'admin.meta.pages': '$app.label — Analytics',
         'admin.meta.profile': '$app.label — My profile',
         'admin.meta.record': '$app.label — Record',
@@ -5727,6 +5763,79 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.tabs.reach': 'Reach',
         'admin.organisation.tabs.region': 'Access views',
         'admin.organisation.warning': 'Warning',
+        'admin.organizations.acts': 'Close or erase',
+        'admin.organizations.blurb': 'The customers of your app. Each one sees its own data only.',
+        'admin.organizations.close': 'Close',
+        'admin.organizations.close.ask': 'Close $record.name?',
+        'admin.organizations.close.body': 'Its people lose access at once. Nothing is deleted.',
+        'admin.organizations.close.confirm': 'Close it',
+        'admin.organizations.close.done': 'The organisation is closed',
+        'admin.organizations.close.line': 'Close it',
+        'admin.organizations.close.message':
+          'Access ends at once for $record.memberCountLabel, and its API keys stop working. The data is kept until it is erased.',
+        'admin.organizations.close.pending': 'Closing…',
+        'admin.organizations.closed': 'Closed',
+        'admin.organizations.col.organization': 'Organisation',
+        'admin.organizations.empty': 'No organisation yet',
+        'admin.organizations.empty.guidance':
+          'Open one for a customer: its first owner then invites the others.',
+        'admin.organizations.erase': 'Erase',
+        'admin.organizations.erase.ask': 'Erase $record.name for good?',
+        'admin.organizations.erase.body':
+          'Its records, its files and its people’s places are deleted for good.',
+        'admin.organizations.erase.bodyOpen':
+          'Possible once it is closed. Its records and files are deleted for good.',
+        'admin.organizations.erase.confirm': 'Erase it',
+        'admin.organizations.erase.done': 'The organisation is erased',
+        'admin.organizations.erase.line': 'Erase it',
+        'admin.organizations.erase.message':
+          'Its records, files and people’s places are deleted, except what the law makes you keep. This cannot be undone.',
+        'admin.organizations.erase.pending': 'Erasing…',
+        'admin.organizations.erasedNote':
+          'Only the records your app must keep by law remain. They read “Name erased” in the lists.',
+        'admin.organizations.facts.region': 'Where it stands',
+        'admin.organizations.filter.allStates': 'All states',
+        'admin.organizations.filter.state': 'Filter by state',
+        'admin.organizations.heading': 'Organisations',
+        'admin.organizations.joined': 'Joined',
+        'admin.organizations.makeOwner': 'Make owner',
+        'admin.organizations.makeOwner.ask': 'Make $record.nameLabel the owner?',
+        'admin.organizations.makeOwner.done': '$record.nameLabel is the owner',
+        'admin.organizations.makeOwner.failed':
+          'The owner did not change. Reload the page to see who owns it now.',
+        'admin.organizations.makeOwner.message':
+          '$record.email will be able to invite people, change the settings and close the organisation.',
+        'admin.organizations.nameErased': 'Name erased',
+        'admin.organizations.noMatch':
+          'No organisation matches. Try another name or another state.',
+        'admin.organizations.noOwner': 'No owner',
+        'admin.organizations.noOwner.choose':
+          'Nobody in it can invite people, change its settings or close it. Choose one of its people below.',
+        'admin.organizations.noOwner.nobody':
+          'Nobody belongs to it, so there is nobody to make its owner. Close it if it is no longer needed.',
+        'admin.organizations.open': 'Open an organisation',
+        'admin.organizations.open.blurb':
+          'The person becomes its owner and gets to work in it at once if they have no other.',
+        'admin.organizations.open.done': 'The organisation is open',
+        'admin.organizations.open.failed':
+          'Nothing was opened. Check that the owner has an account, then try again.',
+        'admin.organizations.open.name': 'Organisation name',
+        'admin.organizations.open.owner': 'Owner’s email address',
+        'admin.organizations.open.owner.help': 'They need an account in the app already.',
+        'admin.organizations.open.submit': 'Open it',
+        'admin.organizations.opened': 'Opened',
+        'admin.organizations.owners': 'Owners',
+        'admin.organizations.people': 'People',
+        'admin.organizations.people.empty': 'Nobody belongs to it',
+        'admin.organizations.record': 'Customer record',
+        'admin.organizations.role.member': 'Member',
+        'admin.organizations.role.owner': 'Owner',
+        'admin.organizations.search': 'Find an organisation',
+        'admin.organizations.state': 'State',
+        'admin.organizations.state.closed': 'Closed',
+        'admin.organizations.state.erased': 'Erased',
+        'admin.organizations.state.open': 'Open',
+        'admin.organizations.typeName': 'Type $record.name to confirm',
         'admin.pages.acquisition.heading': 'Acquisition',
         'admin.pages.blurb':
           'Measure your pages’ audience over the last 30 days: views, visitors, and sessions, the trend over time, the most-viewed pages, where the traffic came from, what it browsed with, and the raw event log.',
@@ -5833,8 +5942,10 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.profile.twoFactor.label': 'Two-step verification',
         'admin.profile.twoFactor.on': 'On. Signing in asks for a code from your authenticator app.',
         'admin.records.backTo': 'Back to',
+        'admin.records.keptByLaw': 'Read only. Kept because the law asks for it.',
         'admin.records.openInSheet': 'Open in the sheet',
         'admin.records.pageBlurb': 'Everything this record holds that you may read.',
+        'admin.records.readOnly': 'Read only. Its people change it in the app.',
         'admin.report.description':
           'Something wrong in Sovrium? Open a prefilled issue on GitHub. Nothing is sent until you submit it there.',
         'admin.report.heading': 'Report a problem',
@@ -5961,9 +6072,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.signatures.status.inProgress': 'In progress',
         'admin.signatures.status.sealing': 'Sealing',
         'admin.signatures.status.sent': 'Sent',
-        'admin.tables.blurb':
-          'Browse and edit the records in your tables. Choose a table to open its grid — search, sort, filter, then open a record to edit it.',
-        'admin.tables.blurbTable': 'Find a record, then open it to read or change it.',
+        'admin.tables.blurb': 'Choose a table to find, sort and filter its records, then open one.',
+        'admin.tables.blurbTable': 'Find a record, then open it.',
         'admin.tables.empty.body':
           'This app declares no tables yet. Add one in your app config to start capturing records.',
         'admin.tables.empty.heading': 'No tables',
@@ -6028,7 +6138,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.users.account.danger.body':
           'Banning signs this person out and stops them signing in until you lift it. Deleting removes the account and cannot be undone.',
         'admin.users.account.danger.delete':
-          'Removes the account and its sessions. This can’t be undone.',
+          'Deletes the account at once, with its files and the records it created. This can’t be undone.',
         'admin.users.account.danger.end': 'Signs them out on every device. They can sign in again.',
         'admin.users.account.danger.heading': 'End sessions, ban or delete',
         'admin.users.account.danger.region': 'End sessions, ban or delete',
@@ -6061,7 +6171,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.users.delete': 'Delete account',
         'admin.users.deleteConfirm': 'Delete $record.name’s account?',
         'admin.users.deleteMessage':
-          'The account and its sessions are removed. Records they created keep their author. This can’t be undone.',
+          'The account is deleted at once and for good, with its sessions, its files and the records it created, except those an organisation holds. This can’t be undone.',
+        'admin.users.deleteUnconfirmed':
+          'The server has not confirmed the deletion. $response.message',
         'admin.users.deleted': 'Account deleted',
         'admin.users.empty': 'No accounts yet.',
         'admin.users.empty.guidance':
@@ -6109,6 +6221,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.users.noAccount': 'No account with this address',
         'admin.users.noMatch': 'No user matches “{query}”',
         'admin.users.noRoles': 'This app declares no roles',
+        'admin.users.refused': 'Nothing changed. $response.message',
         'admin.users.region': 'Users',
         'admin.users.roleUpdated': 'Role updated',
         'admin.users.search': 'Find a person',
@@ -6229,6 +6342,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'sovrium.form.selectUser': 'Select a user...',
         'sovrium.form.uploadFailed': 'The file couldn’t upload. Try again.',
         'sovrium.form.uploadTypeRefused': 'This file type isn’t allowed. Choose another file.',
+        'sovrium.organizations.open.taken':
+          'This combination of values is already in use. Change one of them, then try again.',
         'sovrium.rateLimit.message': 'Too many requests. Wait a moment, then retry.',
         'sovrium.rateLimit.retryIn': 'Too many requests, retry in {seconds} s.',
         'sovrium.recordDrawer.browse': 'browse',
@@ -6325,22 +6440,22 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.api.heading': 'API',
         'admin.api.keys.blurb':
           'Un script n’a pas de session de navigateur. Donne-lui plutôt une clé de longue durée et envoie-la dans l’en-tête x-api-key.',
-        'admin.api.keys.heading': 'Clés API',
+        'admin.api.keys.heading': 'Clés d’API',
         'admin.api.keys.link': 'Gérer les clés',
         'admin.api.reference.blurb':
           'Parcours chaque point d’accès, essaie des requêtes et lis les schémas dans la référence interactive (Scalar).',
         'admin.api.reference.heading': 'Référence interactive',
         'admin.api.reference.link': 'Ouvrir la référence interactive',
-        'admin.apiKeys.heading': 'Clés API',
-        'admin.apiKeys.loading': 'Chargement de tes clés API…',
-        'admin.apiKeys.region': 'Tes clés API',
+        'admin.apiKeys.heading': 'Clés d’API',
+        'admin.apiKeys.loading': 'Chargement de tes clés d’API…',
+        'admin.apiKeys.region': 'Tes clés d’API',
         'admin.auditLog.action.access_request.approved': 'A accepté une demande d’accès',
         'admin.auditLog.action.access_request.created': 'A demandé un accès',
         'admin.auditLog.action.access_request.declined': 'A refusé une demande d’accès',
         'admin.auditLog.action.access_request.expired': 'Demande d’accès expirée',
         'admin.auditLog.action.access_request.withdrawn': 'A retiré une demande d’accès',
         'admin.auditLog.action.account.deletion.deferred':
-          'A reporté la suppression du dernier compte admin',
+          'A reporté la suppression d’un compte nécessaire',
         'admin.auditLog.action.account.deletion.purged': 'A supprimé un compte pour de bon',
         'admin.auditLog.action.account.deletion.requested': 'A demandé la suppression d’un compte',
         'admin.auditLog.action.account.deletion.scheduled':
@@ -6419,6 +6534,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.action.link.disabled': 'A désactivé un lien',
         'admin.auditLog.action.link.enabled': 'A réactivé un lien',
         'admin.auditLog.action.link.updated': 'A redirigé un lien',
+        'admin.auditLog.action.organization.closed': 'A fermé une organisation',
+        'admin.auditLog.action.organization.created': 'A ouvert une organisation',
+        'admin.auditLog.action.organization.erased': 'A effacé une organisation',
+        'admin.auditLog.action.organization.member.role_changed':
+          'A changé un rôle dans une organisation',
         'admin.auditLog.action.records.export.emailed': 'Enregistrements envoyés en pièce jointe',
         'admin.auditLog.action.scim.group.members.updated': 'A modifié les membres d’un groupe',
         'admin.auditLog.action.scim.user.created': 'A provisionné un compte',
@@ -6535,6 +6655,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.resource.group': 'Groupe',
         'admin.auditLog.resource.inboundMail': 'E-mails reçus',
         'admin.auditLog.resource.link': 'Lien',
+        'admin.auditLog.resource.organization': 'Organisation',
         'admin.auditLog.resource.record': 'Enregistrement',
         'admin.auditLog.resource.sms': 'SMS',
         'admin.auditLog.resource.storageStore': 'Stockage de fichiers',
@@ -6801,6 +6922,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.common.agents': 'Agents',
         'admin.common.askApp': 'Pose une question sur cette app…',
         'admin.common.automations': 'Automatisations',
+        'admin.common.back.organizations': 'Retour aux organisations',
         'admin.common.back.runs': 'Retour aux exécutions',
         'admin.common.back.users': 'Retour aux utilisateurs',
         'admin.common.brand': 'Marque',
@@ -6925,6 +7047,10 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.count.invitations.other': '{count} invitations',
         'admin.count.links.one': '{count} lien',
         'admin.count.links.other': '{count} liens',
+        'admin.count.organizations.one': '{count} organisation',
+        'admin.count.organizations.other': '{count} organisations',
+        'admin.count.people.one': '{count} personne',
+        'admin.count.people.other': '{count} personnes',
         'admin.count.records.one': '{count} enregistrement',
         'admin.count.records.other': '{count} enregistrements',
         'admin.count.runs.one': '{count} exécution',
@@ -6941,7 +7067,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.count.variables.other': '{count} variables',
         'admin.crumb.analytics': 'Analytique',
         'admin.crumb.api': 'API',
-        'admin.crumb.apiKeys': 'Clés API',
+        'admin.crumb.apiKeys': 'Clés d’API',
         'admin.crumb.auditLog': 'Journal d’audit',
         'admin.crumb.changelog': 'Journal des versions',
         'admin.crumb.connections': 'Connexions',
@@ -6955,6 +7081,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.crumb.links': 'Liens',
         'admin.crumb.mcp': 'MCP',
         'admin.crumb.organisation': 'Accès',
+        'admin.crumb.organizations': 'Organisations',
         'admin.crumb.profile': 'Mon profil',
         'admin.crumb.records': 'Enregistrements',
         'admin.crumb.report': 'Signaler un problème',
@@ -7622,7 +7749,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.meta.acceptInvitation': '$app.label — Accepter l’invitation',
         'admin.meta.agents': '$app.label — Conversations',
         'admin.meta.api': '$app.label — API',
-        'admin.meta.apiKeys': '$app.label — Clés API',
+        'admin.meta.apiKeys': '$app.label — Clés d’API',
         'admin.meta.auditLog': '$app.label — Journal d’audit',
         'admin.meta.automationRun': '$app.label — Exécution',
         'admin.meta.automations': '$app.label — Exécutions',
@@ -7649,6 +7776,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.meta.mcp': '$app.label — MCP',
         'admin.meta.notFound': '$app.label — Page introuvable',
         'admin.meta.organisation': '$app.label — Accès',
+        'admin.meta.organization': '$app.label — Organisation',
+        'admin.meta.organizations': '$app.label — Organisations',
         'admin.meta.pages': '$app.label — Analytique',
         'admin.meta.profile': '$app.label — Mon profil',
         'admin.meta.record': '$app.label — Enregistrement',
@@ -7820,6 +7949,81 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.tabs.reach': 'Portée',
         'admin.organisation.tabs.region': 'Vues des accès',
         'admin.organisation.warning': 'Avertissement',
+        'admin.organizations.acts': 'Fermer ou effacer',
+        'admin.organizations.blurb':
+          'Les clients de ton app. Chacun ne voit que ses propres données.',
+        'admin.organizations.close': 'Fermer',
+        'admin.organizations.close.ask': 'Fermer $record.name ?',
+        'admin.organizations.close.body':
+          'Ses membres perdent l’accès aussitôt. Rien n’est supprimé.',
+        'admin.organizations.close.confirm': 'La fermer',
+        'admin.organizations.close.done': 'L’organisation est fermée',
+        'admin.organizations.close.line': 'La fermer',
+        'admin.organizations.close.message':
+          'L’accès s’arrête aussitôt pour $record.memberCountLabel, et ses clés d’API cessent de fonctionner. Les données sont gardées jusqu’à l’effacement.',
+        'admin.organizations.close.pending': 'Fermeture…',
+        'admin.organizations.closed': 'Fermée le',
+        'admin.organizations.col.organization': 'Organisation',
+        'admin.organizations.empty': 'Aucune organisation pour l’instant',
+        'admin.organizations.empty.guidance':
+          'Ouvres-en une pour un client : son premier propriétaire invite ensuite les autres.',
+        'admin.organizations.erase': 'Effacer',
+        'admin.organizations.erase.ask': 'Effacer $record.name pour de bon ?',
+        'admin.organizations.erase.body':
+          'Ses enregistrements, ses fichiers et les places de ses membres sont supprimés pour de bon.',
+        'admin.organizations.erase.bodyOpen':
+          'Possible une fois fermée. Ses enregistrements et ses fichiers sont supprimés pour de bon.',
+        'admin.organizations.erase.confirm': 'L’effacer',
+        'admin.organizations.erase.done': 'L’organisation est effacée',
+        'admin.organizations.erase.line': 'L’effacer',
+        'admin.organizations.erase.message':
+          'Ses enregistrements, ses fichiers et les places de ses membres sont supprimés, sauf ce que la loi oblige à garder. C’est irréversible.',
+        'admin.organizations.erase.pending': 'Effacement…',
+        'admin.organizations.erasedNote':
+          'Il ne reste que les enregistrements que la loi oblige à garder. Les listes les montrent sous « Nom effacé ».',
+        'admin.organizations.facts.region': 'Où elle en est',
+        'admin.organizations.filter.allStates': 'Tous les états',
+        'admin.organizations.filter.state': 'Filtrer par état',
+        'admin.organizations.heading': 'Organisations',
+        'admin.organizations.joined': 'Depuis le',
+        'admin.organizations.makeOwner': 'Nommer propriétaire',
+        'admin.organizations.makeOwner.ask': 'Nommer $record.nameLabel propriétaire ?',
+        'admin.organizations.makeOwner.done': '$record.nameLabel est propriétaire',
+        'admin.organizations.makeOwner.failed':
+          'Le propriétaire n’a pas changé. Recharge la page pour voir à qui elle appartient.',
+        'admin.organizations.makeOwner.message':
+          '$record.email pourra inviter des personnes, changer les réglages et fermer l’organisation.',
+        'admin.organizations.nameErased': 'Nom effacé',
+        'admin.organizations.noMatch':
+          'Aucune organisation ne correspond. Essaie un autre nom ou un autre état.',
+        'admin.organizations.noOwner': 'Aucun propriétaire',
+        'admin.organizations.noOwner.choose':
+          'Personne ne peut y inviter quelqu’un, changer ses réglages ni la fermer. Choisis l’une de ses personnes ci-dessous.',
+        'admin.organizations.noOwner.nobody':
+          'Personne n’en fait partie : il n’y a donc personne à nommer propriétaire. Ferme-la si elle ne sert plus.',
+        'admin.organizations.open': 'Ouvrir une organisation',
+        'admin.organizations.open.blurb':
+          'La personne en devient propriétaire et y travaille aussitôt si elle n’en a pas d’autre.',
+        'admin.organizations.open.done': 'L’organisation est ouverte',
+        'admin.organizations.open.failed':
+          'Rien n’a été ouvert. Vérifie que le propriétaire a un compte, puis réessaie.',
+        'admin.organizations.open.name': 'Nom de l’organisation',
+        'admin.organizations.open.owner': 'Adresse e-mail du propriétaire',
+        'admin.organizations.open.owner.help': 'Il lui faut déjà un compte dans l’app.',
+        'admin.organizations.open.submit': 'L’ouvrir',
+        'admin.organizations.opened': 'Ouverte le',
+        'admin.organizations.owners': 'Propriétaires',
+        'admin.organizations.people': 'Personnes',
+        'admin.organizations.people.empty': 'Personne n’en fait partie',
+        'admin.organizations.record': 'Fiche client',
+        'admin.organizations.role.member': 'Membre',
+        'admin.organizations.role.owner': 'Propriétaire',
+        'admin.organizations.search': 'Trouver une organisation',
+        'admin.organizations.state': 'État',
+        'admin.organizations.state.closed': 'Fermée',
+        'admin.organizations.state.erased': 'Effacée',
+        'admin.organizations.state.open': 'Ouverte',
+        'admin.organizations.typeName': 'Saisis $record.name pour confirmer',
         'admin.pages.acquisition.heading': 'Acquisition',
         'admin.pages.blurb':
           'Mesure l’audience de tes pages sur les 30 derniers jours : vues, visiteurs et sessions, la tendance dans le temps, les pages les plus vues, d’où vient le trafic, avec quoi il navigue, et le journal brut des événements.',
@@ -7929,8 +8133,10 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.profile.twoFactor.on':
           'Activée. La connexion te demande un code de ton application d’authentification.',
         'admin.records.backTo': 'Retour à',
+        'admin.records.keptByLaw': 'Lecture seule. Conservé parce que la loi le demande.',
         'admin.records.openInSheet': 'Ouvrir dans le panneau',
         'admin.records.pageBlurb': 'Tout ce que cet enregistrement contient et que tu peux lire.',
+        'admin.records.readOnly': 'Lecture seule. Ses membres le modifient dans l’app.',
         'admin.report.description':
           'Quelque chose ne va pas dans Sovrium ? Ouvre un ticket prérempli sur GitHub, rédigé en anglais. Rien n’est envoyé tant que tu ne l’as pas soumis.',
         'admin.report.heading': 'Signaler un problème',
@@ -8061,9 +8267,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.signatures.status.sealing': 'Scellement',
         'admin.signatures.status.sent': 'Envoyée',
         'admin.tables.blurb':
-          'Parcours et modifie les enregistrements de tes tables. Choisis une table pour ouvrir sa grille — cherche, trie, filtre, puis ouvre un enregistrement pour le modifier.',
-        'admin.tables.blurbTable':
-          'Trouve un enregistrement, puis ouvre-le pour le lire ou le modifier.',
+          'Choisis une table pour chercher, trier et filtrer ses enregistrements, puis ouvres-en un.',
+        'admin.tables.blurbTable': 'Trouve un enregistrement, puis ouvre-le.',
         'admin.tables.empty.body':
           'Cette app ne déclare encore aucune table. Ajoutes-en une dans ta config d’app pour commencer à capturer des enregistrements.',
         'admin.tables.empty.heading': 'Aucune table',
@@ -8128,7 +8333,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.users.account.danger.body':
           'Bannir déconnecte cette personne et l’empêche de se reconnecter jusqu’à ce que tu lèves le bannissement. Supprimer efface le compte, sans retour possible.',
         'admin.users.account.danger.delete':
-          'Supprime le compte et ses sessions. Action irréversible.',
+          'Supprime le compte tout de suite, avec ses fichiers et les enregistrements qu’il a créés. Action irréversible.',
         'admin.users.account.danger.end':
           'Déconnecte la personne de tous ses appareils. Elle peut se reconnecter.',
         'admin.users.account.danger.heading': 'Fermer les sessions, bannir ou supprimer',
@@ -8162,7 +8367,9 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.users.delete': 'Supprimer le compte',
         'admin.users.deleteConfirm': 'Supprimer le compte de $record.name ?',
         'admin.users.deleteMessage':
-          'Le compte et ses sessions sont supprimés. Les enregistrements créés gardent leur auteur. Action irréversible.',
+          'Le compte est supprimé tout de suite et pour de bon, avec ses sessions, ses fichiers et les enregistrements qu’il a créés, sauf ceux d’une organisation. Action irréversible.',
+        'admin.users.deleteUnconfirmed':
+          'Le serveur n’a pas confirmé la suppression. $response.message',
         'admin.users.deleted': 'Compte supprimé',
         'admin.users.empty': 'Aucun compte pour l’instant.',
         'admin.users.empty.guidance':
@@ -8211,6 +8418,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.users.noAccount': 'Aucun compte avec cette adresse',
         'admin.users.noMatch': 'Aucun utilisateur ne correspond à « {query} »',
         'admin.users.noRoles': 'Cette app ne déclare aucun rôle',
+        'admin.users.refused': 'Rien n’a changé. $response.message',
         'admin.users.region': 'Utilisateurs',
         'admin.users.roleUpdated': 'Rôle mis à jour',
         'admin.users.search': 'Trouver une personne',
@@ -8341,6 +8549,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'sovrium.form.uploadFailed': 'L’envoi du fichier a échoué. Réessaie.',
         'sovrium.form.uploadTypeRefused':
           'Ce type de fichier n’est pas accepté. Choisis un autre fichier.',
+        'sovrium.organizations.open.taken':
+          'Cette combinaison de valeurs est déjà utilisée. Change l’une d’elles, puis réessaie.',
         'sovrium.rateLimit.message': 'Trop de requêtes. Patiente un instant, puis réessaie.',
         'sovrium.rateLimit.retryIn': 'Trop de requêtes, réessaie dans {seconds} s.',
         'sovrium.recordDrawer.browse': 'parcours',
@@ -10554,6 +10764,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       'link.disabled': '$t:admin.auditLog.action.link.disabled',
                       'link.enabled': '$t:admin.auditLog.action.link.enabled',
                       'link.updated': '$t:admin.auditLog.action.link.updated',
+                      'organization.closed': '$t:admin.auditLog.action.organization.closed',
+                      'organization.created': '$t:admin.auditLog.action.organization.created',
+                      'organization.erased': '$t:admin.auditLog.action.organization.erased',
+                      'organization.member.role_changed':
+                        '$t:admin.auditLog.action.organization.member.role_changed',
                       'records.export.emailed': '$t:admin.auditLog.action.records.export.emailed',
                       'scim.group.members.updated':
                         '$t:admin.auditLog.action.scim.group.members.updated',
@@ -10725,6 +10940,10 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     {
                       label: '$t:admin.auditLog.resource.sms',
                       value: 'auth.sms',
+                    },
+                    {
+                      label: '$t:admin.auditLog.resource.organization',
+                      value: 'organization',
                     },
                     {
                       label: '$t:admin.auditLog.resource.accessRequest',
@@ -10947,6 +11166,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       'link.disabled': '$t:admin.auditLog.action.link.disabled',
                       'link.enabled': '$t:admin.auditLog.action.link.enabled',
                       'link.updated': '$t:admin.auditLog.action.link.updated',
+                      'organization.closed': '$t:admin.auditLog.action.organization.closed',
+                      'organization.created': '$t:admin.auditLog.action.organization.created',
+                      'organization.erased': '$t:admin.auditLog.action.organization.erased',
+                      'organization.member.role_changed':
+                        '$t:admin.auditLog.action.organization.member.role_changed',
                       'records.export.emailed': '$t:admin.auditLog.action.records.export.emailed',
                       'scim.group.members.updated':
                         '$t:admin.auditLog.action.scim.group.members.updated',
@@ -11007,6 +11231,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       group: '$t:admin.auditLog.resource.group',
                       inbound_mail: '$t:admin.auditLog.resource.inboundMail',
                       link: '$t:admin.auditLog.resource.link',
+                      organization: '$t:admin.auditLog.resource.organization',
                       'storage.store': '$t:admin.auditLog.resource.storageStore',
                       table: '$t:admin.auditLog.resource.table',
                       'table.record': '$t:admin.auditLog.resource.record',
@@ -17335,6 +17560,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                     userId: '$record.id',
                                   },
                                   method: 'POST',
+                                  onError: {
+                                    message: '$t:admin.users.refused',
+                                    type: 'toast',
+                                    variant: 'error',
+                                  },
                                   onSuccess: {
                                     message: '$t:admin.users.roleUpdated',
                                     type: 'toast',
@@ -17393,6 +17623,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                     userId: '$record.id',
                                   },
                                   method: 'POST',
+                                  onError: {
+                                    message: '$t:admin.users.refused',
+                                    type: 'toast',
+                                    variant: 'error',
+                                  },
                                   onSuccess: {
                                     message: '$t:admin.users.sessionsEnded',
                                     type: 'toast',
@@ -17420,6 +17655,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                     userId: '$record.id',
                                   },
                                   method: 'POST',
+                                  onError: {
+                                    message: '$t:admin.users.refused',
+                                    type: 'toast',
+                                    variant: 'error',
+                                  },
                                   onSuccess: {
                                     message: '$t:admin.users.banned',
                                     type: 'toast',
@@ -17453,6 +17693,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                     userId: '$record.id',
                                   },
                                   method: 'POST',
+                                  onError: {
+                                    message: '$t:admin.users.refused',
+                                    type: 'toast',
+                                    variant: 'error',
+                                  },
                                   onSuccess: {
                                     message: '$t:admin.users.unbanned',
                                     type: 'toast',
@@ -17473,6 +17718,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                     userId: '$record.id',
                                   },
                                   method: 'POST',
+                                  onError: {
+                                    message: '$t:admin.users.deleteUnconfirmed',
+                                    type: 'toast',
+                                    variant: 'error',
+                                  },
                                   onSuccess: {
                                     message: '$t:admin.users.deleted',
                                     type: 'toast',
@@ -17959,6 +18209,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               userId: '$record.id',
                             },
                             method: 'POST',
+                            onError: {
+                              message: '$t:admin.users.refused',
+                              type: 'toast',
+                              variant: 'error',
+                            },
                             onSuccess: {
                               message: '$t:admin.users.roleUpdated',
                               type: 'toast',
@@ -18029,6 +18284,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               userId: '$record.id',
                             },
                             method: 'POST',
+                            onError: {
+                              message: '$t:admin.users.refused',
+                              type: 'toast',
+                              variant: 'error',
+                            },
                             onSuccess: {
                               message: '$t:admin.users.unbanned',
                               type: 'toast',
@@ -18359,6 +18619,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                       userId: '$record.id',
                                     },
                                     method: 'POST',
+                                    onError: {
+                                      message: '$t:admin.users.refused',
+                                      type: 'toast',
+                                      variant: 'error',
+                                    },
                                     onSuccess: {
                                       message: '$t:admin.users.sessionsEnded',
                                       type: 'toast',
@@ -18409,6 +18674,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                       userId: '$record.id',
                                     },
                                     method: 'POST',
+                                    onError: {
+                                      message: '$t:admin.users.refused',
+                                      type: 'toast',
+                                      variant: 'error',
+                                    },
                                     onSuccess: {
                                       message: '$t:admin.users.banned',
                                       type: 'toast',
@@ -18465,6 +18735,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                       userId: '$record.id',
                                     },
                                     method: 'POST',
+                                    onError: {
+                                      message: '$t:admin.users.deleteUnconfirmed',
+                                      type: 'toast',
+                                      variant: 'error',
+                                    },
                                     onSuccess: {
                                       message: '$t:admin.users.deleted',
                                       navigate: '/users',
@@ -18649,6 +18924,1071 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
       },
       name: 'dashboard-data-user-account',
       path: '/users/:id',
+    },
+    {
+      components: [
+        {
+          children: [
+            {
+              children: [
+                {
+                  content: '$t:admin.organizations.heading',
+                  element: 'h1',
+                  props: {
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
+                  },
+                  type: 'text',
+                },
+                {
+                  content: '$t:admin.organizations.blurb',
+                  element: 'p',
+                  props: {
+                    className: 'text-muted-foreground max-w-3xl text-sm',
+                  },
+                  type: 'text',
+                },
+              ],
+              element: 'header',
+              key: 'header',
+              props: {
+                className: 'flex flex-col gap-1',
+              },
+              type: 'container',
+            },
+            {
+              children: [
+                {
+                  component: 'console-toolbar-search',
+                  key: 'toolbar-search',
+                  vars: {
+                    ariaLabel: '$t:admin.organizations.search',
+                    placeholder: '$t:admin.organizations.search',
+                    publishes: {
+                      bindTo: 'organizations-filter',
+                      param: 'search',
+                      url: true,
+                    },
+                  },
+                },
+                {
+                  emptyOption: {
+                    label: '$t:admin.organizations.filter.allStates',
+                  },
+                  options: [
+                    {
+                      label: '$t:admin.organizations.state.open',
+                      value: 'open',
+                    },
+                    {
+                      label: '$t:admin.organizations.state.closed',
+                      value: 'closed',
+                    },
+                    {
+                      label: '$t:admin.organizations.state.erased',
+                      value: 'erased',
+                    },
+                  ],
+                  props: {
+                    className:
+                      'flex w-fit items-center [&>[data-slot=label]]:sr-only [&_[data-slot=native-select]]:border-dashed [&_[data-slot=native-select]]:font-medium',
+                    id: 'organizations-state-filter',
+                    label: '$t:admin.organizations.filter.state',
+                  },
+                  publishes: {
+                    bindTo: 'organizations-filter',
+                    param: 'status',
+                    url: true,
+                  },
+                  type: 'native-select',
+                },
+                {
+                  label: '$t:admin.organizations.open',
+                  props: {
+                    className: 'sm:ml-auto',
+                    interactions: {
+                      click: {
+                        modal: 'admin-open-organization-dialog',
+                      },
+                    },
+                  },
+                  type: 'button',
+                  visibility: {
+                    capability: 'administer-accounts',
+                    when: 'authenticated',
+                  },
+                },
+              ],
+              element: 'div',
+              key: 'organizations-toolbar',
+              props: {
+                'aria-label': '$t:admin.common.gridControls',
+                className: 'flex min-h-10 shrink-0 flex-wrap items-center gap-2',
+                role: 'toolbar',
+              },
+              type: 'container',
+            },
+            {
+              children: [
+                {
+                  component: 'console-grid',
+                  key: 'grid',
+                  vars: {
+                    ariaLabel: '$t:admin.organizations.heading',
+                    columns: [
+                      {
+                        field: 'nameLabel',
+                        label: '$t:admin.organizations.col.organization',
+                        truncate: true,
+                        width: 230,
+                      },
+                      {
+                        cellStyle: [
+                          {
+                            className:
+                              "[&:is(span)]:inline-flex [&:is(span)]:items-center [&:is(span)]:gap-1.5 [&:is(span)]:rounded-md [&:is(span)]:border [&:is(span)]:border-border [&:is(span)]:px-1.5 [&:is(span)]:py-0.5 [&:is(span)]:text-xs [&:is(span)]:font-medium [&:is(span)]:before:size-1.5 [&:is(span)]:before:shrink-0 [&:is(span)]:before:rounded-full [&:is(span)]:before:content-[''] [&:is(span)]:text-muted-foreground [&:is(span)]:before:bg-success-solid",
+                            when: {
+                              eq: 'open',
+                            },
+                          },
+                          {
+                            className:
+                              "[&:is(span)]:inline-flex [&:is(span)]:items-center [&:is(span)]:gap-1.5 [&:is(span)]:rounded-md [&:is(span)]:border [&:is(span)]:border-border [&:is(span)]:px-1.5 [&:is(span)]:py-0.5 [&:is(span)]:text-xs [&:is(span)]:font-medium [&:is(span)]:before:size-1.5 [&:is(span)]:before:shrink-0 [&:is(span)]:before:rounded-full [&:is(span)]:before:content-[''] [&:is(span)]:text-muted-foreground [&:is(span)]:before:bg-muted-foreground/50",
+                            when: {
+                              eq: 'closed',
+                            },
+                          },
+                          {
+                            className:
+                              "[&:is(span)]:inline-flex [&:is(span)]:items-center [&:is(span)]:gap-1.5 [&:is(span)]:rounded-md [&:is(span)]:border [&:is(span)]:border-border [&:is(span)]:px-1.5 [&:is(span)]:py-0.5 [&:is(span)]:text-xs [&:is(span)]:font-medium [&:is(span)]:before:size-1.5 [&:is(span)]:before:shrink-0 [&:is(span)]:before:rounded-full [&:is(span)]:before:content-[''] [&:is(span)]:text-muted-foreground [&:is(span)]:before:bg-destructive",
+                            when: {
+                              eq: 'erased',
+                            },
+                          },
+                        ],
+                        field: 'status',
+                        label: '$t:admin.organizations.state',
+                        valueLabels: {
+                          closed: '$t:admin.organizations.state.closed',
+                          erased: '$t:admin.organizations.state.erased',
+                          open: '$t:admin.organizations.state.open',
+                        },
+                        width: 110,
+                      },
+                      {
+                        cellStyle: [
+                          {
+                            tone: 'error',
+                            when: {
+                              eq: '$t:admin.organizations.noOwner',
+                            },
+                          },
+                        ],
+                        field: 'ownersLabel',
+                        label: '$t:admin.organizations.owners',
+                        width: 240,
+                      },
+                      {
+                        field: 'memberCount',
+                        label: '$t:admin.organizations.people',
+                        width: 80,
+                      },
+                      {
+                        field: 'createdAt',
+                        format: 'long-date',
+                        label: '$t:admin.organizations.opened',
+                        width: 150,
+                      },
+                      {
+                        field: 'closedAt',
+                        format: 'long-date',
+                        label: '$t:admin.organizations.closed',
+                        width: 150,
+                      },
+                    ],
+                    countLabel: {
+                      one: '$t:admin.count.organizations.one',
+                      other: '$t:admin.count.organizations.other',
+                    },
+                    dataSource: {
+                      system: {
+                        bindTo: 'organizations-filter',
+                        endpoint: '/api/admin/organizations',
+                        idKey: 'id',
+                        rowsKey: 'organizations',
+                        sharedFilter: {},
+                        totalKey: 'total',
+                      },
+                    },
+                    emptyDescription: '$t:admin.organizations.empty.guidance',
+                    emptyMessage: '$t:admin.organizations.empty',
+                    id: 'admin-organizations-grid',
+                    noMatchMessage: '$t:admin.organizations.noMatch',
+                    onRowClick: {
+                      path: '/organizations/$record.id',
+                      type: 'navigate',
+                    },
+                    pagination: {
+                      pageSize: 25,
+                    },
+                    phoneLayout: 'rows',
+                    viewOptions: 'toolbar',
+                  },
+                },
+              ],
+              element: 'div',
+              key: 'organizations-list',
+              props: {
+                className:
+                  'flex min-h-0 flex-col [&_[data-field=ownersLabel]]:whitespace-normal [&_[data-field=ownersLabel]]:wrap-anywhere',
+              },
+              type: 'container',
+            },
+            {
+              children: [
+                {
+                  endpoint: {
+                    method: 'POST',
+                    onError: {
+                      message: '$t:admin.organizations.open.failed',
+                      type: 'toast',
+                      variant: 'destructive',
+                    },
+                    onSuccess: {
+                      close: true,
+                      message: '$t:admin.organizations.open.done',
+                      reset: true,
+                      type: 'toast',
+                      variant: 'success',
+                    },
+                    submitLabel: '$t:admin.organizations.open.submit',
+                    url: '/api/organizations',
+                  },
+                  fields: [
+                    {
+                      control: 'text',
+                      field: 'name',
+                      label: '$t:admin.organizations.open.name',
+                      required: true,
+                    },
+                    {
+                      control: 'email',
+                      description: '$t:admin.organizations.open.owner.help',
+                      field: 'owner',
+                      label: '$t:admin.organizations.open.owner',
+                      required: true,
+                    },
+                  ],
+                  props: {
+                    'aria-label': '$t:admin.organizations.open',
+                    className: 'border-0 bg-transparent p-0',
+                  },
+                  type: 'form',
+                },
+              ],
+              description: '$t:admin.organizations.open.blurb',
+              props: {
+                className: 'max-h-[calc(100dvh-2rem)] overflow-y-auto',
+                id: 'admin-open-organization-dialog',
+              },
+              title: '$t:admin.organizations.open',
+              type: 'dialog',
+              visibility: {
+                capability: 'administer-accounts',
+                when: 'authenticated',
+              },
+            },
+          ],
+          component: 'console-shell',
+          key: 'container-1',
+          slots: {
+            trail: [
+              {
+                derive: 'path',
+                home: {
+                  label: '$app.label',
+                },
+                labels: {
+                  organizations: '$t:admin.crumb.organizations',
+                },
+                props: {
+                  className:
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                  'data-testid': 'breadcrumb',
+                },
+                separator: '›',
+                type: 'breadcrumb',
+              },
+              {
+                component: 'console-header-end',
+                key: 'chrome-end',
+              },
+            ],
+          },
+          vars: {
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 md:min-h-0',
+          },
+        },
+      ],
+      id: 'dashboard-data-organizations',
+      meta: {
+        title: '$t:admin.meta.organizations',
+      },
+      name: 'dashboard-data-organizations',
+      path: '/organizations',
+      requires: ['auth.organizations'],
+    },
+    {
+      components: [
+        {
+          children: [
+            {
+              children: [
+                {
+                  props: {
+                    'aria-hidden': 'true',
+                    name: 'arrow-left',
+                    size: 20,
+                  },
+                  type: 'icon',
+                },
+                {
+                  content: '$t:admin.common.back.organizations',
+                  element: 'span',
+                  type: 'text',
+                },
+              ],
+              key: 'organization-back-link',
+              props: {
+                className:
+                  'inline-flex min-h-6 w-fit items-center gap-2 text-sm font-medium text-foreground no-underline hover:underline underline-offset-4',
+                'data-testid': 'organization-back-link',
+                href: '/organizations',
+              },
+              type: 'link',
+            },
+            {
+              children: [
+                {
+                  content: '$record.nameLabel',
+                  element: 'h1',
+                  props: {
+                    className:
+                      'text-foreground text-xl md:text-2xl font-semibold tracking-tight break-words',
+                  },
+                  type: 'text',
+                },
+              ],
+              element: 'header',
+              key: 'organization-header',
+              props: {
+                className: 'flex min-w-0 flex-col gap-1',
+                id: 'organization-header',
+              },
+              type: 'container',
+            },
+            {
+              children: [
+                {
+                  children: [
+                    {
+                      items: [
+                        {
+                          detail: '$record.statusLabel',
+                          term: '$t:admin.organizations.state',
+                        },
+                        {
+                          detail: '$record.memberCount',
+                          term: '$t:admin.organizations.people',
+                        },
+                        {
+                          detail: '$record.ownerCount',
+                          term: '$t:admin.organizations.owners',
+                        },
+                        {
+                          detail: '$record.createdAt',
+                          format: 'long-date',
+                          term: '$t:admin.organizations.opened',
+                        },
+                      ],
+                      layout: 'stacked',
+                      props: {
+                        className: 'sm:w-auto sm:[&_dl>div]:min-w-24 [&_dd]:break-words',
+                      },
+                      type: 'description-list',
+                    },
+                    {
+                      items: [
+                        {
+                          detail: '$record.closedAt',
+                          format: 'long-date',
+                          term: '$t:admin.organizations.closed',
+                        },
+                      ],
+                      layout: 'stacked',
+                      props: {
+                        className: 'sm:w-auto sm:[&_dl>div]:min-w-24 [&_dd]:break-words',
+                      },
+                      type: 'description-list',
+                      visibility: {
+                        record: {
+                          field: 'closedAt',
+                          isNotEmpty: true,
+                        },
+                      },
+                    },
+                    {
+                      items: [
+                        {
+                          action: {
+                            href: '/records/$record.record.table/$record.record.id',
+                            label: '$record.record.title',
+                          },
+                          detail: '',
+                          term: '$t:admin.organizations.record',
+                        },
+                      ],
+                      layout: 'stacked',
+                      props: {
+                        className:
+                          'min-w-0 sm:w-auto [&_a]:h-auto [&_a]:max-w-full [&_a]:p-0 [&_a]:text-sm [&_a]:whitespace-normal [&_a]:text-foreground [&_a]:underline',
+                      },
+                      type: 'description-list',
+                      visibility: {
+                        record: {
+                          field: 'record.id',
+                          isNotEmpty: true,
+                        },
+                      },
+                    },
+                  ],
+                  element: 'div',
+                  key: 'facts',
+                  props: {
+                    className: 'flex flex-wrap gap-x-8 gap-y-4 px-4 py-3',
+                    id: 'organization-facts',
+                  },
+                  type: 'container',
+                },
+              ],
+              element: 'section',
+              key: 'facts-region',
+              props: {
+                'aria-label': '$t:admin.organizations.facts.region',
+                className: 'rounded-xl ring-1 ring-foreground/10',
+              },
+              type: 'container',
+            },
+            {
+              children: [
+                {
+                  content: '$t:admin.organizations.erasedNote',
+                  element: 'p',
+                  props: {
+                    className: 'text-muted-foreground max-w-3xl text-sm',
+                  },
+                  type: 'text',
+                  visibility: {
+                    record: {
+                      eq: 'erased',
+                      field: 'status',
+                    },
+                  },
+                },
+                {
+                  children: [
+                    {
+                      children: [
+                        {
+                          children: [
+                            {
+                              props: {
+                                'aria-hidden': 'true',
+                                className: 'mt-0.5 shrink-0',
+                                name: 'circle-alert',
+                                size: 16,
+                              },
+                              type: 'icon',
+                            },
+                            {
+                              children: [
+                                {
+                                  content: '$t:admin.organizations.noOwner',
+                                  element: 'p',
+                                  props: {
+                                    className: 'text-foreground text-sm font-medium',
+                                  },
+                                  type: 'text',
+                                },
+                                {
+                                  content: '$t:admin.organizations.noOwner.choose',
+                                  element: 'p',
+                                  props: {
+                                    className: 'text-muted-foreground max-w-3xl text-sm',
+                                  },
+                                  type: 'text',
+                                },
+                              ],
+                              element: 'div',
+                              key: 'ownerless-choose-words',
+                              props: {
+                                className: 'flex min-w-0 flex-col gap-1',
+                              },
+                              type: 'container',
+                            },
+                          ],
+                          element: 'div',
+                          key: 'ownerless-choose',
+                          props: {
+                            className: 'flex gap-3 rounded-xl px-4 py-3 ring-1 ring-foreground/10',
+                          },
+                          type: 'container',
+                          visibility: {
+                            capability: 'administer-accounts',
+                            record: {
+                              field: 'memberCount',
+                              neq: 0,
+                            },
+                            when: 'authenticated',
+                          },
+                        },
+                        {
+                          children: [
+                            {
+                              props: {
+                                'aria-hidden': 'true',
+                                className: 'mt-0.5 shrink-0',
+                                name: 'circle-alert',
+                                size: 16,
+                              },
+                              type: 'icon',
+                            },
+                            {
+                              children: [
+                                {
+                                  content: '$t:admin.organizations.noOwner',
+                                  element: 'p',
+                                  props: {
+                                    className: 'text-foreground text-sm font-medium',
+                                  },
+                                  type: 'text',
+                                },
+                                {
+                                  content: '$t:admin.organizations.noOwner.nobody',
+                                  element: 'p',
+                                  props: {
+                                    className: 'text-muted-foreground max-w-3xl text-sm',
+                                  },
+                                  type: 'text',
+                                },
+                              ],
+                              element: 'div',
+                              key: 'ownerless-nobody-words',
+                              props: {
+                                className: 'flex min-w-0 flex-col gap-1',
+                              },
+                              type: 'container',
+                            },
+                          ],
+                          element: 'div',
+                          key: 'ownerless-nobody',
+                          props: {
+                            className: 'flex gap-3 rounded-xl px-4 py-3 ring-1 ring-foreground/10',
+                          },
+                          type: 'container',
+                          visibility: {
+                            record: {
+                              eq: 0,
+                              field: 'memberCount',
+                            },
+                          },
+                        },
+                      ],
+                      element: 'div',
+                      key: 'ownerless-open',
+                      props: {
+                        className: 'contents',
+                      },
+                      type: 'container',
+                      visibility: {
+                        record: {
+                          eq: 0,
+                          field: 'ownerCount',
+                        },
+                      },
+                    },
+                  ],
+                  element: 'div',
+                  key: 'ownerless',
+                  props: {
+                    className: 'contents',
+                  },
+                  type: 'container',
+                  visibility: {
+                    record: {
+                      eq: 'open',
+                      field: 'status',
+                    },
+                  },
+                },
+              ],
+              element: 'div',
+              key: 'organization-standing',
+              props: {
+                className: 'contents',
+                id: 'organization-standing',
+              },
+              type: 'container',
+            },
+            {
+              children: [
+                {
+                  content: '$t:admin.organizations.people',
+                  element: 'h2',
+                  props: {
+                    className: 'text-foreground text-lg font-semibold tracking-tight',
+                  },
+                  type: 'text',
+                },
+                {
+                  columns: [
+                    {
+                      field: 'nameLabel',
+                      label: '$t:admin.common.name',
+                      truncate: true,
+                      width: 220,
+                    },
+                    {
+                      field: 'email',
+                      label: '$t:admin.common.email',
+                      width: 280,
+                    },
+                    {
+                      field: 'role',
+                      label: '$t:admin.common.role',
+                      valueLabels: {
+                        member: '$t:admin.organizations.role.member',
+                        owner: '$t:admin.organizations.role.owner',
+                      },
+                      width: 120,
+                    },
+                    {
+                      field: 'joinedAt',
+                      format: 'long-date',
+                      label: '$t:admin.organizations.joined',
+                      width: 150,
+                    },
+                    {
+                      actions: [
+                        {
+                          action: {
+                            body: {
+                              role: 'owner',
+                            },
+                            method: 'PATCH',
+                            onError: {
+                              message: '$t:admin.organizations.makeOwner.failed',
+                              type: 'toast',
+                              variant: 'destructive',
+                            },
+                            onSuccess: {
+                              message: '$t:admin.organizations.makeOwner.done',
+                              type: 'toast',
+                              variant: 'success',
+                            },
+                            type: 'fetch',
+                            url: '/api/organizations/$param.id/members/$record.id',
+                          },
+                          confirm: {
+                            cancelLabel: '$t:admin.common.cancel',
+                            confirmLabel: '$t:admin.organizations.makeOwner',
+                            message: '$t:admin.organizations.makeOwner.message',
+                            role: 'alertdialog',
+                            title: '$t:admin.organizations.makeOwner.ask',
+                          },
+                          label: '$t:admin.organizations.makeOwner',
+                          variant: 'secondary',
+                          visibleWhen: {
+                            eq: true,
+                            field: 'mayBecomeOwner',
+                          },
+                        },
+                      ],
+                      capability: 'administer-accounts',
+                      label: '',
+                      type: 'actions',
+                    },
+                  ],
+                  countLabel: {
+                    one: '$t:admin.count.people.one',
+                    other: '$t:admin.count.people.other',
+                  },
+                  dataSource: {
+                    system: {
+                      endpoint: '/api/admin/organizations/$param.id/members',
+                      idKey: 'id',
+                      rowsKey: 'members',
+                      totalKey: 'total',
+                    },
+                  },
+                  emptyMessage: '$t:admin.organizations.people.empty',
+                  pagination: {
+                    pageSize: 25,
+                  },
+                  phoneLayout: 'rows',
+                  props: {
+                    'aria-label': '$t:admin.organizations.people',
+                    id: 'organization-people',
+                  },
+                  rowActions: {
+                    display: 'inline',
+                  },
+                  type: 'table',
+                },
+              ],
+              element: 'section',
+              key: 'people-region',
+              props: {
+                'aria-label': '$t:admin.organizations.people',
+                className: 'flex flex-col gap-3',
+              },
+              type: 'container',
+              visibility: {
+                when: 'authenticated',
+              },
+            },
+            {
+              children: [
+                {
+                  children: [
+                    {
+                      children: [
+                        {
+                          content: '$t:admin.organizations.acts',
+                          element: 'h2',
+                          props: {
+                            className: 'text-foreground text-lg font-semibold tracking-tight',
+                          },
+                          type: 'text',
+                        },
+                        {
+                          children: [
+                            {
+                              children: [
+                                {
+                                  children: [
+                                    {
+                                      content: '$t:admin.organizations.close.line',
+                                      element: 'p',
+                                      props: {
+                                        className: 'text-foreground text-sm font-medium',
+                                      },
+                                      type: 'text',
+                                    },
+                                    {
+                                      content: '$t:admin.organizations.close.body',
+                                      element: 'p',
+                                      props: {
+                                        className: 'text-muted-foreground text-sm',
+                                      },
+                                      type: 'text',
+                                    },
+                                  ],
+                                  element: 'div',
+                                  key: 'act-close-body-words',
+                                  props: {
+                                    className: 'flex min-w-0 flex-1 basis-60 flex-col gap-1',
+                                  },
+                                  type: 'container',
+                                },
+                                {
+                                  action: {
+                                    body: {
+                                      name: '$record.name',
+                                    },
+                                    method: 'POST',
+                                    onError: {
+                                      status: {
+                                        message: '$response.message',
+                                        target: 'organization-refusal',
+                                      },
+                                    },
+                                    onSuccess: {
+                                      message: '$t:admin.organizations.close.done',
+                                      type: 'toast',
+                                      variant: 'success',
+                                    },
+                                    pendingLabel: '$t:admin.organizations.close.pending',
+                                    type: 'fetch',
+                                    url: '/api/admin/organizations/$record.id/close',
+                                  },
+                                  confirm: {
+                                    cancelLabel: '$t:admin.common.cancel',
+                                    confirmLabel: '$t:admin.organizations.close.confirm',
+                                    input: {
+                                      label: '$t:admin.organizations.typeName',
+                                      matchValue: '$record.name',
+                                    },
+                                    message: '$t:admin.organizations.close.message',
+                                    role: 'alertdialog',
+                                    title: '$t:admin.organizations.close.ask',
+                                  },
+                                  label: '$t:admin.organizations.close',
+                                  props: {
+                                    type: 'button',
+                                  },
+                                  type: 'button',
+                                  variant: 'destructive',
+                                },
+                              ],
+                              element: 'div',
+                              key: 'act-close-body',
+                              props: {
+                                className:
+                                  'flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border px-4 py-3 first:border-t-0',
+                              },
+                              type: 'container',
+                              visibility: {
+                                record: {
+                                  eq: 'open',
+                                  field: 'status',
+                                },
+                              },
+                            },
+                            {
+                              children: [
+                                {
+                                  children: [
+                                    {
+                                      content: '$t:admin.organizations.erase.line',
+                                      element: 'p',
+                                      props: {
+                                        className: 'text-foreground text-sm font-medium',
+                                      },
+                                      type: 'text',
+                                    },
+                                    {
+                                      content: '$t:admin.organizations.erase.bodyOpen',
+                                      element: 'p',
+                                      props: {
+                                        className: 'text-muted-foreground text-sm',
+                                      },
+                                      type: 'text',
+                                    },
+                                  ],
+                                  element: 'div',
+                                  key: 'act-erase-body-open-words',
+                                  props: {
+                                    className: 'flex min-w-0 flex-1 basis-60 flex-col gap-1',
+                                  },
+                                  type: 'container',
+                                },
+                                {
+                                  label: '$t:admin.organizations.erase',
+                                  props: {
+                                    disabled: true,
+                                    type: 'button',
+                                  },
+                                  type: 'button',
+                                  variant: 'destructive',
+                                },
+                              ],
+                              element: 'div',
+                              key: 'act-erase-body-open',
+                              props: {
+                                className:
+                                  'flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border px-4 py-3 first:border-t-0',
+                              },
+                              type: 'container',
+                              visibility: {
+                                record: {
+                                  eq: 'open',
+                                  field: 'status',
+                                },
+                              },
+                            },
+                            {
+                              children: [
+                                {
+                                  children: [
+                                    {
+                                      content: '$t:admin.organizations.erase.line',
+                                      element: 'p',
+                                      props: {
+                                        className: 'text-foreground text-sm font-medium',
+                                      },
+                                      type: 'text',
+                                    },
+                                    {
+                                      content: '$t:admin.organizations.erase.body',
+                                      element: 'p',
+                                      props: {
+                                        className: 'text-muted-foreground text-sm',
+                                      },
+                                      type: 'text',
+                                    },
+                                  ],
+                                  element: 'div',
+                                  key: 'act-erase-body-words',
+                                  props: {
+                                    className: 'flex min-w-0 flex-1 basis-60 flex-col gap-1',
+                                  },
+                                  type: 'container',
+                                },
+                                {
+                                  action: {
+                                    body: {
+                                      name: '$record.name',
+                                    },
+                                    method: 'POST',
+                                    onError: {
+                                      status: {
+                                        message: '$response.message',
+                                        target: 'organization-refusal',
+                                      },
+                                    },
+                                    onSuccess: {
+                                      message: '$t:admin.organizations.erase.done',
+                                      type: 'toast',
+                                      variant: 'success',
+                                    },
+                                    pendingLabel: '$t:admin.organizations.erase.pending',
+                                    type: 'fetch',
+                                    url: '/api/admin/organizations/$record.id/erase',
+                                  },
+                                  confirm: {
+                                    cancelLabel: '$t:admin.common.cancel',
+                                    confirmLabel: '$t:admin.organizations.erase.confirm',
+                                    input: {
+                                      label: '$t:admin.organizations.typeName',
+                                      matchValue: '$record.name',
+                                    },
+                                    message: '$t:admin.organizations.erase.message',
+                                    role: 'alertdialog',
+                                    title: '$t:admin.organizations.erase.ask',
+                                  },
+                                  label: '$t:admin.organizations.erase',
+                                  props: {
+                                    type: 'button',
+                                  },
+                                  type: 'button',
+                                  variant: 'destructive',
+                                },
+                              ],
+                              element: 'div',
+                              key: 'act-erase-body',
+                              props: {
+                                className:
+                                  'flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border px-4 py-3 first:border-t-0',
+                              },
+                              type: 'container',
+                              visibility: {
+                                record: {
+                                  eq: 'closed',
+                                  field: 'status',
+                                },
+                              },
+                            },
+                          ],
+                          element: 'div',
+                          key: 'acts-box',
+                          props: {
+                            className: 'rounded-xl ring-1 ring-destructive/40',
+                          },
+                          type: 'container',
+                        },
+                      ],
+                      element: 'section',
+                      key: 'acts-section',
+                      props: {
+                        'aria-label': '$t:admin.organizations.acts',
+                        className: 'flex flex-col gap-3',
+                      },
+                      type: 'container',
+                      visibility: {
+                        record: {
+                          field: 'status',
+                          neq: 'erased',
+                        },
+                      },
+                    },
+                  ],
+                  element: 'div',
+                  key: 'acts',
+                  props: {
+                    className: 'contents',
+                    id: 'organization-acts',
+                  },
+                  type: 'container',
+                },
+                {
+                  content: '',
+                  element: 'p',
+                  props: {
+                    className: 'text-destructive max-w-3xl text-sm empty:hidden',
+                    id: 'organization-refusal',
+                  },
+                  type: 'text',
+                },
+              ],
+              element: 'div',
+              key: 'acts-region',
+              props: {
+                className: 'flex flex-col gap-3',
+              },
+              type: 'container',
+              visibility: {
+                capability: 'administer-accounts',
+                when: 'authenticated',
+              },
+            },
+          ],
+          component: 'console-shell',
+          key: 'container-1',
+          slots: {
+            trail: [
+              {
+                currentLabel: '$record.nameLabel',
+                derive: 'path',
+                home: {
+                  label: '$app.label',
+                },
+                labels: {
+                  organizations: '$t:admin.crumb.organizations',
+                },
+                props: {
+                  className:
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                  'data-testid': 'breadcrumb',
+                  id: 'organization-breadcrumb',
+                },
+                separator: '›',
+                type: 'breadcrumb',
+              },
+              {
+                component: 'console-header-end',
+                key: 'chrome-end',
+              },
+            ],
+          },
+          vars: {
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6',
+          },
+        },
+      ],
+      dataSource: {
+        system: {
+          endpoint: '/api/admin/organizations/:id',
+          param: 'id',
+          recordKey: 'organization',
+        },
+      },
+      id: 'dashboard-data-organization',
+      meta: {
+        title: '$t:admin.meta.organization',
+      },
+      name: 'dashboard-data-organization',
+      path: '/organizations/:id',
+      requires: ['auth.organizations'],
     },
     {
       components: [
@@ -22010,6 +23350,79 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         className: 'text-muted-foreground max-w-3xl text-sm',
                       },
                       type: 'text',
+                      visibility: {
+                        record: {
+                          field: '_organization',
+                          isEmpty: true,
+                        },
+                      },
+                    },
+                    {
+                      children: [
+                        {
+                          badgeVariant: 'outline',
+                          children: [
+                            {
+                              props: {
+                                'aria-hidden': 'true',
+                                name: 'building-2',
+                                size: 12,
+                              },
+                              type: 'icon',
+                            },
+                            {
+                              content: '$record._organization',
+                              element: 'span',
+                              type: 'text',
+                            },
+                          ],
+                          href: '/organizations/$record._organizationId',
+                          props: {
+                            className: 'max-w-full [&>span]:truncate',
+                          },
+                          type: 'badge',
+                        },
+                        {
+                          content: '$t:admin.records.readOnly',
+                          element: 'p',
+                          props: {
+                            className: 'text-muted-foreground text-sm',
+                          },
+                          type: 'text',
+                          visibility: {
+                            record: {
+                              field: '_organizationErased',
+                              isEmpty: true,
+                            },
+                          },
+                        },
+                        {
+                          content: '$t:admin.records.keptByLaw',
+                          element: 'p',
+                          props: {
+                            className: 'text-muted-foreground text-sm',
+                          },
+                          type: 'text',
+                          visibility: {
+                            record: {
+                              field: '_organizationErased',
+                              isNotEmpty: true,
+                            },
+                          },
+                        },
+                      ],
+                      element: 'div',
+                      key: 'record-organization',
+                      props: {
+                        className: 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1',
+                      },
+                      type: 'container',
+                      visibility: {
+                        record: {
+                          field: '_organization',
+                          isNotEmpty: true,
+                        },
+                      },
                     },
                   ],
                   element: 'div',

@@ -15,16 +15,11 @@ import {
 } from '@/application/ports/repositories/analytics/activity-log-repository'
 import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { resolveActorUserId } from '@/domain/models/app/auth/guest-session'
+import { writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import {
   authUsersTable,
   resolveDialectSchema,
 } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type Dialect,
-  type DatabaseService,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import {
   activityLogs as activityLogsPg,
   SHARE_ACTIONS,
@@ -40,20 +35,29 @@ import {
   ruleTables,
 } from '@/infrastructure/database/table-queries/query-helpers/activity-admission'
 import {
+  organizationBesideRecord,
+  ownedAcrossTables,
+  ownedBesideRecord,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  andWithinReach,
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
+import {
   databaseTableName,
   tableIdentifier,
 } from '@/infrastructure/database/table-queries/statement/validation'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 const activityLogs = resolveDialectSchema(activityLogsPg, activityLogsSqlite)
 
-/** Wrap a DB promise, adapting failures to ActivityLogDatabaseError. */
-const wrap = makeDbWrap((error) => new ActivityLogDatabaseError({ cause: error }))
+const failed = (cause: unknown) => new ActivityLogDatabaseError({ cause })
 
-/** {@link wrap}, passing a filter compiler's refusal of an unknown operator through as itself. */
-const wrapPassingRefusal = makeDbWrap(
-  passingFilterRefusal((error) => new ActivityLogDatabaseError({ cause: error }))
-)
+/** Wrap a DB promise, passing a filter compiler's refusal of an unknown operator through as itself. */
+const wrapPassingRefusal = makeDbWrap(passingFilterRefusal(failed))
 
 /** A user table's `id` as the activity log names it: text. */
 const idAsText = sql`CAST(${sql.identifier('id')} AS TEXT)`
@@ -70,14 +74,15 @@ const tableColumns = async (
   )
 
 /** The record ids the activity of the last year names for `tableName`. */
-const loggedRecordIds = (db: PortableDb, dialect: Dialect, tableName: string) =>
+const loggedRecordIds = (db: PortableDb, dialect: TenantDialect, tableName: string) =>
   db
     .select({ recordId: activityLogs.recordId })
     .from(activityLogs)
     .where(
       and(
         eq(activityLogs.tableName, tableName),
-        gte(activityLogs.createdAt, dialect.sql.dateIntervalAgo(1, 'year'))
+        gte(activityLogs.createdAt, dialect.sql.dateIntervalAgo(1, 'year')),
+        ownedBesideRecord(dialect, tableName, activityLogs.organizationId)
       )
     )
 
@@ -92,10 +97,9 @@ const ruleTableColumns = (
     Promise.resolve(new Map())
   )
 
-/** The WHERE of the activity list: retention, filters, and the reader's admission. */
-
+/** The WHERE of the activity list: retention, filters, the reader's organisation and her admission. */
 const pageCondition = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   query: ActivityLogPageQuery,
   columnsOf: ReadonlyMap<string, ReadonlySet<string>>
 ): SQL | undefined => {
@@ -112,6 +116,10 @@ const pageCondition = (
     filters.action === undefined ? undefined : sql`${activityLogs.action} = ${filters.action}`,
     filters.userId === undefined ? undefined : eq(activityLogs.userId, filters.userId),
     filters.since === undefined ? undefined : gte(activityLogs.createdAt, filters.since),
+    ownedAcrossTables(dialect, {
+      organization: activityLogs.organizationId,
+      table: activityLogs.tableName,
+    }),
     admission === 'everything'
       ? undefined
       : admissionCondition(
@@ -126,7 +134,7 @@ const pageCondition = (
 /** One page of the admitted, filtered activity, and how many entries match in all. */
 const listActivityPage = async (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   query: ActivityLogPageQuery
 ): Promise<ActivityLogPage> => {
   const columnsOf = await ruleTableColumns(
@@ -204,7 +212,7 @@ const toActivityLog = (row: {
       : null,
 })
 
-const members: MembersOverDatabase<typeof ActivityLogRepository> = {
+const members: MembersWithinBoundary<typeof ActivityLogRepository> = {
   /**
    * One page of the activity of the last year, with the count of every entry
    * the filters and the reader's admission match — both judged here, so a
@@ -226,7 +234,7 @@ const members: MembersOverDatabase<typeof ActivityLogRepository> = {
       return executeRawTypedOn<Readonly<Record<string, unknown>>>(
         dialect.kind,
         db,
-        sql`SELECT * FROM ${tableIdentifier(query.tableName)} WHERE ${liveRowCondition(dialect.kind, columns, query.rule)} AND ${recordIds}`
+        sql`SELECT * FROM ${tableIdentifier(query.tableName)} WHERE ${liveRowCondition(dialect, columns, query.rule)} AND ${recordIds}${andWithinReach(dialect, query.tableName)}`
       )
     }),
 
@@ -237,26 +245,31 @@ const members: MembersOverDatabase<typeof ActivityLogRepository> = {
    * `system`) is resolved to NULL here exactly as the activity-log helpers do —
    * an insert carrying the sentinel would fail the foreign key.
    */
-  create: (db) => (log) =>
-    wrap(async () => {
-      const result = await db
-        .insert(activityLogs)
-        .values({
-          id: crypto.randomUUID(),
-          userId: resolveActorUserId(log.userId),
-          action: log.action,
-          tableName: log.tableName,
-          tableId: log.tableId,
-          recordId: log.recordId,
-          changes: log.changes,
-          sessionId: log.sessionId,
-          ipAddress: log.ipAddress,
-          userAgent: log.userAgent,
-        })
-        .returning()
+  create: (db, dialect) => (log) =>
+    writeWhileOrganizationOpen(
+      { client: db, dialect },
+      async (held) => {
+        const result = await held
+          .insert(activityLogs)
+          .values({
+            id: crypto.randomUUID(),
+            userId: resolveActorUserId(log.userId),
+            action: log.action,
+            tableName: log.tableName,
+            tableId: log.tableId,
+            recordId: log.recordId,
+            changes: log.changes,
+            sessionId: log.sessionId,
+            ipAddress: log.ipAddress,
+            userAgent: log.userAgent,
+            ...organizationBesideRecord(dialect, log.tableName),
+          })
+          .returning()
 
-      return result[0]!
-    }),
+        return result[0]!
+      },
+      failed
+    ),
 }
 
 /**
@@ -264,4 +277,4 @@ const members: MembersOverDatabase<typeof ActivityLogRepository> = {
  *
  * Uses Drizzle ORM query builder for type-safe, SQL-injection-proof queries.
  */
-export const ActivityLogRepositoryLive = layerOverDatabase(ActivityLogRepository, members)
+export const ActivityLogRepositoryLive = layerWithinOrganization(ActivityLogRepository, members)

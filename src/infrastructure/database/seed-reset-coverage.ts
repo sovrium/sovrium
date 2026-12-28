@@ -273,6 +273,10 @@ export const RESET_TABLE_FATES: Readonly<Record<string, ResetFate>> = {
   'system.migration_log': { fate: 'kept', reason: MIGRATION_STATE },
   'system.notification_preferences': cleared('personal-settings'),
   'system.notifications': cleared('personal-settings'),
+  'system.organization_closures': {
+    fate: 'kept',
+    reason: 'an organisation stays across a reset, and with it whether it was closed',
+  },
   'system.owed_object_deletes': {
     fate: 'kept',
     reason:

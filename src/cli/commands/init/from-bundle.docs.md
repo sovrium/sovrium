@@ -6,7 +6,7 @@ Use when the person asks: "open the CRM starter someone sent me", "turn this .ta
 
 ## Operation
 
-The project goes in a directory that is missing or empty. The archive is read once; nothing fetches it again.
+The project goes in a directory that is missing or empty. The archive is read once.
 
 ```bash
 sovrium init --from-bundle https://example.com/starters/crm.tar.gz ./crm
@@ -24,6 +24,10 @@ sovrium init --from-bundle file:///home/me/downloads/crm.tar.gz ./crm
 - `public/` and `seed/` land as `public/` and `seed/`; the files the config declares under `assets` land at their declared paths.
 - The `AGENTS.md`, `CLAUDE.md`, `PRODUCT.md` and `PROMPT.md` it carries land at the root, byte for byte.
 - The usual `.gitignore`, `.env.example`, agent skills, `.mcp.json` and, where the bundle carries none, `AGENTS.md`, `CLAUDE.md` and `PRODUCT.md` are added, as with every `sovrium init`.
+- An environment file (`.env`, or any name starting with `.env.` other than `.env.example`, `.env.sample` and `.env.template`) is never written, in any folder: the output names each one left out. Write your own `.env`.
+- A `.sovrium` folder is never written, in any folder: put example rows in `seed/`. In a folder `SOVRIUM_DATA_DIR` names inside the project, and at the place `DATABASE_URL` names there, only a server's own files are left out; everything else is written.
+- A version control folder (`.git`, `.hg`) is never written: the output names it. Start your own history in the project.
+- Read the project before you start it or open it in an editor or an AI tool (**Project Commands**).
 - Beside it lands `.sovrium-template.json`, which you commit. `host` is the final download host only, never a path or query that could hold a token; a bundle from disk records no `host`.
 
 ```json

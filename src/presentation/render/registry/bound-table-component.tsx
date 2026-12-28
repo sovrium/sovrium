@@ -18,6 +18,7 @@ import {
   resolveRowExpandRowClick,
 } from '@/presentation/render/props/resolve-row-expand'
 import { hostClassName } from '@/presentation/render/registry/island-host-attributes'
+import { withChannelOpening } from '@/presentation/render/resolve/channel-opening'
 import {
   drawnGridOf,
   drawnHostMark,
@@ -154,8 +155,9 @@ function gridFirstPage(
 ) {
   const islandInputs = extractDataTableProps(elementProps)
   const arranged = arrangedColumnsOf(elementProps, elementProps['columns'])
-  const planned = plannedReadHostMark('table', islandInputs)
-  const key = plannedReadOf('table', islandInputs)?.key
+  const dataSource = withChannelOpening(elementProps['dataSource'], elementProps)
+  const planned = plannedReadHostMark('table', { ...islandInputs, dataSource })
+  const key = plannedReadOf('table', { ...islandInputs, dataSource })?.key
   return {
     islandInputs,
     arranged,

@@ -34,6 +34,7 @@ import { STUCK_RUN_ERROR } from '@/domain/models/app/automations/automation-run-
 import { resolveAutomationDefaultTimeoutMs } from '@/domain/models/process-env/automations'
 import { onDevTimeline } from '@/infrastructure/process/server-boot-instant'
 import { notifyPlatformFailure } from './notify-platform-failure'
+import { forgetErasedReads } from './run/forget-erased-reads'
 import { dropClosedRunHistory } from './run/run-history-drop'
 import { rollBackClosedRuns } from './run/settle-write-journal'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
@@ -42,6 +43,7 @@ import type {
   ClosedRun,
 } from '@/application/ports/repositories/automations/automation-run-outcome-repository'
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import type { EmailSender } from '@/application/ports/services/email-sender'
 import type { FailureAlertHoldBack } from '@/application/ports/services/failure-alert-hold-back'
 import type { App } from '@/domain/models/app'
@@ -79,6 +81,7 @@ export const sweepStuckRuns = (
   AutomationRunOutcomeDatabaseError,
   | AutomationRunOutcomeRepository
   | AutomationRunRepository
+  | TableRepository
   | AuthRepository
   | EmailSender
   | FailureAlertHoldBack
@@ -99,6 +102,10 @@ export const sweepStuckRuns = (
     // Each run the sweep ends has its journal settled: undone while its automation
     // still says `onFailure: rollback`, deleted without undoing otherwise.
     yield* rollBackClosedRuns(app, closed)
+    yield* forgetErasedReads(
+      app,
+      closed.map((run) => run.id)
+    )
     yield* Effect.forEach(closed, (run) => keepHistoryLevelOf(app, run), { discard: true })
     yield* Effect.forEach(
       closed,

@@ -21,6 +21,7 @@
  */
 
 import { Effect } from 'effect'
+import { namedByPerson } from '@/application/use-cases/buckets/files-named-by'
 import {
   templateChildGroups,
   templateMomentOf,
@@ -38,9 +39,9 @@ import { resolveTemplateValues } from '@/domain/models/app/tables/templates/reco
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
 import { respondWith, toErrorResponse } from '@/presentation/api/runtime/run-effect'
+import { getLinkReader } from './link-reader'
 import { withWebhookReceipt } from './record-webhook-receipt'
 import { checkCreateGate, checkCreatePredicate } from './record-write-gates'
-import { getLinkReader } from './relationship-rules'
 import { guardForTable, type RowLevelGuardContext } from './row-level-guard'
 import { checkGetReadGate } from './row-level-read-helpers'
 import { maskUnreadableUniqueConflictOn } from './unique-conflict-mask'
@@ -221,6 +222,7 @@ export const templatedCreateResponse = (request: TemplatedCreate) =>
         {
           ...{ app, session: request.session, writer: request.writer },
           ...{ userRole: request.userRole, userGroups: request.userGroups },
+          filesNamedBy: namedByPerson(request.session.userId, request.userRole),
           ...{ linkReader: getLinkReader(c), origin: resolveRequestBaseUrl(c) },
         },
         { tableName, record: record.fields, children: children.children }

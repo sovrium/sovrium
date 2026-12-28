@@ -19,6 +19,12 @@ export interface ApprovalCaller {
   readonly userId?: string
   /** The caller's global role (`member` when the account carries none). */
   readonly role: string
+  /**
+   * The app requires a passkey of its administrators and the caller's session
+   * was not opened with one: she answers the requests that ask her, not the
+   * others her role would. Absent where no session is read (an emailed link).
+   */
+  readonly heldForPasskey?: boolean
 }
 
 /**
@@ -41,12 +47,28 @@ export interface PinnedApprovers {
 export const isApprovalAdmin = (role: string, app: AdminRoleResolvable): boolean =>
   isAdminEquivalent(role, app)
 
+/**
+ * Whether `caller` answers any request, asked or not: an admin for approvals
+ * ({@link isApprovalAdmin}), unless the app holds her session for a passkey.
+ */
+export const releasesAnyApproval = (caller: ApprovalCaller, app: AdminRoleResolvable): boolean =>
+  caller.heldForPasskey !== true && isApprovalAdmin(caller.role, app)
+
+/**
+ * What a list holds in place of the address of somebody whose account was
+ * erased. It names nobody: no role is spelt with a space, and it is no address.
+ */
+export const ERASED_APPROVER = 'deleted account'
+
 /** Whether a list entry is an email address rather than a role name. */
 const isAddress = (entry: string): boolean => entry.includes('@')
 
+/** An address as a request pins it. */
+const keyOf = (address: string): string => address.trim().toLowerCase()
+
 /** The email addresses a list names, lowercased — the ones to pin to accounts. */
 export const approverAddresses = (list: ApproverList): readonly string[] =>
-  list === 'all-admins' ? [] : list.filter(isAddress).map((entry) => entry.trim().toLowerCase())
+  list === 'all-admins' ? [] : list.filter(isAddress).map(keyOf)
 
 /** Pin each address in `list` to the account that holds it now. */
 export const pinApprovers = (
@@ -74,6 +96,35 @@ const isPinned = (raw: unknown): raw is PinnedApprovers =>
  */
 export const toApproverAccounts = (raw: unknown): Readonly<Record<string, string>> | undefined =>
   isPinned(raw) ? raw.accounts : undefined
+
+/**
+ * A persisted `approvers` value whose addresses of erased people are
+ * {@link ERASED_APPROVER}, each in its place, so that the list never empties:
+ * an empty one reads as `all-admins`. `isErased` judges an address, lowercased,
+ * by the account the request pinned it to, none when it pinned none. The value
+ * itself is answered when it names nobody erased.
+ */
+export const withErasedApprovers = (
+  persisted: unknown,
+  isErased: (address: string, account: string | undefined) => boolean
+): unknown => {
+  const list: unknown = isPinned(persisted) ? persisted.list : persisted
+  if (!Array.isArray(list)) return persisted
+  const accounts = toApproverAccounts(persisted)
+  const isGone = (entry: unknown): boolean =>
+    typeof entry === 'string' &&
+    isAddress(entry) &&
+    isErased(keyOf(entry), accounts?.[keyOf(entry)])
+  if (!list.some(isGone)) return persisted
+  const kept = list.map((entry: unknown) => (isGone(entry) ? ERASED_APPROVER : entry))
+  if (accounts === undefined) return kept
+  return {
+    list: kept,
+    accounts: Object.fromEntries(
+      Object.entries(accounts).filter(([address, account]) => !isErased(address, account))
+    ),
+  }
+}
 
 /**
  * Read a persisted `approvers` value back into an {@link ApproverList}.
@@ -118,6 +169,7 @@ export const isNamedApprover = (
   }
   return approvers.some((entry) => {
     const candidate = entry.trim()
+    if (candidate === ERASED_APPROVER) return false
     if (candidate === caller.role) return true
     if (accounts === undefined || !isAddress(candidate)) return false
     const holder = accounts[candidate.toLowerCase()]
@@ -126,16 +178,23 @@ export const isNamedApprover = (
 }
 
 /**
+ * Whether a request as persisted asks `caller` herself: {@link isNamedApprover}
+ * over its list and the accounts it pinned.
+ */
+export const requestAsks = (
+  persisted: unknown,
+  caller: ApprovalCaller,
+  app: AdminRoleResolvable
+): boolean => isNamedApprover(toApproverList(persisted), caller, app, toApproverAccounts(persisted))
+
+/**
  * Whether `caller` may resolve a request as persisted: an approver it names
- * ({@link isNamedApprover} over its list and the accounts it pinned), or any
- * admin (the built-in `admin` role or the app's top role). The admin clause is the operator's way out of a request
- * nobody named can still answer — one recorded before addresses were pinned,
+ * ({@link requestAsks}), or any admin ({@link releasesAnyApproval}). The admin
+ * clause is the operator's way out of a request nobody named can still answer — one recorded before addresses were pinned,
  * naming addresses only and carrying no timeout, would otherwise wait forever.
  */
 export const isPersistedApprover = (
   persisted: unknown,
   caller: ApprovalCaller,
   app: AdminRoleResolvable
-): boolean =>
-  isApprovalAdmin(caller.role, app) ||
-  isNamedApprover(toApproverList(persisted), caller, app, toApproverAccounts(persisted))
+): boolean => releasesAnyApproval(caller, app) || requestAsks(persisted, caller, app)

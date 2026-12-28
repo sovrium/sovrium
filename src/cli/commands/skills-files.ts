@@ -125,10 +125,11 @@ const listFiles = async (root: string): Promise<readonly string[]> =>
  * with `metadata.product-version`, every reference verbatim, sorted by path.
  * The stamp is the build's (`getBuildStamp`): the version for a tagged
  * release, `<version>-dev+<sha>` for a source run or any other build.
+ * `projectDir` is the project they are for, which no program is started from.
  */
-export const loadSkillsCatalogue = async (): Promise<SkillsCatalogue> => {
+export const loadSkillsCatalogue = async (projectDir: string): Promise<SkillsCatalogue> => {
   const loader = await import('@/infrastructure/assets/embedded-skills')
-  const version = getBuildStamp()
+  const version = getBuildStamp(projectDir)
   const names = loader.embeddedSkillNames()
   const nested = await Promise.all(
     names.map(async (name) =>

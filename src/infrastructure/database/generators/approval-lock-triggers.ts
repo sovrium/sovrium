@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto'
 import { APPROVAL_LOCK_REFUSAL, APPROVAL_LOCK_SQLSTATE } from '@/domain/errors/approval-lock-error'
 import { escapeSqlString, quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
 /**
@@ -34,6 +35,10 @@ import type { DatabaseDialect } from '@/domain/models/process-env/database/datab
  * `pending`, declares `lock`, and its run still waits on it. A table no
  * request can lock a record of, nor freeze whole, carries nothing.
  *
+ * In an app serving several customer organisations, a freeze on a table whose
+ * records each belong to one holds the records of the organisation that asked
+ * (`freeze_scope`), and the others go on.
+ *
  * The engine's own writes keeping a value derived (an AI field's write-back)
  * are not refused: on PostgreSQL the function reads the transaction-local
  * setting {@link ENGINE_WRITE_SETTING} such a write sets; on SQLite the write
@@ -59,6 +64,8 @@ export interface ApprovalLockKinds {
   readonly record: boolean
   /** A `props.tables.lock` request may freeze the whole table. */
   readonly table: boolean
+  /** Whether each record belongs to one organisation: a freeze then holds hers alone. */
+  readonly owned?: true
 }
 
 /** The record lock alone: the lock as it was before a request could freeze a whole table. */
@@ -75,10 +82,11 @@ export interface LockRelations {
 /**
  * The condition that a waiting locking request raised on whole tables
  * freezes the table `tableName`: one read of the index on the requests'
- * tables by name, joined to the request and its run.
+ * tables by name, joined to the request and its run. With `owner`, the
+ * organisation of the record written, a freeze another one asked for is not hers.
  */
-export const frozenCondition = (tableName: string, names: LockRelations): string =>
-  `EXISTS (SELECT 1 FROM ${names.tables} t JOIN ${names.requests} a ON a.id = t.request_id JOIN ${names.runs} r ON r.id = a.run_id WHERE t.table_name = ${literal(tableName)} AND t.lock = ${names.lockedValue} AND a.status = 'pending' AND r.status = 'waiting-approval')`
+export const frozenCondition = (tableName: string, names: LockRelations, owner?: string): string =>
+  `EXISTS (SELECT 1 FROM ${names.tables} t JOIN ${names.requests} a ON a.id = t.request_id JOIN ${names.runs} r ON r.id = a.run_id WHERE t.table_name = ${literal(tableName)} AND t.lock = ${names.lockedValue}${owner === undefined ? '' : ` AND t.freeze_scope IN ('', ${owner})`} AND a.status = 'pending' AND r.status = 'waiting-approval')`
 
 /** The prefix of every lock trigger's and lock function's name. */
 const LOCK_PREFIX = 'approval_lock_'
@@ -117,19 +125,25 @@ export const SQLITE_RELATIONS: LockRelations = {
   lockedValue: '1',
 }
 
+/** The organisation of the row a trigger reads, when each record belongs to one. */
+const ownerOf = (kinds: ApprovalLockKinds, row: 'NEW' | 'OLD'): string | undefined =>
+  kinds.owned === true ? `${row}.${quoteSqlIdentifier(ORGANIZATION_COLUMN)}` : undefined
+
 /** SQLite: the trigger events of a lock, each with the condition refusing it. */
 const sqliteEvents = (
   tableName: string,
   kinds: ApprovalLockKinds
 ): readonly { readonly event: 'update' | 'delete' | 'insert'; readonly when: string }[] => {
   const locked = lockedCondition(tableName, 'CAST(OLD.id AS TEXT)', SQLITE_RELATIONS)
-  const frozen = frozenCondition(tableName, SQLITE_RELATIONS)
+  const frozenFor = (row: 'NEW' | 'OLD') =>
+    frozenCondition(tableName, SQLITE_RELATIONS, ownerOf(kinds, row))
+  const frozen = frozenFor('OLD')
   const onExisting =
     kinds.record && kinds.table ? `(${locked} OR ${frozen})` : kinds.table ? frozen : locked
   return [
     { event: 'update', when: onExisting },
     { event: 'delete', when: onExisting },
-    ...(kinds.table ? [{ event: 'insert' as const, when: frozen }] : []),
+    ...(kinds.table ? [{ event: 'insert' as const, when: frozenFor('NEW') }] : []),
   ]
 }
 
@@ -205,11 +219,32 @@ ${tail}`
     : ''
   return `BEGIN
   IF ${NOT_ENGINE_WRITE} THEN${recordCheck}
-    IF ${frozenCondition(tableName, POSTGRES_RELATIONS)} THEN
-      ${POSTGRES_RAISE}
-    END IF;
+${postgresFreezeCheck(tableName, kinds)}
   END IF;
 ${tail}`
+}
+
+/**
+ * The PostgreSQL refusal of a frozen table. Where each record belongs to an
+ * organisation, it reads the one of the row written: `NEW` or `OLD`, each only
+ * where it exists.
+ */
+const postgresFreezeCheck = (tableName: string, kinds: ApprovalLockKinds): string => {
+  const refusedFor = (row: 'NEW' | 'OLD') =>
+    `IF ${frozenCondition(tableName, POSTGRES_RELATIONS, ownerOf(kinds, row))} THEN`
+  return kinds.owned === true
+    ? `    IF TG_OP = 'INSERT' THEN
+      ${refusedFor('NEW')}
+        ${POSTGRES_RAISE}
+      END IF;
+    ELSE
+      ${refusedFor('OLD')}
+        ${POSTGRES_RAISE}
+      END IF;
+    END IF;`
+    : `    ${refusedFor('OLD')}
+      ${POSTGRES_RAISE}
+    END IF;`
 }
 
 /**

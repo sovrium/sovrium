@@ -15,7 +15,7 @@
  *   description and badge, its design, palette, languages, glossary and
  *   decisions, its links, redirects and assets, and its pages, component
  *   templates, forms and tables, except the keys inside them that run or send by themselves (a
- *   table's webhooks, retention and calendar feed, a page's scripts, a form's
+ *   table's webhooks, retention, legal keep and calendar feed, a page's scripts, a form's
  *   embedding and the mail it sends its respondent) and, at any depth, a value
  *   naming an automation, an agent or a connection, or a script or an origin.
  * - Every other place asks, whatever it holds; removing anything from a place
@@ -103,6 +103,7 @@ export const TABLE_PLACES: Readonly<Record<string, Placing>> = {
   ),
   webhooks: 'asks',
   retention: 'asks',
+  legalKeep: 'asks',
   calendarFeed: 'asks',
 }
 

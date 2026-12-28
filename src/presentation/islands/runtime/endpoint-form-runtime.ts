@@ -27,6 +27,7 @@
 
 import { executeFetchAction } from '@/presentation/islands/runtime/action-executor'
 import { runErrorOutcome } from '@/presentation/islands/runtime/action-outcome'
+import { parseActionInput } from '@/presentation/islands/runtime/client-event-delegate'
 import { bindEndpointFormAutosave } from '@/presentation/islands/runtime/endpoint-form-autosave'
 import {
   checkEndpointFormRules,
@@ -113,20 +114,8 @@ function showToastCarriedAcrossReload(
 
 /** Parse the `data-endpoint-config` JSON attribute into a config object. */
 function parseEndpointFormConfig(raw: string | null): EndpointFormConfig | undefined {
-  if (!raw) return undefined
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      typeof (parsed as EndpointFormConfig).url === 'string'
-    ) {
-      return parsed as EndpointFormConfig
-    }
-    return undefined
-  } catch {
-    return undefined
-  }
+  const parsed = parseActionInput(raw) as Partial<EndpointFormConfig>
+  return typeof parsed.url === 'string' ? (parsed as EndpointFormConfig) : undefined
 }
 
 /**

@@ -15,9 +15,9 @@ import {
   checkDeletedAtColumn,
 } from './delete-helpers'
 import { fetchRecordById } from './record-fetch-helpers'
+import type { TenantTransactionOn } from '../statement/tenant-relation'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
-import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * App schema slice consumed by the delete pipeline. Only the fields needed
@@ -60,7 +60,7 @@ type DeleteTransactionOutcome = {
  * Single-arg config for the delete transaction so the helper stays under
  * `max-params`. All fields are immutable inputs.
  */
-type DeleteTransactionConfig = TransactionOn & {
+type DeleteTransactionConfig = TenantTransactionOn & {
   readonly session: Readonly<Session>
   readonly tableName: string
   readonly recordId: string

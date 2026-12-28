@@ -19,6 +19,12 @@ import {
 } from '@/presentation/design/form-layout-classes'
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
+import {
+  answerWithPasskey,
+  credentialJson,
+  getJson,
+  postJson,
+} from '@/presentation/islands/runtime/passkey-ceremony'
 import { pressWhilePending } from '@/presentation/islands/runtime/pending-control'
 import { authClient } from '../runtime/auth-client'
 import { dispatch as dispatchIslandEvent } from '../runtime/event-bus'
@@ -45,32 +51,10 @@ const FAILED: Record<PasskeyMode, string> = {
   'sign-in': 'passkey.signInFailed',
 }
 
-const getJson = async (path: string): Promise<unknown> => {
-  const response = await fetch(path, { credentials: 'same-origin' })
-  if (!response.ok) throw new Error(String(response.status))
-  return response.json()
-}
-
-const postJson = async (path: string, body: unknown): Promise<void> => {
-  const response = await fetch(path, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!response.ok) throw new Error(String(response.status))
-}
-
 /** The WebAuthn Level 3 JSON codecs, present in every current browser. */
 const supportsJsonCodecs = (): boolean =>
   typeof PublicKeyCredential !== 'undefined' &&
   typeof PublicKeyCredential.parseCreationOptionsFromJSON === 'function'
-
-/** The credential the authenticator produced, in the JSON form the server verifies. */
-const credentialJson = (credential: Credential | null): unknown => {
-  if (!(credential instanceof PublicKeyCredential)) throw new TypeError('no credential')
-  return credential.toJSON()
-}
 
 /** Save a new passkey for the signed-in account. */
 async function registerPasskey(): Promise<void> {
@@ -88,11 +72,7 @@ async function registerPasskey(): Promise<void> {
  * this page was opened with: Better Auth's client is already following it.
  */
 async function signInWithPasskey(): Promise<boolean> {
-  const json = await getJson('/api/auth/passkey/generate-authenticate-options')
-  const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(
-    json as PublicKeyCredentialRequestOptionsJSON
-  )
-  const response = credentialJson(await navigator.credentials.get({ publicKey }))
+  const response = await answerWithPasskey()
   const result = await resumingAuthorize((extra) =>
     authClient.$fetch('/passkey/verify-authentication', {
       method: 'POST',
@@ -129,8 +109,10 @@ async function runCeremony(
     }
     // Pending stays on while Better Auth's client follows a continued request.
     if (await signInWithPasskey()) return {}
-  } catch {
-    return { error: words[FAILED[mode]] }
+  } catch (error) {
+    // An administrator who must first sign in with the passkey she holds.
+    const held = (error as { code?: unknown }).code === 'PASSKEY_SESSION_REQUIRED'
+    return { error: words[held ? 'passkey.sessionRequired' : FAILED[mode]] }
   }
   const target = toSafeRedirectPath(callbackUrl ?? '/')
   if (target !== undefined) window.location.assign(target)

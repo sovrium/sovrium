@@ -14,6 +14,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { buildSyntheticSession } from './build-guest-session'
 import type { TriggerRequester } from './resolve-trigger-data'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Languages } from '@/domain/models/app/languages/language'
 
@@ -33,7 +34,7 @@ import type { Languages } from '@/domain/models/app/languages/language'
 export const identifyRequester = (
   requester: TriggerRequester,
   languages: Languages | undefined
-): Effect.Effect<TriggerRequester, never, CommentRepository> =>
+): Effect.Effect<TriggerRequester, never, CommentRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     if (requester.id === SYSTEM_USER_ID) return { ...requester, email: '', name: '' }
     const comments = yield* CommentRepository
@@ -60,7 +61,7 @@ export const identifyRequester = (
 export const identifyRequesterIfAny = (
   requester: TriggerRequester | undefined,
   languages: Languages | undefined
-): Effect.Effect<TriggerRequester | undefined, never, CommentRepository> =>
+): Effect.Effect<TriggerRequester | undefined, never, CommentRepository | OrganizationBoundary> =>
   (requester === undefined ? Effect.undefined : identifyRequester(requester, languages)).pipe(
     Effect.withSpan('automations.identify-requester-if-any')
   )
@@ -74,7 +75,11 @@ export const identifyRequesterIfAny = (
 export const identifyFormSubmitter = (
   userId: string | undefined,
   app: App
-): Effect.Effect<TriggerRequester | undefined, never, AuthRepository | CommentRepository> =>
+): Effect.Effect<
+  TriggerRequester | undefined,
+  never,
+  AuthRepository | CommentRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     if (userId === undefined || userId === '') return undefined
     const role = yield* Effect.result(

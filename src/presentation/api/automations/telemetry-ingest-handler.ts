@@ -10,15 +10,8 @@ import { depthsOf, selfDispatchMark } from '@/application/ports/services/app-sel
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
 import { runWebhookAutomation } from '@/application/use-cases/automations/run-automation'
 import { startInTrackedBackground } from '@/application/use-cases/automations/tracked-background'
-import { parseJsonText } from '@/domain/kernel/format/json-text'
-import {
-  decodeOtlpLogsRequest,
-  normaliseOtlpLogs,
-} from '@/domain/models/app/automations/trigger/otlp-logs-ingest-service'
-import {
-  normaliseSentryItem,
-  parseSentryEnvelope,
-} from '@/domain/models/app/automations/trigger/sentry-envelope-ingest-service'
+import { normaliseOtlpLogs } from '@/domain/models/app/automations/trigger/otlp-logs-ingest-service'
+import { normaliseSentryItem } from '@/domain/models/app/automations/trigger/sentry-envelope-ingest-service'
 import {
   bearerKeyOf,
   receivesItemKind,
@@ -45,6 +38,8 @@ import {
 import {
   ingestBodyLimitBytes,
   readIngestBody,
+  readOtlpLogsPayload,
+  readSentryPayload,
   type IngestBodyRefusal,
 } from './telemetry-ingest-body'
 import { refuseFullQueues } from './webhook-admission'
@@ -64,7 +59,7 @@ import type {
 } from '@/application/use-cases/automations/find-ingest-project'
 import type { TriggerData } from '@/application/use-cases/automations/resolve-trigger-data'
 import type { App } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
 
 /**
@@ -91,8 +86,8 @@ import type { Context } from 'hono'
  *      accepted receiver paused: 404);
  *   4. the sender's budget (429), then any receiver's full queue (503), + Retry-After;
  *   5. the body: its encoding (415), its size on the wire (counted as it
- *      arrives) and decoded against `API_BODY_LIMIT_BYTES` (413), then ONE
- *      parse (400) — see `telemetry-ingest-body.ts`;
+ *      arrives) and decoded against `API_BODY_LIMIT_BYTES` (413), the whole
+ *      numbers its objects leave out (413), then ONE parse (400) — see `telemetry-ingest-body.ts`;
  *   6. one tracked run per receiver and item (Sentry) or per receiver (OTLP),
  *      and `200 {}` WITHOUT waiting for them.
  *
@@ -224,7 +219,7 @@ const keyGate = (
   Effect.gen(function* (): Effect.fn.Return<
     Gate<readonly AcceptedReceiver[]>,
     never,
-    DomainServices
+    RequestServices
   > {
     const { key } = input
     if (key === undefined) return { response: refuse(c, app) }
@@ -341,7 +336,7 @@ const runIngestGates = (
 /** Serve one ingest request, marked and inside the ingest scope. */
 const serveIngest = <E>(
   c: Context,
-  serve: Effect.Effect<Response, E, DomainServices>
+  serve: Effect.Effect<Response, E, RequestServices>
 ): Promise<Response> => {
   markIngestRequest(c.req.raw)
   // `/v1/logs` and the envelope path answer a machine, whatever happens: no error page.
@@ -367,10 +362,10 @@ export const handleSentryEnvelope = (c: Context, app: App): Promise<Response> =>
         segment: c.req.param('project') ?? '',
       })
       if ('response' in gate) return gate.response
-      const envelope = parseSentryEnvelope(gate.pass.body)
-      if (envelope === undefined) return ingestMalformed(c)
+      const read = readSentryPayload(gate.pass.body)
+      if ('refusal' in read) return BODY_REFUSALS[read.refusal](c)
       const now = Date.now()
-      envelope.items.forEach((item) => {
+      read.payload.items.forEach((item) => {
         const data = normaliseSentryItem(item, now)
         gate.pass.accepted
           .filter((receiver) => receivesItemKind(receiver.trigger, item.kind))
@@ -391,9 +386,9 @@ export const handleOtlpLogs = (c: Context, app: App): Promise<Response> =>
         segment: undefined,
       })
       if ('response' in gate) return gate.response
-      const request = decodeOtlpLogsRequest(parseJsonText(gate.pass.body))
-      if (request === undefined) return ingestMalformed(c)
-      const data = normaliseOtlpLogs(request, Date.now())
+      const read = readOtlpLogsPayload(gate.pass.body)
+      if ('refusal' in read) return BODY_REFUSALS[read.refusal](c)
+      const data = normaliseOtlpLogs(read.payload, Date.now())
       gate.pass.accepted.forEach((receiver) => dispatchRun(c, app, receiver, data))
       return c.json({}, 200)
     })

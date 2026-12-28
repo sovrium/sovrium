@@ -44,26 +44,23 @@
  * `denylistFields: []`, so `session_id` and `request_id` would survive to the
  * wire. An AI MCP audit spec pins the difference.
  *
- * The special-casing does not stop an audit-write loop — there is no such
- * loop. The constraint is data exposure, not recursion. Calls to the tools this
- * module handles ARE recorded in the tool-call ledger: `routes.ts` wraps this
- * dispatcher in `auditedToolsCallDispatch`. The audit-list tool alone stays
+ * The constraint is data exposure, not recursion: calls to the tools this
+ * module handles ARE recorded in the tool-call ledger (`routes.ts` wraps this
+ * dispatcher in `auditedToolsCallDispatch`). The audit-list tool alone stays
  * out, so reading the trail does not grow it.
  *
  * Schema source-of-truth: `src/domain/models/app/tables/internal-tables.ts`
  * (`InternalTableRegistry` + per-entry `denylistFields`).
  */
 
+import { answeredRunTables, type RunRow } from '@/application/use-cases/mcp/internal-run-rows'
 import {
-  answeredRunRows,
-  isRunsTable,
-  type RunRow,
-} from '@/application/use-cases/mcp/internal-run-rows'
-import {
+  internalTableIsWithheld,
   listInternalColumns,
   listInternalRows,
   readInternalRow,
 } from '@/application/use-cases/mcp/internal-table-reads'
+import { listAsShown } from '@/application/use-cases/mcp/list-as-shown'
 import { adminReadToolName } from '@/domain/models/app/admin/admin-mcp-read-tools'
 import { servedEngineToolName } from '@/domain/models/app/auth/mcp-tool-name-service'
 import {
@@ -80,11 +77,18 @@ import {
   WHERE_VALUE_REFUSAL,
 } from './internal-list-arguments'
 import { stripDenylistedColumns } from './internal-row-denylist'
-import { toolFailure, toolSuccess, type McpToolResult } from './tool-call-helpers'
-import type { McpInternalsRepository } from '@/application/ports/repositories/mcp/mcp-internals-repository'
+import { isLedgerTable, ledgerRowsAsRead } from './ledger-passwords'
+import { toolFailure, toolNotFound, toolSuccess, type McpToolResult } from './tool-call-helpers'
+import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import type {
+  McpInternalsDatabaseError,
+  McpInternalsRepository,
+} from '@/application/ports/repositories/mcp/mcp-internals-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { RunHistoryJudge } from '@/application/ports/services/run-history-judge'
 import type { App } from '@/domain/models/app'
 import type { AnalyticsProfile } from '@/domain/models/app/analytics/analytics-profile-service'
-import type { DomainContext } from '@/infrastructure/logging/request-effect'
+import type { RequestContext } from '@/infrastructure/logging/request-effect'
 import type { McpCaller } from '@/presentation/api/mcp/auth'
 import type { CompiledTool } from '@/presentation/api/mcp/tool-compiler'
 import type { Effect } from 'effect'
@@ -260,6 +264,8 @@ export const resolveInternalTool = (
  * derivable from the app name and the registry, so hiding a tool protects
  * nothing — a hand-crafted call by name is refused with the SAME -32603
  * whichever gate it fails, so the caller cannot tell the switch from its role.
+ * A key naming one organisation is told that a table filed with none does not
+ * exist, and is given its own rows of every other.
  *
  * The audit-list tool (`_system_ai_tool_calls_list`) is intentionally NOT
  * routed here — `mcp-routes.ts` special-cases it and delegates to
@@ -281,7 +287,7 @@ export const handleInternalToolCall = async (input: {
   readonly args: Record<string, unknown>
   /** `MCP_EXPOSE_INTERNALS` — off refuses every internal tool, admins included. */
   readonly exposeInternals: boolean
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
   readonly analyticsProfile: AnalyticsProfile
   /** What a run row's trigger data is masked by: its automations and write-only fields. */
   readonly app: App
@@ -293,6 +299,11 @@ export const handleInternalToolCall = async (input: {
   if (!isOfferedUnder(entry, input.analyticsProfile)) {
     return toolFailure(-32_603, `Internal tool ${entry.schema}.${entry.name} is not offered`)
   }
+  if (await readInternals(input, internalTableIsWithheld(entry))) {
+    return toolNotFound(
+      `${input.app.name}_${entry.schema}_${entry.name}_${input.resolved.operation}`
+    )
+  }
 
   if (input.resolved.operation === 'list') {
     return executeInternalList(input)
@@ -300,10 +311,14 @@ export const handleInternalToolCall = async (input: {
   return executeInternalRead(input)
 }
 
+/** What reading an internal table, and showing its rows, takes. */
+type InternalServices =
+  McpInternalsRepository | AutomationRunRepository | OrganizationBoundary | RunHistoryJudge
+
 /** Run one repository read, mapping any failure to the redacted -32603. */
 const readInternals = async <A>(
-  input: { readonly resolved: ResolvedInternalTool; readonly domainContext: DomainContext },
-  read: Effect.Effect<A, unknown, McpInternalsRepository>
+  input: Pick<InternalCall, 'resolved' | 'domainContext'>,
+  read: Effect.Effect<A, unknown, InternalServices>
 ): Promise<A> => {
   const { entry } = input.resolved
   try {
@@ -321,16 +336,17 @@ const readInternals = async <A>(
 type InternalCall = {
   readonly resolved: ResolvedInternalTool
   readonly args: Record<string, unknown>
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
   readonly app: App
 }
 
-/** The rows as this table answers them: a run's trigger data masked as the admin read masks it. */
-const answeredRows = async (
-  input: InternalCall,
+/** The rows as this table answers them: a run, its steps, its requests and a tool call masked as their own reads mask them. */
+const answeredRows = (
+  { app, resolved: { entry } }: InternalCall,
   rows: ReadonlyArray<RunRow>
-): Promise<ReadonlyArray<RunRow>> =>
-  isRunsTable(input.resolved.entry) ? readInternals(input, answeredRunRows(input.app, rows)) : rows
+): Effect.Effect<ReadonlyArray<RunRow>, McpInternalsDatabaseError, InternalServices> => {
+  return isLedgerTable(entry) ? ledgerRowsAsRead(app, rows) : answeredRunTables(app, entry, rows)
+}
 
 const executeInternalList = async (input: InternalCall): Promise<McpToolResult> => {
   const { entry } = input.resolved
@@ -343,8 +359,13 @@ const executeInternalList = async (input: InternalCall): Promise<McpToolResult> 
   const parsed = parseInternalListArguments(input.args, columns, entry.denylistFields)
   if (parsed._tag === 'Invalid') return toolFailure(-32_602, parsed.message)
 
-  const rows = await readInternals(input, listInternalRows(entry, parsed.query))
-  const answered = await answeredRows(input, rows)
+  const answered = await readInternals(
+    input,
+    listAsShown(parsed.query, {
+      read: (query) => listInternalRows(entry, query),
+      show: (rows) => answeredRows(input, rows),
+    })
+  )
   return toolSuccess(answered.map((row) => stripDenylistedColumns(row, entry)))
 }
 
@@ -366,7 +387,7 @@ const executeInternalRead = async (input: InternalCall): Promise<McpToolResult> 
     if (row === undefined) {
       return toolSuccess(undefined)
     }
-    const [answered] = await answeredRows(input, [row])
+    const [answered] = await readInternals(input, answeredRows(input, [row]))
     return toolSuccess(answered && stripDenylistedColumns(answered, input.resolved.entry))
   } catch (error) {
     // The caller gets a redacted message; the cause is kept server-side.

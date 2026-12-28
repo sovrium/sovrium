@@ -33,7 +33,8 @@ An attachment field stores a file's key; the file lives in a bucket. `multiple-a
 - The key of a file attached to an AI chat is refused in every record.
 - Attaching a file shares it with every reader of the record. In a bucket whose `download` admits every signed-in caller, any writer can attach any of its files: give `download` a condition naming who owns them.
 - An inline `{ name, content }` value whose `content` is not base64, whose `name` holds `/`, `\` or `..`, or that breaks the field's or the bucket's limits, or `maxFiles`, answers `400` naming the column.
-- An update checks every attachment it carries as a new reference, so an echoed legacy key can be refused. Leave unchanged attachment columns out of an update.
+- An update accepts the file a field already holds, sent back as its key. Any other file it names is checked as a new one.
+- A form's answers follow the same rules, in a repeating group too: the refusal names `<group>.<row>.<column>`, rows counted from 0.
 
 ## Constraints on automations
 

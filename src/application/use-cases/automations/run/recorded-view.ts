@@ -20,7 +20,8 @@
 
 import { ENV_TEMPLATE_ROOT } from '../authored-references'
 import { envLookupAsRecorded } from '../redact-secrets'
-import { readerMaskValuesOf } from './step-record'
+import { maskPasswords } from './account-passwords'
+import { heldPasswordsOf, recordMaskValuesOf } from './step-record'
 import { maskValues } from './write-only-values'
 import type { RecordedView } from '../action-handlers/shared'
 import type { RunAccumulator, StepContext } from './types'
@@ -36,10 +37,13 @@ export const recordedViewOf =
     priorOutputs: RunAccumulator['actions'] = {}
   ): RecordedView =>
   (context, previousSteps) => {
-    const values = readerMaskValuesOf(acc, ctx, { ...priorOutputs, ...previousSteps })
+    const outputs = { ...priorOutputs, ...previousSteps }
+    const values = recordMaskValuesOf(acc, ctx, outputs)
+    const passwords = heldPasswordsOf(ctx, { ...acc.actions, ...outputs })
     const env = envLookupAsRecorded(ctx.envLookup, ctx.app.env, ctx.processEnv, ctx.app.connections)
     const envMasked = Object.keys(env).some((key) => env[key] !== ctx.envLookup[key])
-    if (values.length === 0 && !envMasked) return undefined
+    if (values.length === 0 && passwords.size === 0 && !envMasked) return undefined
     // The `$env` root is masked whole, value by value: a short secret is still a secret there.
-    return { ...maskValues(context, values), [ENV_TEMPLATE_ROOT]: env }
+    const masked = maskPasswords(maskValues(context, values), passwords)
+    return { ...masked, [ENV_TEMPLATE_ROOT]: env }
   }

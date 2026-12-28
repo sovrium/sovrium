@@ -6,6 +6,8 @@
  */
 
 import { Effect } from 'effect'
+import { namedByPerson } from '@/application/use-cases/buckets/files-named-by'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import { upsertWithSideEffects } from '@/application/use-cases/tables/record-batch-orchestration'
 import { recordWriteRequester } from '@/application/use-cases/tables/record-create-orchestration'
 import { upsertRecordsRequestSchema } from '@/domain/models/api/tables/records'
@@ -19,7 +21,7 @@ import {
 import { validatedBody } from '@/presentation/api/runtime/validate-request'
 import { checkViewerPermission } from './batch-permission-helpers'
 import { guardUpsert } from './batch-write-guards'
-import { getLinkReader } from './relationship-rules'
+import { getLinkReader } from './link-reader'
 import { maskUnreadableUniqueConflict } from './unique-conflict-mask'
 import { applyReadFiltering } from './upsert-helpers'
 import type { App } from '@/domain/models/app'
@@ -30,7 +32,7 @@ import type { Context } from 'hono'
  * the match or create the record, behind the upsert's gates.
  */
 export function handleUpsert(c: Context, app: App) {
-  return runHandlerEffect(c, answerFailures(c, upsertResponse(c, app)))
+  return runHandlerEffect(c, answerFailures(c, removingFilesOfRefusedWrite(upsertResponse(c, app))))
 }
 
 /** Gate, upsert and answer, as one program. */
@@ -62,6 +64,7 @@ const upsertResponse = (c: Context, app: App) =>
       hiddenIds: validation.hiddenIds,
       returnRecords: result.data.returnRecords,
       app,
+      filesNamedBy: namedByPerson(session.userId, userRole),
       linkReader: getLinkReader(c),
     })
 

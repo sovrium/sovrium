@@ -18,7 +18,7 @@ DATABASE_STATEMENT_TIMEOUT_MS=15000
 ## Constraints on `DATABASE_URL`
 
 - Unset or empty: SQLite at `<data dir>/database.db`, the zero-config default.
-- `postgresql://user:pass@host:5432/db`: PostgreSQL; `postgres://` is equally accepted.
+- `postgresql://user:pass@host:5432/db`: PostgreSQL; `postgres://` is equally accepted. Every app on PostgreSQL needs the `vector` extension (pgvector 0.5.0 or later) available on the server, whatever the app declares. Without it the start stops with `extension "vector" is not available`.
 - `file:./data/app.db`, `sqlite:./app.db` or `:memory:`: SQLite at that path; `:memory:` is ephemeral.
 - An unrecognised scheme fails at startup. A bare path is refused: prefix it with `file:`.
 - Pool size, SQLite readers, replicas, table storage and timestamp upgrades are on **Env Vars: Database Pool**, **Env Vars: Read Replicas** and **Env Vars: Table Storage**.

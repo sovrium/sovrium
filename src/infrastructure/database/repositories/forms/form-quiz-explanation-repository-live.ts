@@ -9,8 +9,12 @@ import { sql, type SQL } from 'drizzle-orm'
 import { FormSubmissionDatabaseError } from '@/application/ports/repositories/forms/form-submission-repository'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
+import { tenantRelation } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
-import type { MembersOverDatabase } from '@/infrastructure/database/drizzle/layer'
+import type {
+  MembersWithinBoundary,
+  TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /** Wrap a DB promise, adapting failures to FormSubmissionDatabaseError. */
 const wrap = makeDbWrap((cause) => new FormSubmissionDatabaseError({ cause }))
@@ -32,7 +36,7 @@ export interface KeptExplanationsQuery {
  * questions, however many the table holds. Identifiers are validated names of
  * the config, written with `sql.identifier`; every value is bound.
  */
-export const keptExplanationsSql = (input: KeptExplanationsQuery): SQL => {
+export const keptExplanationsSql = (dialect: TenantDialect, input: KeptExplanationsQuery): SQL => {
   const question = sql.identifier(input.questionColumn)
   const text = sql.identifier(input.textColumn)
   const kept = sql.identifier(input.keptColumn)
@@ -43,14 +47,14 @@ export const keptExplanationsSql = (input: KeptExplanationsQuery): SQL => {
   return sql`SELECT question, text FROM (
       SELECT ${question} AS question, ${text} AS text,
         ROW_NUMBER() OVER (PARTITION BY ${question} ORDER BY updated_at DESC, id DESC) AS place
-      FROM ${sql.identifier(input.table)}
+      FROM ${tenantRelation(dialect, input.table)}
       WHERE ${kept} = ${true} AND ${question} IN (${named}) AND deleted_at IS NULL
     ) ranked WHERE place = 1`
 }
 
 /** The query behind a quiz's explanations, on either engine. */
 export const FormQuizExplanationQueries: Pick<
-  MembersOverDatabase<typeof FormSubmissionRepository>,
+  MembersWithinBoundary<typeof FormSubmissionRepository>,
   'readKeptExplanations'
 > = {
   readKeptExplanations: (db, dialect) => (input) =>
@@ -59,7 +63,7 @@ export const FormQuizExplanationQueries: Pick<
       const rows = await executeRawTypedOn<{ question: unknown; text: unknown }>(
         dialect.kind,
         db,
-        keptExplanationsSql(input)
+        keptExplanationsSql(dialect, input)
       )
       return rows.flatMap(({ question, text }) =>
         typeof question === 'string' && typeof text === 'string' ? [{ question, text }] : []

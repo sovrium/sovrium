@@ -27,6 +27,7 @@ import { isBusinessRuleViolationError } from '@/domain/errors/business-rule-viol
 import { isDataProtectionBlockedError } from '@/domain/errors/data-protection-blocked-error'
 import { CONSTRAINT_MESSAGES, findConstraintViolation } from '@/domain/errors/driver-failure'
 import { isFieldFormatViolationError } from '@/domain/errors/field-format-violation-error'
+import { OrganizationErasingError } from '@/domain/errors/organization-erasing-error'
 import type { ActionOutcome } from '../shared'
 import type { RefusedWrite } from '@/domain/models/app/agents/agent-action-failure-service'
 
@@ -125,11 +126,15 @@ export const refusedWriteOf = (
   return column === undefined ? { unique: false } : { unique: false, column }
 }
 
-/** A refusal of the write's own values: it answers the same on every attempt. */
+/**
+ * A refusal of the write's own values, or of a write in an organisation being
+ * erased: it answers the same on every attempt.
+ */
 const isValueRefusal = (node: unknown): boolean =>
   isBusinessRuleViolationError(node) ||
   isFieldFormatViolationError(node) ||
-  isDataProtectionBlockedError(node)
+  isDataProtectionBlockedError(node) ||
+  node instanceof OrganizationErasingError
 
 /**
  * The retry verdict of a refused write, read off the failure's TYPE: a write a

@@ -7,12 +7,11 @@
 
 import { sql, type SQL } from 'drizzle-orm'
 import { likePatternOf } from '@/domain/kernel/sql/like-pattern'
-import { LIKE_ESCAPE_CHARACTER, quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
+import { LIKE_ESCAPE_CHARACTER } from '@/domain/kernel/sql/sql-formatting'
 import { junctionKeyColumns } from '../sql/sql-junction-tables'
-import { escapeSqlString } from '../sql/sql-utils'
-import { tableIdentifier, validateColumnName } from './statement/validation'
+import { tenantRelation, type TenantDialect } from './statement/tenant-relation'
+import { validateColumnName } from './statement/validation'
 import type { LinkedRecordsValue } from '@/domain/models/app/tables/linked-records-filter-service'
-import type { StoredLinksValue } from '@/domain/models/app/tables/stored-links-filter-service'
 
 /** The link table of `value`, aliased `link`, and its two key columns. */
 const linkTableOf = (value: LinkedRecordsValue) => {
@@ -50,27 +49,9 @@ const linkedIdsFragment = (
   return sql`(${sql.join([...held, sql`${OUTER_ID} NOT IN (${linked})`], sql` AND `)})`
 }
 
-/**
- * {@link linkedIdsFragment} on the links as stored, spelled for a view
- * definition, where nothing can be bound: each id an escaped literal. `rowId`
- * is the already quoted id of the row filtered, under its alias when the view
- * reads it under one.
- */
-export const storedLinksDdlCondition = (value: StoredLinksValue, rowId: string): string => {
-  const [sourceColumn, relatedColumn] = junctionKeyColumns(value.sourceTable, value.relatedTable)
-  const link = quoteSqlIdentifier('link')
-  const linked = `SELECT ${link}.${quoteSqlIdentifier(sourceColumn)} FROM ${quoteSqlIdentifier(value.linkTable)} AS ${link}`
-  const negated = value.operator === 'notIn'
-  const held = `${rowId} IN (${linked})`
-  if (value.ids.length === 0) return negated ? `(${held})` : '(1 = 0)'
-  // sql-literal: ddl -- a view definition is stored, so its configured ids cannot be bound
-  const ids = value.ids.map((id) => `'${escapeSqlString(id)}'`).join(', ')
-  const matching = `${linked} WHERE CAST(${link}.${quoteSqlIdentifier(relatedColumn)} AS TEXT) IN (${ids})`
-  return negated ? `(${held} AND ${rowId} NOT IN (${matching}))` : `(${rowId} IN (${matching}))`
-}
-
 /** A text condition: the rows linked to a live record whose display field matches. */
 const linkedTextFragment = (
+  dialect: TenantDialect,
   value: Extract<LinkedRecordsValue, { readonly text: string }>
 ): Readonly<SQL> => {
   if (!value.readable) return sql`(1 = 0)`
@@ -82,7 +63,7 @@ const linkedTextFragment = (
   const escape = sql.raw(`'${LIKE_ESCAPE_CHARACTER}'`)
   const match = sql`lower(CAST(${display} AS TEXT)) LIKE lower(${likePatternOf(value.operator, value.text)}) ESCAPE ${escape}`
   const live = sql`${target}.${sql.identifier('deleted_at')} IS NULL`
-  const joined = sql`${tableIdentifier(value.relatedTable)} AS ${target} ON ${target}.${sql.identifier('id')} = ${relatedEnd}`
+  const joined = sql`${tenantRelation(dialect, value.relatedTable, target)} ON ${target}.${sql.identifier('id')} = ${relatedEnd}`
   return sql`(${OUTER_ID} IN (SELECT ${source} FROM ${from} JOIN ${joined} WHERE ${match} AND ${live}))`
 }
 
@@ -102,5 +83,7 @@ const linkedTextFragment = (
  * The outer `id` is left unqualified, as the link-name condition leaves its
  * column: it sits outside the subquery, so it can only name the listed table.
  */
-export const linkedRecordsFragment = (value: LinkedRecordsValue): Readonly<SQL> =>
-  'ids' in value ? linkedIdsFragment(value) : linkedTextFragment(value)
+export const linkedRecordsFragment = (
+  dialect: TenantDialect,
+  value: LinkedRecordsValue
+): Readonly<SQL> => ('ids' in value ? linkedIdsFragment(value) : linkedTextFragment(dialect, value))

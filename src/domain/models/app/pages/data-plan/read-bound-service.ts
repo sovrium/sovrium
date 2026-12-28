@@ -12,6 +12,7 @@ import {
 } from '@/domain/models/app/pages/template-input-service'
 import { DATA_PLAN_COVERAGE } from './coverage'
 import { plannedReadsOf } from './planned-reads-service'
+import { CHANNEL_OPENING, type PlannedRead } from './system-read-service'
 
 /**
  * A page's READ BOUND: how many distinct planned reads its config can ask for,
@@ -59,7 +60,25 @@ const PLAN_CAPABLE_TYPES: ReadonlySet<string> = new Set(
  */
 const asDrawn = (node: Node): Node => {
   const { viewSwitcher: _switcher, ...drawn } = node
-  return { ...drawn, aggregateRead: true, sparklineRead: true }
+  return { ...drawn, ...withOpening(node), aggregateRead: true, sparklineRead: true }
+}
+
+/** Whether a node reads a system endpoint its channel narrows: its first read then follows the request's address. */
+const readsChannelledSystem = (node: Node): boolean => {
+  const source = node['dataSource']
+  return (
+    isRecord(source) &&
+    isRecord(source['system']) &&
+    (source['system']['bindTo'] ?? source['bindTo']) !== undefined
+  )
+}
+
+/** The binding of such a node as the renderer hands it on: its channel's opening worked out. */
+const withOpening = (node: Node): Node => {
+  const source = node['dataSource']
+  return readsChannelledSystem(node) && isRecord(source) && isRecord(source['system'])
+    ? { dataSource: { ...source, system: { ...source['system'], [CHANNEL_OPENING]: {} } } }
+    : {}
 }
 
 /** A grid switcher's views list: one read per table, whatever the switcher. */
@@ -100,13 +119,14 @@ const questionOf = (node: Node): string => {
 const readIdentitiesOf = (node: Node, place: WalkPlace): readonly string[] => {
   const { type } = node
   if (typeof type !== 'string' || !PLAN_CAPABLE_TYPES.has(type)) return []
-  const reads = plannedReadsOf(type, asDrawn(node))
+  const reads = plannedReadsOf(type, asDrawn(node)).filter(place.counts)
   if (reads.length === 0) return []
   const { context } = place
   const switcher = type === 'table' && opensSwitcher(node, place.hasViews)
   // A read model's params are resolved per request: its key is not the config's to fix.
   const readModel = isRecord(node['dataSource']) && 'readModel' in node['dataSource']
-  const keyFixedByConfig = type !== 'list' && !switcher && !readModel
+  const keyFixedByConfig =
+    type !== 'list' && !switcher && !readModel && !readsChannelledSystem(node)
   const identities = reads.map((read, index) =>
     index === 0 && !keyFixedByConfig
       ? `${context}\u0000node:${questionOf(node)}`
@@ -132,6 +152,7 @@ const placementOf = (node: Node): string => {
  * the templates on its path (the cycle guard) and their placements.
  */
 interface WalkPlace {
+  readonly counts: (read: PlannedRead) => boolean
   readonly templates: ReadonlyMap<string, Node>
   readonly hasViews: (table: string) => boolean
   readonly path: ReadonlySet<string>
@@ -206,13 +227,19 @@ const viewsDeclaredIn =
  * The read bound of `page`: the distinct reads its config can plan, the
  * templates its references place (`app.components`) walked where they are
  * placed, capped at {@link PAGE_READ_BOUND_MAX}. `0` for a page that can plan none.
+ * `counts` keeps the reads the page's plan may run, when it runs only some of them.
  */
-export function pageReadBound(page: unknown, app: ReadBoundApp = {}): number {
+export function pageReadBound(
+  page: unknown,
+  app: ReadBoundApp = {},
+  counts: (read: PlannedRead) => boolean = () => true
+): number {
   const identities = identitiesIn(page, {
     templates: templatesByName(app.components ?? []),
     hasViews: viewsDeclaredIn(app.tables),
     path: new Set(),
     context: '',
+    counts,
   })
   return Math.min(new Set(identities).size, PAGE_READ_BOUND_MAX)
 }

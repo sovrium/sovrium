@@ -9,6 +9,7 @@ import { asc, gte, sql } from 'drizzle-orm'
 import {
   AutomationUnkeptRunDatabaseError,
   AutomationUnkeptRunRepository,
+  type UnkeptRun,
 } from '@/application/ports/repositories/automations/automation-unkept-run-repository'
 import {
   layerOverDatabase,
@@ -19,6 +20,7 @@ import { automationUnkeptRuns as unkeptPg } from '@/infrastructure/database/driz
 import { automationUnkeptRuns as unkeptSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation-unkept-runs'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import type { UnkeptRunHourTally } from '@/domain/models/app/automations/unkept-run-service'
+import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 /**
  * The table of the engine the layer speaks, chosen from the layer's own
@@ -30,37 +32,42 @@ const unkeptOn = (dialect: Dialect): typeof unkeptPg =>
 /** Wrap a DB promise, adapting failures to AutomationUnkeptRunDatabaseError. */
 const wrap = makeDbWrap((cause) => new AutomationUnkeptRunDatabaseError({ cause }))
 
+/**
+ * Count one run in its automation's hour. One statement: the hour's row is
+ * created with this run, or this run is added to it by the database, so
+ * concurrent runs never lose one. The slowest duration is kept with a CASE both
+ * engines read alike.
+ */
+export const countUnkeptRunOn = async (
+  db: PortableDb,
+  dialect: Dialect,
+  { automationName, hour, durationMs, clientError }: UnkeptRun
+): Promise<void> => {
+  const unkept = unkeptOn(dialect)
+  const errors = clientError ? 1 : 0
+  await db
+    .insert(unkept)
+    .values({
+      automationName,
+      hour,
+      runs: 1,
+      clientErrors: errors,
+      totalMs: durationMs,
+      slowestMs: durationMs,
+    })
+    .onConflictDoUpdate({
+      target: [unkept.automationName, unkept.hour],
+      set: {
+        runs: sql`${unkept.runs} + 1`,
+        clientErrors: sql`${unkept.clientErrors} + ${errors}`,
+        totalMs: sql`${unkept.totalMs} + ${durationMs}`,
+        slowestMs: sql`CASE WHEN ${unkept.slowestMs} < ${durationMs} THEN ${durationMs} ELSE ${unkept.slowestMs} END`,
+      },
+    })
+}
+
 const members: MembersOverDatabase<typeof AutomationUnkeptRunRepository> = {
-  // One statement: the hour's row is created with this run, or this run is
-  // added to it by the database, so concurrent runs never lose one. The
-  // slowest duration is kept with a CASE both engines read alike.
-  count:
-    (db, dialect) =>
-    ({ automationName, hour, durationMs, clientError }) =>
-      wrap((): Promise<void> => {
-        const unkept = unkeptOn(dialect)
-        const errors = clientError ? 1 : 0
-        return db
-          .insert(unkept)
-          .values({
-            automationName,
-            hour,
-            runs: 1,
-            clientErrors: errors,
-            totalMs: durationMs,
-            slowestMs: durationMs,
-          })
-          .onConflictDoUpdate({
-            target: [unkept.automationName, unkept.hour],
-            set: {
-              runs: sql`${unkept.runs} + 1`,
-              clientErrors: sql`${unkept.clientErrors} + ${errors}`,
-              totalMs: sql`${unkept.totalMs} + ${durationMs}`,
-              slowestMs: sql`CASE WHEN ${unkept.slowestMs} < ${durationMs} THEN ${durationMs} ELSE ${unkept.slowestMs} END`,
-            },
-          })
-          .then(() => undefined)
-      }),
+  count: (db, dialect) => (run) => wrap(() => countUnkeptRunOn(db, dialect, run)),
 
   listSince: (db, dialect) => (hour) =>
     wrap(async (): Promise<readonly UnkeptRunHourTally[]> => {

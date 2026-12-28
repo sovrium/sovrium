@@ -16,10 +16,11 @@ import { Cause, Effect, Exit, Layer } from 'effect'
 import { StorageService, type StorageError } from '@/application/ports/services/storage-service'
 import { Database, type DatabaseService } from '@/infrastructure/database/drizzle/layer'
 import { logError } from '@/infrastructure/logging/logger'
-import { retryOwedDeletes, type OwedDeletesOutcome } from './owed-deletes'
+import { retryOwedDeletes } from './owed-deletes'
 import { storeErrorLabel } from './storage-attempt'
 import { StorageServiceLive } from './storage-service-live'
 import { configuredStore } from './store-identity'
+import type { OwedDeletesOutcome } from './owed-deletes-outcome'
 
 /**
  * The storage service on `database`: a pass runs with no runtime in hand (it

@@ -16,12 +16,14 @@
 import { type Context } from 'hono'
 import { recordPageCacheOutcome } from '@/infrastructure/process/page-cache-telemetry'
 import { answersOnlyLocalNames } from '@/infrastructure/process/security-posture'
+import { organizationMarkOf } from '@/presentation/api/middleware/session-mark'
 import { isPartialRequest } from '@/presentation/api/runtime/content-partial'
 import { hostScopedCacheControl } from '@/presentation/api/runtime/host-scoped-caching'
 import { featurePolicyHeaders } from '@/presentation/api/runtime/microphone-permission'
 import { pageAnswerFor } from '@/presentation/api/runtime/page-read-failure'
 import { markPageAnswerTiming } from '@/presentation/api/runtime/page-timing-mark'
 import { varyOnPartial } from '@/presentation/api/runtime/vary'
+import { withDrawnMark } from '@/presentation/render/forms/form-drawn-mark'
 import { pageGrantedFeatures } from '@/presentation/render/page/page-microphone-detection'
 import { sendPageRedirect } from './ended-session'
 import {
@@ -152,6 +154,11 @@ export const partsDisposition = (
       return pageAnswerHeaders({ cacheStatus: 'bypass', cacheControl, grants, markTiming }, c)
     },
     stamp: (html: string): string => stampReader(html, disposition().partialFor, { cacheControl }),
+    // The forms of one part name the mark the page is drawn under (`form-drawn-mark.ts`).
+    forms: (html: string): string => {
+      disposition()
+      return withDrawnMark(html, organizationMarkOf(c))
+    },
     // A content-only partial sent in parts, from the document drawn around its late sections.
     partial: (html: string) => {
       const { partialFor } = disposition()
@@ -203,7 +210,8 @@ function sendWhole(
   const { partialFor, headers, answer } = sending
   const partial =
     partialFor && isPartialRequest(c) ? pagePartialOf(resolved.html, partialFor) : undefined
-  const body = partial?.body ?? stampReader(resolved.html, partialFor, answer)
+  const page = partial?.body ?? stampReader(resolved.html, partialFor, answer)
+  const body = withDrawnMark(page, organizationMarkOf(c))
   const sent = { ...headers, ...partial?.headers }
   return sendPageBody(c, { body, sent, answer })
 }

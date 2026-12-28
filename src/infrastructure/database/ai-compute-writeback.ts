@@ -29,6 +29,11 @@ import { asEngineWrite } from '@/infrastructure/database/engine-write'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { columnExists } from '@/infrastructure/database/sql/dialect-introspection'
 import { lockRecords } from '@/infrastructure/database/table-queries/mutation-helpers/rule-judgement'
+import {
+  beyondOrganizations,
+  tenantRelation,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { publishRecordChange } from '@/infrastructure/realtime/record-change-publisher'
 import { bumpWriteGenerations } from '@/infrastructure/server/cache/write-generations'
@@ -216,7 +221,8 @@ export const readRecordPresence = async (
  * table could hold.
  */
 export const readLiveRecordIds = async (
-  { client: db, dialect }: DatabaseService,
+  db: Readonly<PortableDb>,
+  dialect: TenantDialect,
   tableName: string,
   recordIds: readonly string[]
 ): Promise<readonly string[]> => {
@@ -226,7 +232,7 @@ export const readLiveRecordIds = async (
   const rows = await executeRawOn(
     dialect.kind,
     db,
-    sql`SELECT CAST(id AS TEXT) AS id FROM ${sql.identifier(relation)}
+    sql`SELECT CAST(id AS TEXT) AS id FROM ${tenantRelation(dialect, relation)}
          WHERE id IN (${sql.join(
            recordIds.map((id) => sql`${id}`),
            sql`, `
@@ -290,7 +296,7 @@ export const writeBackRefinedValue = (
     async (tx) => {
       // The record's write lock, as a single-record update takes it: that update never
       // reads the row before this write and changes it after (`rule-judgement.ts`).
-      await lockRecords({ tx, dialect }, tableName, [recordId])
+      await lockRecords({ tx, dialect: beyondOrganizations(dialect) }, tableName, [recordId])
       // An engine write: a record frozen by an approval still gets its AI value.
       const rows = await asEngineWrite(dialect.kind, tx, sanitizeTableName(tableName), () =>
         executeRawOn(dialect.kind, tx, conditionalWriteBack(dialect, params))

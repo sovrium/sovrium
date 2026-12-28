@@ -9,6 +9,7 @@ import { Schema } from 'effect'
 import { ConditionGroupSchema } from '../../conditions'
 import { TemplateStringSchema } from '../../template'
 import { ActionBaseFields } from '../base'
+import { RecordWriteOrganizationSchema } from './organization-props'
 
 /**
  * Record Upsert Action (type: record, operator: upsert)
@@ -39,6 +40,9 @@ export const RecordUpsertActionSchema = Schema.Struct({
       Schema.annotate({ description: 'Target table name' }),
       Schema.check(Schema.isMinLength(1))
     ),
+
+    /** The organisation written in, in an automation serving every one. */
+    organization: Schema.optional(RecordWriteOrganizationSchema),
     data: Schema.Record(Schema.String, Schema.Unknown).pipe(
       Schema.annotate({
         description: 'Record field values to create or update (supports template variables)',

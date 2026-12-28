@@ -24,7 +24,7 @@ import { FILE_SOURCE_MAX_BYTES, isSelfContainedSource, resolveSource } from '../
 import { fetchedUrlStanding } from '../own-file-url'
 import { CALLER_REFUSAL } from '../record/caller-gate'
 import { safeFilename } from '../safe-filename'
-import { starterFileGate } from '../starter-file-gate'
+import { starterFileGate, type StarterGateRequirements } from '../starter-file-gate'
 import { noteStepFileInput, type RecordInputOrigin } from '../step-file-inputs'
 import {
   attachmentCells,
@@ -35,9 +35,7 @@ import {
 import { isRecord, type Raw } from './run'
 import type { RunWrittenFiles } from '../run-written-files'
 import type { ActionRunContext, AutomationContext } from '../shared'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { OutboundHttp } from '@/application/ports/services/outbound-http'
 import type { App } from '@/domain/models/app'
 
@@ -103,7 +101,7 @@ const readStored = (
   bucket: BucketBinding,
   label: string,
   reader: StoredReader
-): Effect.Effect<ResolvedFile, FileRefError, StorageService> =>
+): Effect.Effect<ResolvedFile, FileRefError, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { maxBytes } = reader
     const storage = yield* StorageService
@@ -150,7 +148,7 @@ const readStepFile = (
   step: string,
   scope: FileRefScope,
   maxBytes: number
-): Effect.Effect<ResolvedFile, FileRefError, StorageService> => {
+): Effect.Effect<ResolvedFile, FileRefError, StorageService | OrganizationBoundary> => {
   const file = stepFileOf(step, scope)
   const key = file?.['key']
   if (typeof key !== 'string' || key === '') {
@@ -219,7 +217,11 @@ const readRecordFile = (
 const readUrl = (
   url: string,
   written: RunWrittenFiles | undefined
-): Effect.Effect<ResolvedFile, FileRefError, StorageService | OutboundHttp> => {
+): Effect.Effect<
+  ResolvedFile,
+  FileRefError,
+  StorageService | OrganizationBoundary | OutboundHttp
+> => {
   if (!isSelfContainedSource(url)) return refused(`URL ${url} could not be fetched`)
   return resolveSource(url).pipe(
     Effect.catchTags({
@@ -253,7 +255,7 @@ const readUrl = (
 const readKeyed = (
   ref: Raw,
   reader: StoredReader
-): Effect.Effect<ResolvedFile, FileRefError, StorageService> => {
+): Effect.Effect<ResolvedFile, FileRefError, StorageService | OrganizationBoundary> => {
   const { key, bucket, filename } = ref
   if (typeof key !== 'string' || key === '') return refused('a file reference names no file')
   const read = readStored(
@@ -268,8 +270,7 @@ const readKeyed = (
 }
 
 /** What reading a file reference needs: storage, and the records a `{ record }` reads as its reader. */
-type FileRefRequirements =
-  StorageService | TableRepository | AuthRepository | DataSourceRepository | OutboundHttp
+type FileRefRequirements = StarterGateRequirements | OutboundHttp
 
 /** Where a reference is read: the app, the run, and the automation whose reader reads records. */
 export interface FileRefScope {

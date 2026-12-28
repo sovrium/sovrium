@@ -36,6 +36,7 @@ import {
   formatOauthClientIdCollisionMessage,
   type OauthClientIdCollisionRow,
 } from './oauth-client-id-preflight'
+import { readPostgresVersionRefusal } from './postgres-version'
 import type { DatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
 
 /**
@@ -175,6 +176,22 @@ const sqlitePreflight = (
     )
   })
 
+/** Refuse a server too old for the engine, before anything is written to it. */
+const refuseOldPostgres = (
+  query: (sql: string) => Promise<unknown>
+): Effect.Effect<void, DatabaseConnectionError | MigrationError> =>
+  Effect.gen(function* () {
+    const refusal = yield* Effect.tryPromise({
+      try: () => readPostgresVersionRefusal(query),
+      catch: (error) =>
+        new DatabaseConnectionError({
+          message: `Database version could not be read: ${driverMessage(error)}`,
+          cause: error,
+        }),
+    })
+    if (refusal !== undefined) return yield* new MigrationError({ message: refusal })
+  })
+
 /**
  * Apply the PostgreSQL migration set (`drizzle/`).
  *
@@ -204,6 +221,8 @@ const runPostgresMigrations = (
           cause: error,
         }),
     })
+
+    yield* refuseOldPostgres((sql) => client.unsafe(sql))
 
     // Enable pgvector BEFORE migrating: migration 0000 creates a `vector(1536)`
     // column, so the extension must exist first. Idempotent. Requires the

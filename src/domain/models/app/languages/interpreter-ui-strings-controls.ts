@@ -53,6 +53,10 @@ export const CONTROL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
     en: 'The passkey was not added. Please try again.',
     fr: 'La clé d’accès n’a pas été ajoutée. Veuillez réessayer.',
   },
+  'passkey.sessionRequired': {
+    en: 'Sign in with your passkey to add another one.',
+    fr: 'Connectez-vous avec votre clé d’accès pour en ajouter une autre.',
+  },
   'passkey.signInFailed': {
     en: 'Sign in with a passkey failed. Please try again.',
     fr: 'La connexion avec une clé d’accès a échoué. Veuillez réessayer.',

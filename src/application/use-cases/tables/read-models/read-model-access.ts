@@ -39,6 +39,7 @@ import type {
   QueryFilterNode,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 /** A filter that admits no row (rendered `1 = 0`). */
@@ -62,7 +63,7 @@ export interface ReadModelReader {
   readonly signedOut: boolean
 }
 
-type Requirements = AuthRepository | DataSourceRepository | TableRepository
+type Requirements = AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 
 /** The readable columns of a plan: neither restricted nor masked. */
 const readableOf =

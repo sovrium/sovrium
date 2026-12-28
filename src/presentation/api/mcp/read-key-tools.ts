@@ -14,11 +14,15 @@
  * automation, an action) is withheld from `tools/list` and, called by name,
  * answers as a tool the server does not have, so a family added later is
  * closed to a read key until it is named here.
+ *
+ * A key limited to some records or automations is held to them here too
+ * ({@link credentialAdmitsTool}).
  */
 
 import { adminReadToolNames } from '@/application/use-cases/admin/admin-read-registry'
 import { isConfigToolName } from '@/application/use-cases/config/config-mcp-tools'
 import { isInternalAuditListTool } from '@/presentation/api/mcp/audit'
+import { resolveAutomationTool } from '@/presentation/api/mcp/automation-call'
 import { resolveInternalTool } from '@/presentation/api/mcp/internals'
 import { resolveTableTool } from '@/presentation/api/mcp/table-tool-reach'
 import { toolNotFound } from '@/presentation/api/mcp/tool-call-helpers'
@@ -33,22 +37,48 @@ export const toolChangesNothing = (app: App, toolName: string): boolean => {
   return (
     resolveInternalTool(app.name, toolName) !== undefined ||
     isInternalAuditListTool(toolName, app.name) ||
-    adminReadToolNames(app.name).has(toolName) ||
+    adminReadToolNames(app).has(toolName) ||
     // Over HTTP only the reading configuration tools exist (`writeEnabled` is stdio's).
     isConfigToolName(app.name, toolName)
   )
 }
 
 /**
- * Refuse a read key's call of a tool that changes something, before anything
- * runs, as a call of a tool the server does not have.
+ * Whether a key's records and automations limits leave it the tool `toolName`.
+ * It starts an automation it names, or any when it names none, and changes
+ * nothing by another tool. Limited to some records, it reads through the table
+ * tools alone, which keep to its records; the other reads answer by no record.
  */
-export const refuseReadKeyChange = (
-  caller: Readonly<Pick<McpCaller, 'readOnly'>>,
+const withinKeyLimits = (
+  app: App,
+  limits: NonNullable<McpCaller['keyLimits']>,
+  toolName: string
+): boolean => {
+  const automation = resolveAutomationTool(app, toolName)
+  if (automation !== undefined) return limits.automations?.includes(automation.name) ?? true
+  if (limits.records === undefined) return toolChangesNothing(app, toolName)
+  const table = resolveTableTool(app, toolName)
+  return table !== undefined && isReadOperation(table.operation)
+}
+
+/** Whether the credential `caller` holds leaves it the tool `toolName`, whatever its role. */
+export const credentialAdmitsTool = (
+  caller: Readonly<Pick<McpCaller, 'readOnly' | 'keyLimits'>>,
+  app: App,
+  toolName: string
+): boolean =>
+  (caller.readOnly !== true || toolChangesNothing(app, toolName)) &&
+  (caller.keyLimits === undefined || withinKeyLimits(app, caller.keyLimits, toolName))
+
+/**
+ * Refuse a read key's call of a tool that changes something, and a limited
+ * key's call of a tool outside its limits, before anything runs, as a call of a
+ * tool the server does not have.
+ */
+export const refuseToolOutsideCredential = (
+  caller: Readonly<Pick<McpCaller, 'readOnly' | 'keyLimits'>>,
   app: App,
   toolName: string
 ): void => {
-  if (caller.readOnly === true && !toolChangesNothing(app, toolName)) {
-    toolNotFound(toolName)
-  }
+  if (!credentialAdmitsTool(caller, app, toolName)) toolNotFound(toolName)
 }

@@ -26,8 +26,10 @@ SOVRIUM_CORS_ORIGINS=https://www.example.com,https://app.example.com
 
 ## Constraints on request size
 
-- Every API route refuses a body over `API_BODY_LIMIT_BYTES` (1 MB by default) with `413 Payload Too Large`, before reading it.
-- Routes that take a file accept up to the largest upload allowed; see **File Lifecycle & Quotas**.
+- Every address that reads a body refuses one over `API_BODY_LIMIT_BYTES` (1 MB by default) with `413 Payload Too Large`: JSON, a URL-encoded form post, or a multipart post that names no boundary. Received emails, telemetry and `/fn/` endpoints have their own limit; see their pages.
+- A multipart post to a route that takes a file, and a signed upload, accept up to the largest upload allowed; see **Storage Quotas & Upload Limits**.
+- A JSON body whose objects are keyed by high whole numbers alone (`{"999":0}`), about two thousand or more in one request, answers the same `413`: send the list in parts. Raising `API_BODY_LIMIT_BYTES` does not raise this bound.
+- The addresses that read a sign-in token, a passkey answer or the answer to a connection request take at most 64 KB, or `API_BODY_LIMIT_BYTES` when it is lower.
 
 ## Prove it live
 

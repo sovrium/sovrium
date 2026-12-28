@@ -45,7 +45,8 @@ No operation ships for this yet: edit the config below.
 
 ## Constraints
 
-- `json`'s `schema` validates nothing: any value is accepted. Check the shape in an automation if it matters.
+- `json`'s `schema` validates nothing: any shape is accepted. Check it in an automation if it matters.
+- Refused in `json`, `array`, `multi-select` and the AI fields that hold JSON (`ai-extract`, `ai-tag`, `ai-sentiment`), whichever road writes the record: a value listing about two thousand objects or more keyed by high whole numbers alone (`{"999":0}`), counted over the whole write. Send it in smaller parts. On SQLite, one already stored reads as its text, the record's other fields as usual.
 - `array` enforces `itemType` and `maxItems`; without `itemType` the list holds text. `itemType` is `text` (`string`, `varchar`), `integer` (`int`), `bigint`, `smallint`, `decimal` (`numeric`, `number`), `float` (`double`), `real`, `boolean` (`bool`), `date`, `datetime` (`timestamp`), `time`, `uuid` or `json` (`jsonb`). Refused at validation, by name: any other.
 - On SQLite every array is stored as JSON text, so the same config works on both engines.
 - A new record's `sheet` is one empty `Sheet1` of 1000 rows by 26 columns. Lists, data tables, kanban cards and record details show its sheets' names. Writes go through the sheet operations endpoint (**Writing a Sheet Field**).

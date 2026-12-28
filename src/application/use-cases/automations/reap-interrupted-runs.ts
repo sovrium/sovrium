@@ -72,6 +72,7 @@ import {
 } from '@/domain/models/app/automations/automation-run-outcome-service'
 import { onDevTimeline, readServerBootInstant } from '@/infrastructure/process/server-boot-instant'
 import { deliverAutomationNotice, type AutomationNoticeContent } from './automation-notice'
+import { forgetErasedReads } from './run/forget-erased-reads'
 import { dropClosedRunHistory } from './run/run-history-drop'
 import { rollBackClosedRuns } from './run/settle-write-journal'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
@@ -80,6 +81,7 @@ import type {
   ClosedRun,
 } from '@/application/ports/repositories/automations/automation-run-outcome-repository'
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import type { EmailSender } from '@/application/ports/services/email-sender'
 import type { App } from '@/domain/models/app'
 
@@ -141,13 +143,20 @@ const tellInterrupted = (
     return told.map((run) => run.id)
   })
 
+const idsOf = (runs: readonly ClosedRun[]): readonly string[] => runs.map((run) => run.id)
+
 /**
  * Settle the runs a sweep just closed as interrupted: each journal settled
  * (undone while its automation still says `onFailure: rollback`, deleted
- * without undoing otherwise), then told as {@link tellInterrupted} tells them.
+ * without undoing otherwise), then what each keeps of an erased organisation
+ * forgotten, then told as {@link tellInterrupted} tells them.
  */
 const settleInterrupted = (app: App, closed: readonly ClosedRun[]) =>
-  Effect.andThen(rollBackClosedRuns(app, closed), tellInterrupted(app, closed))
+  Effect.gen(function* () {
+    yield* rollBackClosedRuns(app, closed)
+    yield* forgetErasedReads(app, idsOf(closed))
+    return yield* tellInterrupted(app, closed)
+  })
 
 /**
  * Settle and tell, as a sweep's close, the runs a claim of a limit-1 slot closed
@@ -160,7 +169,7 @@ export const settleReplacedRuns = (
 ): Effect.Effect<
   readonly string[],
   never,
-  AutomationRunRepository | AuthRepository | EmailSender
+  AutomationRunRepository | AuthRepository | EmailSender | TableRepository
 > =>
   replaced.length === 0
     ? Effect.succeed([])
@@ -178,7 +187,11 @@ export const reapInterruptedRuns = (
 ): Effect.Effect<
   readonly string[],
   AutomationRunOutcomeDatabaseError,
-  AutomationRunOutcomeRepository | AutomationRunRepository | AuthRepository | EmailSender
+  | AutomationRunOutcomeRepository
+  | AutomationRunRepository
+  | AuthRepository
+  | EmailSender
+  | TableRepository
 > =>
   Effect.gen(function* () {
     const repository = yield* AutomationRunOutcomeRepository
@@ -202,7 +215,11 @@ export const reapLapsedRuns = (
 ): Effect.Effect<
   readonly string[],
   AutomationRunOutcomeDatabaseError,
-  AutomationRunOutcomeRepository | AutomationRunRepository | AuthRepository | EmailSender
+  | AutomationRunOutcomeRepository
+  | AutomationRunRepository
+  | AuthRepository
+  | EmailSender
+  | TableRepository
 > =>
   Effect.gen(function* () {
     const repository = yield* AutomationRunOutcomeRepository
@@ -228,7 +245,11 @@ export const reapLapsedRunsOnceTheirHoldLapses = (
 ): Effect.Effect<
   readonly string[],
   AutomationRunOutcomeDatabaseError,
-  AutomationRunOutcomeRepository | AutomationRunRepository | AuthRepository | EmailSender
+  | AutomationRunOutcomeRepository
+  | AutomationRunRepository
+  | AuthRepository
+  | EmailSender
+  | TableRepository
 > =>
   Effect.gen(function* () {
     const waitMs = yield* (yield* AutomationRunOutcomeRepository).untilHeldElsewhereLapse
@@ -265,6 +286,7 @@ export const closeRunsAtStop = (
   | AutomationRunRepository
   | AuthRepository
   | EmailSender
+  | TableRepository
 > =>
   Effect.gen(function* () {
     const scheduler = yield* AutomationScheduler
@@ -280,9 +302,10 @@ export const closeRunsAtStop = (
     const unsettled = new Set(yield* rollBackClosedRuns(app, closing))
     const { settled, closed } = yield* repository.closeOwnRunsAtStop({
       stopped,
-      closing: closing.map((run) => run.id).filter((id) => !unsettled.has(id)),
+      closing: idsOf(closing).filter((id) => !unsettled.has(id)),
       owner: stop.owner,
       error: INTERRUPTED_RUN_ERROR,
     })
+    yield* forgetErasedReads(app, idsOf(closed))
     return yield* tellInterrupted(app, closed, settled)
   }).pipe(Effect.withSpan('automations.close-runs-at-stop'))

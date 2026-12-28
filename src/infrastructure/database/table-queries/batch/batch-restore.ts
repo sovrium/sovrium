@@ -14,19 +14,25 @@ import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { withOutboxTransaction } from '@/infrastructure/webhooks/webhook-outbox-queries'
 import { findRestoreUniqueConflict } from '../mutation-helpers/restore-unique-conflict'
 import { judgeRestoreInTransaction } from '../mutation-helpers/rule-judgement'
-import { logActivity } from '../query-helpers/activity-log-helpers'
+import { historyOf } from '../query-helpers/write-history'
 import {
   passthroughError,
   unwrapPassthrough,
   wrapDatabaseError,
   type PassthroughError,
 } from '../statement/error-handling'
-import { tableIdentifier } from '../statement/validation'
+import {
+  andWritableWithinReach,
+  tenantRelation,
+  tenantTarget,
+  type TenantDialect,
+  type TenantTransactionOn,
+} from '../statement/tenant-relation'
 import { BATCH_FANOUT_CONCURRENCY, insertedRowChanges } from './batch-helpers'
+import type { ActivityEntry } from '../query-helpers/activity-log-helpers'
 import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * Validate records exist and filter to only soft-deleted ones
@@ -44,8 +50,8 @@ import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/l
  * caller's ordering.
  */
 const validateAndFilterRecordsForRestore = (
-  { tx, dialect }: TransactionOn,
-  tableIdent: Readonly<ReturnType<typeof sql.identifier>>,
+  { tx, dialect }: TenantTransactionOn,
+  tableName: string,
   recordIds: readonly string[]
 ): Effect.Effect<readonly string[], PassthroughError | NotFoundError> =>
   Effect.forEach(
@@ -66,7 +72,7 @@ const validateAndFilterRecordsForRestore = (
           const checkResult = await executeRawOn(
             dialect.kind,
             tx,
-            sql`SELECT id, deleted_at FROM ${tableIdent} WHERE id = ${recordId} LIMIT 1`
+            sql`SELECT id, deleted_at FROM ${tenantRelation(dialect, tableName)} WHERE id = ${recordId} LIMIT 1`
           )
 
           if (checkResult.length === 0)
@@ -100,11 +106,11 @@ const validateAndFilterRecordsForRestore = (
  * Returns array of record IDs that are actually soft-deleted
  */
 function validateAndFilterRecordsWithEffect(
-  { tx, dialect }: TransactionOn,
-  tableIdent: Readonly<ReturnType<typeof sql.identifier>>,
+  { tx, dialect }: TenantTransactionOn,
+  tableName: string,
   recordIds: readonly string[]
 ): Effect.Effect<readonly string[], DatabaseError | NotFoundError> {
-  return validateAndFilterRecordsForRestore({ tx, dialect }, tableIdent, recordIds).pipe(
+  return validateAndFilterRecordsForRestore({ tx, dialect }, tableName, recordIds).pipe(
     Effect.mapError((error) => {
       // Pass the typed absence through UNWRAPPED. Re-wrapping it in a
       // `Validation failed: …` string is what forced `handleBatchRestoreError`
@@ -127,8 +133,7 @@ function validateAndFilterRecordsWithEffect(
  * Execute restore query using parameterized IN clause
  */
 function executeRestoreQuery(
-  { tx, dialect }: TransactionOn,
-  tableIdent: Readonly<ReturnType<typeof sql.identifier>>,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   recordIds: readonly string[]
 ): Effect.Effect<readonly Record<string, unknown>[], DatabaseError> {
@@ -141,7 +146,7 @@ function executeRestoreQuery(
       const result = await executeRawOn(
         dialect.kind,
         tx,
-        sql`UPDATE ${tableIdent} SET deleted_at = NULL WHERE id IN (${idParams}) RETURNING *`
+        sql`UPDATE ${tenantTarget(dialect, tableName)} SET deleted_at = NULL WHERE id IN (${idParams})${andWritableWithinReach(dialect, tableName)} RETURNING *`
       )
       return result
     },
@@ -154,7 +159,7 @@ function executeRestoreQuery(
  */
 const refuseUniqueConflict = (
   tx: Readonly<PortableTx>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   tableName: string,
   recordIds: readonly string[]
 ): Effect.Effect<void, DatabaseError | UniqueConstraintViolationError> =>
@@ -181,7 +186,7 @@ const refuseUniqueConflict = (
  * (`rule-judgement.ts`) — before any is restored. A refusal fails the whole batch.
  */
 const judgedRestore = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   recordIds: readonly string[],
   judge: InTransactionRuleJudge | undefined
@@ -196,25 +201,14 @@ const judgedRestore = (
             : new DatabaseError(`Failed to read the records of a restore in ${tableName}`, error),
       })
 
-/**
- * Log restore activities for all restored records
- */
-function logRestoreActivities(
-  db: PortableDb,
-  session: Readonly<Session>,
-  tableName: string,
-  restoredRecords: readonly Record<string, unknown>[]
-): Effect.Effect<void, never> {
-  return Effect.forEach(restoredRecords, (record) =>
-    logActivity(db, {
-      session,
-      tableName,
-      action: 'restore',
-      recordId: String(record.id),
+/** One entry per record a batch restored. */
+const restoreEntries =
+  (session: Readonly<Session>, tableName: string) =>
+  (restoredRecords: readonly Record<string, unknown>[]): readonly ActivityEntry[] =>
+    restoredRecords.map((record) => ({
+      ...({ session, tableName, action: 'restore', recordId: String(record.id) } as const),
       changes: { after: record },
-    })
-  ).pipe(Effect.asVoid)
-}
+    }))
 
 /**
  * Batch restore soft-deleted records
@@ -231,7 +225,7 @@ function logRestoreActivities(
  * @returns Effect resolving to number of restored records or error
  */
 export const batchRestoreRecords =
-  (db: PortableDb, dialect: Dialect) =>
+  (db: PortableDb, dialect: TenantDialect) =>
   (
     session: Readonly<Session>,
     tableName: string,
@@ -241,23 +235,25 @@ export const batchRestoreRecords =
     number,
     DatabaseError | NotFoundError | UniqueConstraintViolationError | BusinessRuleViolationError
   > => {
+    const database = { client: db, dialect }
     return Effect.gen(function* () {
+      const history = yield* historyOf(database, restoreEntries(session, tableName))
       // A restored row comes back into view: announced (and owed) as an insert.
       const restoredRecords = yield* withOutboxTransaction(
-        { client: db, dialect },
-        insertedRowChanges(tableName)
+        database,
+        session.userId,
+        insertedRowChanges(tableName),
+        history.beforeCommit
       )(
         (tx) =>
           Effect.gen(function* () {
-            const tableIdent = tableIdentifier(tableName)
-
             // The rules first, behind each record's lock: a refusal restores none.
             yield* judgedRestore({ tx, dialect }, tableName, recordIds, options.judge)
 
             // Validate and filter to only soft-deleted records
             const deletedRecordIds = yield* validateAndFilterRecordsWithEffect(
               { tx, dialect },
-              tableIdent,
+              tableName,
               recordIds
             )
 
@@ -271,12 +267,7 @@ export const batchRestoreRecords =
             yield* refuseUniqueConflict(tx, dialect, tableName, deletedRecordIds)
 
             // Restore only the filtered soft-deleted records
-            return yield* executeRestoreQuery(
-              { tx, dialect },
-              tableIdent,
-              tableName,
-              deletedRecordIds
-            )
+            return yield* executeRestoreQuery({ tx, dialect }, tableName, deletedRecordIds)
           }),
         // `withTransaction` re-throws the squashed cause rather than a
         // FiberFailure, so a `NotFoundError` raised during validation arrives
@@ -293,7 +284,7 @@ export const batchRestoreRecords =
 
       // Reported first: its tables move before anything else runs after the commit.
       yield* reportCommittedRows(insertedRowChanges(tableName)(restoredRecords))
-      yield* logRestoreActivities(db, session, tableName, restoredRecords)
+      yield* history.afterCommit(restoredRecords)
 
       return restoredRecords.length
     })

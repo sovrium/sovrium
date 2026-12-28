@@ -25,6 +25,7 @@ import type {
   AiActivityLogRepository,
   AiActivityLogRow,
 } from '@/application/ports/repositories/ai/ai-activity-log-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** A single chat-interaction entry to persist to `system.ai_activity_logs`. */
 export interface ChatActivityLogEntry {
@@ -45,7 +46,7 @@ export interface ChatActivityLogEntry {
  */
 export const recordActivityLogRow = (
   row: AiActivityLogRow
-): Effect.Effect<void, never, AiActivityLogRepository> =>
+): Effect.Effect<void, never, AiActivityLogRepository | OrganizationBoundary> =>
   recordAiActivity(row).pipe(Effect.result, Effect.asVoid)
 
 /**
@@ -54,7 +55,7 @@ export const recordActivityLogRow = (
  */
 export const recordChatActivity = (
   entry: ChatActivityLogEntry
-): Effect.Effect<void, never, AiActivityLogRepository> =>
+): Effect.Effect<void, never, AiActivityLogRepository | OrganizationBoundary> =>
   recordActivityLogRow({
     actorType: 'user',
     actorName: entry.actorName,

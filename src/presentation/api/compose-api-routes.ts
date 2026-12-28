@@ -27,11 +27,13 @@ import { getSupportedLanguageCodes } from '@/domain/models/app/languages/languag
 import { linkTargets } from '@/domain/models/app/links'
 import { METRICS_ROUTE_PATH } from '@/domain/models/process-env/telemetry/metrics-endpoint'
 import { createAvatarProfileStore } from '@/infrastructure/auth/better-auth/avatar-profile-store'
+import { createOrganizationEngine } from '@/infrastructure/auth/better-auth/organization-engine'
 import { FormRenderers } from '@/infrastructure/layers/form-renderer-layer'
 import { resetBootState } from '@/infrastructure/server/middleware/boot-state-reset'
 import { applyEcoStack } from '@/infrastructure/server/middleware/eco-stack'
 import { chainActiveScopeRoutes } from '@/presentation/api/admin/active-scope-routes'
 import { chainUserDirectoryRoutes } from '@/presentation/api/admin/user-directory-routes'
+import { mayTalkToAgent } from '@/presentation/api/agents/agent-turn-scope'
 import { chainAgentApprovalRoutes } from '@/presentation/api/agents/approval-routes'
 import { chainAiChatElicitationRoutes } from '@/presentation/api/agents/chat-elicitation-routes'
 import { chainAiChatRoutes } from '@/presentation/api/agents/chat-routes'
@@ -46,6 +48,7 @@ import { chainAiTranscriptionRoutes } from '@/presentation/api/ai/transcription-
 import { chainAnalyticsRoutes } from '@/presentation/api/analytics/routes'
 import { chainAccountRoutes } from '@/presentation/api/auth/account-routes'
 import { chainExpiredAuthRowsRoutes } from '@/presentation/api/auth/expired-rows-routes'
+import { chainOrganizationRoutes } from '@/presentation/api/auth/organization-routes'
 import { chainAuthRoutes } from '@/presentation/api/auth/routes'
 import { chainScimRoutes } from '@/presentation/api/auth/scim-routes'
 import { chainEmailLinkRoutes } from '@/presentation/api/automations/email-link-routes'
@@ -55,7 +58,10 @@ import { chainAutomationRoutes } from '@/presentation/api/automations/routes'
 import { chainRunRetentionRoutes } from '@/presentation/api/automations/run-retention-routes'
 import { chainBucketRoutes } from '@/presentation/api/buckets/routes'
 import { chainConnectionRoutes } from '@/presentation/api/connections/routes'
-import { chainPagePasswordDoors } from '@/presentation/api/forms/page-password-routes'
+import {
+  chainPagePasswordDoors,
+  isPageUnlocked,
+} from '@/presentation/api/forms/page-password-routes'
 import { chainFormRoutes } from '@/presentation/api/forms/routes'
 import { authMiddleware, requireAuth } from '@/presentation/api/middleware/auth'
 import { callerTableReaders } from '@/presentation/api/pages/caller-table-reader'
@@ -80,6 +86,7 @@ import { chainWebhookOutboxRoutes } from '@/presentation/api/tables/webhook-outb
 import { chainAdminApiRoutes } from './admin/routes'
 import { applyApiAuthGuards } from './middleware/api-auth-guards'
 import { refuseNonJsonAiBodies } from './middleware/json-body'
+import { servesApp } from './middleware/key-limits-gate'
 import { handleHealthCheck } from './server/health-routes'
 import { handleMetricsScrape } from './server/metrics-routes'
 import type { ProcessEnvShape } from '@/application/ports/services/process-env'
@@ -178,6 +185,8 @@ const apiRouteSteps = (
   const analytics = analyticsRouteConfig(app)
   return [
     applyEcoStack,
+    // Which app a request is served by, for the limits of the API key it carries.
+    (hono) => hono.use('*', servesApp(app)),
     (hono) => hono.get('/api/health', async (c) => handleHealthCheck(c, app, auth)),
     // Transport guards, rate limits, session extraction and every per-path
     // authorisation gate, as one block, ahead of every family below.
@@ -188,7 +197,7 @@ const apiRouteSteps = (
     // Every AI and agent route takes JSON, a file route aside (`json-body.ts`).
     refuseNonJsonAiBodies,
     // Tables first: the session is on `c.var.session`; `app` maps tableId → name.
-    (hono) => chainTableRoutes(hono, app, getSession),
+    (hono) => chainTableRoutes(hono, app, { getSession, isPageUnlocked }),
     // Several record reads in one request, each sent through this app as its GET.
     chainBatchReadRoutes,
     // A declared read across tables, as its caller (`read-model-handlers.ts`).
@@ -228,7 +237,8 @@ const apiRouteSteps = (
     // An agent embedded on another website: its launcher, widget page and turns.
     (hono) => chainAgentEmbedRoutes(hono, app, env),
     (hono) => chainAiTranscriptionRoutes(hono, app),
-    (hono) => chainAiChatAttachmentRoutes(hono, app),
+    (hono) =>
+      chainAiChatAttachmentRoutes(hono, app, { getSession, isPageUnlocked, mayTalkToAgent }),
     chainAiChatElicitationRoutes,
     (hono) => chainAiConversationBranchRoutes(hono, app),
     // MCP status (JSON 404 while the MCP env vars are unset; the JSON-RPC
@@ -244,6 +254,12 @@ const apiRouteSteps = (
     (hono) => chainActiveScopeRoutes(hono, app),
     // Account self-service + GDPR export, delete and the purge-due scheduler.
     (hono) => chainAccountRoutes(hono, app, createAvatarProfileStore(auth)),
+    // Customer organisations, registered only when `auth.organizations` is declared.
+    (hono) =>
+      chainOrganizationRoutes(hono, app, auth, {
+        engineOver: createOrganizationEngine,
+        getSession,
+      }),
     // Signing evidence for administrators: the evidence file, the export, erasure.
     (hono) => chainSignatureRoutes(hono, app),
     // Internal scheduler triggers: operator notifications, the webhook outbox,

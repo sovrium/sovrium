@@ -10,6 +10,7 @@ import {
   WebhookDeliveryLog,
   type DeliveryAddress,
 } from '@/application/ports/services/webhook-delivery-log'
+import { servesOrganizations } from '@/domain/models/app/auth/organizations-service'
 import { rebuildRetryPayload } from '@/domain/models/app/tables/webhooks/delivery-retry-service'
 import type { App } from '@/domain/models/app'
 import type { Webhook } from '@/domain/models/app/tables/webhooks'
@@ -18,7 +19,8 @@ import type { Webhook } from '@/domain/models/app/tables/webhooks'
  * Re-send the stored payload of a logged delivery. The retry writes a NEW
  * delivery-log row; the original stays as the audit record.
  *
- * @returns how the send ended, or `undefined` when no such delivery is logged
+ * @returns how the send ended, or `undefined` when no such delivery is logged, or its
+ *   organisation is being erased
  */
 export const retryWebhookDelivery = Effect.fn('tables.retry-webhook-delivery')(function* (input: {
   readonly app: App
@@ -27,7 +29,7 @@ export const retryWebhookDelivery = Effect.fn('tables.retry-webhook-delivery')(f
 }) {
   const { app, webhook, address } = input
   const log = yield* WebhookDeliveryLog
-  const delivery = yield* log.get(address)
+  const delivery = yield* servesOrganizations(app) ? log.getToResend(address) : log.get(address)
   if (delivery === undefined) return undefined
   // The stored envelope, re-read from its JSON text, under a fresh timestamp.
   const payload = rebuildRetryPayload({

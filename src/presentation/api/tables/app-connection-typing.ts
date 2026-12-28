@@ -12,7 +12,6 @@
  */
 
 import { typingNameOfProgram } from '@/application/use-cases/auth/user-presence-programs'
-import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { logError } from '@/infrastructure/logging/logger'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import { recordActivityOf, type WatchedRecord } from './app-connection-follow'
@@ -98,13 +97,4 @@ export const typingNameOf = async (
     return undefined
   }
   return read.success
-}
-
-/** Read a client frame as an object, or nothing. */
-export const parseClientFrame = (data: unknown): Readonly<Record<string, unknown>> => {
-  if (typeof data !== 'string') return {}
-  const parsed = parseJsonText(data)
-  return typeof parsed === 'object' && parsed !== null
-    ? (parsed as Readonly<Record<string, unknown>>)
-    : {}
 }

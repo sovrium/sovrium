@@ -123,6 +123,9 @@ export const FLAG_VALUE_OPTIONS = [
   '--input',
   // `sovrium automations held --run <id>`.
   '--run',
+  // `sovrium organizations create --owner <email>`, `sovrium seed|automations test --organization <id>`.
+  '--owner',
+  '--organization',
   // `sovrium translations check --to fr --to de`. Both lists: absent here, `fr`
   // would be read as the config path.
   '--to',
@@ -142,6 +145,7 @@ export const NOUN_VERB_COMMANDS = [
   'secret',
   'signature',
   'automations',
+  'organizations',
   'storage',
   'translations',
 ] as const
@@ -162,12 +166,9 @@ const KNOWN_BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   '-w',
   '--force',
   '--no-publicDir',
-  // `sovrium init --typescript`. Absent from this set, `findUnknownFlag`
-  // rejects it outright — a refusal that reads like operator error rather
-  // than a gap.
+  // `sovrium init --typescript`, `sovrium init --git`. Absent from this set,
+  // `findUnknownFlag` rejects each outright, as if the operator had erred.
   '--typescript',
-  // `sovrium init --git`. Absent from this set, `findUnknownFlag` rejects it
-  // outright — a refusal that reads like operator error rather than a gap.
   '--git',
   // `sovrium init --from-url|--from-bundle <source> --inspect`: judge it and write nothing.
   '--inspect',
@@ -175,11 +176,9 @@ const KNOWN_BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   '--with-demo-data',
   // `sovrium seed --dry-run`, `sovrium migrate --dry-run`
   '--dry-run',
-  // `sovrium migrate --check`. Absent from this set, `findUnknownFlag` rejects
-  // the flag outright, so the mode is unreachable however well it is wired.
+  // `sovrium migrate --check`.
   '--check',
-  // `sovrium migrate --allow-destructive`. Absent from this set, the flag is
-  // refused before the command runs, so the consent could never be given.
+  // `sovrium migrate --allow-destructive`.
   '--allow-destructive',
   // `sovrium migrate --encrypt-fields | --decrypt-fields`: the stored values of
   // the write-only fields declaring `encrypted`, rewritten to envelopes or back.
@@ -188,9 +187,7 @@ const KNOWN_BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   // `sovrium docs --full`, `sovrium docs --list-sections`.
   '--full',
   '--list-sections',
-  // `sovrium validate --json`. Same note as `--check`: a flag missing from this
-  // set is refused at parse time, so the machine-readable report would be
-  // unreachable however completely the command implemented it.
+  // `sovrium validate --json`.
   '--json',
   // `sovrium advise --database --strict`: read the database read-only; exit 1 on a high finding.
   '--database',
@@ -362,6 +359,9 @@ const KNOWN_VALUE_FLAGS: ReadonlySet<string> = new Set([
   '--release',
   '--discard',
   '--run',
+  // `sovrium organizations create --owner <email>`, `sovrium seed|automations test --organization <id>`.
+  '--owner',
+  '--organization',
   // `sovrium translations check|lock --to <lang>`, repeatable.
   '--to',
   // `sovrium preview --branch <name>`, `sovrium init --ci-workflow github|[internal ref]|gitlab`.

@@ -6,6 +6,7 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
 import type { ValidationError } from '@/domain/errors'
 import type { Table } from '@/domain/models/app/tables'
@@ -30,7 +31,7 @@ export interface CellColorsEntry {
  */
 export class CellColorsRepository extends Context.Service<
   CellColorsRepository,
-  {
+  WithinOrganization<{
     /**
      * Apply each entry's colours to its record's stored ones, in one
      * transaction, the fills and the text colours of a field each kept when
@@ -45,5 +46,5 @@ export class CellColorsRepository extends Context.Service<
       readonly table: Table
       readonly entries: readonly CellColorsEntry[]
     }) => Effect.Effect<readonly CommittedRowChange[], CellColorsDatabaseError | ValidationError>
-  }
+  }>
 >()('CellColorsRepository') {}

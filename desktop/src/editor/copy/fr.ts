@@ -24,7 +24,7 @@ const gigaoctets = (n: number, decimal: boolean): string =>
 export const FR: EditorCopy = {
   language: { en: 'English', fr: 'Français' },
 
-  notAvailableYet: 'Pas encore disponible',
+  availableSoon: 'Bientôt disponible',
 
   panel: {
     label: 'Éditeur',
@@ -147,7 +147,7 @@ export const FR: EditorCopy = {
 
   welcome: {
     title: 'Crée une app pour ton activité',
-    body: 'Choisis comment commencer. Tu pourras tout changer ensuite en le demandant.',
+    body: 'Choisis comment commencer.',
     languageLabel: 'Langue',
     aiInUse: (ai: string): string => `L’IA qui construit avec toi : ${ai}.`,
     changeAi: 'Tu peux la changer dans Réglages.',
@@ -160,7 +160,7 @@ export const FR: EditorCopy = {
       },
       template: {
         title: 'Partir d’une app prête',
-        body: 'Choisis une app faite pour un type d’activité, puis adapte-la en le demandant.',
+        body: 'Choisis une app faite pour un type d’activité. Elle s’ouvre avec des fiches d’exemple à essayer.',
       },
       describe: {
         title: 'Décrire ton activité',

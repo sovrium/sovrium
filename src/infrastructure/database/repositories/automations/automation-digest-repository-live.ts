@@ -10,11 +10,8 @@ import {
   AutomationDigestDatabaseError,
   AutomationDigestRepository,
 } from '@/application/ports/repositories/automations/automation-digest-repository'
+import { writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import {
   automationDigestBuckets as automationDigestBucketsPg,
   automationDigestItems as automationDigestItemsPg,
@@ -24,6 +21,14 @@ import {
   automationDigestItems as automationDigestItemsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/automation-digest'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import {
+  organizationOfOwnedRow,
+  ownedWhereFiled,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 const automationDigestBuckets = resolveDialectSchema(
   automationDigestBucketsPg,
@@ -35,31 +40,38 @@ const automationDigestItems = resolveDialectSchema(
 )
 
 /** Wrap a DB promise, adapting failures to AutomationDigestDatabaseError. */
-const wrap = makeDbWrap((cause) => new AutomationDigestDatabaseError({ cause }))
+const failed = (cause: unknown) => new AutomationDigestDatabaseError({ cause })
 
-const members: MembersOverDatabase<typeof AutomationDigestRepository> = {
+const wrap = makeDbWrap(failed)
+
+const members: MembersWithinBoundary<typeof AutomationDigestRepository> = {
   findOrCreateActiveBucket:
-    (db) =>
+    (db, dialect) =>
     ({ automationId, digestKey }) =>
-      wrap(async () => {
-        const existing = await db
-          .select({ id: automationDigestBuckets.id })
-          .from(automationDigestBuckets)
-          .where(
-            and(
-              eq(automationDigestBuckets.digestKey, digestKey),
-              eq(automationDigestBuckets.status, 'collecting')
+      writeWhileOrganizationOpen(
+        { client: db, dialect },
+        async (held) => {
+          const existing = await held
+            .select({ id: automationDigestBuckets.id })
+            .from(automationDigestBuckets)
+            .where(
+              and(
+                eq(automationDigestBuckets.digestKey, digestKey),
+                ownedWhereFiled(dialect, automationDigestBuckets.organizationId),
+                eq(automationDigestBuckets.status, 'collecting')
+              )
             )
-          )
-          .limit(1)
-        if (existing[0] !== undefined) return existing[0].id
+            .limit(1)
+          if (existing[0] !== undefined) return existing[0].id
 
-        const [created] = await db
-          .insert(automationDigestBuckets)
-          .values({ automationId, digestKey })
-          .returning({ id: automationDigestBuckets.id })
-        return created?.id ?? ''
-      }),
+          const [created] = await held
+            .insert(automationDigestBuckets)
+            .values({ ...organizationOfOwnedRow(dialect), automationId, digestKey })
+            .returning({ id: automationDigestBuckets.id })
+          return created?.id ?? ''
+        },
+        failed
+      ),
 
   addItem:
     (db, dialect) =>
@@ -102,7 +114,7 @@ const members: MembersOverDatabase<typeof AutomationDigestRepository> = {
       }),
 
   release:
-    (db) =>
+    (db, dialect) =>
     ({ digestKey, sort, limit }) =>
       wrap(async () => {
         const buckets = await db
@@ -111,6 +123,7 @@ const members: MembersOverDatabase<typeof AutomationDigestRepository> = {
           .where(
             and(
               eq(automationDigestBuckets.digestKey, digestKey),
+              ownedWhereFiled(dialect, automationDigestBuckets.organizationId),
               eq(automationDigestBuckets.status, 'collecting')
             )
           )
@@ -160,6 +173,9 @@ const members: MembersOverDatabase<typeof AutomationDigestRepository> = {
  * recorded on each bucket (it is a non-null FK) using the automation that
  * created the bucket, but it is not a lookup discriminator.
  *
+ * An app serving customer organisations keeps one bucket per key AND
+ * organisation: what one gathers is never released to another.
+ *
  * The schema doesn't enforce uniqueness on `digest_key`+`status` (only an
  * index), so this layer takes the first `collecting` row when one exists
  * and creates a new row otherwise. After `release`, the row's status flips
@@ -171,4 +187,7 @@ const members: MembersOverDatabase<typeof AutomationDigestRepository> = {
  * for timestamp-shaped strings. Numeric fields would need an explicit
  * cast; out of scope until a spec demands it.
  */
-export const AutomationDigestRepositoryLive = layerOverDatabase(AutomationDigestRepository, members)
+export const AutomationDigestRepositoryLive = layerWithinOrganization(
+  AutomationDigestRepository,
+  members
+)

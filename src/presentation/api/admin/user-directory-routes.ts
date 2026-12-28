@@ -26,7 +26,6 @@ import {
   hasUpdatePermissionForRoles,
 } from '@/domain/models/app/auth/permission-evaluator-service'
 import { seesPresence } from '@/domain/models/app/auth/presence-audience-service'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { forbiddenWriteFields } from '@/domain/models/app/tables/field-write-permission-service'
 import {
   appListsUserDirectory,
@@ -34,6 +33,7 @@ import {
 } from '@/domain/models/app/tables/fields/field-types/user/user-directory-need-service'
 import { candidateRolesOf } from '@/domain/models/app/tables/fields/field-types/user/user-field-candidates-service'
 import { logError } from '@/infrastructure/logging/logger'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { errorBody, notFound, unauthorized } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext, requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
 import { respondWith, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
@@ -87,6 +87,10 @@ import type { Context, Hono } from 'hono'
  * reach no one outside it either. An admin-equivalent role, and every caller of
  * an app without scope tables, is listed every pickable account.
  *
+ * In an app that declares `auth.organizations`, a caller working in one is
+ * listed the people of that organisation alone, one working in none nobody,
+ * and staff everybody: a condition of the same query.
+ *
  * A picker serving one field names it, `?table=<table>&field=<field>`: the
  * listing then narrows to that field's `candidates` roles, inside whatever the
  * caller may list. Naming a field she may not write, a field that is not a
@@ -96,8 +100,8 @@ import type { Context, Hono } from 'hono'
  * ## Where the query lives
  *
  * In `UserDirectoryRepositoryLive`, not here. Which accounts are pickable
- * (agents excluded, banned excluded), why the directory is deliberately NOT
- * organization-scoped, and why the case-insensitive match is spelled
+ * (agents excluded, banned excluded), whose
+ * organisation they belong to, and why the case-insensitive match is spelled
  * `lower(…) LIKE lower(…)` rather than `ILIKE` are all documented with the
  * implementation, because they are statements about the store's rows.
  *
@@ -221,18 +225,18 @@ const fieldNarrowingOf = (c: Context, app: App, readerId: string) =>
 
 /**
  * The scope narrowing of the reader's listing: in an app declaring
- * `auth.scopeTables`, the accounts sharing a scope record with her — unless her
- * role is admin-equivalent. `undefined` when the listing is not narrowed. A
+ * `auth.scopeTables`, the accounts sharing a scope record with her — unless she
+ * administers the app (`callerAdministers`). `undefined` when the listing is not narrowed. A
  * role that cannot be read narrows: the listing then shows only who shares a
  * record with her, never more.
  */
-const scopeOf = (app: App, readerId: string) =>
+const scopeOf = (c: Context, app: App, readerId: string) =>
   Effect.gen(function* () {
     const tableSlugs = app.auth?.scopeTables ?? []
     if (tableSlugs.length === 0) return undefined
-    // effect-swallow: an unreadable role is judged not admin-equivalent, so the listing narrows.
+    // effect-swallow: an unreadable role is judged not an administrator's, so the listing narrows.
     const role = yield* Effect.result(getUserRole(readerId, app))
-    if (role._tag === 'Success' && isAdminEquivalent(role.success, app)) return undefined
+    if (role._tag === 'Success' && callerAdministers(c, role.success, app)) return undefined
     return { userId: readerId, tableSlugs }
   })
 
@@ -329,7 +333,7 @@ const directoryProgram = (c: Context, app: App, readerId: string) =>
       return yield* respondWith(c, Effect.succeed({ users: [] }), userDirectoryResponseSchema)
     }
 
-    const scope = yield* scopeOf(app, readerId)
+    const scope = yield* scopeOf(c, app, readerId)
     const listed = yield* Effect.result(
       listDirectoryPage({
         appName: app.name,

@@ -32,7 +32,7 @@ tables:
 ## Constraints on the sweep
 
 - It runs daily at 03:30 in the operator timezone, never at startup, and nothing runs it early.
-- It deletes for good: the rows skip the trash and cannot be restored, and their comments go with them, files included. It starts no automation, sends no webhook and writes no record history. The server log gets one line per table with the number of rows deleted.
+- It deletes for good: the rows skip the trash and cannot be restored. Their comments are deleted too, with the files attached to those comments. It starts no automation, sends no webhook and writes no record history. The server log gets one line per table with the number of rows deleted.
 - A row that another table points at through a link with `onDelete: restrict` is kept, and counted as kept in the log line. Under `cascade` or `set-null`, linked rows follow the link's rule.
 - A trashed row inside the window stays restorable; one past it is deleted like any other.
 - A table frozen by an approval request is swept too. A request on a removed record ends `cancelled`.

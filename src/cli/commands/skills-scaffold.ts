@@ -156,7 +156,7 @@ const writeTargetForScaffold = async (
  *          banner — then one per agent file written.
  */
 export const writeSkillsForScaffold = async (projectDir: string): Promise<readonly string[]> => {
-  const catalogue = await loadSkillsCatalogue()
+  const catalogue = await loadSkillsCatalogue(projectDir)
   const shared = await sharesOneSkillsFolder(projectDir)
   if (shared) printStderr(SHARED_SKILLS_FOLDER_LINE)
   const targets: readonly SkillsTarget[] = shared ? ['claude'] : ['claude', 'agents']

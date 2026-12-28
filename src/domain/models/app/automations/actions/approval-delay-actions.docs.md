@@ -55,9 +55,9 @@ tables:
 ## Constraints on delay
 
 - `delay/wait` pauses for a `duration` (`30m`, `2d`) or `until` an ISO 8601 instant. An `until` without an offset is read in `SOVRIUM_TIMEZONE`; one already past continues at once.
-- A wait over one minute parks the run as `waiting-delay`. The trigger is answered at once, and a sweep resumes the run within a minute of `resumeAt`, in its own row.
-- 90 days at most: a longer `duration` is refused at validation; a further `until` fails the step. Use a `cron` trigger reading due records instead.
-- A long wait resumes against the config of the day it resumes. If the automation, the step or a loop or branch around it was renamed or removed, the run is cancelled. A secret a step returned before the wait comes back masked.
+- A wait over one minute parks the run as `waiting-delay`. The trigger is answered at once; a sweep resumes the run within a minute of `resumeAt`, in its own row.
+- 90 days at most: a longer `duration` is refused at validation; a further `until` fails the step. Use a `cron` trigger reading due records.
+- A long wait resumes on that day's config. If the automation, the step or a loop or branch around it was renamed or removed, the run is cancelled. Later steps read what earlier ones returned; the history shows `***` for a password or secret.
 - A paused automation keeps its due runs waiting. A loop that waits once per item parks once per item.
 - `delay/queue` spaces the next step by `interval`, at most one minute, for a rate-limited API. Runs started together are not spaced from one another; a throttle in minutes belongs on a `cron` trigger.
 - `delay/webhook` answers a `callbackUrl` and waits up to `timeout`. No route receives the callback yet, so the timeout is the outcome: the run continues and the step reads `timedOut: true`. Without `timeout`, it continues at once.

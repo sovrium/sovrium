@@ -49,6 +49,7 @@ import {
   withToolLabels,
 } from '@/domain/models/app/agents/stored-tool-call-service'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** A declared table's label as the console prints it, or `undefined` for an undeclared one. */
 export type TableLabelOf = (table: string) => string | undefined
@@ -260,7 +261,7 @@ export const buildAgentConversations = (
 ): Effect.Effect<
   AgentConversationsListOutcome,
   AdminAgentConversationsDatabaseError,
-  AdminAgentConversationsRepository
+  AdminAgentConversationsRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminAgentConversationsRepository
@@ -327,7 +328,7 @@ export const buildAgentConversationDetail = (
 ): Effect.Effect<
   AgentConversationDetailOutcome,
   AdminAgentConversationsDatabaseError,
-  AdminAgentConversationsRepository
+  AdminAgentConversationsRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminAgentConversationsRepository
@@ -368,7 +369,7 @@ export const listAllAgentConversations = (
 ): Effect.Effect<
   ReadonlyArray<AgentConversationListItem>,
   AdminAgentConversationsDatabaseError,
-  AdminAgentConversationsRepository
+  AdminAgentConversationsRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminAgentConversationsRepository
@@ -378,7 +379,8 @@ export const listAllAgentConversations = (
       found: ReadonlyArray<AgentConversationListItem>
     ): Effect.Effect<
       ReadonlyArray<AgentConversationListItem>,
-      AdminAgentConversationsDatabaseError
+      AdminAgentConversationsDatabaseError,
+      OrganizationBoundary
     > =>
       Effect.flatMap(
         repo.listConversations(buildListFilters({ ...input, limit: EXPORT_PAGE }, cursor, env)),

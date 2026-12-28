@@ -1,0 +1,22 @@
+# desktop/src-tauri/.audit-ignore — supply-chain advisory baseline for the desktop shell's Cargo.lock
+#
+# Advisory IDs the `Dependency Audit` [desktop-rust] scope (`cargo audit`, RustSec) tolerates for
+# `desktop/src-tauri/Cargo.lock`. Same RULES as the root `.audit-ignore` (read them there): every
+# entry is `<advisory-id> expires: YYYY-MM-DD`, with its justification in a `#` block directly
+# above it; the gate fails on a missing or past date. A tolerance reviewed for another lockfile
+# never carries over here, and this one never carries over there.
+
+# RUSTSEC-2026-0724 (GHSA-pw6x-mf6v-82h4, zbus, CVSS 3.1 medium 5.5, availability only): one
+# message with an unknown header field or flag makes zbus stop reading its D-Bus connection.
+# Affected: every version below 6.9.0. No 5.x or 4.x release has the fix (read 2026-12-27).
+#  - zbus 5.19.0 is compiled into the Linux desktop app only (AppImage and .deb), through
+#    tauri-plugin-single-instance 2.5.5 and tauri-plugin-opener 2.7.3. Both are the newest 2.x
+#    releases and both require zbus ^5.9, so no `cargo update` reaches 6.9.0.
+#  - zbus 4.4.0 is in the lockfile through keyring's optional secret-service crate, a feature this
+#    shell does not enable: `cargo tree --target all -i zbus@4.4.0` prints nothing.
+#  - Effect: a program able to send messages on the person's own session bus can stop a second
+#    launch or a sovrium:// link from reaching the open window until the app is restarted. Nothing
+#    is read or changed.
+# Clears when both plugins accept zbus 6.9.0 (tauri-apps/plugins-workspace#3716) or zbus ships a
+# corrected 5.x (z-galaxy/zbus#2264). The gate matches the ID alone, so this line covers both copies.
+RUSTSEC-2026-0724 expires: 2027-01-31

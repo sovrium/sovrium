@@ -32,11 +32,14 @@ import { announceRecordWrites } from '@/application/use-cases/tables/record-chan
 import { engineWrittenFlowOutput } from '@/application/use-cases/tables/signature-write-once-check'
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
 import { durationToMs } from '@/domain/kernel/time/parse-duration'
+import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
+import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
 import { mailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import { evidenceKeepUntil } from '@/domain/models/app/signatures/signature-evidence-chain-service'
 import { signingLinkPath } from '@/domain/models/app/signatures/signature-request-service'
 import { readSovriumDevClock } from '@/domain/models/process-env/dev-clock'
 import type { InvitedSigner } from '@/application/ports/repositories/signatures/signature-request-repository'
+import type { FilesNamedBy } from '@/application/use-cases/buckets/files-named-by'
 import type { App } from '@/domain/models/app'
 import type { RequestStatus } from '@/domain/models/app/signatures/signature-request-service'
 
@@ -63,6 +66,8 @@ export interface FlowRecordWrite {
   readonly tableName: string
   readonly recordId: string
   readonly fields: Readonly<Record<string, unknown>>
+  /** The documents a completion stored, when it writes them. */
+  readonly filesNamedBy: FilesNamedBy
 }
 
 /**
@@ -95,6 +100,13 @@ export const writeFlowStatus = <R>(
     fields: Object.fromEntries(
       Object.entries(values).map(([name, value]) => [name, engineWrittenFlowOutput(value)])
     ),
+    filesNamedBy: {
+      ...{ asks: 'nobody', because: 'stored-by-the-engine' },
+      files: Object.entries(files).map(([name, key]) => ({
+        key,
+        bucket: resolveFieldBucket(target.app, target.flow.table, name) ?? SYSTEM_BUCKET_NAME,
+      })),
+    },
   }).pipe(
     Effect.asVoid,
     Effect.tapCause((cause) =>

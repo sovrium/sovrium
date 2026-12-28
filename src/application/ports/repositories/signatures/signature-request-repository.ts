@@ -19,8 +19,10 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
 import type { DatabaseError } from '@/domain/errors'
+import type { App } from '@/domain/models/app'
 import type {
   ChainedSignatureEvent,
   SignatureEventBody,
@@ -151,29 +153,64 @@ export interface FlowSignatureOutcome {
   readonly statusCell?: CommittedRowChange | undefined
 }
 
+/** The organisation of a request sent since closed: no request is opened in it. */
+export class SignatureOrganizationClosed extends Data.TaggedError('SignatureOrganizationClosed')<{
+  readonly organizationId: string
+}> {}
+
+/** A record still saying its request is open, while the closing of its organisation ended it. */
+export interface UnsaidCancellation {
+  readonly organizationId: string
+  readonly flowName: string
+  readonly recordId: string
+}
+
+/** What names a request: its id, or one of its signers. */
+export type SignatureRequestName = { readonly requestId: string } | { readonly signerId: string }
+
 export class SignatureRequestRepository extends Context.Service<
   SignatureRequestRepository,
   {
-    /** Open a request: its row, its signers, their contacts and the `sent` event, at once. */
+    /**
+     * Open a request: its row, its signers, their contacts and the `sent`
+     * event, at once. A closing of the record's organisation comes wholly
+     * before it, and nothing is opened, or wholly after, and ends it.
+     */
     readonly open: (
       input: OpenSignatureRequestInput
-    ) => Effect.Effect<readonly InvitedSigner[], DatabaseError | SignatureRequestAlreadyOpen>
+    ) => Effect.Effect<
+      readonly InvitedSigner[],
+      DatabaseError | SignatureRequestAlreadyOpen | SignatureOrganizationClosed,
+      OrganizationBoundary
+    >
     readonly read: (
       requestId: string
     ) => Effect.Effect<SignatureRequestRow | undefined, DatabaseError>
     readonly signers: (
       requestId: string
     ) => Effect.Effect<readonly SignatureRequestSignerRow[], DatabaseError>
-    /** The newest `limit` requests, newest first, each with her signers in order. */
+    /**
+     * The newest `limit` requests, newest first, each with her signers in
+     * order: for a caller held to one organisation, of those it sent and those
+     * about a record every organisation shares.
+     */
     readonly recent: (
       limit: number
-    ) => Effect.Effect<readonly SignatureRequestWithSigners[], DatabaseError>
+    ) => Effect.Effect<readonly SignatureRequestWithSigners[], DatabaseError, OrganizationBoundary>
     /** The request of `flowName` on one record that has not ended. */
     readonly unended: (input: {
       readonly flowName: string
       readonly tableName: string
       readonly recordId: string
-    }) => Effect.Effect<SignatureRequestRow | undefined, DatabaseError>
+    }) => Effect.Effect<SignatureRequestRow | undefined, DatabaseError, OrganizationBoundary>
+    /**
+     * The customer organisation a request was sent in, named by the request
+     * or by one of its signers; `undefined` for a request on a record every
+     * organisation shares, and for none at all.
+     */
+    readonly organizationOf: (
+      named: SignatureRequestName
+    ) => Effect.Effect<string | undefined, DatabaseError>
     /** Whether one record has a request of any of `flowNames` that has not ended. */
     readonly hasUnended: (input: {
       readonly tableName: string
@@ -231,6 +268,16 @@ export class SignatureRequestRepository extends Context.Service<
     }) => Effect.Effect<ChainedSignatureEvent | undefined, DatabaseError>
     /** The open requests whose deadline has passed. */
     readonly overdue: (nowMs: number) => Effect.Effect<readonly string[], DatabaseError>
+    /**
+     * The records of closed organisations whose last request of a flow was
+     * cancelled and whose status field still says it is open: the writes a
+     * closing owes. None of one whose erasure has begun, which takes no write.
+     * Read across every organisation, for the sweep, or in `organizationId`.
+     */
+    readonly unsaidCancellations: (
+      app: App,
+      organizationId?: string
+    ) => Effect.Effect<readonly UnsaidCancellation[], DatabaseError>
     /** The requests every signer has signed, still to be completed. */
     readonly sealing: Effect.Effect<readonly string[], DatabaseError>
     /**

@@ -13,7 +13,7 @@ import {
 } from '@/application/ports/repositories/automations/automation-run-repository'
 import { parseRelay } from '@/domain/models/app/automations/run-relay-service'
 import { runTriggerOf } from '@/domain/models/app/automations/trigger-entries-service'
-import { findReadableRun, loadRunAccess } from './run-access'
+import { findReadableRun, loadRunAccess, type RunReader } from './run-access'
 import type {
   AuthDatabaseError,
   AuthRepository,
@@ -22,6 +22,7 @@ import type {
   AutomationApprovalDatabaseError,
   AutomationApprovalRepository,
 } from '@/application/ports/repositories/automations/automation-approval-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** Which run started a run by a call, and which runs its own calls started: ids only. */
@@ -45,25 +46,25 @@ const calledRunOf = (app: App, run: PersistedRun): string | undefined => {
 }
 
 /**
- * The run links of `run` as `userId` may see them: the run whose call started
+ * The run links of `run` as `reader` may see them: the run whose call started
  * it, and the runs its calls started, oldest first. Only runs the reader may
  * read are named, so the links never tell a reader a run exists that its
  * detail would answer `404` for; a reader who reads every run sees them all.
  */
 export const loadRunLinks = (input: {
   readonly run: PersistedRun
-  readonly userId: string
+  readonly reader: RunReader
   readonly readsEveryRun: boolean
   readonly app: App
 }): Effect.Effect<
   RunLinks,
   AuthDatabaseError | AutomationApprovalDatabaseError | AutomationRunDatabaseError,
-  AuthRepository | AutomationApprovalRepository | AutomationRunRepository
+  AuthRepository | AutomationApprovalRepository | AutomationRunRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
-    const { run, userId, readsEveryRun, app } = input
+    const { run, reader, readsEveryRun, app } = input
     const runs = yield* AutomationRunRepository
-    const access = readsEveryRun ? undefined : yield* loadRunAccess({ userId, app })
+    const access = readsEveryRun ? undefined : yield* loadRunAccess({ ...reader, app })
     const { runs: relayed } = yield* runs.listAll({
       relayedFrom: run.id,
       ...(access?.kind === 'scoped' ? { readableBy: access.scope } : {}),
@@ -75,6 +76,6 @@ export const loadRunLinks = (input: {
     const parentId = calledRunOf(app, run)
     const parentReadable =
       parentId !== undefined &&
-      (readsEveryRun || (yield* findReadableRun({ runId: parentId, userId, app })) !== undefined)
+      (readsEveryRun || (yield* findReadableRun({ ...reader, runId: parentId, app })) !== undefined)
     return { parentRunId: parentReadable ? parentId : null, childRunIds }
   }).pipe(Effect.withSpan('automations.load-run-links'))

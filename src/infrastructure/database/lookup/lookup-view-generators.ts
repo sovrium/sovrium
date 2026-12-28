@@ -7,7 +7,9 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import { getViewFormulaLayers, buildLayeredViewSQL } from '../formula/view-formula-generators'
+import { holdsOrganizationColumn } from '../sql/sql-organization-column'
 import { computedOnBaseRow, distinctJoins } from './lookup-base-read'
 import { buildComputedSelectClause, buildForwardLookupJoins } from './lookup-computed-columns'
 import {
@@ -161,13 +163,19 @@ export const generateLookupViewTriggers = (
   const updateBaseFields = getUpdateBaseFields(table)
   // DEFAULT-bearing columns, the automatic created_at too, are COALESCE(NEW.col, <default>).
   const createdAt = getInsertCreatedAtColumn(table, dialect)
-  const insertValues = [...getInsertValueExpressions(table, dialect), ...createdAt.values]
+  // The organisation is written once, at creation: the UPDATE trigger never names it.
+  const organization = holdsOrganizationColumn(table) ? [ORGANIZATION_COLUMN] : []
+  const insertValues = [
+    ...getInsertValueExpressions(table, dialect),
+    ...createdAt.values,
+    ...organization.map((column) => `NEW.${column}`),
+  ]
 
   // The INSERT trigger PRESERVES an explicitly-provided `id` (kept out of
   // getBaseFields — the UPDATE/DELETE triggers must never rewrite it — so it is
   // prepended only here). See getInsertIdExpression for the per-dialect,
   // per-primary-key-type semantics.
-  const insertFields = ['id', ...baseFields, ...createdAt.fields]
+  const insertFields = ['id', ...baseFields, ...createdAt.fields, ...organization]
   const insertFieldValues = [getInsertIdExpression(table, baseTableName, dialect), ...insertValues]
 
   if (dialect === 'sqlite') {

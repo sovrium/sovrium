@@ -6,6 +6,7 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { ShareLevel } from '@/domain/models/app/tables/record-share-service'
 
 /** Database error for record-share operations. */
@@ -49,10 +50,14 @@ export interface ShareHolder {
  * time by a person the table's `permissions.share` admits. The port stores and
  * reads rows only; what a share gives, and whether it still works, is judged at
  * every request by the record-share use-cases.
+ *
+ * A share belongs to the organisation of its record, and is listed, changed and
+ * removed inside it. Two members look past that: an account's own export, which
+ * holds what is hers in every organisation, and the boot's housekeeping.
  */
 export class RecordShareRepository extends Context.Service<
   RecordShareRepository,
-  {
+  WithinOrganization<{
     /** The record's shares, newest first, whatever their end date. */
     readonly listForRecord: (
       tableName: string,
@@ -113,10 +118,6 @@ export class RecordShareRepository extends Context.Service<
     readonly remove: (id: string) => Effect.Effect<void, RecordShareDatabaseError>
 
     /**
-     * Delete every share of a table that is not in `sharingTables`: the tables
-     * whose config no longer declares `permissions.share`, or no longer exist.
-     */
-    /**
      * Write the record's activity entry of a share made or changed (`share`)
      * or removed (`unshare`), naming who did it, the recipient and the level.
      * The record history and the activity feed never read these entries.
@@ -129,8 +130,12 @@ export class RecordShareRepository extends Context.Service<
       readonly changes: Readonly<Record<string, unknown>>
     }) => Effect.Effect<void, RecordShareDatabaseError>
 
+    /**
+     * Delete every share of a table that is not in `sharingTables`: the tables
+     * whose config no longer declares `permissions.share`, or no longer exist.
+     */
     readonly removeOutside: (
       sharingTables: readonly string[]
     ) => Effect.Effect<void, RecordShareDatabaseError>
-  }
+  }>
 >()('RecordShareRepository') {}

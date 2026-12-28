@@ -18,11 +18,11 @@ No operation ships for this yet: read `code` in the error envelope (**REST API O
 
 ## The status map
 
-- `400` `VALIDATION_ERROR`: validation failure; `errors[]` only when a field is named. `400` `BAD_REQUEST`: malformed request.
+- `400` `VALIDATION_ERROR`: validation failure; `errors[]` only when a field is named. Also a field whose JSON lists thousands of objects keyed by high numbers alone: send it in parts. `400` `BAD_REQUEST`: malformed request.
 - `401` `UNAUTHORIZED`: no session, or an expired one. `403` `FORBIDDEN`: authenticated and denied; only on CSV export and the form bulk handlers.
 - `404` `NOT_FOUND`: absent, or an access denial wearing the same answer. `405` `METHOD_NOT_ALLOWED`: the verb is not one this route accepts; `allowed` lists those that are.
 - `409` `CONFLICT`: a unique collision with a record the caller may read, single or batch, or a stale optimistic write.
-- `413` `PAYLOAD_TOO_LARGE`: the batch payload exceeds the hard 1000-id limit. `415` `UNSUPPORTED_MEDIA_TYPE`: the body is not declared `application/json`; send it with that `Content-Type`.
+- `413` `PAYLOAD_TOO_LARGE`: the batch exceeds the hard 1000-id limit, the body is over `API_BODY_LIMIT_BYTES` (64 KB on an address that reads a sign-in token, a passkey answer or the answer to a connection request), or it lists thousands of objects keyed by high whole numbers alone. Send it in parts. `415` `UNSUPPORTED_MEDIA_TYPE`: the body is not declared `application/json`; send it with that `Content-Type`.
 - `429` `RATE_LIMITED`: rate limit exceeded.
 - `500` `INTERNAL_ERROR`: unexpected server error, details redacted; quote its `requestId`. `500` `DATABASE_ERROR`: declared but never sent; a failed query answers `INTERNAL_ERROR`.
 - `502` `BAD_GATEWAY`: an upstream answered badly; retrying may work. `503` `SERVICE_UNAVAILABLE`: the instance is busy or briefly down, or the identical read yours waited on reached its deadline; wait for `Retry-After`, then retry once.

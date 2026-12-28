@@ -34,11 +34,11 @@ import {
   type InvitationServiceError,
 } from '@/application/ports/services/invitations'
 import { buildAcceptInvitationUrl } from '@/application/use-cases/auth/admin-invitation'
-import { resolveInvitationExpiryMs } from '@/application/use-cases/auth/invitation-issuance'
 import {
   withdrawByDecline,
   withdrawByRevoke,
 } from '@/application/use-cases/auth/invitation-withdrawal'
+import { resolveInvitationExpiryMs } from '@/domain/models/app/auth/invitation-expiry-service'
 import { logError } from '@/infrastructure/logging/logger'
 import type {
   InvitationMailer,

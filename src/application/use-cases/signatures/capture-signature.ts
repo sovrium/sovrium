@@ -15,19 +15,20 @@
  *
  * 1. consent is required (`CONSENT_REQUIRED`);
  * 2. the record is read as she may read it, and the statement is resolved from
- *    every pad of that page bound to the field, against the record as it stands
+ *    the pads that page draws for her, against the record as it stands
  *    now; one must hash to her digest, or the page changed (`STATEMENT_CHANGED`);
  * 3. the image is checked (a PNG within the size and dimension limits,
  *    `IMAGE_INVALID`) and stored create-only under the evidence namespace, in
- *    the bucket the field resolves to, recorded as her upload;
+ *    the bucket the field resolves to, recorded as her upload, and removed when
+ *    the signature is not stored;
  * 4. the value is version 2, stamped with the server's instant and a new
  *    evidence id, and identified by her account;
  * 5. it is written through the ordinary update road, so the write-once rule,
  *    the compare-and-set that settles two first signatures racing, the
  *    automations and the webhooks all apply.
  *
- * Who may sign (the field's write permission) is the route's to judge before
- * this runs. The evidence entry is the {@link SignatureEvidenceRecorder}'s to
+ * Who may sign (the field's write permission) and what the page she names shows
+ * her are the route's to judge before this runs. The evidence entry is the {@link SignatureEvidenceRecorder}'s to
  * write when one is provided, inside the update's own transaction: the value
  * and its evidence commit together or not at all.
  */
@@ -35,8 +36,11 @@
 import { Data, Effect, Option } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import { noteFileStoredForWrite } from '@/application/ports/services/files-stored-for-write'
 import { SignatureEvidenceRecorder } from '@/application/ports/services/signature-evidence-recorder'
 import { StorageService } from '@/application/ports/services/storage-service'
+import { NAMES_NO_FILE } from '@/application/use-cases/buckets/files-named-by'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import { recordWriteRequester } from '@/application/use-cases/tables/record-create-orchestration'
 import { updateRecordWithSideEffects } from '@/application/use-cases/tables/record-write-roads'
 import { engineAuthoredSignature } from '@/application/use-cases/tables/signature-write-once-check'
@@ -47,7 +51,6 @@ import { substituteRecordVars } from '@/domain/models/app/pages/substitute-recor
 import {
   capturedSignatureValue,
   isAcceptableSignatureImage,
-  padStatementsIn,
   signatureEvidenceImageKey,
   statementShown,
 } from '@/domain/models/app/signatures/signature-capture-service'
@@ -79,8 +82,8 @@ export interface CaptureSignatureInput {
   readonly typedName?: string | undefined
   /** The PNG of the mark; required when `method` is `drawn`. */
   readonly image?: Uint8Array | undefined
-  /** The declared page the pad was shown on. */
-  readonly page: string
+  /** The statements, as declared, of the field's pads on the page she signs from. */
+  readonly statements: readonly string[]
   /** SHA-256 of the statement as she read it. */
   readonly statementDigest: string
   readonly linkReader?: LinkReader | undefined
@@ -106,20 +109,16 @@ const readableRecord = (input: CaptureSignatureInput) =>
   })
 
 /** The statement she was shown, resolved by the server from the page she names. */
-const shownStatement = (input: CaptureSignatureInput, record: Readonly<Record<string, unknown>>) =>
-  Effect.gen(function* () {
-    const page = input.app.pages?.find((candidate) => candidate.name === input.page)
-    if (page === undefined) return yield* Effect.fail(new NotFoundError('Page not found'))
-    // A pad may sit in the page itself or in a component template it places.
-    const resolved = [
-      ...padStatementsIn(page, input.field),
-      ...padStatementsIn(input.app.components, input.field),
-    ].map((declared) => substituteRecordVars(declared, record))
-    const statement = statementShown(resolved, input.statementDigest)
-    return statement === undefined
-      ? yield* refuse('STATEMENT_CHANGED', 'The statement changed since the page was read')
-      : statement
-  })
+const shownStatement = (
+  input: CaptureSignatureInput,
+  record: Readonly<Record<string, unknown>>
+) => {
+  const resolved = input.statements.map((declared) => substituteRecordVars(declared, record))
+  const statement = statementShown(resolved, input.statementDigest)
+  return statement === undefined
+    ? refuse('STATEMENT_CHANGED', 'The statement changed since the page was read')
+    : Effect.succeed(statement)
+}
 
 /** The checked image, or none for a typed signature that sent none. */
 const checkedImage = (input: CaptureSignatureInput) => {
@@ -141,10 +140,13 @@ const storeImage = (
     const storage = yield* StorageService
     const key = signatureEvidenceImageKey(evidenceId)
     const bucket = resolveFieldBucket(input.app, input.tableName, input.field) ?? SYSTEM_BUCKET_NAME
-    yield* storage.upload(key, image, 'image/png', {
-      ...{ bucket, uploadedById: input.session.userId },
-      mode: 'create-only',
-    })
+    // Removed again if the signature is not stored: noted with the upload, whatever stops it next.
+    yield* storage
+      .upload(key, image, 'image/png', {
+        ...{ bucket, uploadedById: input.session.userId },
+        mode: 'create-only',
+      })
+      .pipe(Effect.andThen(noteFileStoredForWrite({ key, bucket })), Effect.uninterruptible)
     return key
   })
 
@@ -211,6 +213,8 @@ export const captureSignature = (input: CaptureSignatureInput) =>
     const write = updateRecordWithSideEffects({
       ...{ session, app, tableName, recordId, userRole, userGroups },
       fields: { [input.field]: engineAuthoredSignature(value) },
+      // A signature field names no attachment, so the write names none and lets none go.
+      ...{ filesNamedBy: NAMES_NO_FILE, replacedFiles: 'keep' },
       requester: recordWriteRequester(session.userId, userRole),
       forgetDerivedVariants: input.forgetDerivedVariants,
       ...(input.linkReader === undefined ? {} : { linkReader: input.linkReader }),
@@ -219,6 +223,7 @@ export const captureSignature = (input: CaptureSignatureInput) =>
     yield* withEvidence(input, { value, image, email: contact?.email }, write)
     return value
   }).pipe(
+    removingFilesOfRefusedWrite,
     Effect.withSpan('signatures.capture-signature', {
       attributes: { tableName: input.tableName, field: input.field },
     })

@@ -26,17 +26,21 @@ import {
   executionOfOutcome,
   storedApprovalCall,
 } from '@/domain/models/app/agents/approval-execution-service'
+import { agentHeldOnMailRun } from '@/domain/models/app/agents/mail-run-hold-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { runAgentTurnToEnd, type AgentTurnRequirements } from './agent-runtime'
 import { runApprovedToolCall, type AgentActionRunner } from './agent-tool-call'
 import { NOT_RUN_CONTENT } from './agent-turn-calls'
+import { lookupApproverEmail } from './approval'
 import { withAgentMcpTools } from './mcp-agent-tools'
 import type {
+  AgentCaller,
   AgentSurface,
   ApprovalContinuation,
 } from '@/application/ports/services/agent-approval-store'
 import type { ChatMessage } from '@/application/ports/services/ai-service'
 import type { App } from '@/domain/models/app'
+import type { PersonStanding } from '@/domain/models/app/agents/administrator-act-validation'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type {
   ApprovalExecution,
@@ -59,6 +63,26 @@ export const answerUnanswered = (
     }))
 }
 
+/**
+ * The person a paused turn answers, as the session that lets it go on: what
+ * follows has the powers of that session, not of the one it was asked from.
+ */
+export const letOnFrom = (
+  caller: AgentCaller | undefined,
+  session: Pick<PersonStanding, 'signInMethod'>
+): AgentCaller | undefined =>
+  caller === undefined
+    ? undefined
+    : {
+        ...caller,
+        grantOn: (table) => ({ ...caller.grantOn(table), signInMethod: session.signInMethod }),
+      }
+
+/** Who approved a held call: her account, and how she stands on the session she approved it from. */
+export interface CallApprover extends PersonStanding {
+  readonly id: string
+}
+
 /** What resumes an approved turn. */
 interface ResumeApprovedTurnInput<R> {
   /** The approved request: what its call runs from when no paused turn holds it. */
@@ -72,28 +96,35 @@ interface ResumeApprovedTurnInput<R> {
   readonly runActionFor: (
     caller: { readonly userId: string | undefined } | undefined
   ) => AgentActionRunner<R>
-  /** The email of the member who decided the approval, named on a failed run's row. */
-  readonly decidedByEmail?: string | undefined
+  /** Who approved it: judged for the call and for the rest of the turn, named on a failed run's row. */
+  readonly approver: CallApprover
 }
 
 /** The activity row of a resumed run the agent's daily budget refused. */
 export const RESUMED_RUN_FAILED_ACTION = 'ai.agent.run.failed'
 
-/** Record a resumed run the agent's day refused in the agent's activity; never fails. */
+/**
+ * Record a resumed run the agent's day refused in the agent's activity; never
+ * fails. The address of whoever approved is read as the row is written, the turn
+ * having gone on since: an account that is gone by then is not named.
+ */
 const recordRefusedRun = (
   error: { readonly _tag: string },
-  run: { readonly agent: Agent; readonly decidedByEmail?: string | undefined },
+  run: { readonly agent: Agent; readonly approver: CallApprover },
   surface: AgentSurface
 ) =>
   error._tag !== 'AgentCallRefused'
     ? Effect.void
-    : recordAiActivity({
-        actorType: 'agent',
-        actorName: run.agent.name,
-        action: RESUMED_RUN_FAILED_ACTION,
-        userEmail: run.decidedByEmail,
-        surface,
-      }).pipe(
+    : lookupApproverEmail(run.approver.id).pipe(
+        Effect.flatMap((email) =>
+          recordAiActivity({
+            actorType: 'agent',
+            actorName: run.agent.name,
+            action: RESUMED_RUN_FAILED_ACTION,
+            ...(email === '' ? {} : { userEmail: email }),
+            surface,
+          })
+        ),
         Effect.tapCause((cause) =>
           Effect.sync(() => {
             logError('[agent-runtime] a refused resumed run could not be recorded', cause)
@@ -134,7 +165,7 @@ const NOT_KEPT: ApprovalExecution = {
  * result, except on a run started from received mail, where nothing continues
  * the agent's turn. A resumed run the agent's day refuses, at a later call,
  * is recorded failed in the agent's activity (`ai.agent.run.failed`, naming
- * the member who decided), and its sentence goes to the operator log.
+ * the member who decided while she has an account), and its sentence goes to the operator log.
  */
 export const resumeApprovedTurn = <R>(
   input: ResumeApprovedTurnInput<R>
@@ -155,29 +186,47 @@ export const resumeApprovedTurn = <R>(
     return ran.execution
   }).pipe(Effect.withSpan('agents.resume-approved-turn'))
 
+/** Whom the approved turn answers: judged on the approver's session when she is the same person. */
+const callerOnceApproved = (
+  asked: AgentCaller | undefined,
+  approver: CallApprover
+): AgentCaller | undefined => (asked?.userId === approver.id ? letOnFrom(asked, approver) : asked)
+
+/**
+ * The agent as it asked: the calls of an approved script are judged as those of
+ * the run that held it, and on one received mail started, every write and
+ * outbound call waits for a person.
+ */
+const agentAsAsked = (agent: Agent, record: ApprovalRecord): Agent =>
+  record.origin?.kind === 'mail' ? agentHeldOnMailRun(agent, []) : agent
+
 /** Run the approved call, as the paused turn would have, or from what the request stores. */
 const runStoredCall = <R>(
   input: ResumeApprovedTurnInput<R>,
   continuation: ApprovalContinuation | undefined
 ) =>
   Effect.gen(function* () {
-    const { record } = input
-    const caller = continuation?.caller
+    const { record, approver } = input
+    const caller = callerOnceApproved(continuation?.caller, approver)
     // The approved call may be an external MCP tool, which `runOther` runs.
     const external = yield* withAgentMcpTools(input.agent, {
       runAction: input.runActionFor(caller ?? storedCaller(record)),
     })
+    const agent = agentAsAsked(input.agent, record)
     const context = {
       surface: continuation?.surface ?? surfaceOfOrigin(record),
-      agent: input.agent,
+      agent,
       app: input.app,
       caller,
+      setGoingBy: approver,
       // A call the resumed turn holds again is still the person's request.
       requestedById: caller?.userId ?? record.requestedById,
+      // And it still comes from the run the first one came from, which an erasure finds it by.
+      origin: record.origin,
       tools: external.tools,
     }
     const call = continuation?.call ?? storedApprovalCall(record)
-    const result = yield* runApprovedToolCall(input.agent, call, context)
+    const result = yield* runApprovedToolCall(agent, call, context)
     return { context, call, result, execution: executionOfOutcome(result.outcome, result.content) }
   })
 

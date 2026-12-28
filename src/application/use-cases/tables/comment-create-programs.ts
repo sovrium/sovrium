@@ -20,9 +20,11 @@ import {
 } from '@/domain/models/app/tables/comment-moderation-policy'
 import { logError } from '@/infrastructure/logging/logger'
 import { formatCommentResponse, type CreatedCommentWithGuestEmail } from './comment-query-programs'
+import { writesBesideRecordsOf } from './permissions/unowned-create'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { NewCommentAttachment } from '@/application/ports/repositories/comment-attachment-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 
 /**
@@ -97,7 +99,7 @@ export function createCommentProgram(config: CreateCommentConfig): Effect.Effect
     readonly author: UserMetadataWithOptionalImage | undefined
   },
   DatabaseError | NotFoundError,
-  CommentRepository
+  CommentRepository | OrganizationBoundary
 > {
   return Effect.gen(function* () {
     const comments = yield* CommentRepository
@@ -109,7 +111,7 @@ export function createCommentProgram(config: CreateCommentConfig): Effect.Effect
       ...{ session, tableName, recordId },
       isAdmin: actor === 'system',
     })
-    if (!hasAccess) {
+    if (!hasAccess || !(yield* writesBesideRecordsOf(tableName))) {
       return yield* Effect.fail(new NotFoundError('Record not found'))
     }
 
@@ -123,6 +125,7 @@ export function createCommentProgram(config: CreateCommentConfig): Effect.Effect
     const comment = yield* comments.create({
       session,
       tableId,
+      tableName,
       recordId,
       content,
       parentId: parentCommentId,

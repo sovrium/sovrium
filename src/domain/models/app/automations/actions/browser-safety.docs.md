@@ -19,7 +19,7 @@ automations:
         type: browser
         operator: run
         props:
-          allowedHosts: [shop.example.com] # the pages a run opens and their requests, checked again after each redirect
+          allowedHosts: [shop.example.com] # every request the browser makes, checked again after each redirect
           idempotencyKey: 'order-{{trigger.data.orderId}}' # one submission per key
           steps:
             - { do: goto, url: https://shop.example.com/order }
@@ -34,11 +34,12 @@ automations:
 
 ## Constraints on hosts
 
-- On Chrome, the pages a run opens and the requests they make while open go only to hosts in `allowedHosts`, checked again after each redirect. Private-network addresses are refused to them unless the operator sets `SOVRIUM_ALLOW_PRIVATE_OUTBOUND`.
+- With a Chrome Sovrium starts, every request and every connection the browser makes during a run goes only to hosts in `allowedHosts`, checked again after each redirect: pages, what they load, and addresses a page names to be loaded ahead of a visit. Sovrium connects to the address it checked, or goes through your outbound proxy.
+- With a Chrome reached through `BROWSER_CDP_URL`, or one that follows the machine's own proxy settings (**Env Vars: Browser Limits**), the list holds the pages a run opens and the requests they make while open. Give that Chrome a network with no route to private ranges.
+- Private-network addresses are refused unless the operator allows them (**Env Vars: Outbound**).
 - A written-out `goto` to an unlisted host refuses the app at start; one filled in from run data fails with `host_not_allowed`.
 - On Chrome, WebRTC, WebTransport, new windows and service workers to other hosts are unavailable. A site needing a video call does not get one.
 - On Chrome, a click that leads to a file download fails with `navigation_not_document`, and dialogs are answered: `alert` accepted, `confirm` answered no, `prompt` empty.
-- A name whose DNS answer changes between checks is not caught. Run a separate browser service on a network with no route to private ranges.
 - On the desktop app's WebKit, `allowedHosts` holds the pages a run stands on, not the requests they make. The address a `goto` opens is checked, then the page's address just before each click or key press, in the same instant as typing, choosing, attaching a file or reading a value from the page, and again where each step ends. A step that finds the page on another host, or cannot establish its address, fails with `host_not_allowed`. Holding a page's requests, and WebRTC with it, needs Chrome.
 
 ## Constraints on submitting once

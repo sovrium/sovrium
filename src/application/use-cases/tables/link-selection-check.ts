@@ -62,6 +62,7 @@ import type {
   QueryFilterNode,
   TableReadError,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 /** The sentence a refused link is answered with, after its field's name. */
@@ -78,7 +79,8 @@ export interface SelectionWrite {
   /** The row as it stands, when the write cannot name it by id (an upsert). */
   readonly held?: Effect.Effect<
     Readonly<Record<string, unknown>> | null | undefined,
-    TableReadError
+    TableReadError,
+    OrganizationBoundary
   >
 }
 
@@ -142,7 +144,7 @@ const rowsById = (
 ): Effect.Effect<
   ReadonlyMap<string, Readonly<Record<string, unknown>>>,
   TableReadError,
-  TableRepository
+  TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     if (ids.length === 0) return new Map()
@@ -167,7 +169,11 @@ interface Held {
 const heldOf = (
   context: CheckContext,
   writes: readonly SelectionWrite[]
-): Effect.Effect<Held, TableReadError, TableRepository | DataSourceRepository | AuthRepository> =>
+): Effect.Effect<
+  Held,
+  TableReadError,
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { app, session, tableName, fields } = context
     const ids = writes.flatMap((write) => (write.recordId === undefined ? [] : [write.recordId]))
@@ -193,7 +199,11 @@ export interface CheckContext {
 const heldRowOf = (
   write: SelectionWrite,
   held: Held
-): Effect.Effect<Readonly<Record<string, unknown>> | undefined, TableReadError> =>
+): Effect.Effect<
+  Readonly<Record<string, unknown>> | undefined,
+  TableReadError,
+  OrganizationBoundary
+> =>
   Effect.gen(function* () {
     if (write.recordId !== undefined) return held.rows.get(write.recordId)
     if (write.held === undefined) return undefined
@@ -217,7 +227,7 @@ const asksOf = (
   context: CheckContext,
   write: SelectionWrite,
   held: Held
-): Effect.Effect<readonly Ask[], TableReadError> =>
+): Effect.Effect<readonly Ask[], TableReadError, OrganizationBoundary> =>
   Effect.gen(function* () {
     const named = context.fields.filter((field) => Object.hasOwn(write.fields, field.name))
     if (named.length === 0) return []
@@ -262,7 +272,7 @@ export const offeredKeys = (
 ): Effect.Effect<
   ReadonlySet<string>,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { conditions } = probe
@@ -311,7 +321,7 @@ const refusalOf = (
 ): Effect.Effect<
   never,
   ValidationError | ForeignKeyViolationError | TableReadError,
-  TableRepository
+  TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { name, related } = refused.field
@@ -339,7 +349,7 @@ export const refuseUnofferedLinkTargets = (input: {
 }): Effect.Effect<
   void,
   ValidationError | ForeignKeyViolationError | TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, session, tableName, writes, reader } = input

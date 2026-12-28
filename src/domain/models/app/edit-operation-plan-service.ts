@@ -66,13 +66,17 @@ import { appendField, appendRootItems } from './edit-operation-yaml-service'
 /**
  * Records a plan needs counted before it can decide: of a kind of thing (its
  * stored name), those holding a value in `column`, those whose details equal
- * `where`, or those sharing their `column` value with another (`duplicates`).
+ * `where`, those whose list in `holdsAny.column` holds one of its `values`, or
+ * those sharing their `column` value with another (`duplicates`).
+ * Live records, or with `trashed` those in the trash instead.
  */
 export interface CountTarget {
   readonly table: string
   readonly column?: string | undefined
   readonly where?: ReadonlyArray<{ readonly column: string; readonly value: string }> | undefined
+  readonly holdsAny?: { readonly column: string; readonly values: readonly string[] } | undefined
   readonly duplicates?: true | undefined
+  readonly trashed?: true | undefined
 }
 
 /** A count read: a number, or `undefined` when it could not be read (or passed the ceiling). */

@@ -7,15 +7,15 @@
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
-import { fillKeyedEntry } from '@/domain/kernel/url/action-url'
+import { fillKeyedEntry, mapStringsFillingAddresses } from '@/domain/kernel/url/action-url'
 import {
   isRecordFieldRef,
   printableRecordFields,
+  substituteRecordVars,
   withRecordText,
 } from '@/domain/models/app/pages/substitute-record-vars'
 import { toInertTemplateValue } from '@/presentation/design/session-template'
-import { substituteRecordVars } from '@/presentation/render/resolve/data-source-contracts'
-import { derivedFieldsStamp, fieldItemStamp } from './description-field-stamps'
+import { derivedFieldsStamp, fieldItemStamp, filledDetailOf } from './description-field-stamps'
 import { editSelectRecordPatch } from './edit-select-record'
 import { readerZoneCurrentLabelOf, readerZoneDetailOf } from './reader-zone-substitution'
 import { fillAddress, isAddressProp } from './record-address-attributes'
@@ -29,9 +29,9 @@ import type { ConfirmObject } from '@/domain/models/app/pages/components/confirm
 
 /**
  * `$record.*` template substitution for the non-prop/content/children surfaces of
- * a collection-bound component — an action's `inputData` map and a form's
- * `fields[].defaultValue`. Kept in its own module so `data-source-resolver.ts`
- * stays under its `max-lines` cap.
+ * a collection-bound component: a `fetch` action, another action's `inputData`
+ * map, a form's `fields[].defaultValue` and the rest of what
+ * {@link buildRecordTemplatePatch} fills.
  */
 
 /**
@@ -157,9 +157,13 @@ export function substituteRecordInProps(
 }
 
 /**
- * Substitute `$record.*` tokens inside an action's `inputData` map (used by
- * automation / fetch buttons). Returns the action unchanged when it has no
- * templated `inputData`. Non-string values pass through untouched.
+ * Substitute `$record.*` tokens inside an action. A `fetch` action is filled
+ * whole, as a row fills its own (`record-typed-fields.ts`): the address it
+ * requests, each value ONE value of it, its body, its file name and what its
+ * outcomes say. The browser holds no record for such a button, so a token left
+ * here would be sent as written. Any other action has its `inputData` map
+ * filled (an automation's), and is returned unchanged when it has none.
+ * Non-string values pass through untouched.
  */
 function substituteRecordInAction(action: unknown, record: Record<string, unknown>): unknown {
   if (action === null || typeof action !== 'object') return action
@@ -168,6 +172,12 @@ function substituteRecordInAction(action: unknown, record: Record<string, unknow
   const { type, value } = action as { readonly type?: unknown; readonly value?: unknown }
   if (type === 'clipboard' && typeof value === 'string') {
     return { ...action, value: substituteRecordVars(value, record) }
+  }
+  if (type === 'fetch') {
+    const printable = printableRecordFields(record)
+    return mapStringsFillingAddresses(action, (text, encode) =>
+      substituteRecordVars(text, printable, encode)
+    )
   }
   const { inputData } = action as { inputData?: unknown }
   if (!isRecord(inputData)) return action
@@ -241,13 +251,13 @@ function substituteRecordInConfirm(confirm: unknown, raw: Record<string, unknown
 
 /**
  * Build the spreadable `{ action?, fields?, confirmText? }` patch for a
- * collection-template component — substituting `$record.*` in an action's
- * `inputData`, a form's `fields[].defaultValue`, an alert dialog's
- * `confirmText` (the name a reader types to confirm a delete), a button's `confirm` gate, a derived
- * breadcrumb's `currentLabel` (the record's own name ending the trail) and an
- * enumerated trail's `breadcrumbItems` labels. Keys are present
- * only when there is something to spread, so the caller can `...patch` without
- * clobbering absent fields.
+ * collection-template component — substituting `$record.*` in a `fetch` action
+ * or another action's `inputData`, a form's `fields[].defaultValue`, an alert
+ * dialog's `confirmText` (the name a reader types to confirm a delete), a
+ * button's `confirm` gate, a derived breadcrumb's `currentLabel` (the record's
+ * own name ending the trail) and an enumerated trail's `breadcrumbItems` labels.
+ * Keys are present only when there is something to spread, so the caller can
+ * `...patch` without clobbering absent fields.
  */
 export function buildRecordTemplatePatch(
   component: {
@@ -349,7 +359,8 @@ export function withDescriptionFieldValues(
     if (fieldsFrom === 'table') return derivedFieldsStamp(record, prose, tableName)
     return {
       ...(mapStringsDeep(item, (value) => substituteRecordVars(value, record)) as object),
-      ...(typeof detail === 'string' && { detail: substituteRecordVars(detail, prose) }),
+      ...(typeof detail === 'string' &&
+        filledDetailOf(detail, substituteRecordVars(detail, prose))),
       ...readerZoneDetailOf(detail, prose),
       ...formatSourceOf(detail, format, record, tableName),
       ...(typeof field === 'string' && fieldItemStamp(field, record, prose, tableName)),

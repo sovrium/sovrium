@@ -1488,13 +1488,22 @@ mod tests {
             assert!(!payload.to_string().contains("baseUrl"), "{payload}");
             assert!(!payload.to_string().contains("://"), "{payload}");
         }
-        for choice in [account(), compatible("https://api.example.com/v1")] {
+        for (case, choice) in [
+            ("a provider's own service", account()),
+            (
+                "an address elsewhere",
+                compatible("https://api.example.com/v1"),
+            ),
+        ] {
             assert_eq!(
                 choice_changed_payload(Some(&choice))["onThisComputer"],
                 false,
-                "{choice:?}"
+                "{case}"
             );
-            assert!(!ChoiceView::of(Some(choice.clone()), true).on_this_computer);
+            assert!(
+                !ChoiceView::of(Some(choice.clone()), true).on_this_computer,
+                "{case}"
+            );
         }
         let none = serde_json::to_value(ChoiceView::of(None, false)).unwrap();
         assert_eq!(
@@ -1535,7 +1544,7 @@ mod tests {
             "https://localhost:{port}/v1"
         ))));
         // Nobody listening: the existing words, in either scheme.
-        drop(listener);
+        crate::machine::close_for_good(listener);
         for scheme in ["http", "https"] {
             assert_eq!(
                 at(format!("{scheme}://localhost:{port}/v1")),

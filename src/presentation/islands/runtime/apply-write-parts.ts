@@ -45,7 +45,8 @@ const joinedTables = (tables: readonly WrittenTable[]): readonly WrittenTable[] 
     return joined.map((row) => (row === held ? merged : row))
   }, [])
 
-const isSaved = ({ status }: WriteAnswer): boolean =>
+/** Whether the server saved what was sent. */
+export const isSaved = ({ status }: WriteAnswer): boolean =>
   status !== undefined && status >= 200 && status < 300
 
 /** The refusal a write sent in parts says: the first the server gave, else the first unanswered part. */

@@ -25,9 +25,9 @@
 
 import { sql, type SQL } from 'drizzle-orm'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
-import { FORGET_SLICE } from '@/infrastructure/database/ai-compute-status-sql'
 import { executeRawOn, type RawSqlRunner } from '@/infrastructure/database/sql/dialect-execute'
 import { getExistingColumnNames } from '@/infrastructure/database/sql/dialect-introspection'
+import { chunksOf, inTurn } from '@/infrastructure/database/sql/statement-slices'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /** Record ids per table, by the table's database name. */
@@ -66,13 +66,6 @@ const unseen = (
         ids.filter((id) => seen.get(table)?.has(id) !== true)
       ),
     new Map()
-  )
-
-/** `each` over `items`, one at a time: the statements share one transaction. */
-const inTurn = <T, R>(items: readonly T[], each: (item: T) => Promise<R>): Promise<readonly R[]> =>
-  items.reduce<Promise<readonly R[]>>(
-    async (previous, item) => [...(await previous), await each(item)],
-    Promise.resolve([])
   )
 
 /**
@@ -251,11 +244,9 @@ const cascadedChildren = async (
   return keyed.filter(([, ids]) => ids.length > 0)
 }
 
-/** `ids` as `p.id IN (…)` predicates, {@link FORGET_SLICE} ids each. */
+/** `ids` as `p.id IN (…)` predicates, one per slice a statement binds. */
 const idSlices = (ids: readonly string[]): readonly SQL[] =>
-  Array.from({ length: Math.ceil(ids.length / FORGET_SLICE) }, (_, index) =>
-    parentIdIn(ids.slice(index * FORGET_SLICE, (index + 1) * FORGET_SLICE))
-  )
+  chunksOf(ids).map((slice) => parentIdIn(slice))
 
 /**
  * Which rows of the table a delete removes: some ids, every row, or the rows

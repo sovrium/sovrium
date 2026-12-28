@@ -42,8 +42,25 @@ export interface ResumeFrame {
 /** What a container step adds to the frame its parent writes for it. */
 export type ResumeContainerFrame = Omit<ResumeFrame, 'step' | 'index'>
 
+/** A value the history of the run replaced: the row of its step, its place there, the value. */
+export interface KeptValue {
+  readonly row: number
+  /** `/output/password`, or inside a path or a loop `/paths/0/steps/1/output/password`. */
+  readonly at: string
+  readonly value: unknown
+}
+
+/** What a run that waits keeps to go on with: shown to nobody, dropped when it goes on. */
+export interface KeptForResume {
+  /** What its steps really held wherever their rows read `***`. */
+  readonly kept?: readonly KeptValue[]
+  /** The secret texts it met so far, and the passwords accounts were opened with. */
+  readonly secrets?: readonly string[]
+  readonly passwords?: readonly string[]
+}
+
 /** The resume cursor a parked run stores. */
-export interface ResumeCursor {
+export interface ResumeCursor extends KeptForResume {
   readonly v: 1
   readonly frames: readonly ResumeFrame[]
 }
@@ -61,9 +78,16 @@ const FrameSchema = Schema.Struct({
   selected: Schema.optional(Schema.Array(Schema.String)),
 })
 
+const TextsSchema = Schema.Array(Schema.String)
+
 const CursorSchema = Schema.Struct({
   v: Schema.Literal(1),
   frames: Schema.Array(FrameSchema),
+  kept: Schema.optional(
+    Schema.Array(Schema.Struct({ row: PositionSchema, at: Schema.String, value: Schema.Unknown }))
+  ),
+  secrets: Schema.optional(TextsSchema),
+  passwords: Schema.optional(TextsSchema),
 })
 
 const decodeCursor = Schema.decodeUnknownOption(CursorSchema)
@@ -90,6 +114,39 @@ export const parseResumeCursor = (raw: unknown): ResumeCursor | undefined => {
   if (decoded._tag === 'None' || decoded.value.frames.length === 0) return undefined
   const cursor = decoded.value as ResumeCursor
   return isWellFormed(cursor.frames) ? cursor : undefined
+}
+
+/**
+ * What a waiting run kept to go on with, from its stored cursor: empty for a
+ * run that kept nothing. A run paused inside a step for a person's
+ * confirmation stores no frame, and keeps these all the same.
+ */
+export const keptForResumeOf = (raw: unknown): KeptForResume => {
+  const decoded = decodeCursor(raw)
+  if (decoded._tag === 'None') return {}
+  const { kept, secrets, passwords } = decoded.value
+  return {
+    ...(kept === undefined ? {} : { kept: kept as readonly KeptValue[] }),
+    ...(secrets === undefined ? {} : { secrets }),
+    ...(passwords === undefined ? {} : { passwords }),
+  }
+}
+
+/**
+ * A stored cursor as a reader of the raw rows is shown it: where the run
+ * stands, without what it keeps to go on with nor the item a loop stands on.
+ */
+export const shownCursorOf = (raw: unknown): unknown => {
+  if (!isRecord(raw)) return raw
+  const { kept: _kept, secrets: _secrets, passwords: _passwords, ...shown } = raw
+  const { frames } = shown as { readonly frames?: unknown }
+  if (!Array.isArray(frames)) return shown
+  const placed = frames.map((frame: unknown) => {
+    if (!isRecord(frame)) return frame
+    const { itemValue: _itemValue, ...place } = frame
+    return place
+  })
+  return { ...shown, frames: placed }
 }
 
 /** A step of a configuration as the frame matcher reads it. */

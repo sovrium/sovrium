@@ -6,6 +6,8 @@
  */
 
 import { Effect } from 'effect'
+import { namedByPerson } from '@/application/use-cases/buckets/files-named-by'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import {
   batchDeleteWithSideEffects,
   batchUpdateWithSideEffects,
@@ -24,7 +26,7 @@ import { inWriteLanguage } from '@/domain/models/app/tables/translatable-write-s
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { pageWriteLanguage } from '@/presentation/api/runtime/page-write-language'
-import { readFormBody } from '@/presentation/api/runtime/request-body'
+import { withFormBody, type FormBody } from '@/presentation/api/runtime/request-body'
 import {
   answerFailures,
   respondWith,
@@ -33,6 +35,7 @@ import {
 import { formatValidationError } from '@/presentation/api/tables/validation'
 import { refuseUnlistedBatchIds } from './batch-record-ids'
 import { refuseEngineKeptColumns } from './engine-column-guard'
+import { getLinkReader } from './link-reader'
 import { callerUnlistedRows } from './readable-table-gate'
 import {
   checkedUpdateValues,
@@ -40,7 +43,6 @@ import {
   validateUpdateComputedFields,
 } from './record-update-guards'
 import { filterAllowedFieldsWithRole } from './record-update-permissions'
-import { getLinkReader } from './relationship-rules'
 import { enforceBulkMutationGate, guardForTable, passesTableRoleGate } from './row-level-guard'
 import { maskUnreadableUniqueConflict, updatedWrite } from './unique-conflict-mask'
 import type { App } from '@/domain/models/app'
@@ -105,11 +107,17 @@ const refuseBulkDeleteRows = (
  * the browser proceeds (eliminates race conditions in E2E tests).
  */
 export function handleFormBulkDelete(c: Context, app: App) {
-  return runHandlerEffect(c, answerFailures(c, formBulkDeleteResponse(c, app)))
+  return runHandlerEffect(
+    c,
+    answerFailures(
+      c,
+      withFormBody(c, (body) => formBulkDeleteResponse(c, app, body))
+    )
+  )
 }
 
 /** Gate, delete and redirect a form's bulk delete, as one program. */
-const formBulkDeleteResponse = (c: Context, app: App) =>
+const formBulkDeleteResponse = (c: Context, app: App, body: FormBody) =>
   Effect.gen(function* () {
     const { session, tableName, userRole, userGroups } = getTableContext(c)
 
@@ -128,7 +136,6 @@ const formBulkDeleteResponse = (c: Context, app: App) =>
       return notFound(c)
     }
 
-    const body = yield* readFormBody(c)
     const ids = parseJsonField<readonly string[]>(body['_ids'], [])
     const redirectPath = typeof body['_redirect'] === 'string' ? body['_redirect'] : undefined
 
@@ -325,15 +332,21 @@ const resolveBulkUpdateGates = (input: {
  * the browser proceeds (eliminates race conditions in E2E tests).
  */
 export function handleFormBulkUpdate(c: Context, app: App) {
-  return runHandlerEffect(c, answerFailures(c, formBulkUpdateResponse(c, app)))
+  return runHandlerEffect(
+    c,
+    answerFailures(
+      c,
+      // An inline attachment stored for an update that wrote nothing is removed.
+      removingFilesOfRefusedWrite(withFormBody(c, (body) => formBulkUpdateResponse(c, app, body)))
+    )
+  )
 }
 
 /** Gate, update and redirect a form's bulk update, as one program. */
-const formBulkUpdateResponse = (c: Context, app: App) =>
+const formBulkUpdateResponse = (c: Context, app: App, body: FormBody) =>
   Effect.gen(function* () {
     const { session, tableName, userRole, userGroups } = getTableContext(c)
 
-    const body = yield* readFormBody(c)
     const ids = parseJsonField<readonly string[]>(body['_ids'], [])
     // A plain string fills the language of the page the action was run from.
     const posted = parseJsonField<Record<string, unknown>>(body['_data'], {})
@@ -366,8 +379,8 @@ const formBulkUpdateResponse = (c: Context, app: App) =>
       c,
       batchUpdateWithSideEffects({
         ...{ session, tableName, app, linkReader: getLinkReader(c) },
-        records: recordsData,
-        returnRecords: false,
+        ...{ records: recordsData, returnRecords: false },
+        filesNamedBy: namedByPerson(session.userId, userRole),
         requester: recordWriteRequester(session.userId, userRole),
         userGroups,
       })

@@ -122,6 +122,24 @@ export const emitAuditEvent = (
   }).pipe(Effect.withSpan('admin.audit-log.emit', { attributes: { action: input.action } }))
 
 /**
+ * The entry of an act that must not stand unrecorded, ready for the store: for
+ * a caller that writes it in the transaction of the act itself. Fails for an
+ * action missing from the catalog.
+ */
+export const auditEntryFor = (
+  input: EmitAuditInput
+): Effect.Effect<Readonly<AuditLogEntry>, AuditLogWriteError> =>
+  Effect.gen(function* () {
+    const resourceType = resolveResourceType(input.action)
+    if (!resourceType) {
+      return yield* new AuditLogWriteError({
+        cause: `action "${input.action}" is not in the audit catalog`,
+      })
+    }
+    return auditEntryOf(input, resourceType, yield* InProcessCaller)
+  }).pipe(Effect.withSpan('admin.audit-log.entry-for', { attributes: { action: input.action } }))
+
+/**
  * Emit one audit-log entry BEFORE an action that must not go ahead unrecorded,
  * failing when the entry is not stored: an action missing from the catalog,
  * or a store that did not take the row. The caller withholds the action on
@@ -131,14 +149,7 @@ export const emitAuditEventOrFail = (
   input: EmitAuditInput
 ): Effect.Effect<void, AuditLogWriteError, AuditLogRepository> =>
   Effect.gen(function* () {
-    const resourceType = resolveResourceType(input.action)
-    if (!resourceType) {
-      return yield* new AuditLogWriteError({
-        cause: `action "${input.action}" is not in the audit catalog`,
-      })
-    }
-    const calledBy = yield* InProcessCaller
-    yield* (yield* AuditLogRepository).appendOrFail(auditEntryOf(input, resourceType, calledBy))
+    yield* (yield* AuditLogRepository).appendOrFail(yield* auditEntryFor(input))
   }).pipe(Effect.withSpan('admin.audit-log.emit-or-fail', { attributes: { action: input.action } }))
 
 /** List entries matching the optional filter, newest first. */

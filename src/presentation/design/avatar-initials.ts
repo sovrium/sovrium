@@ -9,12 +9,11 @@
  * Initials derived from a name — the rung of the avatar fall-back chain most
  * people land on, because most people have never uploaded a picture.
  *
- * It lives in `presentation/utils` because BOTH sides of the SSR/island seam
- * need it and `[internal ref]` forbids either reaching the other:
- * the `avatar` renderer derives them server-side for a record, and the client
- * session fill derives them for the signed-in caller once their name has
- * resolved. One rule, one home — the same reasoning as the shared recipes next
- * door.
+ * It lives in `presentation/design` because BOTH sides of the SSR/island seam
+ * need it and neither may import the other: the server derives them for a
+ * record and for an organisation, and the browser for the signed-in caller once
+ * their name has resolved, and for the organisations its switcher lists. One
+ * rule, one home — the same reasoning as the shared recipes next door.
  */
 
 /**

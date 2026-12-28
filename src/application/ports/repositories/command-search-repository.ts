@@ -7,6 +7,7 @@
 
 import { Context, Data } from 'effect'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
 import type { Effect } from 'effect'
 
@@ -94,16 +95,21 @@ export class CommandSearchRepository extends Context.Service<
      */
     readonly loadFavoriteIds: (
       userId: string
-    ) => Effect.Effect<ReadonlySet<string>, CommandSearchDatabaseError>
+    ) => Effect.Effect<ReadonlySet<string>, CommandSearchDatabaseError, OrganizationBoundary>
 
     /**
      * Search a single table's text columns for the query. A failing/unreadable
      * table search resolves to an empty list rather than throwing (a broken
      * table is skipped, the rest of the search proceeds); only a row filter
-     * naming an operator no compiler knows fails, as that refusal.
+     * naming an operator no compiler knows fails, as that refusal. A record of
+     * another customer organisation is never a candidate.
      */
     readonly searchTable: (
       input: TableSearchInput
-    ) => Effect.Effect<readonly TableSearchMatch[], UncompilableFilterOperatorError>
+    ) => Effect.Effect<
+      readonly TableSearchMatch[],
+      UncompilableFilterOperatorError,
+      OrganizationBoundary
+    >
   }
 >()('CommandSearchRepository') {}

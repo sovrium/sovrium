@@ -12,6 +12,7 @@ import { AiLive } from '@/infrastructure/ai/layer'
 import { SpeechServiceLive } from '@/infrastructure/ai/speech/speech-service-live'
 import { accountProvisionerFor } from '@/infrastructure/auth/better-auth/account-provisioner-live'
 import { NoAuthLayer } from '@/infrastructure/auth/better-auth/auth-service'
+import { ConfigOrganizationEngineLive } from '@/infrastructure/auth/better-auth/config-organization-engine-live'
 import { invitationIssuerFor } from '@/infrastructure/auth/better-auth/invitation-issuer-live'
 import { TypeScriptValidatorLive } from '@/infrastructure/automations/typescript-validator'
 import { OAuthStateStoreLive } from '@/infrastructure/connections/oauth-state-store-live'
@@ -29,6 +30,13 @@ import { InvitationTokenRepositoryLive } from '@/infrastructure/database/reposit
 import { OAuthClientStandingRepositoryLive } from '@/infrastructure/database/repositories/auth/oauth-client-standing-repository-live'
 import { OAuthConnectionRepositoryLive } from '@/infrastructure/database/repositories/auth/oauth-connection-repository-live'
 import { OAuthServerRepositoryLive } from '@/infrastructure/database/repositories/auth/oauth-server-repository-live'
+import { OrganizationApiKeyRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-api-key-repository-live'
+import { OrganizationExportRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-export-repository-live'
+import { OrganizationInvitationRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-invitation-repository-live'
+import { OrganizationLifecycleRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-lifecycle-repository-live'
+import { OrganizationMemberRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-member-repository-live'
+import { OrganizationRecordsRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-records-repository-live'
+import { OrganizationRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-repository-live'
 import { OrganizationTeamRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-team-repository-live'
 import { AdminAutomationsRepositoryLive } from '@/infrastructure/database/repositories/automations/admin-automations-repository-live'
 import { AutomationChainWritesRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-chain-writes-repository-live'
@@ -48,6 +56,7 @@ import { McpAuditRepositoryLive } from '@/infrastructure/database/repositories/m
 import { McpInternalsRepositoryLive } from '@/infrastructure/database/repositories/mcp/mcp-internals-repository-live'
 import { CalendarFeedTokenRepositoryLive } from '@/infrastructure/database/repositories/tables/calendar-feed-token-repository-live'
 import { DataSourceRepositoryLive } from '@/infrastructure/database/repositories/tables/data-source-repository-live'
+import { TableRepositoryLive } from '@/infrastructure/database/repositories/tables/table-repository-live'
 import { TablesOverviewRepositoryLive } from '@/infrastructure/database/repositories/tables/tables-overview-repository-live'
 import { UserEntityListRepositoryLive } from '@/infrastructure/database/repositories/tables/user-entity-list-repository-live'
 import { UsersDirectoryRepositoryLive } from '@/infrastructure/database/repositories/tables/users-directory-repository-live'
@@ -60,6 +69,7 @@ import { LoggerLive, logError } from '@/infrastructure/logging/logger'
 import { ContentDirReaderLive } from '@/infrastructure/markdown/content-dir-reader-live'
 import { CronSchedulerLive } from '@/infrastructure/scheduling/cron-scheduler-live'
 import { PageCacheLive } from '@/infrastructure/server/cache/page-cache-live'
+import { RunHistoryJudgeLive } from '@/infrastructure/server/run-history-judge-live'
 import { StaticSiteGeneratorLive } from '@/infrastructure/server/static-site-generator-live'
 import { StorageLive } from '@/infrastructure/storage/layer'
 import { SecurityEventPublisher } from '@/infrastructure/telemetry/security-events/security-event-stream'
@@ -153,7 +163,10 @@ const DatabaseBackedRepositories = Layer.mergeAll(
   // `system.ai_agent_daily_usage`, read and added to over this database.
   AgentGuardLive,
   // The records a mail-started chain wrote, kept on its root run.
-  AutomationChainWritesRepositoryLive
+  AutomationChainWritesRepositoryLive,
+  // `TableRepository` — the boot undoes the writes of an interrupted run, and a
+  // file such a write stored goes only once no record names it.
+  TableRepositoryLive
 )
 
 // The ports built over the app's ONE auth engine: `AccountProvisioner` (the
@@ -161,6 +174,25 @@ const DatabaseBackedRepositories = Layer.mergeAll(
 // pending invitations a seed run issues).
 const authPortsFor = (authLayer: Layer.Layer<Auth, never, Database>) =>
   Layer.mergeAll(accountProvisionerFor(authLayer), invitationIssuerFor(authLayer))
+
+// `OrganizationTeamRepository` — the group-management reads layered on top
+// of Better Auth's `organization` plugin, scoped to this instance's single
+// organization BY CONTRACT so no caller can be written with the wrong
+// tenant id. `OrganizationRepository` beside it is the opposite: every
+// organisation but that one, for an app declaring `auth.organizations`,
+// with its people, the invitations to it and the API keys working in it, and
+// the engine the operator's command line opens one with, built on demand.
+const OrganizationRepositories = Layer.mergeAll(
+  OrganizationTeamRepositoryLive,
+  OrganizationRepositoryLive,
+  OrganizationLifecycleRepositoryLive,
+  OrganizationMemberRepositoryLive,
+  OrganizationExportRepositoryLive,
+  OrganizationRecordsRepositoryLive,
+  OrganizationApiKeyRepositoryLive,
+  OrganizationInvitationRepositoryLive,
+  ConfigOrganizationEngineLive
+)
 
 // `Auth`, plus the `AccountProvisioner` port built over that same instance (the
 // first-admin bootstrap creates accounts through the engine, never through a
@@ -234,11 +266,7 @@ const appLayerWithAuth = (authLayer: Layer.Layer<Auth, never, Database>) =>
     // belongs to `@better-auth/oauth-provider`. With it, whether people
     // connected a metadata-document client (`metadata-client-budgets.ts`).
     Layer.merge(OAuthServerRepositoryLive, OAuthClientStandingRepositoryLive),
-    // `OrganizationTeamRepository` — the group-management reads layered on top
-    // of Better Auth's `organization` plugin, scoped to this instance's single
-    // organization BY CONTRACT so no caller can be written with the wrong
-    // tenant id.
-    OrganizationTeamRepositoryLive,
+    OrganizationRepositories,
     // `InvitationTokenRepository` — the one invitation query an HTTP route
     // makes (accept). The other eleven stay with the better-auth-adjacent
     // module that legitimately holds a handle.
@@ -260,7 +288,9 @@ const appLayerWithAuth = (authLayer: Layer.Layer<Auth, never, Database>) =>
     // `BootLedgerRepository` — bound here rather than per request because it
     // has two callers on two paths: the admin reads, through `provideDomain`,
     // and the boot capture, which is no request at all (`startup-database.ts`).
-    BootLedgerRepositoryLive,
+    // `RunHistoryJudge` reads it once per server: what the kept configurations
+    // say of the recorded runs is asked by every read of the run history.
+    RunHistoryJudgeLive.pipe(Layer.provideMerge(BootLedgerRepositoryLive)),
     // `AdminDigestSnapshotRepository` and `StorageFootprintRepository` — the
     // weekly summary email, which has three callers on three paths: its cron
     // tick, its boot catch-up and its token-gated trigger route. Both are

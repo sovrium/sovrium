@@ -94,8 +94,8 @@ function ensureToasterContainer(): Element {
 /**
  * Append a toast to the shared toaster container.
  *
- * A no-op outside a browser (SSR / tests without a `document`), so callers can
- * invoke it unconditionally from a mutation success handler.
+ * A no-op outside a browser (SSR / tests without a `document`) and for a toast
+ * with no words, so callers can invoke it unconditionally.
  *
  * The toast leaves the DOM on its own once {@link resolveToastDuration} says
  * so — which for an `error`/`destructive` variant is never, so a failure still
@@ -117,7 +117,7 @@ export function renderToast(
   duration?: number,
   { retry, decorate, title }: ToastControls & { readonly title?: string } = {}
 ): void {
-  if (typeof document === 'undefined') return
+  if (typeof document === 'undefined' || !(message || title)) return
   const container = ensureToasterContainer()
   const toast = document.createElement('div')
   toast.setAttribute('data-toast', '')

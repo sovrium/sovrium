@@ -13,7 +13,8 @@ import {
   RELATED_TEXT_OPERATOR,
   type RelatedTextValue,
 } from '@/domain/models/app/tables/related-text-filter-service'
-import { tableIdentifier, validateColumnName } from './statement/validation'
+import { tenantRelation, type TenantDialect } from './statement/tenant-relation'
+import { validateColumnName } from './statement/validation'
 
 /**
  * The WHERE condition of a text condition on a relationship column, read
@@ -36,6 +37,7 @@ import { tableIdentifier, validateColumnName } from './statement/validation'
  * operator, so no request can name the table this condition reads.
  */
 export const relatedTextFragment = (
+  dialect: TenantDialect,
   column: string,
   value: RelatedTextValue,
   admitted?: Readonly<SQL>
@@ -55,7 +57,7 @@ export const relatedTextFragment = (
         sql`lower(CAST(${display} AS TEXT)) LIKE lower(${likePatternOf(value.operator, value.text)}) ESCAPE ${sql.raw(`'${LIKE_ESCAPE_CHARACTER}'`)}`
   const live = sql`${sql.identifier('deleted_at')} IS NULL`
   const where = sql.join([match, live, ...(admitted === undefined ? [] : [admitted])], sql` AND `)
-  const related = sql`${outer} IN (SELECT ${sql.identifier('id')} FROM ${tableIdentifier(value.table)} WHERE ${where})`
+  const related = sql`${outer} IN (SELECT ${sql.identifier('id')} FROM ${tenantRelation(dialect, value.table)} WHERE ${where})`
   return value.operator === 'equals' ? sql`(${sameId} OR ${related})` : related
 }
 
@@ -65,11 +67,12 @@ export const relatedTextFragment = (
  * stays a leaf of it. `undefined` for any other leaf.
  */
 export const ruledRelatedTextFragment = (
+  dialect: TenantDialect,
   leaf: { readonly field: string; readonly operator: string; readonly value: unknown },
   render: (rule: unknown) => Readonly<SQL>
 ): Readonly<SQL> | undefined =>
   leaf.operator === RELATED_TEXT_OPERATOR &&
   isRelatedTextValue(leaf.value) &&
   leaf.value.rule !== undefined
-    ? relatedTextFragment(leaf.field, leaf.value, render(leaf.value.rule))
+    ? relatedTextFragment(dialect, leaf.field, leaf.value, render(leaf.value.rule))
     : undefined

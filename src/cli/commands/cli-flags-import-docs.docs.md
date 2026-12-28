@@ -18,6 +18,7 @@ $ sovrium changelog --since 0.48.0
 - `--from <format>`: the tool to read the source as, such as `csv`, `xlsx`, `airtable` or `n8n`.
 - `--write`: write a migration into the config and `seed/import/` instead of printing it.
 - `--apply`: implies `--write`, then seeds `seed/import/` in `upsert` mode.
+- `--organization <id>`: with `--apply`, the customer organisation the records and files belong to; required in an app declaring `auth.organizations`.
 - `--prefix <p>`: import tables and automations under prefixed names instead of refusing a name clash. One value, spelled for each target.
 - `--only <parts>` (`import`, `import fetch`): comma-separated `tables`, `data`, `automations`, `forms`, `pages`.
 - `--dry-run` reports the plan and writes nothing; `--json` reports the verdict as one JSON document; `--report <file>` saves the JSON report; `--config <file>` names the app config.

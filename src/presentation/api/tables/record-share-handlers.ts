@@ -49,7 +49,7 @@ import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { decodeJsonBody } from '@/presentation/api/runtime/request-body'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import type { App, Table } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
 
 /** What each refusal tells the person who asked. */
@@ -163,7 +163,7 @@ const onRecord = (
   run: (
     caller: ShareCaller,
     target: { table: Table; recordId: string }
-  ) => Effect.Effect<Response, unknown, DomainServices>
+  ) => Effect.Effect<Response, unknown, RequestServices>
 ) => {
   // A table that does not share, and a caller with no account, meet the records 404 alike.
   const target = targetOf(c, app)
@@ -201,12 +201,15 @@ export const handleListRecordShares = (c: Context, app: App) =>
   )
 
 /** A body that is no valid share request, as the records API answers one. */
-const invalidBody = (c: Context): Response =>
+const invalidBody = (
+  c: Context,
+  message = 'Name exactly one of email and group, and a level.'
+): Response =>
   noStore(
     c.json(
       {
         success: false,
-        message: 'Name exactly one of email and group, and a level.',
+        message,
         code: 'VALIDATION_ERROR',
       },
       400
@@ -215,9 +218,9 @@ const invalidBody = (c: Context): Response =>
 
 /** `POST /api/tables/{table}/records/{id}/shares`. */
 export const handleMintRecordShare = async (c: Context, app: App) => {
-  const { decoded } = await decodeJsonBody(c, createRecordShareRequestSchema)
+  const { decoded, unknownName } = await decodeJsonBody(c, createRecordShareRequestSchema)
   return onRecord(c, app, (caller, { table, recordId }) => {
-    if (!decoded.success) return Effect.succeed(invalidBody(c))
+    if (!decoded.success) return Effect.succeed(invalidBody(c, unknownName?.message))
     const request = decoded.data
     if ((request.email === undefined) === (request.group === undefined)) {
       return Effect.succeed(invalidBody(c))

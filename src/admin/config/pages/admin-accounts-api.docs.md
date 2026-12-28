@@ -22,7 +22,7 @@ curl -H 'Cookie: <admin session>' 'http://localhost:3000/api/admin/users?role=me
 
 ## Constraints on one person's export
 
-- `GET /api/admin/users/:userId/export` gives the body of that person's own `GET /api/account/export`, plus the fields her read rules withhold from her. Write-only values and rows others authored are left out.
+- `GET /api/admin/users/:userId/export` gives the body of that person's own `GET /api/account/export`, plus the fields her read rules withhold from her and, in an app serving customer organisations, the records she wrote in the ones she left or that closed. Write-only values and rows others authored are left out.
 - Each export logs `user.data.exported`.
 - It answers `404` to the read-only console tier, to anyone else, and for an account that does not exist.
 

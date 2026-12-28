@@ -21,6 +21,8 @@ export interface SeededAssetSlot {
   readonly key: string
   /** The attachment field. */
   readonly field: string
+  /** The customer organisation the row belongs to, in an app serving several. */
+  readonly organizationId?: string | undefined
   /** The file's position in the field, 0 for a single attachment. */
   readonly position: number
   /** The file's own name — the suffix every reader recovers by stripping the prefix. */
@@ -43,7 +45,8 @@ const sha256Hex = (input: string | Uint8Array): string =>
  * with the same file gets the same key and stays unchanged; a changed file gets
  * a new key. The row and slot are in the hash, not only the bytes, so two slots
  * holding the same file are still two objects: deleting one record's file never
- * deletes another's.
+ * deletes another's. The same folder seeded in two customer organisations makes
+ * two objects too, one per organisation.
  *
  * The prefix is shaped as a version-8 UUID (RFC 9562's custom layout), so
  * `stripStorageKeyUuidPrefix` and every reader that recovers the filename keep
@@ -58,6 +61,7 @@ export const buildSeededStorageKey = (slot: SeededAssetSlot): string => {
       slot.field,
       String(slot.position),
       sha256Hex(slot.bytes),
+      ...(slot.organizationId === undefined ? [] : [slot.organizationId]),
     ].join('\0')
   )
   const variant = ((Number.parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16)

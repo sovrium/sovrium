@@ -43,6 +43,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ValidationError } from '@/domain/errors'
 import type { ListRecordsResponse } from '@/domain/models/api/tables/tables'
 import type { App } from '@/domain/models/app'
@@ -110,7 +111,7 @@ export const readScaleBounds = (input: {
 }): Effect.Effect<
   ScaleBounds,
   TableReadError | ValidationError | TableNotFoundError,
-  TableRepository | AuthRepository | DataSourceRepository
+  TableRepository | AuthRepository | DataSourceRepository | OrganizationBoundary
 > => {
   const fields = scaleFieldsNeedingBounds(input.scales)
   if (fields.length === 0) return Effect.succeed({})

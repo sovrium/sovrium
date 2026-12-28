@@ -30,9 +30,11 @@
  * its elicitation result, the tool call finishes, and — unless she cancelled —
  * the model reads the server's result and goes on.
  *
- * Only she answers. For anyone else the question does not exist: 404, as for
- * an unknown id (S1). A question already answered, or open too long, answers
- * 409 and resumes nothing.
+ * Only she answers, from the customer organisation it was asked in where the app
+ * serves several, and what follows has the powers of the session she answered
+ * from. For anyone else, from another of her organisations, and on a session the
+ * agent is closed to, the question does not exist: 404, as for an unknown id (S1). A question already answered,
+ * or open too long, answers 409 and resumes nothing.
  */
 
 import { Effect } from 'effect'
@@ -44,14 +46,18 @@ import {
   elicitationAnswerSchema,
 } from '@/domain/models/api/ai/chat'
 import { ApiErrorCode } from '@/domain/models/api/error'
+import { isAgentClosedTo } from '@/domain/models/app/agents/administrator-act-validation'
 import {
   checkElicitationContent,
   elicitationResultText,
   type ElicitationAnswer,
 } from '@/domain/models/app/agents/ask-user-service'
+import { publishedReach } from '@/infrastructure/logging/request-effect'
 import {
+  askingPlaceOf,
   closeChatElicitation,
   findChatElicitation,
+  type ChatElicitationLookup,
   type HeldChatElicitation,
 } from '@/presentation/api/agents/chat-elicitations'
 import { withChatTurnReads } from '@/presentation/api/agents/chat-reader-rows'
@@ -117,7 +123,12 @@ const streamAnsweredTurn = (
           ...held,
           // The answered turn is saved as it always was: without the question's parts.
           userParts: undefined,
-          resumed: resumeAnsweredTurn({ continuation, answer: result, spec: held.spec }),
+          resumed: resumeAnsweredTurn({
+            continuation,
+            answer: result,
+            session: { signInMethod: getSessionContext(c)?.signInMethod },
+            spec: held.spec,
+          }),
         },
         wire
       )
@@ -163,11 +174,32 @@ const respond = (c: Context, held: HeldChatElicitation, answer: ElicitationAnswe
         withChatTurnReads(streamAnsweredTurn(c, handle, { held, answer }))
       )
 
+/**
+ * Is the agent that asked closed to the session answering? Her role is the one
+ * the turn was started with: only the session may differ since.
+ */
+const isClosedToSession = (c: Context, held: HeldChatElicitation): boolean =>
+  isAgentClosedTo(
+    held.spec.agent,
+    {
+      role: held.spec.caller?.grantOn(undefined).role,
+      signInMethod: getSessionContext(c)?.signInMethod,
+    },
+    held.spec.app
+  )
+
+/** The question at `:elicitationId`, as this session may answer it. */
+const elicitationFor = (c: Context, userId: string): ChatElicitationLookup => {
+  const place = askingPlaceOf(publishedReach(c))
+  const lookup = findChatElicitation(c.req.param('elicitationId') ?? '', { userId, place })
+  return lookup.kind === 'open' && isClosedToSession(c, lookup.held) ? { kind: 'none' } : lookup
+}
+
 const handleChatElicitation = async (c: Context): Promise<Response | TypedResponse<unknown>> => {
   const userId = getSessionContext(c)?.userId
   if (requestEnv(c)['AI_PROVIDER'] === undefined || userId === undefined)
     return notFound(c, NOT_FOUND)
-  const lookup = findChatElicitation(c.req.param('elicitationId') ?? '', userId)
+  const lookup = elicitationFor(c, userId)
   if (lookup.kind === 'none') return notFound(c, NOT_FOUND)
   const body = await validateRequest(c, elicitationAnswerSchema)
   if (!body.success) return body.response

@@ -34,6 +34,7 @@ import {
   readSigningDocument,
   readSigningPage,
 } from '@/application/use-cases/signatures/read-signing-page'
+import { inRequestOrganization } from '@/application/use-cases/signatures/request-organization'
 import { liveSigningSession } from '@/application/use-cases/signatures/sign-signature-request'
 import { nowInstant } from '@/application/use-cases/signatures/signature-request-effects'
 import { SIGNING_NOT_FOUND_BODY } from '@/domain/models/api/signatures/error'
@@ -98,6 +99,7 @@ const sessionPage = (c: Context, app: App, page: SigningPageRef) =>
       ...{ app, signerId, pageName: page.name },
       documentUrl: SIGNING_DOCUMENT_PATH,
     }).pipe(
+      inRequestOrganization(app, { signerId }),
       // effect-swallow: every session that shows no page answers the one neutral page, whatever the reason (S1).
       Effect.orElseSucceed(() => undefined)
     )
@@ -138,6 +140,7 @@ export const handleSigningDocument = (c: Context, app: App): Promise<Response> =
       noTrace(c)
       if (signerId === undefined) return c.json(SIGNING_NOT_FOUND_BODY, 404)
       return yield* readSigningDocument(app, signerId).pipe(
+        inRequestOrganization(app, { signerId }),
         Effect.match({
           onFailure: () => c.json(SIGNING_NOT_FOUND_BODY, 404),
           onSuccess: (bytes) =>

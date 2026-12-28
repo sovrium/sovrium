@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 /**
@@ -76,11 +77,13 @@ export class UserEntityListDatabaseError extends Data.TaggedError('UserEntityLis
  *
  * Methods are intentionally granular — orchestration (revive-vs-insert,
  * existence-filtering) lives in the use-case; each method here maps to a single
- * raw query against `system.user_favorites` / `system.user_recent_items`.
+ * raw query against `system.user_favorites` / `system.user_recent_items`. Each is
+ * limited to the organisation she works in, in an app serving several: the lists
+ * she keeps in one are not shown in another.
  */
 export class UserEntityListRepository extends Context.Service<
   UserEntityListRepository,
-  {
+  WithinOrganization<{
     /** List the user's favorites, newest first (soft-deleted excluded). */
     readonly listFavorites: (
       userId: string
@@ -150,5 +153,5 @@ export class UserEntityListRepository extends Context.Service<
       userId: string,
       maxItems: number
     ) => Effect.Effect<void, UserEntityListDatabaseError>
-  }
+  }>
 >()('UserEntityListRepository') {}

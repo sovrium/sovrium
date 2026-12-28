@@ -31,6 +31,7 @@
  */
 
 import { useState } from 'react'
+import { readRecordPath } from '@/domain/models/app/tables/record-path-service'
 import {
   SHEET_FOOTER_SUBMIT_RECIPE,
   SHEET_PART_RECIPES,
@@ -57,7 +58,6 @@ import { DrawerFieldList } from './record-drawer-form-parts'
 import { DrawerLockNotice } from './record-drawer-lock-notice'
 import { TranslatableFieldInput } from './record-drawer-translatable-input'
 import { useUploadsInFlight } from './record-drawer-uploads'
-import { readRecordPath } from './record-drawer-visibility'
 import type { RecordDrawerField, Values, RawRecord } from './record-drawer-field'
 import type { DrawerBuiltInLabels } from './record-drawer-labels'
 import type { ReactElement } from 'react'

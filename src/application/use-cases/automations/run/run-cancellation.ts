@@ -10,7 +10,10 @@ import { AutomationApprovalRepository } from '@/application/ports/repositories/a
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
 import { BrowserDriver } from '@/application/ports/services/browser-driver'
+import { forgetErasedReads } from './forget-erased-reads'
 import { dropClosedRunHistory } from './run-history-drop'
+import { removingReplacedFiles } from './run-replaced-files'
+import { reachStoredRunWrote } from './stored-run-reach'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -39,20 +42,60 @@ export const CANCELLABLE_RUN_STATUSES: ReadonlySet<string> = new Set([
   'retrying',
 ])
 
+/** What a run cancelled by a person, or past its deadline, says of its end. */
+const CANCELLED = 'Run cancelled'
+
+/**
+ * Withdraw the request the run waits on, if any: whether an approver answered it
+ * first. Hers has resumed the run, which is then not this cancel's to clear.
+ */
+const withdrawPending = (runId: string) =>
+  Effect.gen(function* () {
+    const approvals = yield* AutomationApprovalRepository
+    const pendingId = yield* approvals.findPendingIdByRunId(runId)
+    if (pendingId === undefined) return false
+    const claimed = yield* approvals.resolvePending({ id: pendingId, status: 'rejected' })
+    return claimed === undefined
+  })
+
+/** What a cancel writes beside the status: nothing, unless it has another reason. */
+const why = (reason: string) => (reason === CANCELLED ? {} : { error: reason })
+
+/** A run about to be cancelled, as it was last read. */
+interface RunToCancel {
+  readonly automationName: string
+  readonly triggerName?: string | null
+  readonly status: string
+}
+
 /**
  * Cancel one run that can still be cancelled: its request, its row, its fiber, its
- * history. Answers the run as it now stands: `cancelled`, or, when its own end
+ * history, then the files it had replaced, since its writes stay: whoever cancels
+ * it, they go where the run wrote them. Another `reason` than a cancel is written
+ * in its row. Answers the run as it now stands: `cancelled`, or, when its own end
  * landed first, as it ended (a natural success the cancel lost to); `undefined`
  * when no such run is left.
  */
 export const closeCancelledRun = Effect.fn('automations.close-cancelled-run')(function* (
   app: App,
   id: string,
-  run: {
-    readonly automationName: string
-    readonly triggerName?: string | null
-    readonly status: string
-  }
+  run: RunToCancel,
+  reason: string = CANCELLED
+) {
+  const store = yield* AutomationRunRepository
+  const wrote = reachStoredRunWrote(app, id, run.automationName)
+  return yield* removingReplacedFiles(
+    { app, runId: id, store, wrote },
+    closeRun(app, id, run, reason)
+  )
+})
+
+/** The cancel itself; what the run kept to undo its writes goes with its end. */
+const closeRun = Effect.fnUntraced(function* (
+  app: App,
+  id: string,
+  run: RunToCancel,
+  reason: string
 ) {
   const scheduler = yield* AutomationScheduler
   // Fire the in-memory flag first so any concurrent finaliser sees it
@@ -64,12 +107,7 @@ export const closeCancelledRun = Effect.fn('automations.close-cancelled-run')(fu
   // A run parked on a browser confirmation: its held browser closes now, and
   // with it the hold's timer, which would otherwise end the run as abandoned.
   yield* (yield* BrowserDriver).releaseHeld(id)
-  const approvals = yield* AutomationApprovalRepository
-  const pendingId = yield* approvals.findPendingIdByRunId(id)
-  const claimed =
-    pendingId === undefined
-      ? undefined
-      : yield* approvals.resolvePending({ id: pendingId, status: 'rejected' })
+  const answeredFirst = yield* withdrawPending(id)
   const repo = yield* AutomationRunRepository
   // A cancelled run keeps its writes: what it kept to undo them goes with its end, in one write.
   const forgetWrites = {}
@@ -83,16 +121,16 @@ export const closeCancelledRun = Effect.fn('automations.close-cancelled-run')(fu
   })
   if (
     current === 'waiting-delay' &&
-    (yield* repo.cancelWaitingRun({ id, error: 'Run cancelled', forgetWrites }))
+    (yield* repo.cancelWaitingRun({ id, error: reason, forgetWrites }))
   ) {
     yield* keepHistoryLevel
     return yield* repo.findById(id)
   }
   // A run resumed meanwhile has registered its canceller: abort it too.
   const underWay = yield* scheduler.signalCancellation(id)
-  const closed = yield* repo.updateStatus({ id, status: 'cancelled', forgetWrites })
-  // An approver who answered first has resumed the run: it is not this cancel's to clear.
-  const answeredFirst = pendingId !== undefined && claimed === undefined
+  const closed = yield* repo.updateStatus({ id, status: 'cancelled', forgetWrites, ...why(reason) })
+  // One that never began writes no end of its own, which is where a run says whose data it holds.
+  if (closed !== undefined && current === 'queued') yield* forgetErasedReads(app, [id])
   if (
     closed !== undefined &&
     !underWay &&

@@ -117,7 +117,7 @@ export const createOnlyOutsideCatalog = (input: {
     // The bytes landed, but the claim is gone (released as stale,
     // or taken by a delete or an erasure that may have deleted before they
     // landed): they are owed here, whoever else owed the key.
-    yield* oweBytesWithoutRow(client, key, input.store)
+    yield* oweBytesWithoutRow(client, claim, input.store)
     return yield* refuseTaken(client, key, bucket)
   }).pipe(Effect.withSpan('storage.create-only-outside-catalog'))
 

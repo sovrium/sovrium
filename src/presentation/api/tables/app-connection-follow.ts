@@ -28,6 +28,7 @@ import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { followedPageTables } from './app-connection-page'
 import { NO_ROWS, resolveConnectionRows, type ConnectionRows } from './app-connection-rows'
 import { checkCommentReadGate } from './comment-handler-shared'
+import { organizationStandingOf } from './subscription-grant'
 import type { JudgementClock, StampSource } from './ordered-delivery'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App } from '@/domain/models/app'
@@ -151,6 +152,23 @@ export const resolveFollowing = async (
   return { page: request.page ?? '', rows, records }
 }
 
+/**
+ * {@link resolveFollowing} for the next page of an open connection. One whose
+ * holder no longer works where it was opened follows nothing there: the page is
+ * read by what the connection was opened with, which is no longer hers.
+ */
+export const followNextPage = async (
+  c: Context,
+  app: App,
+  session: Readonly<UserSession>,
+  request: FollowRequest
+): Promise<Following> => {
+  const stands = organizationStandingOf(c, session)
+  return stands === undefined || (await stands())
+    ? resolveFollowing(c, app, session, request)
+    : { page: request.page ?? '', rows: { ...NO_ROWS, recheck: async () => false }, records: [] }
+}
+
 /** A record, as a judgement about it is kept and dropped. */
 type RecordKey = Pick<WatchedRecord, 'table' | 'recordId'>
 
@@ -203,9 +221,22 @@ export const recordJudge = (
   }
 }
 
-/** {@link recordJudge} over her read of each record, on the services of the connection's request. */
-export const recordJudgeFor = (c: Context, app: App, stamp: StampSource | undefined) =>
-  recordJudge((record) => admitsRecord(c, app, record), { stamp })
+/**
+ * {@link recordJudge} over her read of each record, on the services of the
+ * connection's request, for as long as she works where it was opened.
+ */
+export const recordJudgeFor = (
+  c: Context,
+  app: App,
+  holder: { readonly session: Readonly<UserSession>; readonly stamp: StampSource | undefined }
+) => {
+  const stands = organizationStandingOf(c, holder.session)
+  return recordJudge(
+    async (record) =>
+      (stands === undefined || (await stands())) && (await admitsRecord(c, app, record)),
+    { stamp: holder.stamp }
+  )
+}
 
 /** Whether a published table change touches `record`: a change naming it, or a bulk change of its table. */
 export const changesRecord = (

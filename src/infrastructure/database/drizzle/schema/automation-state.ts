@@ -6,7 +6,7 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { text, timestamp, customType, index, uniqueIndex } from 'drizzle-orm/pg-core'
+import { text, timestamp, customType, index, unique } from 'drizzle-orm/pg-core'
 import { automationDefinitions } from './automation'
 import { systemSchema } from './migration-audit'
 
@@ -54,7 +54,7 @@ const jsonbRaw = customType<{ data: unknown; driverData: unknown }>({
  * state:increment, state:list). Each automation can store arbitrary state keyed by string.
  *
  * Features:
- * - Unique constraint on (automationId, key) for upsert semantics
+ * - Unique constraint on (automationId, key, organizationId) for upsert semantics
  * - Optional TTL for automatic expiration
  * - JSONB values for flexible data storage
  */
@@ -75,9 +75,13 @@ export const automationState = systemSchema.table(
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
-    uniqueIndex('automation_state_automation_key_idx').on(table.automationId, table.key),
+    // One value per automation and key in each organisation; NULLS NOT DISTINCT keeps rows of no organisation unique too.
+    unique('automation_state_automation_key_organization_unique')
+      .on(table.automationId, table.key, table.organizationId)
+      .nullsNotDistinct(),
     index('automation_state_ttl_idx').on(table.ttl),
   ]
 )

@@ -6,18 +6,22 @@
  */
 
 import { Effect } from 'effect'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { TemplateEngine } from '@/application/ports/services/template-engine'
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
 import { buildEnvLookup } from '@/application/use-cases/automations/resolve-env-vars'
+import { organizationRolesHeldBy } from '@/application/use-cases/tables/caller-reach'
 import { webhookDeduplicatedResponseSchema } from '@/domain/models/api/automations/automations'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
+import { webhookProvesSecret } from '@/domain/models/app/automations/trigger/operator-start-service'
 import { triggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import {
   getRequestClientIp,
   getRequestRateLimitKey,
   getRequestStoredIp,
 } from '@/presentation/api/middleware/client-ip'
+import { handsFilesOn } from '@/presentation/api/middleware/request-body-limit'
 import { presentsApiKeyOnly } from '@/presentation/api/middleware/request-credential'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { refuseFullQueue } from './webhook-admission'
@@ -44,7 +48,7 @@ import type {
   TriggerRequester,
 } from '@/application/use-cases/automations/resolve-trigger-data'
 import type { App } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
 
 /**
@@ -209,6 +213,7 @@ export const runDedupGate = (
 ) =>
   Effect.gen(function* () {
     if (input.trigger.deduplicationKey === undefined) return undefined
+    const reach = yield* OrganizationBoundary
     const dedup = checkAndRecordDedup({
       automationName: input.name,
       trigger: input.trigger,
@@ -221,6 +226,7 @@ export const runDedupGate = (
         ip: getRequestClientIp(c),
       },
       templates: yield* TemplateEngine,
+      organizationId: reach.kind === 'one' ? reach.organizationId : undefined,
     })
     return dedup.isDuplicate
       ? shapedJson(c, { success: true, deduplicated: true }, webhookDeduplicatedResponseSchema)
@@ -255,7 +261,8 @@ const admitCaller = (
   Effect.gen(function* () {
     const { trigger, method } = request
     const caller = yield* resolveWebhookCaller(c, app, trigger)
-    if (sessionWebhookRefuses(trigger, app, caller)) {
+    const held = yield* organizationRolesHeldBy(caller?.id)
+    if (sessionWebhookRefuses(trigger, app, caller, held)) {
       return { status: 'reject' as const, response: webhookNotFound(c) }
     }
     const raw = yield* readRawBody(c, method instanceof Response ? 'POST' : method)
@@ -268,7 +275,7 @@ const admitCaller = (
   })
 
 const runWebhookGates = (c: Context, app: App) =>
-  Effect.gen(function* (): Effect.fn.Return<GateResult, WebhookGateFailure, DomainServices> {
+  Effect.gen(function* (): Effect.fn.Return<GateResult, WebhookGateFailure, RequestServices> {
     // The operational-pause read has to happen HERE, before the lookup gate, so
     // the paused and config-disabled off-states are decided at the same point in
     // the chain — i.e. before auth can turn one of them into a 401.
@@ -316,11 +323,11 @@ export const buildTriggerData = (c: Context, gate: GateContext): TriggerData => 
 /**
  * Dispatch a webhook request. Mounted by `chainAutomationRoutes` for every
  * supported HTTP method — the handler does the per-trigger filtering inside
- * so a single 405 response can advertise the configured `allowed` list.
+ * so a single 405 response can advertise the configured `allowed` list. The
+ * files of a multipart post are handed to the automation as they came.
  */
-export function handleWebhookRequest(c: Context, app: App): Promise<Response> {
-  return runHandlerEffect(c, answerFailures(c, webhookResponse(c, app)))
-}
+export const webhookOf = (app: App) =>
+  handsFilesOn((c: Context) => runHandlerEffect(c, answerFailures(c, webhookResponse(c, app))))
 
 /** Gate, dispatch and answer one webhook request, as one program. */
 const webhookResponse = (c: Context, app: App) =>
@@ -335,6 +342,7 @@ const webhookResponse = (c: Context, app: App) =>
       triggerData: buildTriggerData(c, gate.ctx),
       ...(caller !== undefined ? { userId: caller.id } : {}),
       actsAsSystem: webhookActsAsSystem(trigger, presentsApiKeyOnly(c)),
+      provesSecret: webhookProvesSecret(trigger),
       ...(gate.ctx.pausedNames !== undefined ? { pausedNames: gate.ctx.pausedNames } : {}),
     }
     return trigger.respondImmediately === true

@@ -96,7 +96,7 @@ packages; on macOS, the Xcode command-line tools.
 bun install --cwd desktop
 
 # Type-check the UI and the engine sources it compiles, build it and the UI test harness,
-# run the fence's unit test, and compile the crate against a placeholder sidecar.
+# and compile the crate against a placeholder sidecar.
 # This is what CI runs; it never produces a bundle.
 bun run desktop:check
 

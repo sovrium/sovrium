@@ -57,6 +57,7 @@ import {
 import { resolveChatRowScope } from './chat-row-scope'
 import { projectAppTables } from './chat-table-projection'
 import type { DynamicRecordRepository } from '@/application/ports/repositories/tables/dynamic-record-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** What a reader may be served of one table: its rows, by id, and its fields. */
@@ -66,7 +67,8 @@ interface ReadableSlice {
 }
 
 /** What reading the hits back through the read gate needs from the server. */
-export type HitReadRequirements = ChatReadRequirements | DynamicRecordRepository
+export type HitReadRequirements =
+  ChatReadRequirements | DynamicRecordRepository | OrganizationBoundary
 
 const NOTHING_READABLE: ReadableSlice = { recordIds: new Set(), fields: new Set() }
 

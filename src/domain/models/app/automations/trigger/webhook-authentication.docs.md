@@ -39,6 +39,7 @@ automations:
 - `auth.type` is `bearer`, `apiKey`, `hmac`, `basic`, `session` or `projectKey`. The first four check a secret shared with one sender; every credential value takes `$env.VAR`, and every comparison is constant-time.
 - A request failing the check answers `401` and runs nothing. The check comes before the method: a refused caller gets `401` whatever method she sends; only an admitted caller is told `405`.
 - `sovrium validate` does not check that a `bearer` block carries a `token`: an incomplete block fails at request time. Test it by sending a request.
+- A webhook whose run writes what it is sent into a `json` field: put a credential on it, or give the machine the memory to list large records.
 - `projectKey` exists only beside a telemetry `protocol` (**Telemetry Ingest**). Provider signatures (`hmac`) and the Meta handshake: **Webhook Signatures**.
 - `GET /api/automations` lists every secret of a webhook's `auth` and `verification` as `[redacted]`.
 

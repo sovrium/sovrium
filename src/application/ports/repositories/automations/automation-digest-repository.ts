@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 /**
@@ -43,7 +44,7 @@ export interface DigestReleaseSort {
  */
 export class AutomationDigestRepository extends Context.Service<
   AutomationDigestRepository,
-  {
+  WithinOrganization<{
     /**
      * Find the active (`status = 'collecting'`) bucket for the given
      * `(automationId, digestKey)`, or create one if none exists. Returns
@@ -77,5 +78,5 @@ export class AutomationDigestRepository extends Context.Service<
       readonly sort?: DigestReleaseSort
       readonly limit?: number
     }) => Effect.Effect<readonly unknown[], AutomationDigestDatabaseError>
-  }
+  }>
 >()('AutomationDigestRepository') {}

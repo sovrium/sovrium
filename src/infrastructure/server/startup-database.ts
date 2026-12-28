@@ -46,6 +46,7 @@ import { captureBootLedgerEntry } from '@/infrastructure/server/boot-ledger-capt
 import { purgeStaleCalendarFeedAddresses } from '@/infrastructure/server/calendar-feed-purge'
 import { databaseStartupLabel } from '@/infrastructure/server/startup-degradation-phases'
 import { StartupMaintenanceError } from '@/infrastructure/server/startup-maintenance-error'
+import { refuseUnassignedRecords } from '@/infrastructure/server/unassigned-records-check'
 import type { App } from '@/domain/models/app'
 import type { AuthoredTableIds } from '@/domain/models/app/tables/authored-table-ids-service'
 import type { DatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
@@ -114,12 +115,6 @@ const foreignKeyIdWarningPhases = (count: number): readonly StartupPhase[] =>
  * path. `runRagKnowledgeStartup` is still keyed off `databaseUrl` (the RAG
  * pipeline is Postgres-only and self-skips with an empty string on SQLite).
  */
-/**
- * Filter every agent's `knowledge.tables[]` down to the tables their declared
- * role is allowed to read. Returns the agent list in the
- * shape `runRagKnowledgeStartup` consumes, with admin-only tables dropped for
- * lower-privilege agents.
- */
 export const runDatabaseStartup = (
   app: App,
   dialectConfig: DatabaseDialectConfig,
@@ -155,7 +150,12 @@ export const runDatabaseStartup = (
     // effect-promise: total -- `prepareReadReplicas` is @total: every probe catches its own failure.
     Effect.tap(() => Effect.promise(() => prepareReadReplicas())),
     // `ephemeral` (render and exit) builds the derived indexes here; a server, once it listens.
-    Effect.flatMap(() => initializeOwnSchema(app, options)),
+    // Once each record can name its organisation, one that names none stops the start.
+    Effect.flatMap(() =>
+      Effect.andThen(initializeOwnSchema(app, options), refuseUnassignedRecords(app, options)).pipe(
+        Effect.provide(DatabaseUnownedLive)
+      )
+    ),
     // Unify declared `created-at` / `updated-at` / `deleted-at` columns on TIMESTAMPTZ, behind an
     // operator opt-in. NOT best-effort: when the operator has opted in and the `TimeZone`
     // preflight refuses, that abort IS the feature. With the gate off (the default) it emits no

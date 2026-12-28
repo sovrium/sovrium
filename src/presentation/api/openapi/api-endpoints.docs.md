@@ -14,7 +14,7 @@ curl http://localhost:3000/api/health?probe=db   # readiness: 200, or 503 when t
 
 ## Health and tables
 
-- `GET /api/health`: server status. No credential required; an app with authentication answers `{ status, version }` unless the caller is an admin.
+- `GET /api/health`: server status. No credential required; an app with authentication answers `{ status, version }` unless the caller is an admin, signed in with a passkey when `auth.passkeys.requireForAdmin` is on.
 - `GET /api/health?probe=db`: readiness. One database query with a 2-second budget: `200` `{ status: 'ok', checks: { db: 'ok' } }`, or `503` with `status: 'degraded'` and `db` reading `timeout` or `error`. Any other `probe` value answers `400`. While a server waits for a database it could not reach at boot, both health routes answer `503` `degraded` with `db: 'error'` (**Environment Variables: Startup Warnings and Small Hosts**).
 - `GET /api/tables`: the tables whose records you may read, `200` with an empty list when there are none. `GET /api/tables/{tableId}`: one table, for the same callers; anyone else gets `404`. `GET /api/tables/{tableId}/permissions`: the table's permissions.
 - `GET /api/tables/{tableId}/export`: records as CSV. `GET /api/tables/{tableId}/print`: a view as a document laid out for paper.

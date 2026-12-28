@@ -39,13 +39,9 @@ import {
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { readableKeys, relatedReaderOf } from './linked-row-visibility'
 import { createListRecordsProgram } from './list-records-program'
+import type { RecordReadServices } from './record-read-services'
 import type { UserSession } from '@/application/ports/contracts/user-session'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type {
-  TableReadError,
-  TableRepository,
-} from '@/application/ports/repositories/tables/table-repository'
+import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type { AiComputeProjectionServices } from '@/application/use-cases/ai/status-projection'
 import type { App } from '@/domain/models/app'
 
@@ -110,8 +106,7 @@ export interface ExpandRequest {
   readonly includeDeleted?: boolean | undefined
 }
 
-type Services =
-  TableRepository | AuthRepository | DataSourceRepository | AiComputeProjectionServices
+type Services = AiComputeProjectionServices | RecordReadServices
 
 /** A relationship the read can honour: its name, the table it links to, and whether to many. */
 interface Expansion {
@@ -299,11 +294,7 @@ export const readableEmbeddedIds = (
   tableName: string,
   ids: readonly string[],
   reader: ExpandReader
-): Effect.Effect<
-  readonly string[],
-  TableReadError,
-  TableRepository | AuthRepository | DataSourceRepository
-> =>
+): Effect.Effect<readonly string[], TableReadError, RecordReadServices> =>
   Effect.gen(function* () {
     const table = findTableByName(app.tables, tableName)
     if (table === undefined || ids.length === 0) return ids

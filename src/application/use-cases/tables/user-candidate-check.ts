@@ -40,6 +40,7 @@ import {
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import type { LinkTargetWrite } from './link-target-check'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** How many account ids one standing read names, far below both engines' parameter ceilings. */
@@ -89,7 +90,7 @@ const refusedFieldOf = (
   write: LinkTargetWrite,
   fields: readonly CandidateField[],
   standings: ReadonlyMap<string, Standing>
-): Effect.Effect<string | undefined, TableReadError> =>
+): Effect.Effect<string | undefined, TableReadError, OrganizationBoundary> =>
   Effect.gen(function* () {
     const suspects = fields.filter(
       (field) => outsiders(write, field, standings, undefined).length > 0
@@ -108,7 +109,11 @@ export const refuseNonCandidateAccounts = (
   app: App,
   tableName: string,
   writes: readonly LinkTargetWrite[]
-): Effect.Effect<void, ForeignKeyViolationError | DatabaseError | TableReadError, AuthRepository> =>
+): Effect.Effect<
+  void,
+  ForeignKeyViolationError | DatabaseError | TableReadError,
+  AuthRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const fields = candidateFieldsOf(findTableByName(app.tables, tableName)?.fields)
     if (fields.length === 0) return

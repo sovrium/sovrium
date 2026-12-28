@@ -15,8 +15,7 @@
  * What a route alone can do — read the caller's browser-held history, judge a
  * replayed exchange or a knowledge chunk against her read gates, build the
  * tools her role reaches — is handed in as {@link ChatTurnSteps}, each an
- * Effect run inside this program. A route's own turn input travels through
- * unchanged and is handed back to those steps.
+ * Effect run inside this program and given the route's own turn input back.
  */
 
 import { Data, Effect } from 'effect'
@@ -60,11 +59,13 @@ import type {
   ChatMessage,
   MessagePart,
 } from '@/application/ports/services/ai-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { AgentToolResult } from '@/application/use-cases/agents/agent-tool-call'
 import type { StepRequirements } from '@/application/use-cases/automations/run/types'
 import type { ChatCitation } from '@/domain/models/api/ai/chat'
 import type { App } from '@/domain/models/app'
+import type { WithheldConversations } from '@/domain/models/app/agents/withheld-conversation-service'
 
 /** The signed-out caller with no session, whose conversation lives in her browser's store. */
 const ANONYMOUS = 'anonymous'
@@ -107,6 +108,8 @@ export class ChatTurnStepError extends Data.TaggedError('ChatTurnStepError')<{
 export interface ChatTurnSteps<I extends ChatTurnSubject, R> {
   /** A signed-out caller's earlier messages: her browser's own conversation. */
   readonly sessionHistory: (turn: I) => Effect.Effect<ReadonlyArray<ChatMessage>, never, R>
+  /** The past conversations her session is not shown: none of one is replayed. */
+  readonly withheld: (turn: I) => WithheldConversations | undefined
   /** The stored exchanges whose answers read only tables the caller still lists. */
   readonly keepListedExchanges: (
     turn: I,
@@ -183,10 +186,13 @@ const replaysHistory = (agent: TurnAgentRef | undefined): boolean =>
 const attributionOf = (agent: TurnAgentRef | undefined): string | undefined =>
   agent === undefined || agent.builtIn === true ? undefined : agent.name
 
+/** The caller's conversations, in the organisation she works in. */
+type CallerMemory = AiMemoryRepository | OrganizationBoundary
+
 /** Delete the caller's conversations past `AI_MEMORY_MAX_AGE_DAYS`, before the new turn lands. */
 const sweepCallerConversations = Effect.fn('agents.chat.sweep-caller-conversations')(function* (
   userId: string
-): Effect.fn.Return<void, never, AiMemoryRepository | ChatAttachmentRepository | StorageService> {
+): Effect.fn.Return<void, never, CallerMemory | ChatAttachmentRepository | StorageService> {
   const maxAgeDays = resolveChatMemoryMaxAgeDays(yield* ProcessEnv)
   yield* sweepExpiredConversations({ userId, maxAgeDays })
 })
@@ -203,12 +209,13 @@ const replayTurnHistory = Effect.fn('agents.chat.replay-turn-history')(function*
 >(
   turn: I,
   steps: ChatTurnSteps<I, R>
-): Effect.fn.Return<ReadonlyArray<ChatMessage>, ChatTurnStepError, R | AiMemoryRepository> {
+): Effect.fn.Return<ReadonlyArray<ChatMessage>, ChatTurnStepError, R | CallerMemory> {
   if (!replaysHistory(turn.agent)) return []
   if (turn.actorName === ANONYMOUS) return yield* steps.sessionHistory(turn)
   const recalled = yield* recallDurableHistory({
     userId: turn.actorName,
     sessionId: turn.sessionId,
+    withheld: steps.withheld(turn),
   })
   const listed = yield* steps.keepListedExchanges(turn, recalled)
   const exchanges = listed.map((message): ReplayedExchange => ({
@@ -238,7 +245,7 @@ const foldTurnKnowledge = Effect.fn('agents.chat.fold-turn-knowledge')(function*
 ): Effect.fn.Return<
   { readonly turn: I; readonly passages: ReadonlyArray<KnowledgePassage> },
   ChatTurnStepError,
-  R | AiService | AiEmbeddingRepository
+  R | AiService | AiEmbeddingRepository | OrganizationBoundary
 > {
   const passages = yield* gatherTurnKnowledge({
     app: turn.app,
@@ -255,7 +262,7 @@ const foldTurnKnowledge = Effect.fn('agents.chat.fold-turn-knowledge')(function*
 const noteChatActivity = (
   action: string,
   actorName: string
-): Effect.Effect<void, never, AiActivityLogRepository> =>
+): Effect.Effect<void, never, AiActivityLogRepository | OrganizationBoundary> =>
   recordAiActivity({ actorType: 'user', actorName, action }).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => logError('[ai-chat] recording the chat activity failed', cause))
@@ -291,11 +298,7 @@ const settleAnsweredTurn = Effect.fn('agents.chat.settle-answered-turn')(functio
   steps: ChatTurnSteps<I, R>,
   known: { readonly turn: I; readonly passages: ReadonlyArray<KnowledgePassage> },
   answered: { readonly reply: string; readonly toolResults: ReadonlyArray<AgentToolResult> }
-): Effect.fn.Return<
-  TurnOutcome<I>,
-  ChatTurnStepError,
-  AiMemoryRepository | AiActivityLogRepository | R
-> {
+): Effect.fn.Return<TurnOutcome<I>, ChatTurnStepError, CallerMemory | AiActivityLogRepository | R> {
   const { reply, toolResults } = answered
   const calledTools = toolResults.length > 0
   if (!calledTools && (yield* handsProseBack(known.turn, steps))) {

@@ -7,7 +7,8 @@
 
 /**
  * What the run history keeps of a `code` read model's runs: a failed run in
- * full once per kind of failure and hour, its repeats counted in it, listed
+ * full once per kind of failure and hour, and per customer organisation it was
+ * read for, its repeats counted in it, listed
  * under the read model's name (the reason no read model may share
  * its name with an automation); a successful run only counted, into its hour,
  * as a read-only webhook run is counted, never one row per page view.
@@ -16,6 +17,7 @@
 import { Clock, Effect } from 'effect'
 import { AutomationUnkeptRunRepository } from '@/application/ports/repositories/automations/automation-unkept-run-repository'
 import { ReadModelFailureRepository } from '@/application/ports/repositories/automations/read-model-failure-repository'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { unkeptRunHour } from '@/domain/models/app/automations/unkept-run-service'
 import { logError } from '@/infrastructure/logging/logger'
 import type { ReadModelFailureKind } from '@/application/use-cases/automations/action-handlers/read-only-bridge'
@@ -36,6 +38,7 @@ export const keepFailedReadModelRun = (input: {
 }) =>
   Effect.gen(function* () {
     const completedAt = new Date(yield* Clock.currentTimeMillis)
+    const reach = yield* OrganizationBoundary
     yield* (yield* ReadModelFailureRepository).keep({
       name: input.name,
       failureKey: `${input.kind}|${unkeptRunHour(completedAt)}`,
@@ -44,6 +47,7 @@ export const keepFailedReadModelRun = (input: {
       durationMs: input.durationMs,
       error: `read model '${input.name}': ${input.error}`,
       ...(input.readerId === undefined ? {} : { readerId: input.readerId }),
+      ...(reach.kind === 'one' ? { organizationId: reach.organizationId } : {}),
     })
   }).pipe(
     Effect.tapCause((cause) =>

@@ -7,6 +7,7 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import { wordSearchFields } from '@/domain/models/app/tables/word-search-service'
 import {
   pgWordSearchIndexName,
@@ -21,7 +22,8 @@ import {
   relationshipFieldCreatesForeignKey,
 } from '../sql/sql-generators'
 import { generateLanguageUniqueIndexes } from '../sql/sql-language-unique-indexes'
-import { uniqueIndexesOf } from '../sql/sql-unique-indexes'
+import { holdsOrganizationColumn } from '../sql/sql-organization-column'
+import { liveUniqueKey, organizationKeyOf, uniqueIndexesOf } from '../sql/sql-unique-indexes'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -65,7 +67,7 @@ export const generateLiveUniqueIndexes = (
     .filter(isLiveUniqueField(table))
     .map(
       (field) =>
-        `CREATE UNIQUE INDEX IF NOT EXISTS ${liveUniqueIndexNameOf(table, table.name, field.name)} ON ${tableRef} (${quoteSqlIdentifier(field.name)}) WHERE ${LIVE_ROWS_PREDICATE}`
+        `CREATE UNIQUE INDEX IF NOT EXISTS ${liveUniqueIndexNameOf(table, table.name, field.name)} ON ${tableRef} (${liveUniqueKey(table, field.name)}) WHERE ${LIVE_ROWS_PREDICATE}`
     )
 }
 
@@ -161,7 +163,7 @@ export const generateWordSearchIndexDrops = (
 const generateUniqueRuleIndexes = (table: Table, dialect: DatabaseDialect): readonly string[] => {
   const tableRef = indexTableRef(sanitizeTableName(table.name), dialect)
   return uniqueIndexesOf(table).map((index) => {
-    const fields = index.fields.join(', ')
+    const fields = [...index.fields, ...organizationKeyOf(table, index.across === true)].join(', ')
     const whereClause = index.where === undefined ? '' : ` WHERE ${index.where}`
     return `CREATE UNIQUE INDEX IF NOT EXISTS ${index.name} ON ${tableRef} (${fields})${whereClause}`
   })
@@ -179,6 +181,19 @@ const generateDeletedAtIndex = (table: Table, dialect: DatabaseDialect): readonl
   return dialect === 'sqlite'
     ? [`CREATE INDEX IF NOT EXISTS ${indexName} ON ${sanitized} (deleted_at)`]
     : [`CREATE INDEX IF NOT EXISTS ${indexName} ON public.${sanitized} USING btree (deleted_at)`]
+}
+
+/**
+ * The index of the organisation each record of a customer table belongs to:
+ * every read and write of such a table names one, so without it each would read
+ * the records of every customer.
+ */
+const generateOrganizationIndex = (table: Table, dialect: DatabaseDialect): readonly string[] => {
+  if (!holdsOrganizationColumn(table)) return []
+  const sanitized = sanitizeTableName(table.name)
+  return [
+    `CREATE INDEX IF NOT EXISTS idx_${sanitized}_${ORGANIZATION_COLUMN} ON ${indexTableRef(sanitized, dialect)} (${ORGANIZATION_COLUMN})`,
+  ]
 }
 
 /**
@@ -209,7 +224,7 @@ const generateForeignKeyIndexes = (table: Table, dialect: DatabaseDialect): read
 /**
  * Generate the CREATE INDEX statements of every index the engine makes from the
  * table's declaration: unique fields and rules, autonumbers, full-text and word
- * search, foreign-key columns and `deleted_at`. The indexes derived from how the
+ * search, foreign-key columns, `deleted_at` and the organisation. The indexes derived from how the
  * app reads the table are reconciled apart (`schema/derived-indexes-step.ts`).
  */
 export const generateIndexStatements = (
@@ -225,4 +240,5 @@ export const generateIndexStatements = (
   ...generateUniqueRuleIndexes(table, dialect),
   ...generateForeignKeyIndexes(table, dialect),
   ...generateDeletedAtIndex(table, dialect),
+  ...generateOrganizationIndex(table, dialect),
 ]

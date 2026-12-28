@@ -30,6 +30,10 @@
  * record binding exists to preserve. So the `<dd>` keeps a box of its own and
  * prints a placeholder in it.
  *
+ * One row has no fact to miss: a detail WRITTEN empty beside an action. The link
+ * is the detail there (a record named by its own title), so it is drawn alone.
+ * A detail the bound record left empty still prints its placeholder.
+ *
  * Source: src/domain/models/app/pages/components/component-types/display/description-list.ts
  * Specs: [internal ref]
  */
@@ -67,6 +71,8 @@ import type { ReactElement, ReactNode } from 'react'
 interface DescriptionItem {
   readonly term: string
   readonly detail?: string
+  /** Set when the author wrote a detail and the bound record left it empty. */
+  readonly _detailFilled?: true
   readonly field?: string
   readonly _recordValue?: unknown
   /** A person or a linked record by name, when the bound record carries one. */
@@ -160,6 +166,24 @@ function detailOf(item: DescriptionItem, context: DetailContext): ReactNode {
  */
 const EMPTY_DETAIL = '—'
 
+/** Whether an entry's link is its whole detail: a detail written empty beside an action. */
+const isLinkAlone = (item: DescriptionItem): boolean =>
+  item.action !== undefined && item.detail === '' && item._detailFilled !== true
+
+/** What the `<dd>` reads before its action: the detail, the placeholder, or nothing. */
+const detailNode = (item: DescriptionItem, detail: ReactNode): ReactNode => {
+  if (detail !== undefined) return detail
+  if (isLinkAlone(item)) return undefined
+  return (
+    <span
+      data-description-empty=""
+      className={computeDescriptionEmptyClasses()}
+    >
+      {EMPTY_DETAIL}
+    </span>
+  )
+}
+
 /**
  * Whether to rule the rows.
  *
@@ -223,16 +247,7 @@ const renderRow = ({
           empty: detail === undefined,
         })}
       >
-        {detail === undefined ? (
-          <span
-            data-description-empty=""
-            className={computeDescriptionEmptyClasses()}
-          >
-            {EMPTY_DETAIL}
-          </span>
-        ) : (
-          detail
-        )}
+        {detailNode(item, detail)}
         {item.action === undefined ? undefined : (
           <a
             data-slot="description-list-action"

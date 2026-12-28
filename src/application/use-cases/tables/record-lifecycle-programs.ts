@@ -32,6 +32,7 @@ import { formsBookingInto } from '@/domain/models/app/forms/form-appointment-slo
 import { filterReadableFields } from '@/domain/models/app/tables/field-read-filter-service'
 import { transformRecord } from '@/domain/models/app/tables/record-transformer-service'
 import { omitFromWriteEcho, writeEchoReaderOf } from './hidden-lookup-omission'
+import { deletesRecordsOf } from './permissions/unowned-create'
 import { announceRecordWrites } from './record-change-announcement'
 import { refuseWhenNoSingleIdAddress } from './single-record-address-refusal'
 import type { UserSession } from '@/application/ports/contracts/user-session'
@@ -39,6 +40,7 @@ import type { AuthRepository } from '@/application/ports/repositories/auth/auth-
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { BusinessRuleViolationError, DatabaseError } from '@/domain/errors'
 import type { RestoreRecordResponse } from '@/domain/models/api/tables/tables'
 import type { App } from '@/domain/models/app'
@@ -120,7 +122,7 @@ export function restoreRecordProgram(
   | ValidationError
   | UniqueConstraintViolationError
   | BusinessRuleViolationError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > {
   return Effect.gen(function* () {
     const repo = yield* TableRepository
@@ -157,6 +159,9 @@ interface DeleteRules {
   readonly judge?: InTransactionRuleJudge | undefined
 }
 
+/** The answer to a delete that found no record. */
+const NOT_DELETED = { success: false, setNullPerformed: false, restrictViolation: false } as const
+
 /** Soft-delete a record. Wraps Infrastructure for layer architecture. */
 export function deleteRecordProgram(
   session: Readonly<UserSession>,
@@ -166,11 +171,12 @@ export function deleteRecordProgram(
 ): Effect.Effect<
   { success: boolean; setNullPerformed: boolean; restrictViolation: boolean },
   DatabaseError | ValidationError | BusinessRuleViolationError,
-  TableRepository
+  TableRepository | OrganizationBoundary
 > {
   return Effect.gen(function* () {
     const repo = yield* TableRepository
     yield* refuseWhenNoSingleIdAddress(app, tableName)
+    if (!(yield* deletesRecordsOf(tableName))) return NOT_DELETED
     return yield* repo.deleteRecord(session, tableName, recordId, {
       app,
       ...(judge === undefined ? {} : { judge }),
@@ -184,9 +190,14 @@ export function permanentlyDeleteRecordProgram(
   tableName: string,
   recordId: string,
   { app, judge }: DeleteRules
-): Effect.Effect<boolean, DatabaseError | BusinessRuleViolationError, TableRepository> {
+): Effect.Effect<
+  boolean,
+  DatabaseError | BusinessRuleViolationError,
+  TableRepository | OrganizationBoundary
+> {
   return Effect.gen(function* () {
     const repo = yield* TableRepository
+    if (!(yield* deletesRecordsOf(tableName))) return false
     return yield* repo.permanentlyDeleteRecord(session, tableName, recordId, {
       ...(judge === undefined ? {} : { judge }),
       ...{ appId: app.name, tables: app.tables },

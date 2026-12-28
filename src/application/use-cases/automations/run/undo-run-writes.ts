@@ -16,20 +16,27 @@
  * else changed, purged or froze since is left as it is. The undo is the engine's: it goes through
  * no write road, so it starts no record automation, sends no webhook, counts
  * toward no record-event depth, and is not journalled itself. What it did is
- * told by counts and record ids, never values.
+ * told by counts and record ids, never values. An undo the database stops in
+ * favour of another transaction is run once more; stopped again, the record is
+ * left and the run's error says why. A file a record step carried in
+ * the values it wrote goes with the write undone, once nothing names it
+ * (`run-write-files.ts`).
  */
 
 import { Cause, Effect } from 'effect'
 import { reportCommittedRows } from '@/application/ports/services/record-change-feed'
 import { emitAuditEvent } from '@/application/use-cases/admin/audit-log-emit'
 import { announceRecordWrites } from '@/application/use-cases/tables/record-change-announcement'
+import { transactionConflictOf } from '@/domain/errors/transaction-conflict-error'
 import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
+import { servesOrganizations } from '@/domain/models/app/auth/organizations-service'
 import {
   afterRestamp,
   restampOf,
   type RunWriteRestamp,
 } from '@/domain/models/app/automations/run-write-restamp-service'
+import { carriedFilesOf, removeCarriedFiles } from './run-write-files'
 import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
 import type {
   RunWriteCascadeChild,
@@ -39,12 +46,17 @@ import type {
   RunWriteUndoOutcome,
   RunWriteUndoResult,
 } from '@/application/ports/repositories/automations/run-write-journal-methods'
+import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { FileStoredForWrite } from '@/application/ports/services/files-stored-for-write'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
-/** A record the undo left as someone else made it. */
+/** A record the undo left: as someone else made it, or as the run did when it was stopped. */
 export interface LeftRecord {
   readonly tableName: string
   readonly recordId: string
+  /** Another transaction stopped the undo twice: the record still holds what the run wrote. */
+  readonly stopped?: true
 }
 
 /** What an undo did: how many writes it undid, and the records it left. */
@@ -60,15 +72,21 @@ const MAX_NAMED = 20
 
 /**
  * The line a rolled-back run's error gains: `N record writes undone, M left as
- * it was: <table> <id>, …`, ids only, at most 20 named.
+ * it was: <table> <id>, …`, ids only, at most 20 named, those whose undo was
+ * stopped first.
  */
 export const undoSummaryLine = (tally: UndoTally): string => {
   const writes = tally.undone === 1 ? 'record write' : 'record writes'
   const head = `${String(tally.undone)} ${writes} undone, ${String(tally.left.length)} left as it was`
   if (tally.left.length === 0) return head
   const named = tally.left
+    .toSorted((a, b) => Number(b.stopped ?? false) - Number(a.stopped ?? false))
     .slice(0, MAX_NAMED)
-    .map((record) => `${record.tableName} ${record.recordId}`)
+    .map(({ tableName, recordId, stopped }) =>
+      stopped === true
+        ? `${tableName} ${recordId} (its undo was stopped twice by another write)`
+        : `${tableName} ${recordId}`
+    )
   const more = tally.left.length > MAX_NAMED ? ', …' : ''
   return `${head}: ${named.join(', ')}${more}`
 }
@@ -79,6 +97,8 @@ interface JournalledValues {
   readonly after: Readonly<Record<string, unknown>>
   readonly children?: readonly RunWriteCascadeChild[]
   readonly translationMemory?: RunWriteTranslationMemory
+  /** The files the write itself stored, which go once it is undone. */
+  readonly files: readonly FileStoredForWrite[]
 }
 
 const isRow = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -127,6 +147,7 @@ const valuesOf = (entry: RunWriteEntry): JournalledValues | undefined => {
     before,
     after,
     children: childrenOf(children),
+    files: carriedFilesOf(parsed['files']),
     ...(translationMemory === undefined ? {} : { translationMemory }),
   }
 }
@@ -135,16 +156,38 @@ const LEFT: RunWriteUndoResult = { outcome: 'left', changes: [] }
 
 const recordKey = (tableName: string, recordId: string): string => `${tableName}\u0000${recordId}`
 
+/** Whether the database stopped the undo in favour of another transaction: nothing of it was kept. */
+const wasStopped = (error: unknown): boolean => transactionConflictOf(error) !== undefined
+
+/** Say which write of which run was not undone: an error when it was stopped twice. */
+const logNotUndone = (
+  entry: { readonly runId: string; readonly tableName: string; readonly recordId: string },
+  error: unknown
+): Effect.Effect<void> =>
+  wasStopped(error)
+    ? Effect.logError(
+        `Automation run ${entry.runId}: its write of ${entry.tableName} ${entry.recordId} is not undone, another write stopped the undo twice`,
+        error
+      )
+    : Effect.logWarning('Automation run write not undone', error)
+
+/** One entry's undo, and what the pass keeps of it. */
+interface EntryUndo extends RunWriteUndoResult {
+  readonly restampOf?: RunWriteRestamp
+  readonly stopped?: true
+}
+
 /** Undo one entry; a store failure (a record frozen by an approval, say) leaves it. */
 const undoEntry = (
   store: RunWriteJournalMethods,
   app: App,
   entry: RunWriteEntry & { readonly runId: string; readonly recordId: string },
   restamp: RunWriteRestamp | undefined
-): Effect.Effect<RunWriteUndoResult & { readonly restampOf?: RunWriteRestamp }> => {
+): Effect.Effect<EntryUndo, never, TableRepository | OrganizationBoundary> => {
   const journalled = valuesOf(entry)
   if (journalled === undefined) return Effect.succeed(LEFT)
-  const values = { ...journalled, after: afterRestamp(journalled.after, restamp) }
+  const { files, ...written } = journalled
+  const values = { ...written, after: afterRestamp(journalled.after, restamp) }
   const table = app.tables?.find((candidate) => candidate.name === entry.tableName)
   return store
     .undoRecordWrite({
@@ -152,6 +195,7 @@ const undoEntry = (
       runId: entry.runId,
       seq: entry.seq,
       appId: app.name,
+      ...(servesOrganizations(app) ? { servesOrganizations: true } : {}),
       tables: app.tables,
       tableName: entry.tableName,
       ...(table?.id === undefined ? {} : { tableId: String(table.id) }),
@@ -160,12 +204,17 @@ const undoEntry = (
       ...values,
     })
     .pipe(
-      Effect.tapCause((cause) =>
-        Effect.logWarning('Automation run write not undone', Cause.squash(cause))
-      ),
+      Effect.retry({ times: 1, while: wasStopped }),
+      Effect.tapCause((cause) => logNotUndone(entry, Cause.squash(cause))),
       // A record the database refuses to change (a lock, a constraint) is
       // left as it is, and named in the run's error like any record left.
-      Effect.orElseSucceed((): RunWriteUndoResult => LEFT),
+      Effect.catch((error) =>
+        Effect.succeed<EntryUndo>(wasStopped(error) ? { ...LEFT, stopped: true } : LEFT)
+      ),
+      // A write left as it is keeps its files; so does one another undoer took.
+      Effect.tap((result) =>
+        result.outcome === 'undone' ? removeCarriedFiles(app, files) : Effect.void
+      ),
       Effect.map((result) =>
         result.restamped === undefined
           ? result
@@ -249,7 +298,7 @@ const undoEntries = (
   range: UndoRange,
   entries: readonly RunWriteEntry[],
   pass: UndoPass
-): Effect.Effect<UndoPass> =>
+): Effect.Effect<UndoPass, never, TableRepository | OrganizationBoundary> =>
   Effect.suspend(() => {
     const [entry, ...rest] = entries
     if (entry === undefined) return Effect.succeed(pass)
@@ -261,7 +310,14 @@ const undoEntries = (
       Effect.tap((result) => reportCommittedRows(result.changes)),
       Effect.flatMap((result) => {
         const next: UndoPass = {
-          tally: tallied(pass.tally, { tableName: entry.tableName, recordId }, result.outcome),
+          tally: tallied(
+            pass.tally,
+            {
+              ...{ tableName: entry.tableName, recordId },
+              ...(result.stopped === undefined ? {} : { stopped: result.stopped }),
+            },
+            result.outcome
+          ),
           restamps:
             result.restampOf === undefined
               ? pass.restamps
@@ -283,7 +339,9 @@ const undoEntries = (
  * write never answered its record's id is forgotten without counting. Each
  * record changed back is announced to the app's live subscribers, as any write is.
  */
-export const undoRunWrites = (input: UndoRange): Effect.Effect<UndoTally> =>
+export const undoRunWrites = (
+  input: UndoRange
+): Effect.Effect<UndoTally, never, TableRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { store, runId, afterSeq } = input
     const range = { runId, ...(afterSeq === undefined ? {} : { afterSeq }) }

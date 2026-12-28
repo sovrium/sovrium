@@ -41,7 +41,7 @@ import { projectionWithout } from '../query-helpers/select-list-omission'
 import { buildValueCountSelects, parseValueCountResult } from '../query-helpers/value-count-selects'
 import { wordSearchRelevance } from '../query-helpers/word-search-fragments'
 import { wrapDatabaseError } from '../statement/error-handling'
-import { tableIdentifier } from '../statement/validation'
+import { tenantRelation, type TenantDialect } from '../statement/tenant-relation'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type { Table } from '@/domain/models/app/tables'
 import type {
@@ -56,7 +56,6 @@ import type { CaseFoldedSortField } from '@/domain/models/app/tables/text-sort-s
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { DatabaseError } from '@/infrastructure/database'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 import type { SQL } from 'drizzle-orm'
 
 /**
@@ -90,7 +89,7 @@ export const tracedRead = <A, E>(
  * and folds the case of the text fields it names.
  */
 const listOrdering = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   config: {
     readonly tableName: string
     readonly filter?: { readonly and?: readonly FilterNode[] }
@@ -128,7 +127,7 @@ const listOrdering = (
  * same order (`list-window.ts`); any other list is one read over its relation.
  */
 const listStatement = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   config: Parameters<typeof listRecords>[2],
   parts: {
     readonly ordering: ReturnType<typeof listOrdering>
@@ -152,7 +151,7 @@ const listStatement = (
 
 export function listRecords(
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   config: {
     readonly session: Readonly<Session>
     readonly tableName: string
@@ -193,7 +192,7 @@ export function listRecords(
       // the per-process column cache after the first read of the table.
       const hasDeletedAt = yield* checkDeletedAtColumnHelper(runner, tableName)
       const where = { hasDeletedAt, includeDeleted, filter }
-      const whereClause = yield* whereClauseOf(dialect.kind, tableName, where)
+      const whereClause = yield* whereClauseOf(dialect, tableName, where)
       const ordering = listOrdering(dialect, config)
       // Empty when the caller passes neither `limit` nor `offset`, which is
       // every pre-pagination call site — the statement below is unchanged
@@ -250,7 +249,7 @@ type AggregationResult = PercentileFigures &
  * the size limit — its inline result type is most of its length.
  */
 const runAggregations = (
-  { db, dialect }: { readonly db: PortableDb; readonly dialect: Dialect },
+  { db, dialect }: { readonly db: PortableDb; readonly dialect: TenantDialect },
   params: {
     readonly tableName: string
     readonly filter?: { readonly and?: readonly FilterNode[] }
@@ -264,7 +263,7 @@ const runAggregations = (
   Effect.gen(function* () {
     const { tableName, filter, includeDeleted, aggregate, lookupMasks } = params
     const hasDeletedAt = yield* checkDeletedAtColumnHelper({ runner: db, dialect }, tableName)
-    const whereClause = yield* whereClauseOf(dialect.kind, tableName, {
+    const whereClause = yield* whereClauseOf(dialect, tableName, {
       hasDeletedAt,
       includeDeleted,
       filter,
@@ -319,7 +318,7 @@ const runAggregations = (
 
 export function computeAggregations(
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   config: {
     readonly session: Readonly<Session>
     readonly tableName: string
@@ -358,7 +357,7 @@ export function computeAggregations(
  * @returns Effect resolving to record or null
  */
 export const getRecord =
-  (db: PortableDb, dialect: Dialect) =>
+  (db: PortableDb, dialect: TenantDialect) =>
   (
     session: Readonly<Session>,
     tableName: string,
@@ -383,7 +382,7 @@ export const getRecord =
             executeRawTypedOn(
               dialect.kind,
               db,
-              sql`SELECT * FROM ${tableIdentifier(tableName)}${whereClause} LIMIT 1`
+              sql`SELECT * FROM ${tenantRelation(dialect, tableName)}${whereClause} LIMIT 1`
             ),
           catch: onFailure,
         })

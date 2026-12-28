@@ -25,6 +25,11 @@ import { Schema } from 'effect'
  *         where: "status = 'published'"
  *         name: uq_pages_tenant_slug
  * ```
+ *
+ * In an app serving several organisations (`auth.organizations`), a rule holds
+ * inside each of them, so two customers may both have a project named
+ * `website`. `across: all-organizations` makes it hold over all of them, for a
+ * value only one customer can own, such as a domain name.
  */
 export const TableUniqueEntrySchema = Schema.Struct({
   fields: Schema.Array(Schema.String)
@@ -41,6 +46,15 @@ export const TableUniqueEntrySchema = Schema.Struct({
         examples: ["status = 'published'", 'archived = false'],
       }),
       Schema.check(Schema.isMinLength(1, { message: 'This field is required' }))
+    )
+  ),
+  across: Schema.optional(
+    Schema.Literal('all-organizations').pipe(
+      Schema.annotate({
+        defaultNote: 'each organisation on its own',
+        description:
+          'Makes the rule hold over every organisation of the app instead of inside each one, for a value only one customer may have, such as a domain name. A customer choosing a value another one holds is told it is taken. Only in an app declaring `auth.organizations`, on a table that is not shared.',
+      })
     )
   ),
   name: Schema.optional(

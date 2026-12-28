@@ -54,7 +54,7 @@ automations:
 ## Constraints on failures
 
 - `continueOnError: true` runs the next actions after a failure; the run ends `completed-with-errors`. Inside a `path` or `loop`, the next action of the path or item runs. Keep it for telemetry or a courtesy notice, never a write a later step reads.
-- After its last attempt a run reads `exhausted` with each attempt's time, error and stack trace, and the `automation-failure` trigger fires with that history (**Called and Failure Triggers**). A handler with `enabled: false` does not run. A `timed-out` run never reaches a handler, only the operator email (**Failure Alert Emails**).
+- After its last attempt a run reads `exhausted` with each attempt's time, error and stack trace, and the `automation-failure` trigger fires with the run's id, its last error and the number of attempts (**Called and Failure Triggers**). A handler with `enabled: false` does not run. A `timed-out` run never reaches a handler, only the operator email (**Failure Alert Emails**).
 - Undoing the writes of a failed run: **Undoing a Failed Run's Writes**.
 
 ## Prove it live

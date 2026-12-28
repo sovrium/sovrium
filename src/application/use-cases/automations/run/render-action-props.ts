@@ -10,6 +10,7 @@ import { isSingleMailbox } from '@/domain/kernel/sanitize/email-validation'
 import { groupListMemberRefusal } from '@/domain/models/app/automations/condition-validation'
 import { templateContextPathsFor } from '@/domain/models/app/automations/template-context-service'
 import { lookupPath, resolveRunContextValue, resolveTriggerInValue } from '../resolve-trigger-data'
+import { showPrograms, writeStepProgram } from '../step-program'
 import type {
   TemplateEncoding,
   TemplateRenderer,
@@ -33,6 +34,10 @@ import type {
  * And a prop that is template TEXT (`template.inline`, `header.inline`, …: the
  * `templateContext` annotation, read off the schema) is left as written: its
  * action renders it, escaped for its output, against its `data` only.
+ *
+ * The prop that holds a step's PROGRAM (a source, a command) is no template
+ * either: it was set apart, and `../step-program` writes it here, for every road
+ * a step is reached by.
  */
 
 type Props = Readonly<Record<string, unknown>>
@@ -272,6 +277,14 @@ const emailAddressRefusal = (
 export const handlerFilledPropsFor = (type: string, operator: string): readonly string[] =>
   type === 'browser' ? (operator === 'run' ? ['steps'] : ['credentials']) : []
 
+/**
+ * Props a handler fills in against a context of its own when it starts, so the
+ * run hands them over unfilled: the `inputData` of a code action. A loop and a
+ * branch, whose steps take final props, fill them in like any other.
+ */
+export const selfFilledPropsFor = (type: string): readonly string[] =>
+  type === 'code' ? ['inputData'] : []
+
 /** `referenced` (the authored props, `$env` referenced) with the handler-filled props put back as written. */
 export const keepHandlerFilledProps = <A>(
   referenced: A,
@@ -287,6 +300,12 @@ export const keepHandlerFilledProps = <A>(
     ...Object.fromEntries(keys.filter((key) => key in original).map((key) => [key, original[key]])),
   } as A
 }
+
+/** The `paths` at or under `key`, relative to it. */
+const pathsUnder = (paths: ReadonlyArray<string>, key: string): readonly string[] =>
+  paths
+    .filter((path) => path === key || path.startsWith(`${key}.`))
+    .map((path) => path.slice(key.length + 1))
 
 /**
  * Render `value` with `renderValue`, except at the `skip` paths (relative to
@@ -305,9 +324,7 @@ const renderExcept = (
   }
   return Object.fromEntries(
     Object.entries(value as Props).map(([key, child]) => {
-      const under = skip
-        .filter((path) => path === key || path.startsWith(`${key}.`))
-        .map((path) => path.slice(key.length + 1))
+      const under = pathsUnder(skip, key)
       return [
         key,
         under.length === 0 ? renderValue(child) : renderExcept(child, under, renderValue),
@@ -329,6 +346,8 @@ export const renderActionProps = (input: {
   readonly context: Props
   readonly templates: TemplateRenderer
   readonly renderValue?: (value: unknown) => unknown
+  /** The props left as authored ({@link selfFilledPropsFor}). */
+  readonly kept?: readonly string[]
 }): RenderedActionProps => {
   const { type, operator, context, templates } = input
   const renderValue =
@@ -342,11 +361,12 @@ export const renderActionProps = (input: {
     ...templateContextPathsFor(type, operator).map((entry) => entry.path),
     ...handlerFilledPropsFor(type, operator),
   ]
+  const program = writeStepProgram({ type, operator, props: authored }, input)
   const entries = Object.entries(authored).map(([key, value]) => {
+    if (key === program?.key) return { ...program, refusal: undefined }
+    if (input.kept?.includes(key) === true) return { key, value, refusal: undefined }
     const encoding = encodings[key]
-    const under = skipped
-      .filter((path) => path === key || path.startsWith(`${key}.`))
-      .map((path) => path.slice(key.length + 1))
+    const under = pathsUnder(skipped, key)
     if (under.length > 0) {
       return { key, value: renderExcept(value, under, renderValue), refusal: undefined }
     }
@@ -358,11 +378,11 @@ export const renderActionProps = (input: {
       onFailure: (reason) => ({ key, value: value as unknown, refusal: `\`${key}\`: ${reason}` }),
     })
   })
-  const props = keepListTemplates(
-    authored,
-    Object.fromEntries(entries.map(({ key, value }) => [key, value])),
-    context
-  )
+  const values = Object.fromEntries(entries.map(({ key, value }) => [key, value]))
+  const filled = keepListTemplates(authored, values, context)
+  // What a program could not take, and those of a loop's or a branch's own steps, are shown.
+  const { props } = showPrograms({ type, operator, props: filled })
+  if (program?.refusal !== undefined) return { props, refusal: program.refusal }
   const refused =
     entries.find((entry) => entry.refusal !== undefined)?.refusal ??
     filledPropsRefusal({ type, operator, authored, props, context })

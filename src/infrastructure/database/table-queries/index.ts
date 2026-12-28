@@ -15,4 +15,4 @@ export { readManyToMany, readManyToManyHolders } from './mutation-helpers/many-t
 // declared as its `displayField`, leaving the key itself in place.
 export { readRelatedLabels } from './query-helpers/related-label-helpers'
 export { readOneToMany } from './query-helpers/one-to-many-helpers'
-export { isFileNamedByAnyRecord } from './query-helpers/file-reference-helpers'
+export { recordsNamingFile } from './query-helpers/file-reference-helpers'

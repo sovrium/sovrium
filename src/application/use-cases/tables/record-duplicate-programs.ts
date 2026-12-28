@@ -22,6 +22,7 @@
 
 import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import { namedByPerson } from '@/application/use-cases/buckets/files-named-by'
 import {
   childCopiedFieldsOf,
   copiedFieldsOf,
@@ -198,7 +199,10 @@ export interface DuplicateWrite {
  */
 export const writeDuplicate = (input: DuplicateWrite) =>
   writeRecordWithChildren(
-    { ...input.caller, origin: input.origin },
+    {
+      ...{ ...input.caller, origin: input.origin },
+      filesNamedBy: namedByPerson(input.caller.session.userId, input.caller.userRole),
+    },
     {
       ...{ tableName: input.tableName, record: input.copy, children: input.children },
       keepChildPayloads: (group, recordId) => keepOfferedChildLinks(input.caller, group, recordId),

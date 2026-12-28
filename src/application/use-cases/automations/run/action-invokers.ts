@@ -21,26 +21,18 @@ import { announceRecordWrites } from '@/application/use-cases/tables/record-chan
 import { actionKey, missingActionHandler } from '../action-handlers'
 import { failedCallError } from '../action-handlers/call-rejection'
 import { tallyStepFileInputs } from '../action-handlers/step-file-inputs'
-import {
-  authoredReferenceRoots,
-  fillAuthoredReferences,
-  referenceAuthoredValues,
-} from '../authored-references'
 import { dispatchRefusal } from '../disabled-action-kinds'
+import { fillNamedAction } from '../named-action'
 import { answersNoCaller, readActionIdentity } from './action-identity'
-import { messageDestinationRefusal } from './message-destination-gate'
-import { findTemplate, renderAuthoredTemplateProps } from './prop-substitution'
+import { nestedStepRefusal } from './nested-step-refusal'
+import { findTemplate } from './prop-substitution'
 import { recordedViewOf } from './recorded-view'
+import { selfFilledPropsFor } from './render-action-props'
 import { withinStepBudget } from './step-budget'
 import { unlessStoppedBeforeStep } from './step-cancellation'
 import { withStepMetadata } from './step-metadata'
-import {
-  buildStep,
-  maskRunSecrets,
-  readerMaskOf,
-  readerMaskValuesOf,
-  withDuration,
-} from './step-record'
+import { settledRecordOf, readerMaskOf, readerMaskValuesOf } from './step-record'
+import { unkeptRefusal } from './unkept-values'
 import type { ActionHandler, ActionRunContext, NestedStepInvoker } from '../action-handlers/shared'
 import type { ReadTracker } from './read-tracker'
 import type { AutomationInvoker, RunAccumulator, StepContext } from './types'
@@ -82,6 +74,10 @@ export interface DispatchScope {
   /** What the earlier actions of its path or loop item answered: masked like the run's outputs. */
   readonly priorOutputs?: RunAccumulator['actions']
   readonly readsSoFar: NonNullable<ActionRunContext['readsSoFar']> // handed to a run it starts
+  /** Code built the action, so every action nested in it, at any depth: none is the configuration's. */
+  readonly builtByCode?: boolean
+  /** Code asked for the action, built or named, so for every action nested in it (`nested-step-refusal.ts`). */
+  readonly calledFromCode?: true
 }
 
 /**
@@ -114,6 +110,7 @@ const dispatchedContext = (
   | 'readerMaskValues'
   | 'readsSoFar'
   | 'recordedView'
+  | 'holdsUnkept'
 > => ({
   ...(scope.stepName === undefined ? {} : { callingStep: scope.stepName }),
   callDepth: ctx.callDepth,
@@ -131,6 +128,7 @@ const dispatchedContext = (
   readerMaskValues: () => readerMaskValuesOf(acc, ctx, scope.priorOutputs),
   readsSoFar: scope.readsSoFar,
   recordedView: recordedViewOf(acc, ctx, scope.priorOutputs),
+  holdsUnkept: ctx.holdsUnkept,
 })
 
 /** `program` with the run's environment, its secret store values included, as every step reads it. */
@@ -157,6 +155,8 @@ const dispatchActionAsPromise = (input: DispatchActionInput): Promise<unknown> =
   if (turnedOff !== undefined) return Promise.reject(new Error(turnedOff))
   ctx.calledActions?.note(handlerKey) // eslint-disable-line functional/no-expression-statements -- the run's cell of what its scripts called
   const handler = ctx.handlers.get(handlerKey) ?? missingActionHandler
+  // Final props are what code wrote; a named action's are the configuration's, wherever it is called.
+  const called = { ...scope, builtByCode: input.propsFinal, calledFromCode: true as const }
   const subRunContext = {
     previousSteps: withStepMetadata(acc.actions, acc.stepMetadata),
     triggerData: ctx.triggerData,
@@ -164,7 +164,7 @@ const dispatchActionAsPromise = (input: DispatchActionInput): Promise<unknown> =
     authoredProps: input.authoredProps,
     ...(input.templateVars === undefined ? {} : { templateVars: input.templateVars }),
     ...(input.propsFinal ? { propsFinal: true as const } : {}),
-    ...dispatchedContext(ctx, acc, invocationStack, scope),
+    ...dispatchedContext(ctx, acc, invocationStack, called),
   }
   // Its own announcing scope: this program runs detached from the calling
   // step's fiber, so the rows it writes are announced as one write of its own.
@@ -231,30 +231,28 @@ export const buildTemplateInvoker = (
     }
     // The template is authored config: its body is rendered ONCE, with the
     // caller's `vars` and the env values inserted as values the template pass
-    // never parses (`{{$vars.name}}`, `{{$env.NAME}}`). A variable default is
-    // config too, so its own `$env.X` is filled in first; the merged
-    // variables are values from then on.
-    const defaults = fillAuthoredReferences(template.variables ?? {}, {
+    // never parses (`{{$vars.name}}`, `{{$env.NAME}}`), its program written apart.
+    const {
+      action,
+      authored,
+      vars: values,
+      context,
+      rendered,
+    } = fillNamedAction(template, {
       envLookup: ctx.envLookup,
+      passed: vars ?? {},
+      context: ctx.templateContext,
+      templates: ctx.templates,
+      kept: selfFilledPropsFor(String(template.action['type'] ?? '')),
     })
-    const values = { envLookup: ctx.envLookup, vars: { ...defaults, ...(vars ?? {}) } }
-    const referenced = referenceAuthoredValues(template.action, values)
-    // A code action's source is never a template: its references are filled in
-    // as text, and so is the action other handlers read as written.
-    const filled = fillAuthoredReferences(template.action, values)
-    const isCode = String(template.action['type'] ?? '') === 'code'
-    const { props: resolvedProps, refusal } = renderAuthoredTemplateProps(
-      isCode ? filled : referenced,
-      { ...ctx.templateContext, ...authoredReferenceRoots(values) },
-      ctx.templates
-    )
-    if (refusal !== undefined) return Promise.reject(new Error(refusal))
+    const stopped = unkeptRefusal(ctx, authored, context) ?? rendered.refusal
+    if (stopped !== undefined) return Promise.reject(new Error(stopped))
     const newStack = new Set([...invocationStack, templateName])
     return dispatchActionAsPromise({
-      action: filled,
-      resolvedProps,
-      authoredProps: (referenced['props'] ?? {}) as Readonly<Record<string, unknown>>,
-      templateVars: values.vars,
+      action,
+      resolvedProps: rendered.props,
+      authoredProps: (authored['props'] ?? {}) as Readonly<Record<string, unknown>>,
+      templateVars: values,
       propsFinal: false,
       ctx,
       acc,
@@ -357,7 +355,7 @@ export const buildNestedStepInvoker = (
   scope: DispatchScope
 ): NestedStepInvoker => {
   return (input) => {
-    const { action, props, previousSteps, refusal, recordedProps } = input
+    const { action, props, previousSteps, recordedProps } = input
     // A `webhook/response` with no webhook caller waiting is passed over, as at the top level.
     if (answersNoCaller(action, ctx.triggerType)) {
       const skipped = { ...readActionIdentity(action), status: 'skipped' as const }
@@ -365,16 +363,15 @@ export const buildNestedStepInvoker = (
     }
     const { type, operator, name } = readActionIdentity(action)
     const found = ctx.handlers.get(actionKey(type, operator)) ?? missingActionHandler
-    // A prop a value from run data could not be placed in safely, or a
-    // destination the received mail wrote: the action fails without running,
-    // recorded like any other failed nested step.
-    const loops = (input.loopScopes ?? []).map((loop) => loop.name)
-    const stopped = refusal ?? messageDestinationRefusal(ctx, action, action['props'], loops)
+    // Refused, the action fails without running, recorded like any other failed nested step.
+    const stopped = nestedStepRefusal(ctx, input, scope)
     const handler: ActionHandler =
-      stopped === undefined ? found : () => Effect.succeed({ status: 'failure', error: stopped })
+      stopped === undefined ? found : () => Effect.succeed({ status: 'failure', ...stopped })
     // `$configuredProps`: the props as the path or loop declares them, before
-    // this item filled them in — what a file reference's origin is judged by.
-    const rawAction = { ...action, props, $configuredProps: action['props'] ?? {} }
+    // this item filled them in — what a file reference's or an argument's origin is judged by.
+    // None in a loop or a path code built, whatever its code wrote there: a direct call has none.
+    const configured = scope.builtByCode === true ? undefined : (action['props'] ?? {})
+    const rawAction = { ...action, props, $configuredProps: configured }
     const subRunContext: ActionRunContext = {
       previousSteps,
       triggerData: ctx.triggerData,
@@ -393,8 +390,8 @@ export const buildNestedStepInvoker = (
       // dispatch to settle, which the steps after it in its path or item read.
       const durationMs = Math.round(Duration.toMillis(elapsed))
       const recorded = { resolved: props, recorded: recordedProps }
-      const step = maskRunSecrets(buildStep(rawAction, recorded, outcome, ctx), acc, ctx)
-      return { outcome, step: withDuration(step, durationMs) }
+      const settled = { rawAction, props: recorded, outcome, durationMs }
+      return { outcome, step: settledRecordOf({ ...settled, ctx, acc, previousSteps }) }
     })
   }
 }

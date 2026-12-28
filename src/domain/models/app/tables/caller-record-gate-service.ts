@@ -34,6 +34,7 @@ import {
   servesNoAuthVisitor,
 } from '@/domain/models/app/auth/anonymous-grant-service'
 import { isGroupReference, toGroupReference } from '@/domain/models/app/auth/groups/group-reference'
+import { isOrganizationReference } from '@/domain/models/app/auth/organizations-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import {
   judgeTableReadGrant,
@@ -108,7 +109,8 @@ export const callerReaderFromSession = (
         email: session.email,
         groups: session.groups ?? [],
         accessRoles: (session.effectiveRoles ?? []).filter(
-          (entry) => entry !== session.role && !isGroupReference(entry)
+          (entry) =>
+            entry !== session.role && !isGroupReference(entry) && !isOrganizationReference(entry)
         ),
         isUnrestricted: isAdminEquivalent(session.role, app),
       }

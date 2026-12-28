@@ -7,6 +7,7 @@
 
 import { Context, Data, type Effect } from 'effect'
 import type { QueryFilterNode } from './query-filter'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
 
 /**
@@ -110,9 +111,9 @@ export class ReadModelQueryError extends Data.TaggedError('ReadModelQueryError')
 /** Runs a planned read model in a constant number of statements: its rows, then its total. */
 export class ReadModelQueryRepository extends Context.Service<
   ReadModelQueryRepository,
-  {
+  WithinOrganization<{
     readonly run: (
       plan: ReadModelQueryPlan
     ) => Effect.Effect<ReadModelQueryAnswer, ReadModelQueryError | UncompilableFilterOperatorError>
-  }
+  }>
 >()('ReadModelQueryRepository') {}

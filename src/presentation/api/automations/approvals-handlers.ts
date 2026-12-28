@@ -22,12 +22,15 @@ import {
   loadApprovalCaller,
   type ListedApproval,
 } from '@/application/use-cases/automations/list-automation-approvals'
+import { requestsAsTheirRunsRead } from '@/application/use-cases/automations/request-message'
 import {
   listAutomationApprovalsQuerySchema,
   listAutomationApprovalsResponseSchema,
 } from '@/domain/models/api/automations/automations'
+import { adminPlaneNeedsPasskey } from '@/domain/models/app/auth/passkeys-service'
 import { toApproverList } from '@/domain/models/app/automations/actions/approval/approver-validation'
 import { requireSession, validationError } from '@/presentation/api/runtime/auth-helpers'
+import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
   answerFailures,
   respondWith,
@@ -41,7 +44,9 @@ import type { Context } from 'hono'
 /**
  * Resolve the signed-in caller for the approver rule, or the response to send
  * instead: the canonical 401 when there is no session, the sanitized error
- * envelope when the account store did not answer.
+ * envelope when the account store did not answer. Where the app requires a
+ * passkey of its administrators, a session opened without one is marked held:
+ * it answers only the requests that ask its person.
  */
 export const resolveApprovalCaller = (c: Context, app: App) =>
   Effect.gen(function* () {
@@ -51,7 +56,8 @@ export const resolveApprovalCaller = (c: Context, app: App) =>
     if (loaded._tag === 'Failure') {
       return { ok: false, response: toErrorResponse(c, loaded.failure) } as const
     }
-    return { ok: true, caller: loaded.success } as const
+    const heldForPasskey = adminPlaneNeedsPasskey(app, getSessionContext(c)?.signInMethod)
+    return { ok: true, caller: { ...loaded.success, heldForPasskey } } as const
   })
 
 const toWireApproval = (row: ListedApproval) => ({
@@ -99,10 +105,11 @@ const listApprovalsProgram = (c: Context, app: App) =>
     // A message is rendered from what its run carries: judged as the request
     // step's output is, for a reader who does not read every run.
     const seen = yield* approvalsAsSeenByCaller(c, app, { readsEveryRun: false, approvals: listed })
+    const shown = yield* requestsAsTheirRunsRead(app, seen)
     // S4: the body leaves through its published contract.
     return yield* respondWith(
       c,
-      Effect.succeed({ approvals: seen.map(toWireApproval) }),
+      Effect.succeed({ approvals: shown.map(toWireApproval) }),
       listAutomationApprovalsResponseSchema
     )
   })

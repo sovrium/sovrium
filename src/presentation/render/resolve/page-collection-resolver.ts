@@ -37,7 +37,10 @@ import {
   routeSlugLanguage,
   slugFieldFor,
 } from '@/domain/models/app/pages/collection-slug-field-service'
-import { withRecordText } from '@/domain/models/app/pages/substitute-record-vars'
+import {
+  substituteRecordVars,
+  withRecordText,
+} from '@/domain/models/app/pages/substitute-record-vars'
 import { pageRecordOf } from '@/presentation/render/props/record-value-format'
 import { filledFromRecord } from '@/presentation/render/resolve/avatar-members-binding'
 import { substituteRecordInCollectionTemplate } from '@/presentation/render/resolve/collection-template-substitution'
@@ -48,7 +51,6 @@ import {
   keyOf,
   rewriteComponent,
 } from '@/presentation/render/resolve/component-rewrite'
-import { substituteRecordVars } from '@/presentation/render/resolve/data-source-contracts'
 import { withAuthoredMetaCode } from '@/presentation/render/resolve/meta-code-bodies'
 import { markAddressedDialogs } from '@/presentation/render/resolve/overlay-triggers'
 import {
@@ -134,10 +136,7 @@ export function substituteRecordInMeta(
   record: Record<string, unknown>
 ): Page['meta'] {
   if (meta === undefined) return meta
-  const { title, description } = meta as {
-    readonly title?: unknown
-    readonly description?: unknown
-  }
+  const { title, description } = meta
   const prose = (value: unknown) => substituteRecordDeep(value, withRecordText(record))
   return withAuthoredMetaCode(meta, {
     ...(substituteRecordDeep(meta, record) as NonNullable<Page['meta']>),

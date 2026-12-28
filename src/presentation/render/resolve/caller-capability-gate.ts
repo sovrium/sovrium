@@ -159,7 +159,7 @@ export function applyCallerCapabilityGate(
           ),
           ctx.hostApp
         ),
-        ctx.granted
+        ctx
       ),
   }) as Page['components']
 }

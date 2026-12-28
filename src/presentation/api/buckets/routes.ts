@@ -29,15 +29,24 @@
  */
 
 import { Effect } from 'effect'
+import {
+  OrganizationBoundary,
+  withinReach,
+} from '@/application/ports/services/organization-boundary'
 import { removeBucketFile } from '@/application/use-cases/buckets/bucket-file-programs'
+import { engineFileOpensTo } from '@/application/use-cases/buckets/engine-file-owner'
+import { publicFileServed } from '@/application/use-cases/buckets/file-link-end'
 import { judgeStoredBucketFile } from '@/application/use-cases/buckets/file-rule-judgement'
 import { forgetImageVariants } from '@/application/use-cases/buckets/image-variants'
 import {
   resolveDownloadBucket,
   resolveUploadBucket,
 } from '@/application/use-cases/buckets/resolve-bucket'
+import { organizationRolesHeldBy } from '@/application/use-cases/tables/caller-reach'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
-import { isPrivateAttachmentKey } from '@/domain/kernel/identity/storage-key'
+import { engineFolderOf } from '@/domain/kernel/identity/storage-key'
+import { NEUTRAL_REACH } from '@/domain/models/app/auth/organization-reach-service'
+import { servesOrganizations } from '@/domain/models/app/auth/organizations-service'
 import {
   bucketPermissionNeedsRole,
   isPublicBucketFile,
@@ -45,7 +54,6 @@ import {
   permitsBucketFileAction,
   type BucketFileCaller,
 } from '@/domain/models/app/buckets/bucket-file-access-validation'
-import { isSignatureNamespaceKey } from '@/domain/models/app/signatures/signature-capture-service'
 import {
   isFilePublic,
   resolveStoragePublicAccess,
@@ -58,8 +66,13 @@ import { refuseUnlessOwnerOrAdmin } from '@/presentation/api/buckets/object-owne
 import { createHandleSignedServe } from '@/presentation/api/buckets/signed-download'
 import { createHandleBatchSign } from '@/presentation/api/buckets/signed-url-batch'
 import { createHandleSign, createHandleSignedUpload } from '@/presentation/api/buckets/signed-urls'
-import { defaultWriteGrant, deleteRefusal } from '@/presentation/api/buckets/write-gate'
-import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
+import {
+  bucketNotFound,
+  defaultWriteGrant,
+  deleteRefusal,
+  denyUnknownBucket,
+} from '@/presentation/api/buckets/write-gate'
+import { acceptsUploadBody, bodyIsTheFile } from '@/presentation/api/middleware/request-body-limit'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
@@ -77,7 +90,8 @@ import type { Context, Hono } from 'hono'
 /**
  * Handle GET /api/buckets/:bucketName/files/:filename - Download a file from a bucket
  *
- * For public buckets (public: true): serves the file directly (or 404 if not found).
+ * For public buckets (public: true): serves the file directly (or 404 if not found),
+ * except a file a feature of the engine keeps, which that feature opens (`engineFileOpensTo`).
  * For private buckets: gated by `permissions.download`, falling back to
  * "a session is required" when that action is undeclared. Every denial —
  * anonymous or wrong-role — answers 404 (S1 anti-enumeration).
@@ -89,9 +103,7 @@ function createHandleGetBucketFile(app: App) {
   return (c: Context): Promise<Response> | Response => {
     // The upload resolution, then the engine-owned avatar bucket (`resolveDownloadBucket`).
     const bucket = resolveDownloadBucket(app, c.req.param('bucketName'))
-    if (!bucket) {
-      return notFound(c, 'Bucket not found')
-    }
+    if (!bucket) return bucketNotFound(c)
 
     const key = c.req.param('filename')
     if (!key) {
@@ -102,9 +114,10 @@ function createHandleGetBucketFile(app: App) {
     // operator's STORAGE_PUBLIC_PATHS / STORAGE_DEFAULT_ACCESS toggle marks
     // the storage key as public. Either short-circuits the read gate: the
     // documented model associates `permissions.download` with the private row,
-    // so a declared `download` does not narrow a public bucket.
+    // so a declared `download` does not narrow a public bucket. A file of an
+    // engine folder still follows its feature (`answerWhileServed`).
     if (isPublicBucketFile(bucket, isFilePublic(resolveStoragePublicAccess(requestEnv(c)), key))) {
-      return answerDownload(c, key, bucket)
+      return answerDownload(c, app, key, bucket)
     }
 
     // Otherwise the bucket's `permissions.download` decides, falling back to
@@ -124,16 +137,19 @@ function createHandleGetBucketFile(app: App) {
             app,
           })
           // 404 for BOTH the anonymous and the wrong-role denial: `GET` is the
-          // enumeration surface, so it must never distinguish "absent" from
-          // "forbidden" (S1 — a buckets bucket spec sets the anonymous half).
-          if (!allowed) return notFound(c)
-          // The bucket's download condition narrows the permission file by file; a
-          // file it refuses is answered as a key the bucket does not hold.
+          // enumeration surface, so it answers as for a bucket the app does not have
+          // (S1 — a buckets bucket spec sets the anonymous half).
+          if (!allowed) return bucketNotFound(c)
+          // The feature keeping the file, then the bucket's download condition,
+          // narrow the permission file by file; a file either refuses is answered
+          // as a key the bucket does not hold.
           const caller = { app, bucket, userId: session?.userId }
           if (!(yield* judgeStoredBucketFile(caller, 'download', key))) {
             return notFound(c, 'File not found')
           }
-          const download = planDownload(c, key, bucket.name, downloadCacheScope(bucket))
+          const forAnyone = (yield* OrganizationBoundary).kind === 'neutral'
+          const scope = forAnyone ? downloadCacheScope(bucket, key) : 'reader'
+          const download = planDownload(c, key, bucket.name, scope)
           return Effect.isEffect(download) ? yield* download : download
         })
       )
@@ -143,16 +159,57 @@ function createHandleGetBucketFile(app: App) {
 
 /**
  * Who may keep a downloaded file: any cache for a bucket nobody is checked
- * before reading, the reader's browser alone for every other.
+ * before reading, the reader's browser alone for every other, for a file a
+ * feature of the engine opens reader by reader, and for a file read as a member
+ * of a customer organisation.
  */
-const downloadCacheScope = (bucket: Bucket): DownloadCacheScope =>
-  isSharedCacheableBucket(bucket) ? 'shared' : 'reader'
+const downloadCacheScope = (bucket: Bucket, key: string): DownloadCacheScope =>
+  isSharedCacheableBucket(bucket) && engineFolderOf(key) === undefined ? 'shared' : 'reader'
 
 /** Serve a download no gate stands before: only a refusal answers without a program. */
-const answerDownload = (c: Context, key: string, bucket: Bucket): Promise<Response> | Response => {
-  const download = planDownload(c, key, bucket.name, downloadCacheScope(bucket))
-  return Effect.isEffect(download) ? runHandlerEffect(c, download) : download
+const answerDownload = (
+  c: Context,
+  app: App,
+  key: string,
+  bucket: Bucket
+): Promise<Response> | Response => {
+  if (servesOrganizations(app) || engineFolderOf(key) !== undefined) {
+    return answerWhileServed(c, app, key, bucket)
+  }
+  const download = planDownload(c, key, bucket.name, downloadCacheScope(bucket, key))
+  return Effect.isEffect(download)
+    ? runHandlerEffect(c, download.pipe(withinReach(NEUTRAL_REACH)))
+    : download
 }
+
+/**
+ * {@link answerDownload} where something is asked before any cached copy is
+ * looked for, and refuses as for a file that is not there. A file a feature of
+ * the engine keeps opens to whoever that feature opens it to, however public its
+ * bucket. In an app serving organisations, once the file's own has closed it is
+ * served to staff alone, and once it is deleted, by whichever process, to nobody;
+ * what staff are served stays in their browser, since a shared cache would hand
+ * it to everybody else.
+ */
+const answerWhileServed = (c: Context, app: App, key: string, bucket: Bucket): Promise<Response> =>
+  runHandlerEffect(
+    c,
+    answerFailures(
+      c,
+      Effect.gen(function* () {
+        const reader = { app, userId: getSessionContext(c)?.userId }
+        if (!(yield* engineFileOpensTo(reader, key))) return notFound(c, 'File not found')
+        if (!(yield* publicFileServed(app, key))) return notFound(c, 'File not found')
+        const forStaff = (yield* OrganizationBoundary).kind === 'staff'
+        const scope = forStaff ? 'reader' : downloadCacheScope(bucket, key)
+        const download = planDownload(c, key, bucket.name, scope)
+        // Everything that decides was asked above: whose organisation the file is decides nothing more.
+        return Effect.isEffect(download)
+          ? yield* download.pipe(withinReach(NEUTRAL_REACH))
+          : download
+      })
+    )
+  )
 
 /**
  * Decide whether the caller may perform `action` on `bucket`.
@@ -204,10 +261,17 @@ function bucketCaller(
   permission: Parameters<typeof bucketPermissionNeedsRole>[0],
   session: UserSession | undefined,
   app: App
-): Effect.Effect<BucketFileCaller | undefined, AuthDatabaseError, AuthRepository> {
+): Effect.Effect<
+  BucketFileCaller | undefined,
+  AuthDatabaseError,
+  AuthRepository | OrganizationBoundary
+> {
   if (session === undefined) return Effect.undefined
   return bucketPermissionNeedsRole(permission)
-    ? Effect.map(getUserRole(session.userId, app), (role) => ({ role }))
+    ? Effect.gen(function* () {
+        const role = yield* getUserRole(session.userId, app)
+        return { role, held: yield* organizationRolesHeldBy(session.userId) }
+      })
     : Effect.succeed({})
 }
 
@@ -222,11 +286,9 @@ function bucketCaller(
 function createHandleDeleteBucketFile(app: App) {
   return (c: Context): Promise<Response> | Response => {
     const bucket = resolveUploadBucket(app, c.req.param('bucketName'))
-    if (!bucket) {
-      return notFound(c, 'Bucket not found')
-    }
-
     const session = getSessionContext(c)
+    if (!bucket) return denyUnknownBucket(c, app, session)
+
     return runHandlerEffect(
       c,
       answerFailures(
@@ -249,17 +311,13 @@ function createHandleDeleteBucketFile(app: App) {
             key,
           })
           if (refusal) return refusal
-          // The delete condition narrows the permission file by file; a file it
-          // refuses is answered as a key the bucket does not hold.
+          // The delete condition narrows the permission file by file, and a file it
+          // refuses is answered as a key the bucket does not hold. So is a chat or
+          // comment file, deleted with its conversation or its comment only, and a
+          // signing file, which leaves with its own retention, record or signer.
           if (
             !(yield* judgeStoredBucketFile({ app, bucket, userId: session?.userId }, 'delete', key))
           ) {
-            return notFound(c, 'File not found')
-          }
-          // A chat attachment is deleted with its conversation only, and a file of
-          // the signature namespace (evidence or a record's mark) with its own
-          // retention, record or signer: here both are absent.
-          if (isPrivateAttachmentKey(key) || isSignatureNamespaceKey(key)) {
             return notFound(c, 'File not found')
           }
 
@@ -318,6 +376,6 @@ export function chainBucketRoutes<T extends Hono>(honoApp: T, app: App): T {
     .post('/api/buckets/:bucketName/sign/batch', createHandleBatchSign(app))
     .post('/api/buckets/:bucketName/sign', createHandleSign(app))
     .get('/api/buckets/:bucketName/signed', createHandleSignedServe(app))
-    .put('/api/buckets/:bucketName/signed', acceptsUploadBody(createHandleSignedUpload(app)))
+    .put('/api/buckets/:bucketName/signed', bodyIsTheFile(createHandleSignedUpload(app)))
   return routedApp as T
 }

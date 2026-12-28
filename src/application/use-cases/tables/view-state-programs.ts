@@ -14,6 +14,7 @@ import {
 import { filterBarKeysOf } from '@/domain/models/app/pages/components/component-types/data/filter-bar-view-state-key-service'
 import { gridKeysOf } from '@/domain/models/app/pages/components/component-types/data/table/view-state-key-service'
 import { checkPageAccess } from '@/domain/models/app/pages/page-access-check'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 
@@ -135,7 +136,11 @@ export const storeViewStateProgram = <E>(
     readonly readSession: Effect.Effect<SessionInfo | undefined, E>
     readonly state: unknown
   }
-): Effect.Effect<StoreViewStateOutcome, ViewStateDatabaseError | E, ViewStateRepository> =>
+): Effect.Effect<
+  StoreViewStateOutcome,
+  ViewStateDatabaseError | E,
+  ViewStateRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const kind = kindNamed(caller.app, caller.key)
     if (kind === undefined) return 'not-found'

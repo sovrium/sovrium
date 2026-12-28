@@ -5,13 +5,19 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useMemo, useState } from 'react'
-import { FILTER_BAR_ROW_CLASSES } from '@/presentation/design/filter-bar-default-classes'
+import { lazy, useMemo, useState } from 'react'
+import {
+  FILTER_BAR_ADD_CLASSES,
+  FILTER_BAR_ORGANIZATION_BAR_CLASSES,
+  FILTER_BAR_ROW_CLASSES,
+} from '@/presentation/design/filter-bar-default-classes'
 import { AddFilter } from './add-filter'
+import { barPopoverClasses } from './bar-popover'
 import { FilterChip } from './filter-chip'
 import { OnlineChoice, type OnlineChoiceLabels, type OnlineChoiceValue } from './online-choice'
 import { useFilterBarState } from './use-filter-bar-state'
 import type { ConditionSet } from './filter-rows'
+import type { OrganizationFilter } from './organization-choice'
 import type { FilterBarCondition, FilterBarField } from '@/presentation/design/filter-expression'
 import type { ReactElement } from 'react'
 /** The bar's own words in the page language, keyed `filterBar.*`; absent on an English page. */
@@ -63,6 +69,8 @@ interface FilterBarIslandProps {
   readonly uiStrings?: Readonly<Record<string, string>>
   /** The Online / Offline choice, drawn only for a reader shown presence. */
   readonly online?: OnlineChoiceLabels
+  /** The choice of an organisation, drawn only for staff reading the records of every one. */
+  readonly organization?: OrganizationFilter
   /** The add button's classes with the button entry, resolved by the server. */
   readonly drawnClasses?: Readonly<Record<string, string>>
   /**
@@ -73,7 +81,19 @@ interface FilterBarIslandProps {
   readonly kept?: { readonly key?: string; readonly declared?: ConditionSet }
 }
 
+/**
+ * The choice of an organisation, a chunk of its own that only a bar with one
+ * fetches. Until it is there the whole bar waits in the island's one boundary,
+ * on the blank frame the server drew at its height, as while its own chunk
+ * loads: the bar comes in at once and « Add filter » is not pushed aside, and
+ * the organisation the page opened on still holds.
+ */
+const OrganizationChoice = lazy(() => import('./organization-choice'))
+
 const NO_FIELDS: readonly FilterBarField[] = [] // a bar of only the Online / Offline choice
+
+/** The row of a bar opening with an organisation, which dissolves into its toolbar on a phone. */
+const DISSOLVING_ROW_CLASSES = `${FILTER_BAR_ROW_CLASSES} ${FILTER_BAR_ORGANIZATION_BAR_CLASSES}`
 
 /**
  * The applied conditions, then the add control.
@@ -90,7 +110,12 @@ function ChipRow({
   allowAdd,
   state,
   drawn,
+  organization,
+  bindTo,
 }: {
+  /** The choice of an organisation the row opens with, and the channel it is published on. */
+  readonly organization: OrganizationFilter | undefined
+  readonly bindTo: string
   /** The add control's name, and a chip's remove name with `{field}` still to fill. */
   readonly addLabel: string
   readonly removeLabel: string
@@ -101,7 +126,15 @@ function ChipRow({
   readonly drawn: Readonly<Record<string, string>> | undefined
 }): ReactElement {
   return (
-    <div className={FILTER_BAR_ROW_CLASSES}>
+    <div className={organization ? DISSOLVING_ROW_CLASSES : FILTER_BAR_ROW_CLASSES}>
+      {organization && (
+        <OrganizationChoice
+          filter={organization}
+          bindTo={bindTo}
+          buttonClasses={drawn?.['add'] ?? FILTER_BAR_ADD_CLASSES}
+          popoverClasses={barPopoverClasses}
+        />
+      )}
       {state.conditions.map((condition, index) => (
         <FilterChip
           key={`${condition.field}-${condition.operator}-${condition.value}-${index}`}
@@ -143,6 +176,12 @@ function useKeptSet(
   return { keptKey: kept?.key, declared }
 }
 
+/** The classes the page gave the bar, unless it dissolves into its toolbar on a phone. */
+const hostClasses = (
+  className: string | undefined,
+  organization: OrganizationFilter | undefined
+): string | undefined => (organization ? FILTER_BAR_ORGANIZATION_BAR_CLASSES : className)
+
 export default function FilterBarIsland({
   className,
   bindTo,
@@ -153,6 +192,7 @@ export default function FilterBarIsland({
   url = false,
   uiStrings,
   online,
+  organization,
   drawnClasses,
   kept,
 }: FilterBarIslandProps): ReactElement {
@@ -169,7 +209,7 @@ export default function FilterBarIsland({
 
   return (
     <div
-      className={className}
+      className={hostClasses(className, organization)}
       onKeyDown={state.closeOnEscape}
     >
       <OnlineChoice
@@ -185,6 +225,8 @@ export default function FilterBarIsland({
         allowAdd={allowAdd}
         state={state}
         drawn={drawnClasses}
+        organization={organization}
+        bindTo={bindTo}
       />
       <input
         type="hidden"

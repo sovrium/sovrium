@@ -23,6 +23,7 @@ import { fieldWidgetOf } from '@/presentation/design/field-type-behavior'
 import { recordLocked } from '@/presentation/design/locks-verdict'
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { renderPendingContent } from '@/presentation/design/spinner-mark'
+import { ErrorSummary, type FieldError } from './error-summary'
 import { FieldErrorLine } from './field-error-line'
 import { LockReason } from './field-help-text'
 import { type FieldDef, type FormRecordBinding, labelOf, renderField } from './fields'
@@ -35,7 +36,7 @@ import { SaveBar, type SaveBarState } from './save-bar'
 import { clearMarkOf, isMarkedCleared } from './wire-values'
 
 export interface FormFieldsState {
-  readonly fieldError?: { readonly field: string; readonly message: string }
+  readonly fieldError?: FieldError
   readonly invalidFields?: readonly string[]
 }
 
@@ -47,7 +48,7 @@ export interface FormBodyState extends FormFieldsState {
 interface RenderProps {
   readonly values: Record<string, string>
   readonly onChange: (name: string, value: string) => void
-  readonly fieldError?: { readonly field: string; readonly message: string }
+  readonly fieldError?: FieldError
   /** The record this form edits: what a `button` field runs against and is drawn on. */
   readonly binding?: FormRecordBinding
   /** The form's interface strings in the page language, keyed by catalogue key; English when absent. */
@@ -269,29 +270,6 @@ interface FormBodyProps {
   readonly aside?: FormAsideLayout
   /** `stickyActions` — the pinned bar the submit button moves into. */
   readonly saveBar?: SaveBarState
-}
-
-function ErrorSummary(props: {
-  readonly fields: readonly FieldDef[]
-  readonly fieldError: { readonly field: string; readonly message: string }
-}) {
-  const { fields, fieldError } = props
-  // Fallback for an error naming a field that is not in the rendered set: only
-  // `labelOf` reads it, so the type is a placeholder — `'text'` was not a real
-  // field type and is now rejected by the narrowed `FieldDef['type']`.
-  const matchedField: FieldDef = fields.find((f) => f.name === fieldError.field) ?? {
-    name: fieldError.field,
-    type: 'single-line-text',
-  }
-  return (
-    <div
-      data-error-summary
-      role="alert"
-      className={useFormPart('summary')}
-    >
-      {labelOf(matchedField)}: {fieldError.message}
-    </div>
-  )
 }
 
 /** The form's submit button, its caption the saving label while a save is in flight. */

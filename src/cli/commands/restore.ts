@@ -16,17 +16,24 @@
  */
 
 import { join, resolve } from 'node:path'
-import { Cause, Effect, Exit, Fiber, Option } from 'effect'
+import { Cause, Effect, Exit, Fiber, Option, Ref } from 'effect'
+import { RestoreProgress, type PostgresNames } from '@/application/ports/services/restore-progress'
 import { restoreBackup } from '@/application/use-cases/server/restore-programs'
+import { causeLines } from '@/application/use-cases/server/restore-refusal'
 import { defineFlags, flag } from '@/cli/runtime/flag-schema'
+import { leftOutNotices } from '@/cli/runtime/left-out-notice'
 import { refuseCommand, withFlagsAsync } from '@/cli/runtime/run-command'
+import { serverFilesOf } from '@/cli/runtime/server-files'
+import { warnUnusedPostgresSettings } from '@/cli/runtime/unused-postgres-settings'
+import { withoutPasswordOf } from '@/domain/kernel/sanitize/redact-connection-url'
+import { terminalLine, terminalLines, terminalName } from '@/domain/kernel/sanitize/terminal-text'
 import { parseDataDir } from '@/domain/models/process-env/data-dir'
-import { BackupWorkspaceLive } from '@/infrastructure/filesystem/backup-workspace-live'
+import { backupWorkspaceFor } from '@/infrastructure/filesystem/backup-workspace-live'
 import { CLI_INDENT, inflect, printLine, printStderr } from '@/infrastructure/logging/cli-output'
 import { readDatabaseSource, readStorageConfig } from '../runtime/install-sources'
 import { getCurrentVersion } from './update'
 import type { BackupIoError } from '@/application/ports/services/backup-workspace'
-import type { RestoreRefusal } from '@/application/use-cases/server/restore-refusal'
+import type { RestoreRefusal, RestoreStopped } from '@/application/use-cases/server/restore-refusal'
 import type { RestoreRequest, RestoreSummary } from '@/application/use-cases/server/restore-summary'
 
 /** Everything `sovrium restore` reads from the command line. */
@@ -36,8 +43,17 @@ export interface RestoreCommandOptions {
   readonly force: boolean
 }
 
+/**
+ * Refuse; what the archive or a failed tool says is printed with its control
+ * characters shown. The headline and the guidance are one line each, whatever
+ * name they quote.
+ */
 const fail = (headline: string, guidance: string, detail?: readonly string[]): never =>
-  refuseCommand({ headline, guidance, ...(detail === undefined ? {} : { detail }) })
+  refuseCommand({
+    headline: terminalLine(headline),
+    guidance: terminalLine(guidance),
+    ...(detail === undefined ? {} : { detail: detail.map(terminalLines) }),
+  })
 
 /** `DATABASE_URL` when it names PostgreSQL; an unreadable value is refused by the caller. */
 const readPostgresUrl = (): string | undefined | { readonly error: string } => {
@@ -59,13 +75,14 @@ const readStorageDestination = ():
   return storage.provider === 'bytea' ? 'database' : storage.provider === 's3' ? 's3' : 'local'
 }
 
-/** The `Restored …` line and its data block (T22, T24/T25). */
-const formatReport = (summary: RestoreSummary, projectDirectory: string) =>
-  [
-    `Restored the backup taken on ${summary.manifest.createdAt.slice(0, 10)} by Sovrium v${summary.manifest.engineVersion}.`,
+/** The `Restored …` line, its data block (T22, T24/T25), then the files it left out, if any. */
+export const formatReport = (summary: RestoreSummary, projectDirectory: string) => {
+  const leftOut = leftOutNotices(summary.leftOut)
+  return [
+    `Restored the backup taken on ${terminalName(summary.manifest.createdAt.slice(0, 10))} by Sovrium v${terminalName(summary.manifest.engineVersion)}.`,
     '',
     `Database: ${summary.database}`,
-    `Encryption key: ${summary.keyPath ?? `not in the backup (set ${summary.manifest.encryptionKey.source === 'environment' ? summary.manifest.encryptionKey.variable : 'SOVRIUM_ENCRYPTION_KEY'})`}`,
+    `Encryption key: ${summary.keyPath ?? `not in the backup (set ${summary.manifest.encryptionKey.source === 'environment' ? terminalName(summary.manifest.encryptionKey.variable) : 'SOVRIUM_ENCRYPTION_KEY'})`}`,
     `Config: ${inflect(summary.configFiles, 'file')} (${projectDirectory})`,
     summary.manifest.storage.provider === 'local'
       ? `Storage: ${inflect(summary.storageFiles, 'file')} (${summary.storageLocation})`
@@ -84,7 +101,15 @@ const formatReport = (summary: RestoreSummary, projectDirectory: string) =>
     `Checksums: ${summary.verified} of ${summary.verified} verified`,
   ]
     .map((line, index) => (index < 2 ? line : `${CLI_INDENT}${line}`))
+    .concat(leftOut.length === 0 ? [] : ['', ...leftOut])
     .join('\n')
+}
+
+/** What a restore says before the database runs a PostgreSQL backup: whose rights it runs with. */
+export const replayNotice = ({ database, role }: PostgresNames) =>
+  terminalLine(
+    `This backup is SQL: the database "${database}" runs it with the rights of the role "${role}". Restore only a backup you made or trust.`
+  )
 
 /** The archive's absolute path, or a refusal when none was named or it is missing. */
 const requireArchive = async (archivePath: string | undefined): Promise<string> => {
@@ -131,6 +156,7 @@ const buildRequest = async (
     archivePath,
     projectDirectory: process.cwd(),
     dataDirectory,
+    serverFiles: await serverFilesOf(process.cwd()),
     lockDirectory: process.env.SOVRIUM_LOCK_DIR || dataDirectory,
     storageDirectory: process.env.STORAGE_LOCAL_DIRECTORY
       ? resolve(process.env.STORAGE_LOCAL_DIRECTORY)
@@ -143,6 +169,9 @@ const buildRequest = async (
   }
 }
 
+/** Every way a restore ends without a summary. */
+type RestoreFailure = RestoreRefusal | RestoreStopped | BackupIoError
+
 /** The exit code of a process ended by a signal: 128 plus its number. */
 const SIGNAL_EXIT_CODES = { SIGINT: 130, SIGTERM: 143 } as const
 
@@ -153,19 +182,31 @@ type StopSignal = keyof typeof SIGNAL_EXIT_CODES
  * kill: interruption runs the restore's own cleanup (the migrate child is
  * stopped, the PostgreSQL database emptied again, the temporary copy of the
  * data removed). A second signal while that runs is ignored, with a note.
- * Resolves with the outcome, or the signal that interrupted it.
+ * Resolves with the outcome, or the signal that interrupted it and whether a part
+ * of the backup may have been kept.
  */
 const runInterruptibly = async (
   request: RestoreRequest
 ): Promise<
   | {
       readonly _tag: 'Done'
-      readonly exit: Exit.Exit<RestoreSummary, RestoreRefusal | BackupIoError>
+      readonly exit: Exit.Exit<RestoreSummary, RestoreFailure>
     }
-  | { readonly _tag: 'Interrupted'; readonly signal: StopSignal }
+  | {
+      readonly _tag: 'Interrupted'
+      readonly signal: StopSignal
+      readonly mayHoldPart: boolean
+    }
 > => {
   // Forked rather than awaited: the signal handlers need the fiber to interrupt it.
-  const fiber = Effect.runFork(restoreBackup(request).pipe(Effect.provide(BackupWorkspaceLive)))
+  const mayHoldPart = Ref.makeUnsafe(false)
+  const beforeReplay = (names: PostgresNames) => Effect.sync(() => printStderr(replayNotice(names)))
+  const fiber = Effect.runFork(
+    restoreBackup(request).pipe(
+      Effect.provideService(RestoreProgress, { mayHoldPart, beforeReplay }),
+      Effect.provide(backupWorkspaceFor(request.projectDirectory))
+    )
+  )
   let received: StopSignal | undefined
   const onSignal = (signal: StopSignal) => () => {
     if (received !== undefined) {
@@ -180,13 +221,11 @@ const runInterruptibly = async (
   process.on('SIGINT', handlers.SIGINT)
   process.on('SIGTERM', handlers.SIGTERM)
   try {
-    const exit = await new Promise<Exit.Exit<RestoreSummary, RestoreRefusal | BackupIoError>>(
-      (settle) => {
-        fiber.addObserver(settle)
-      }
-    )
+    const exit = await new Promise<Exit.Exit<RestoreSummary, RestoreFailure>>((settle) => {
+      fiber.addObserver(settle)
+    })
     return received !== undefined && Exit.hasInterrupts(exit)
-      ? { _tag: 'Interrupted', signal: received }
+      ? { _tag: 'Interrupted', signal: received, mayHoldPart: Ref.getUnsafe(mayHoldPart) }
       : { _tag: 'Done', exit }
   } finally {
     process.off('SIGINT', handlers.SIGINT)
@@ -194,51 +233,91 @@ const runInterruptibly = async (
   }
 }
 
+/** What a restore that failed prints: that nothing was restored only when nothing was. */
+export const failureWording = (
+  failure: Readonly<RestoreFailure>
+): {
+  readonly headline: string
+  readonly guidance: string
+  readonly detail?: readonly string[]
+} => {
+  switch (failure._tag) {
+    case 'RestoreRefusal':
+      return {
+        headline: `${failure.reason} — nothing was restored.`,
+        guidance: failure.guidance,
+        ...(failure.detail === undefined ? {} : { detail: failure.detail }),
+      }
+    case 'RestoreStopped':
+      return {
+        headline: `${failure.headline}.`,
+        guidance: failure.guidance,
+        detail: failure.detail,
+      }
+    case 'BackupIoError':
+      return {
+        headline: `Sovrium could not ${failure.action} — nothing was restored.`,
+        guidance: "Fix the cause above, then run the same 'sovrium restore' command again.",
+        detail: causeLines(failure.cause),
+      }
+  }
+}
+
+/** What a restore a signal interrupted prints. */
+export const interruptionWording = (
+  signal: StopSignal,
+  { mayHoldPart, force }: { readonly mayHoldPart: boolean; readonly force: boolean }
+) =>
+  mayHoldPart
+    ? {
+        headline: `The restore was interrupted by ${signal}.`,
+        guidance: `A part of the backup may have been written. ${
+          force
+            ? 'Run the same command again, --force included.'
+            : "Run 'sovrium restore' again with --force."
+        }`,
+      }
+    : {
+        headline: `The restore was interrupted by ${signal} — nothing was restored.`,
+        guidance: "Run 'sovrium restore' again when you are ready.",
+      }
+
+/** What a restore that met an error of the engine's own prints. */
+export const UNEXPECTED_WORDING = {
+  headline: 'The restore stopped on an unexpected error.',
+  guidance:
+    'A part of the backup may have been written. Run the command again; if it keeps failing, report it with sovrium report.',
+} as const
+
 /** Handle `sovrium restore`. Exits 1 on any refusal, 130/143 when interrupted; returns on success. */
 export const handleRestoreCommand = async (options: RestoreCommandOptions): Promise<void> => {
   const request = await buildRequest(options, await requireArchive(options.archivePath))
+  if (request.postgresUrl !== undefined) warnUnusedPostgresSettings('restore')
   const run = await runInterruptibly(request)
 
   if (run._tag === 'Interrupted') {
     return refuseCommand({
-      headline: `The restore was interrupted by ${run.signal} — nothing was restored.`,
-      guidance: "Run 'sovrium restore' again when you are ready.",
+      ...interruptionWording(run.signal, { mayHoldPart: run.mayHoldPart, force: request.force }),
       exitCode: SIGNAL_EXIT_CODES[run.signal],
     })
   }
 
-  const outcome = Exit.isSuccess(run.exit)
-    ? { _tag: 'Success' as const, success: run.exit.value }
-    : { _tag: 'Failure' as const, failure: Exit.findErrorOption(run.exit) }
-
-  if (outcome._tag === 'Failure') {
-    if (Option.isNone(outcome.failure)) {
-      return fail(
-        'The restore stopped on an unexpected error — nothing was restored.',
-        'Run the command again; if it keeps failing, report it with sovrium report.',
-        [Exit.isFailure(run.exit) ? Cause.pretty(run.exit.cause) : '']
-      )
-    }
-    const failure = outcome.failure.value
-    return failure._tag === 'RestoreRefusal'
-      ? fail(`${failure.reason} — nothing was restored.`, failure.guidance, failure.detail)
-      : fail(
-          `Sovrium could not ${failure.action}, and the restore stopped there.`,
-          [
-            failure.aftermath,
-            // Never recommend the flag the operator already gave.
-            request.force
-              ? "Fix the cause above, then run the same 'sovrium restore' command again."
-              : 'Fix the cause above, then run the command again with --force.',
-          ]
-            .filter((sentence) => sentence !== undefined)
-            .join(' '),
-          [failure.cause instanceof Error ? failure.cause.message : String(failure.cause)]
-        )
+  if (Exit.isFailure(run.exit)) {
+    const failure = Exit.findErrorOption(run.exit)
+    const { headline, guidance, detail } = Option.isSome(failure)
+      ? failureWording(failure.value)
+      : { ...UNEXPECTED_WORDING, detail: [Cause.pretty(run.exit.cause)] }
+    // Whatever a tool or a driver quoted, the password of the address is not printed.
+    return fail(
+      headline,
+      guidance,
+      detail?.map((line) => withoutPasswordOf(request.postgresUrl ?? '', line))
+    )
   }
 
-  printLine(formatReport(outcome.success, request.projectDirectory))
-  outcome.success.warnings.forEach((warning) => printStderr(`Warning: ${warning}`))
+  const summary = run.exit.value
+  printLine(formatReport(summary, request.projectDirectory))
+  summary.warnings.forEach((warning) => printStderr(terminalLine(`Warning: ${warning}`)))
 }
 
 /** The flags `sovrium restore` reads beyond the shared ones. */

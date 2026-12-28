@@ -44,6 +44,7 @@ tables:
 
 ## Constraints on the payload
 
+- In an app serving customer organisations, the message names the record's organisation in `organization`.
 - `payload` starts from the whole record, whoever wrote it. Prefer `includeFields` for a third party, so a column added later stays out; `excludeFields: [internal_notes]` leaves out the fields it names.
 - `includeFields` and `excludeFields` cannot both be set, and every field they name must exist (the implicit `id` counts).
 - `data.record.id` is the record's id as a string, and a relationship value is the related id as a string too.

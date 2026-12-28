@@ -314,6 +314,8 @@ export interface ChatToolLine {
   readonly state: ChatToolState
   /** Set while the call waits for the reader to approve or deny it. */
   readonly approvalId?: string
+  /** The reader may deny the held call and not approve it: somebody else does. */
+  readonly rejectOnly?: boolean
   /** What the call was given, as the reader may read it, and whether the preview was cut. */
   readonly input?: string
   readonly inputTruncated?: boolean

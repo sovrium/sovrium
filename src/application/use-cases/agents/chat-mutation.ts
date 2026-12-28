@@ -101,7 +101,7 @@ const applyCreate = Effect.fnUntraced(function* (
   const created = yield* commitChatCreate(writerOf(input), table.name, input.intent.data)
   if (created.kind === 'out-of-reach') return forbidden(`No record was created in "${table.name}".`)
   if (created.kind === 'refused') return invalid(created.message)
-  yield* logMutation(table.name, input.userEmail)
+  yield* logMutation(table.name, input.userId)
   const detail = Object.values(input.intent.data).filter((v) => typeof v === 'string')
   return {
     status: 'applied',
@@ -178,7 +178,7 @@ const applyUpdateById = Effect.fnUntraced(function* (
   if (written.length === 0) {
     return invalid(ruleRefusal ?? `No record #${String(recordId)} found in "${tableName}".`)
   }
-  yield* logMutation(tableName, input.userEmail)
+  yield* logMutation(tableName, input.userId)
   return updatedOutcome(
     tableName,
     written,
@@ -189,12 +189,11 @@ const applyUpdateById = Effect.fnUntraced(function* (
 /** Apply an update to the admitted rows (an AI chat mutate spec confirmed path). */
 const applyUpdateToIds = Effect.fnUntraced(function* (
   caller: ChatCaller,
-  userEmail: string,
   tableName: string,
   change: { readonly ids: readonly string[]; readonly data: Readonly<Record<string, unknown>> }
 ) {
   const result = yield* commitChatUpdate(caller, tableName, change.ids, change.data)
-  yield* logMutation(tableName, userEmail)
+  yield* logMutation(tableName, caller.userId)
   const summary = `Updated ${String(result.written.length)} record(s) in "${tableName}".`
   return updatedOutcome(tableName, result.written, withRuleRefusal(summary, result.ruleRefusal))
 })
@@ -232,7 +231,7 @@ const applyUpdate = Effect.fnUntraced(function* (
   // quotes is exactly the rows the confirmed commit writes.
   const ids = yield* admitted(input, table.name, { op: 'update', change: data }, {})
   if (bulk && ids.length >= 2) return pending(yield* stashConfirmation(input, 'bulk update', ids))
-  return yield* applyUpdateToIds(writerOf(input), input.userEmail, table.name, { ids, data })
+  return yield* applyUpdateToIds(writerOf(input), table.name, { ids, data })
 })
 
 const applyDelete = Effect.fnUntraced(function* (
@@ -296,7 +295,7 @@ export const commitConfirmedMutation = Effect.fn('agents.commit-confirmed-chat-m
         tableName: table.name,
         ids: stored.admittedIds,
       })
-      yield* logMutation(table.name, stored.userEmail)
+      yield* logMutation(table.name, stored.userId)
       const deleted: MutationOutcome = {
         status: 'applied',
         actions: ids.map((id) => ({
@@ -309,7 +308,7 @@ export const commitConfirmedMutation = Effect.fn('agents.commit-confirmed-chat-m
       }
       return deleted
     }
-    return yield* applyUpdateToIds(storedCaller(stored), stored.userEmail, table.name, {
+    return yield* applyUpdateToIds(storedCaller(stored), table.name, {
       ids: stored.admittedIds,
       data: stored.intent.kind === 'update' ? stored.intent.data : {},
     })

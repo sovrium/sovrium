@@ -52,7 +52,9 @@ import {
 import { builderModelCall } from '@/application/use-cases/ai/assist-model-call'
 import { fitOperationResult } from '@/application/use-cases/config/config-mcp-operation-answers'
 import { markdownToText } from '@/domain/kernel/markdown/markdown-to-text'
+import { textWithoutTags } from '@/domain/kernel/sanitize/text-without-tags'
 import { BUILDER_MALFORMED_RETRY_LIMIT } from '@/domain/models/api/config/builder-channel'
+import { NOBODY_BEHIND } from '@/domain/models/app/agents/administrator-act-validation'
 import type { AiService, ChatMessage, ChatToolCall } from '@/application/ports/services/ai-service'
 import type { OtherToolResult } from '@/application/use-cases/agents/agent-tool-call'
 import type {
@@ -71,8 +73,7 @@ const CONSENT_ARGUMENT = /^(?:planHash|plan_hash|token|consent|acknowledge\w*)$/
 
 /** Plain words: no Markdown, no HTML. */
 export const plainText = (text: string): string =>
-  markdownToText(text)
-    .replace(/<[^>]*>/g, '')
+  textWithoutTags(markdownToText(text))
     .replace(/[ \t]{2,}/g, ' ')
     .trim()
 
@@ -280,6 +281,7 @@ const converse = (
     const reminded = yield* Ref.make(false)
     const outcome = yield* runAgentTurn({
       surface: 'chat',
+      ...NOBODY_BEHIND,
       app: undefined,
       messages,
       toolDefinitions: spec.tools.definitions,

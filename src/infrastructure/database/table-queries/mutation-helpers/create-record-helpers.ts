@@ -11,12 +11,17 @@ import { sealWrittenValue } from '@/infrastructure/crypto/field-encrypt'
 import { getBaseTableName } from '@/infrastructure/database/lookup/lookup-view-generators'
 import { INSERTED_ID_SETTING } from '@/infrastructure/database/lookup/lookup-view-triggers'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { validateColumnName, tableIdentifier } from '../statement/validation'
+import {
+  organizationOfNewRow,
+  tenantRelation,
+  tenantTarget,
+  type TenantDialect,
+  type TenantTransactionOn,
+} from '../statement/tenant-relation'
+import { validateColumnName } from '../statement/validation'
 import { encodeColumnValue, givenEntries } from './column-value-encoding'
 import { rowAfterTriggers } from './record-fetch-helpers'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
-import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
-import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * Check if an error is a uniqueness conflict, on EITHER dialect.
@@ -77,7 +82,7 @@ export function isForeignKeyViolation(error: unknown): boolean {
  * that writes no encrypted table passes `NO_ENCRYPTED_COLUMNS` and says so.
  */
 export function buildInsertClauses(
-  dialect: DatabaseDialect,
+  { dialect, tableName }: { readonly dialect: TenantDialect; readonly tableName: string },
   fields: Readonly<Record<string, unknown>>,
   arrayColumnTypes: Readonly<Record<string, string>>,
   encrypted: EncryptedColumns
@@ -85,7 +90,8 @@ export function buildInsertClauses(
   // A value that is `undefined` — a template that rendered nothing as a whole
   // value — is not given: it would bind no parameter at all (`VALUES ($1, )`),
   // so the column takes its default, and a required one refuses the row by name.
-  const entries = givenEntries(fields)
+  // The organisation is the engine's to write, and last: a value a caller named never stands.
+  const entries = givenEntries({ ...fields, ...organizationOfNewRow(dialect, tableName) })
   // No column to write: `insertAndResolveRow` inserts `DEFAULT VALUES`.
   if (entries.length === 0) return { columnsClause: undefined, valuesClause: undefined }
 
@@ -95,7 +101,11 @@ export function buildInsertClauses(
     return sql.identifier(key)
   })
   const valueParams = entries.map(([key, value]) =>
-    encodeColumnValue(dialect, sealWrittenValue(value, encrypted.get(key)), arrayColumnTypes[key])
+    encodeColumnValue(
+      dialect.kind,
+      sealWrittenValue(value, encrypted.get(key)),
+      arrayColumnTypes[key]
+    )
   )
 
   // Build INSERT query using sql.join for columns and values
@@ -143,21 +153,21 @@ export function buildInsertClauses(
  * never has a nullish id).
  */
 async function resolveViewBackedInsertRow(
-  { tx, dialect: { kind: dialect } }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string
 ): Promise<Record<string, unknown> | undefined> {
-  if (dialect === 'sqlite') {
+  if (dialect.kind === 'sqlite') {
     // One read: the row of the view whose id is the last base row's.
-    const lastInserted = sql`SELECT id FROM ${tableIdentifier(getBaseTableName(tableName))} ORDER BY rowid DESC LIMIT 1`
+    const lastInserted = sql`SELECT id FROM ${tenantTarget(dialect, getBaseTableName(tableName))} ORDER BY rowid DESC LIMIT 1`
     const rows = await executeRawOn(
-      dialect,
+      dialect.kind,
       tx,
-      sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE id = (${lastInserted}) LIMIT 1`
+      sql`SELECT * FROM ${tenantRelation(dialect, tableName)} WHERE id = (${lastInserted}) LIMIT 1`
     )
     return rows[0]
   }
   const idRows = await executeRawOn(
-    dialect,
+    dialect.kind,
     tx,
     sql`SELECT current_setting(${INSERTED_ID_SETTING}, true) AS id`
   )
@@ -165,9 +175,9 @@ async function resolveViewBackedInsertRow(
   // A custom setting once set in a session reads `''`, not NULL, outside the transaction that set it.
   if (newId === null || newId === undefined || newId === '') return undefined
   const rows = await executeRawOn(
-    dialect,
+    dialect.kind,
     tx,
-    sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE id = ${newId} LIMIT 1`
+    sql`SELECT * FROM ${tenantRelation(dialect, tableName)} WHERE id = ${newId} LIMIT 1`
   )
   return rows[0]
 }
@@ -200,7 +210,7 @@ export const POSTGRES_INSERT_RETURNING = sql`*, current_setting(${INSERTED_ID_SE
  * its own row, which reads the same. No match: `undefined`.
  */
 async function rereadViewTriggerRow(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   id: unknown,
   insertedId: unknown
@@ -210,7 +220,7 @@ async function rereadViewTriggerRow(
   const rows = await executeRawOn(
     dialect.kind,
     tx,
-    sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE id = ${id} LIMIT 1`
+    sql`SELECT * FROM ${tenantRelation(dialect, tableName)} WHERE id = ${id} LIMIT 1`
   )
   return rows[0]
 }
@@ -222,7 +232,7 @@ async function rereadViewTriggerRow(
  * through {@link rereadViewTriggerRow}.
  */
 export async function insertAndResolveRow(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   {
     columnsClause,
@@ -241,7 +251,7 @@ export async function insertAndResolveRow(
   const insertResult = await executeRawOn(
     dialect.kind,
     tx,
-    sql`INSERT INTO ${tableIdentifier(tableName)} ${insertBody} RETURNING ${returning}`
+    sql`INSERT INTO ${tenantTarget(dialect, tableName)} ${insertBody} RETURNING ${returning}`
   )
   const { [INSERTED_ID_COLUMN]: insertedId, ...raw } = insertResult[0] ?? {}
   // A view-backed insert returns the `id` COLUMN as an explicit null (the view

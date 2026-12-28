@@ -7,9 +7,12 @@
 
 import { sql } from 'drizzle-orm'
 import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
+import { tenantRelation } from '../table-queries/statement/tenant-relation'
 import { type RawSqlRunner } from './dialect-execute'
 import type { Dialect } from '../drizzle/layer'
+import type { TenantDialect } from '../table-queries/statement/tenant-relation'
 import type { SQL } from 'drizzle-orm'
 
 /**
@@ -29,6 +32,54 @@ export const userAccessTableSql = (dialect: Dialect): Readonly<SQL> =>
   dialect.kind === 'sqlite'
     ? sql`${sql.identifier('system_user_access')}`
     : sql`${sql.identifier('system')}.${sql.identifier('user_access')}`
+
+/** Whether the grant being read names the record `id`, on a table read under another name. */
+const namesRecordSql = (dialect: Dialect, id: SQL): SQL => {
+  const named = sql`${userAccessTableSql(dialect)}.${sql.identifier('record_ids')}`
+  return dialect.sql.byEngine({
+    sqlite: sql`CAST(${id} AS TEXT) IN (SELECT CAST(value AS TEXT) FROM json_each(${named}))`,
+    postgres: sql`CAST(${id} AS TEXT) = ANY(${named})`,
+  })
+}
+
+/**
+ * Where a grant naming no organisation counts: everywhere on a table every
+ * organisation shares, and otherwise in the organisation of a record it names.
+ * Only such a grant is looked up in the table it opens; one on a table the app
+ * no longer opens by grants counts nowhere. `undefined` when none can count.
+ */
+const unfiledThatCount = (dialect: TenantDialect): SQL | undefined => {
+  const { reach } = dialect
+  if (reach.kind === 'neutral' || reach.granted === undefined) return undefined
+  const slug = sql.identifier('table_slug')
+  const record = sql.identifier('granted_record')
+  const { shared, owned } = reach.granted
+  const inside = reach.kind === 'one' ? owned : []
+  const either = [
+    ...shared.map((name) => sql`${slug} = ${name}`),
+    ...inside.map(
+      ({ name, key }) =>
+        sql`(${slug} = ${name} AND EXISTS (SELECT 1 FROM ${tenantRelation(dialect, name, record)} WHERE ${namesRecordSql(dialect, sql`${record}.${sql.identifier(key)}`)}))`
+    ),
+  ]
+  return either.length === 0
+    ? undefined
+    : sql`(${sql.identifier(ORGANIZATION_COLUMN)} IS NULL AND (${sql.join(either, sql` OR `)}))`
+}
+
+/**
+ * ` AND …` keeping the grants the caller's organisation filed, and those of no
+ * organisation that count in it: a role held in one never follows its holder
+ * into another.
+ */
+export const grantsWithinReach = (dialect: TenantDialect): SQL => {
+  const { reach } = dialect
+  if (reach.kind !== 'one' && reach.kind !== 'none') return sql.empty()
+  const unfiled = unfiledThatCount(dialect)
+  if (reach.kind === 'none') return sql` AND ${unfiled ?? sql`1 = 0`}`
+  const filed = sql`${sql.identifier(ORGANIZATION_COLUMN)} = ${reach.organizationId}`
+  return unfiled === undefined ? sql` AND ${filed}` : sql` AND (${filed} OR ${unfiled})`
+}
 
 /** Every message in an error's transitive `cause` chain, outermost first. */
 const causeChainMessages = (error: unknown, depth = 0): readonly string[] => {
@@ -88,7 +139,7 @@ export interface UserAccessRow {
  * reads nothing; a missing `user_access` table reads as no rows.
  */
 export const readUserAccessRowsOf = async (
-  { runner, dialect }: { readonly runner: Readonly<RawSqlRunner>; readonly dialect: Dialect },
+  { runner, dialect }: { readonly runner: Readonly<RawSqlRunner>; readonly dialect: TenantDialect },
   userIds: readonly string[],
   tableSlug: string | undefined,
   role?: string
@@ -105,7 +156,7 @@ export const readUserAccessRowsOf = async (
       : sql`${inUsers} AND ${sql.identifier('table_slug')} = ${tableSlug}`
   const where =
     role === undefined ? inTable : sql`${inTable} AND ${sql.identifier('role')} = ${role}`
-  const query = sql`SELECT ${sql.identifier('user_id')}, ${sql.identifier('role')}, ${sql.identifier('record_ids')} FROM ${userAccessTableSql(dialect)} WHERE ${where}`
+  const query = sql`SELECT ${sql.identifier('user_id')}, ${sql.identifier('role')}, ${sql.identifier('record_ids')} FROM ${userAccessTableSql(dialect)} WHERE ${where}${grantsWithinReach(dialect)}`
   try {
     return await executeRawTypedOn<UserAccessRow>(dialect.kind, runner, query)
   } catch (error) {

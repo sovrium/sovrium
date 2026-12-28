@@ -60,7 +60,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
-import type { DomainContext, DomainServices } from '@/infrastructure/server/domain-runtime'
+import type { RequestContext, RequestServices } from '@/infrastructure/server/request-services'
 
 /**
  * One scheduled agent run, as this module sees it.
@@ -70,10 +70,10 @@ import type { DomainContext, DomainServices } from '@/infrastructure/server/doma
  * rejects usefully — the outcome belongs to the run, not to the timer — so the
  * callback below only has to absorb a rejection.
  */
-export type FireAgentSchedule = (agent: Agent, services: DomainContext, app: App) => Promise<void>
+export type FireAgentSchedule = (agent: Agent, services: RequestContext, app: App) => Promise<void>
 
 /** A run of one agent, its app already bound. */
-type FireArmedAgent = (agent: Agent, services: DomainContext) => Promise<void>
+type FireArmedAgent = (agent: Agent, services: RequestContext) => Promise<void>
 
 /**
  * Typed failure for one scheduled agent run — keeps the scheduler callback's
@@ -104,7 +104,8 @@ const jobIdFor = (agent: Agent): string => `agent-schedule:${agent.name}`
  * copy of the approval repository per run.
  */
 const buildAgentCallback =
-  (fire: FireArmedAgent, agent: Agent, services: DomainContext) => (): Effect.Effect<void, never> =>
+  (fire: FireArmedAgent, agent: Agent, services: RequestContext) =>
+  (): Effect.Effect<void, never> =>
     Effect.tryPromise({
       try: () => fire(agent, services),
       catch: (cause) => new AgentScheduleRunError({ cause }),
@@ -129,7 +130,7 @@ const scheduleOne = (
   scheduler: Effect.Success<typeof CronScheduler>,
   agent: Agent,
   schedule: { readonly cron: string; readonly timezone: string },
-  run: { readonly fire: FireArmedAgent; readonly services: DomainContext }
+  run: { readonly fire: FireArmedAgent; readonly services: RequestContext }
 ): Effect.Effect<string, never> =>
   scheduler
     .schedule(schedule.cron, buildAgentCallback(run.fire, agent, run.services), {
@@ -164,7 +165,7 @@ const scheduleOne = (
 export const registerAgentSchedules = (
   app: App,
   fire: FireAgentSchedule
-): Effect.Effect<readonly string[], never, CronScheduler | DomainServices> =>
+): Effect.Effect<readonly string[], never, CronScheduler | RequestServices> =>
   Effect.gen(function* () {
     const scheduled = (app.agents ?? []).filter(
       (agent) => agent.schedule !== undefined && agent.enabled !== false
@@ -172,7 +173,7 @@ export const registerAgentSchedules = (
     if (scheduled.length === 0) return [] as readonly string[]
 
     const scheduler = yield* CronScheduler
-    const services = yield* Effect.context<DomainServices>()
+    const services = yield* Effect.context<RequestServices>()
     return yield* Effect.forEach(
       scheduled,
       (agent) =>

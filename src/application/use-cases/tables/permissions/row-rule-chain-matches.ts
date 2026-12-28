@@ -51,6 +51,7 @@ import {
 } from '@/domain/models/app/tables/user-list-field-service'
 import { logError } from '@/infrastructure/logging'
 import { fieldLinkTable } from '../many-to-many-fields'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DataFilter } from '@/domain/models/app/pages/components/data-source'
 import type {
   RowLevelPermissions,
@@ -107,7 +108,11 @@ const membershipIds = (
   holder: { readonly table: string; readonly column: string },
   value: NonNullable<ReturnType<typeof resolvePredicateValue>>,
   scope: RowRuleScope
-): Effect.Effect<readonly unknown[] | undefined, DataSourceDatabaseError, DataSourceRepository> =>
+): Effect.Effect<
+  readonly unknown[] | undefined,
+  DataSourceDatabaseError,
+  DataSourceRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const field = tableNamed(scope, holder.table)?.fields.find(
       (candidate) => candidate.name === holder.column
@@ -146,7 +151,11 @@ const columnIds = (
   holder: { readonly table: string; readonly column: string },
   value: NonNullable<ReturnType<typeof resolvePredicateValue>>,
   scope: RowRuleScope
-): Effect.Effect<readonly unknown[], DataSourceDatabaseError, DataSourceRepository> =>
+): Effect.Effect<
+  readonly unknown[],
+  DataSourceDatabaseError,
+  DataSourceRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const written = {
       field: holder.column,
@@ -172,7 +181,11 @@ const admittedIds = (
   leaf: RowLevelPredicate,
   ctx: CurrentUserContext,
   scope: RowRuleScope
-): Effect.Effect<readonly unknown[] | undefined, never, DataSourceRepository> =>
+): Effect.Effect<
+  readonly unknown[] | undefined,
+  never,
+  DataSourceRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const holder = holderOf(leaf, scope)
     const value = resolvePredicateValue(leaf.value, ctx)
@@ -208,7 +221,7 @@ export const withWhenMatches = (
   ctx: ReaderFacts,
   whens: ReadonlyArray<RowLevelWhen | undefined>,
   scope: RowRuleScope | undefined
-): Effect.Effect<CurrentUserContext, never, DataSourceRepository> =>
+): Effect.Effect<CurrentUserContext, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const known = withHeldFields(ctx, scope?.table)
     if (scope === undefined) return known
@@ -231,7 +244,7 @@ export const withChainMatches = (
   ctx: ReaderFacts,
   rlp: RowLevelPermissions | undefined,
   scope: RowRuleScope | undefined
-): Effect.Effect<CurrentUserContext, never, DataSourceRepository> =>
+): Effect.Effect<CurrentUserContext, never, DataSourceRepository | OrganizationBoundary> =>
   withWhenMatches(ctx, ruleWhens(rlp), scope).pipe(
     Effect.withSpan('tables.load-row-rule-chain-matches')
   )

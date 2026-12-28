@@ -12,6 +12,7 @@ import {
   type PatternUnjudged,
 } from '@/domain/models/app/automations/comparison-operators'
 import { resolveFileRef } from '../document/file-ref'
+import { heldRefOrigin } from '../file/ref-origin'
 import {
   envValuesOf,
   fillFields,
@@ -64,9 +65,11 @@ const readUploads = (
   refs: StepOf<'upload'>['files']
 ): Effect.Effect<readonly BrowserUploadFile[], BrowserFailure, StepRequirements> =>
   Effect.gen(function* () {
+    // An upload code built names only a file its run produced, as any file reference does.
+    const origin = heldRefOrigin(scope.runContext, 'steps')
     const files = yield* Effect.forEach(refs, (ref) =>
       resolveFileRef(
-        { ref, origin: 'config', prop: 'steps' },
+        { ref, origin, prop: 'steps' },
         { app: scope.app, automation: scope.automation, runContext: scope.runContext },
         UPLOAD_MAX_BYTES
       ).pipe(

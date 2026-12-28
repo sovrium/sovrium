@@ -22,6 +22,7 @@ import { AuthRepository } from '@/application/ports/repositories/auth/auth-repos
 import { OAuthClientStandingRepository } from '@/application/ports/repositories/auth/oauth-client-standing-repository'
 import { OAuthConnectionRepository } from '@/application/ports/repositories/auth/oauth-connection-repository'
 import { OAuthServerRepository } from '@/application/ports/repositories/auth/oauth-server-repository'
+import { connectionOrganizationOf } from '@/domain/models/app/auth/oauth-connection-organization-service'
 import type { ConnectionAccess } from '@/domain/models/app/auth/oauth-connection-access-service'
 
 /** The claims a connection is judged by. */
@@ -29,6 +30,7 @@ export interface ConnectionClaims {
   readonly sub?: unknown
   readonly azp?: unknown
   readonly iat?: unknown
+  readonly organization?: unknown
 }
 
 /** The person, client and issue instant of a token; `undefined` when one is missing. */
@@ -38,7 +40,11 @@ const connectionKeyOf = (claims: ConnectionClaims) => {
     return undefined
   }
   if (typeof iat !== 'number' || !Number.isFinite(iat)) return undefined
-  return { sub, azp, issuedAt: new Date(iat * 1000) }
+  const organizationId = connectionOrganizationOf({ organization: claims.organization })
+  return {
+    connection: { userId: sub, clientId: azp, organizationId },
+    issuedAt: new Date(iat * 1000),
+  }
 }
 
 /** The connection a token was issued on, as one read of her consents finds it. */
@@ -59,7 +65,7 @@ export const readOAuthConnection = Effect.fn('auth.read-oauth-connection')(funct
   const key = connectionKeyOf(claims)
   if (key === undefined) return ENDED
   const repository = yield* OAuthConnectionRepository
-  const access = yield* repository.connectionAccess(key.sub, key.azp, key.issuedAt)
+  const access = yield* repository.connectionAccess(key.connection, key.issuedAt)
   const reading: OAuthConnectionReading =
     access === undefined ? ENDED : { standing: 'stands', access }
   return reading
@@ -67,8 +73,8 @@ export const readOAuthConnection = Effect.fn('auth.read-oauth-connection')(funct
 
 /**
  * Whether the connection an OAuth access token was issued on still stands: its
- * person (`sub`) holds a consent for its client (`azp`) given no later than the
- * token was issued (`iat`). A token missing one of them stands on nothing.
+ * person (`sub`) holds a consent for its client (`azp`), for the organisation it
+ * names, given no later than the token was issued (`iat`). A token missing one of them stands on nothing.
  */
 export const oauthConnectionStands = Effect.fn('auth.oauth-connection-stands')(function* (
   claims: ConnectionClaims
@@ -76,7 +82,7 @@ export const oauthConnectionStands = Effect.fn('auth.oauth-connection-stands')(f
   const key = connectionKeyOf(claims)
   if (key === undefined) return false
   const repository = yield* OAuthConnectionRepository
-  return yield* repository.connectionStands(key.sub, key.azp, key.issuedAt)
+  return yield* repository.connectionStands(key.connection, key.issuedAt)
 })
 
 /** Whether an opaque access or refresh token stands on its connection, judged by its stored row. */

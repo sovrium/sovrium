@@ -11,7 +11,9 @@
  */
 
 import { Effect } from 'effect'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { StorageService, type BucketBinding } from '@/application/ports/services/storage-service'
+import { downloadLinkEnded } from '@/application/use-cases/buckets/file-link-end'
 import {
   probeStoredFile,
   readRecordedFile,
@@ -28,12 +30,14 @@ import {
 } from '@/domain/kernel/identity/mime-types'
 import { isPrivateAttachmentKey } from '@/domain/kernel/identity/storage-key'
 import { buildContentDisposition } from '@/domain/kernel/url/content-disposition'
+import { NEUTRAL_REACH } from '@/domain/models/app/auth/organization-reach-service'
 import { rangedFileResponse } from '@/presentation/api/buckets/ranged-response'
+import { bucketNotFound } from '@/presentation/api/buckets/write-gate'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { isNotFoundError } from '@/presentation/api/runtime/error-sanitizer'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { readRequestQuery } from '@/presentation/api/runtime/request-query'
-import { runHandlerEffect } from '@/presentation/api/runtime/run-effect'
+import { answerFailures, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { UNTRUSTED_FILE_CSP } from '@/presentation/api/runtime/untrusted-file-headers'
 import type { App } from '@/domain/models/app'
 import type { SignedUrlDisplay } from '@/domain/models/app/buckets/signed-url-service'
@@ -119,27 +123,49 @@ const storedTypeOf = (path: string, bucket: BucketBinding) =>
       )
     : Effect.succeed(inferMimeFromKey(path))
 
-/** Download `path` via the StorageService and stream it back to the client. */
+/** The one answer of a link whose file is not there to be read, whatever the reason. */
+const fileNotFound = (c: Context): Response => notFound(c, 'File not found')
+
+/** What a verified download link names. */
+interface VerifiedDownload {
+  readonly path: string
+  readonly bucket: BucketBinding
+  readonly display: SignedUrlDisplay | undefined
+}
+
+/** The stored file, or the answer of a read that failed. */
+const servedFile = (c: Context, { path, bucket, display }: VerifiedDownload) =>
+  Effect.match(Effect.all([readRecordedFile(path, bucket), storedTypeOf(path, bucket)]), {
+    onFailure: (failure) => {
+      const { cause } = failure as { readonly cause?: unknown }
+      return isNotFoundError(cause)
+        ? fileNotFound(c)
+        : c.json(storageErrorBody('Download failed', 'STORAGE_ERROR'), 500)
+    },
+    onSuccess: ([bytes, storedType]) =>
+      rangedFileResponse(c.req.header('Range'), bytes, servedHeaders(path, display, storedType)),
+    // The link was made by someone who reads the file: it opens for whoever holds it.
+  }).pipe(withinReach(NEUTRAL_REACH))
+
+/**
+ * Download `path` via the StorageService and stream it back to the client. The
+ * link of a file whose organisation has closed answers as a file that is not there.
+ */
 function streamSignedDownload(
   c: Context,
-  path: string,
-  bucket: BucketBinding,
-  display: SignedUrlDisplay | undefined
+  app: App,
+  link: VerifiedDownload
 ): Promise<Response> | Response {
   // A chat attachment is served by the chat's own route only, as if absent here.
-  if (isPrivateAttachmentKey(path)) return notFound(c, 'File not found')
+  if (isPrivateAttachmentKey(link.path)) return fileNotFound(c)
   return runHandlerEffect(
     c,
-    Effect.match(Effect.all([readRecordedFile(path, bucket), storedTypeOf(path, bucket)]), {
-      onFailure: (failure) => {
-        const { cause } = failure as { readonly cause?: unknown }
-        return isNotFoundError(cause)
-          ? notFound(c, 'File not found')
-          : c.json(storageErrorBody('Download failed', 'STORAGE_ERROR'), 500)
-      },
-      onSuccess: ([bytes, storedType]) =>
-        rangedFileResponse(c.req.header('Range'), bytes, servedHeaders(path, display, storedType)),
-    })
+    answerFailures(
+      c,
+      Effect.flatMap(downloadLinkEnded(app, link.path), (ended) =>
+        ended ? Effect.succeed(fileNotFound(c)) : servedFile(c, link)
+      )
+    )
   )
 }
 
@@ -148,15 +174,12 @@ function streamSignedDownload(
  *
  * Serves a file referenced by a signed download URL. Verifies the HMAC token
  * and expiry before streaming bytes — no session is required, the token is
- * the proof of authorization.
+ * the proof of authorization. Without a valid one the answer is the same for
+ * any bucket name, whether or not the app has that bucket.
  */
 export function createHandleSignedServe(app: App) {
   return (c: Context): Promise<Response> | Response => {
-    const bucketName = c.req.param('bucketName')
-    if (!resolveSignBucket(app, bucketName) || bucketName === undefined) {
-      return notFound(c, 'Bucket not found')
-    }
-
+    const bucketName = c.req.param('bucketName') ?? ''
     const query = readRequestQuery(c)
     const { path, token } = query
     const operation = query['op'] === 'upload' ? 'upload' : 'download'
@@ -180,7 +203,10 @@ export function createHandleSignedServe(app: App) {
     if (Date.now() > expires) {
       return c.json(storageErrorBody('Signed URL expired', 'FORBIDDEN'), 403)
     }
+    // Asked last: only somebody holding a signature this app made learns that the
+    // bucket it names is no longer there.
+    if (!resolveSignBucket(app, bucketName)) return bucketNotFound(c)
 
-    return streamSignedDownload(c, path, binding, display)
+    return streamSignedDownload(c, app, { path, bucket: binding, display })
   }
 }

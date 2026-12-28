@@ -35,8 +35,9 @@ import {
   type UpdateLinkInput,
 } from '@/application/ports/repositories/links/link-repository'
 import { findConstraintViolation } from '@/domain/errors/driver-failure'
+import { writeWhileAccountExists } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import { Database } from '@/infrastructure/database/drizzle/layer'
+import { Database, type DatabaseService } from '@/infrastructure/database/drizzle/layer'
 import { links as linksPg } from '@/infrastructure/database/drizzle/schema/links'
 import { links as linksSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/links'
 import {
@@ -117,18 +118,20 @@ const findLinkBySlug = (
 
 /** Insert a `source: 'db'` link; a live slug collision becomes a conflict. */
 const createLink = (
-  db: Readonly<PortableDb>,
+  on: DatabaseService,
   input: Readonly<CreateLinkInput>
 ): Effect.Effect<LinkRecord, LinkSlugConflictError | LinkDbError> =>
   Effect.gen(function* () {
     const values = createValues(input)
-    const inserted = yield* Effect.tryPromise({
-      try: () => db.insert(links).values(values).returning(),
-      catch: (cause) =>
+    const inserted = yield* writeWhileAccountExists(
+      on,
+      input.createdBy ?? undefined,
+      (db) => db.insert(links).values(values).returning(),
+      (cause) =>
         isUniqueViolation(cause)
           ? new LinkSlugConflictError({ slug: input.slug })
-          : new LinkDbError({ cause }),
-    })
+          : new LinkDbError({ cause })
+    )
     const row = inserted[0]
     if (row === undefined) return yield* new LinkSlugConflictError({ slug: input.slug })
     return toLinkRecord(row)
@@ -213,17 +216,19 @@ const applyOverlay = (
 const NO_OVERLAY_ROW: LinkRecord | undefined = undefined
 
 const insertOverlay = (
-  db: Readonly<PortableDb>,
+  on: DatabaseService,
   input: Readonly<SetLinkDisabledInput>
 ): Effect.Effect<LinkRecord | undefined, LinkDbError> => {
   const values = overlayValues({ ...input, now: new Date() })
-  return Effect.tryPromise({
-    try: () => db.insert(links).values(values).returning(),
-    catch: (cause) =>
+  return writeWhileAccountExists(
+    on,
+    input.actorId ?? undefined,
+    (db) => db.insert(links).values(values).returning(),
+    (cause) =>
       isUniqueViolation(cause)
         ? new LinkSlugConflictError({ slug: input.slug })
-        : new LinkDbError({ cause }),
-  }).pipe(
+        : new LinkDbError({ cause })
+  ).pipe(
     Effect.map((rows) => {
       const row = rows[0]
       return row === undefined ? undefined : toLinkRecord(row)
@@ -236,15 +241,16 @@ const insertOverlay = (
 
 /** Set or lift the operator overlay, creating the config row on demand. */
 const setLinkDisabled = (
-  db: Readonly<PortableDb>,
+  on: DatabaseService,
   input: Readonly<SetLinkDisabledInput>
 ): Effect.Effect<LinkRecord, LinkNotFoundError | LinkDbError> =>
   Effect.gen(function* () {
+    const { client: db } = on
     const updated = yield* applyOverlay(db, input)
     if (updated !== undefined) return updated
     if (input.source === 'db') return yield* new LinkNotFoundError({ slug: input.slug })
 
-    const inserted = yield* insertOverlay(db, input)
+    const inserted = yield* insertOverlay(on, input)
     if (inserted !== undefined) return inserted
 
     const retried = yield* applyOverlay(db, input)
@@ -340,14 +346,15 @@ const clearShadowed = (
 export const LinkRepositoryLive = Layer.effect(
   LinkRepository,
   Effect.gen(function* () {
-    const { client: db } = yield* Database
+    const on = yield* Database
+    const { client: db } = on
     return LinkRepository.of({
       list: (input) => listLinks(db, input),
       findBySlug: (input) => findLinkBySlug(db, input),
-      create: (input) => createLink(db, input),
+      create: (input) => createLink(on, input),
       update: (input) => updateLink(db, input),
       archive: (input) => archiveLink(db, input),
-      setDisabled: (input) => setLinkDisabled(db, input),
+      setDisabled: (input) => setLinkDisabled(on, input),
       listShadowCandidates: (input) => listShadowCandidates(db, input),
       markShadowed: (input) => markShadowed(db, input),
       clearShadowed: (input) => clearShadowed(db, input),

@@ -33,6 +33,7 @@ import { buildValueCountSelects, parseValueCountResult } from '../query-helpers/
 import { wrapDatabaseError } from '../statement/error-handling'
 import { validateColumnName } from '../statement/validation'
 import { calendarBucket } from './crud-group-buckets'
+import type { TenantDialect } from '../statement/tenant-relation'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type {
   PercentileFields,
@@ -45,7 +46,6 @@ import type {
 import type { CaseFoldedSortField } from '@/domain/models/app/tables/text-sort-service'
 import type { DatabaseError } from '@/infrastructure/database'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * Grouped figures computed by the database — one `GROUP BY` per grouping level.
@@ -147,7 +147,7 @@ const binAlias = (index: number): string => `__sovrium_bin${String(index)}`
  * nine decimals before the floor, so 0.3 ÷ 0.1 lands in range 3 on both; the
  * origin and the divisor are bound. PostgreSQL rounds a `numeric` only.
  */
-const binIndex = (dialect: Dialect, field: string, bin: GroupBinSpec): Readonly<SQL> => {
+const binIndex = (dialect: TenantDialect, field: string, bin: GroupBinSpec): Readonly<SQL> => {
   const column = sql.identifier(field)
   const index =
     dialect.kind === 'sqlite'
@@ -165,7 +165,7 @@ const binIndex = (dialect: Dialect, field: string, bin: GroupBinSpec): Readonly<
  * statement groups on a name: a bound value spelled twice (in the SELECT and
  * the GROUP BY) is two parameters PostgreSQL cannot tell are equal.
  */
-const binColumns = (dialect: Dialect, config: GroupedAggregationConfig): Readonly<SQL> => {
+const binColumns = (dialect: TenantDialect, config: GroupedAggregationConfig): Readonly<SQL> => {
   const columns = config.levels.flatMap((level, index) => {
     if (level.bin === undefined) return []
     validateColumnName(level.field)
@@ -175,7 +175,11 @@ const binColumns = (dialect: Dialect, config: GroupedAggregationConfig): Readonl
 }
 
 /** The expression a level groups on: the column itself, its calendar bucket, or its range. */
-const levelExpression = (dialect: Dialect, level: GroupLevelSpec, index: number): Readonly<SQL> => {
+const levelExpression = (
+  dialect: TenantDialect,
+  level: GroupLevelSpec,
+  index: number
+): Readonly<SQL> => {
   validateColumnName(level.field)
   if (level.bin !== undefined) return sql`${sql.identifier(binAlias(index))}`
   const column = sql`${sql.identifier(level.field)}`
@@ -192,7 +196,7 @@ const valuedSelects = (aggregate: AggregationSpec): readonly string[] =>
 
 /** The `GROUP BY` statement of one depth: the first `depth` levels. */
 const groupStatement = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   source: Readonly<SQL>,
   config: GroupedAggregationConfig,
   depth: number
@@ -250,7 +254,7 @@ const groupStatement = (
  * (`record-groups.ts` folds them), so they share a rank, sorted last together.
  */
 const boundedFirstLevel = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   grouped: Readonly<SQL>,
   config: GroupedAggregationConfig
 ): Readonly<SQL> => {
@@ -274,7 +278,7 @@ const boundedFirstLevel = (
 
 /** The filtered relation every depth groups — numbered in list order when groups keep first-seen order. */
 const groupSource = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   relation: Readonly<SQL>,
   whereClause: Readonly<SQL>,
   config: GroupedAggregationConfig
@@ -320,12 +324,12 @@ const toGroupRow = (
  */
 const groupStatementsOf = (
   db: Readonly<PortableDb>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   config: GroupedAggregationConfig
 ): Effect.Effect<readonly Readonly<SQL>[], TableReadError> =>
   Effect.gen(function* () {
     const hasDeletedAt = yield* checkDeletedAtColumn({ runner: db, dialect }, config.tableName)
-    const whereClause = yield* whereClauseOf(dialect.kind, config.tableName, {
+    const whereClause = yield* whereClauseOf(dialect, config.tableName, {
       hasDeletedAt,
       includeDeleted: config.includeDeleted,
       filter: config.filter,
@@ -346,7 +350,7 @@ const groupStatementsOf = (
  */
 const readDepths = (
   db: Readonly<PortableDb>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   statements: readonly Readonly<SQL>[],
   onFailure: (error: unknown) => DatabaseError
 ): Effect.Effect<readonly (readonly Record<string, unknown>[])[], DatabaseError> =>
@@ -373,7 +377,7 @@ const readDepths = (
  */
 export function computeGroupedAggregations(
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   config: GroupedAggregationConfig
 ): Effect.Effect<readonly (readonly GroupedAggregationRow[])[], TableReadError> {
   const onFailure = wrapDatabaseError(`Failed to group records of ${config.tableName}`)

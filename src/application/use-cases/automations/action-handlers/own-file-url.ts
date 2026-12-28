@@ -47,6 +47,7 @@ import { parseBucketFileUrl } from '@/domain/kernel/url/bucket-file-url'
 import { decodeSegment, parseUrl } from '@/domain/kernel/url/parse-url'
 import { logError } from '@/infrastructure/logging/logger'
 import type { RunWrittenFiles } from './run-written-files'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 const SIGNED_PATH = /^\/api\/buckets\/([^/]+)\/signed$/
 const FILES_PATH = /^\/api\/buckets\/[^/]+\/files\/.+$/
@@ -105,7 +106,9 @@ const unanswered = (key: string, error: Readonly<StorageError>): Effect.Effect<s
  * neither. A catalogue that cannot say answers `key` itself: the URL is then
  * judged as one of the app's, whose standing the run must prove.
  */
-const cataloguedKey = (key: string): Effect.Effect<string | undefined, never, StorageService> =>
+const cataloguedKey = (
+  key: string
+): Effect.Effect<string | undefined, never, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     const meta = yield* Effect.result(storage.getMetadata(key, UNATTRIBUTED_BUCKET))
@@ -119,7 +122,7 @@ const cataloguedKey = (key: string): Effect.Effect<string | undefined, never, St
 /** The stored key a URL of the app serves, or `undefined` for a foreign URL. */
 export const ownStoredKeyOfUrl = (
   source: string
-): Effect.Effect<string | undefined, never, StorageService> =>
+): Effect.Effect<string | undefined, never, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const url = httpUrlOf(source)
     if (url === undefined) return undefined
@@ -142,7 +145,7 @@ export const fetchedUrlStanding = (
   written: RunWrittenFiles | undefined,
   source: string,
   fetchedFrom: string = source
-): Effect.Effect<boolean, never, StorageService> =>
+): Effect.Effect<boolean, never, StorageService | OrganizationBoundary> =>
   Effect.map(Effect.forEach([...new Set([source, fetchedFrom])], ownStoredKeyOfUrl), (keys) =>
     keys.every((key) => key === undefined || written?.keyHasRunBytes(key) === true)
   ).pipe(Effect.withSpan('automations.fetched-url-standing'))
@@ -156,7 +159,7 @@ export const uploadSourceStanding = (
   written: RunWrittenFiles | undefined,
   source: string,
   resolved: { readonly fromStore?: true; readonly fetchedFrom?: string }
-): Effect.Effect<boolean, never, StorageService> =>
+): Effect.Effect<boolean, never, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     if (resolved.fromStore === true) return written?.keyHasRunBytes(source) === true
     return /^https?:\/\//.test(source)

@@ -32,6 +32,7 @@ import {
 } from '@/domain/models/app/tables/translatable-unique-service'
 import { LIVE_ROWS_PREDICATE } from './sql-key-constraints'
 import { recordLanguagesOf } from './sql-translatable-columns'
+import { organizationKeyOfField } from './sql-unique-indexes'
 import { languageValueDdlOn } from './translatable-value-sql'
 import type { Table } from '@/domain/models/app/tables'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -41,6 +42,8 @@ export interface DeclaredLanguageIndex {
   readonly name: string
   readonly field: string
   readonly code: string
+  /** What closes its columns: the organisation, when it holds inside each one. */
+  readonly closing?: readonly string[]
 }
 
 /** Every per-language unique index `table` declares, named against `relation`. */
@@ -48,23 +51,26 @@ export const declaredLanguageIndexes = (
   table: Table,
   relation: string = table.name
 ): readonly DeclaredLanguageIndex[] =>
-  table.fields.filter(isUniqueInEachLanguage).flatMap((field) =>
-    recordLanguagesOf(field).map((code) => ({
+  table.fields.filter(isUniqueInEachLanguage).flatMap((field) => {
+    const closing = organizationKeyOfField(table, field.name)
+    return recordLanguagesOf(field).map((code) => ({
       name: languageUniqueIndexName(relation, field.name, code),
       field: field.name,
       code,
+      ...(closing.length === 0 ? {} : { closing }),
     }))
-  )
+  })
 
 /** The `CREATE UNIQUE INDEX` of one language of one field, on `relation`. */
 export const languageUniqueIndexStatement = (
   relation: string,
-  index: Pick<DeclaredLanguageIndex, 'field' | 'code'>,
+  index: Pick<DeclaredLanguageIndex, 'field' | 'code' | 'closing'>,
   dialect: DatabaseDialect
 ): string => {
   const sanitized = sanitizeTableName(relation)
   const target = dialect === 'sqlite' ? sanitized : `public.${sanitized}`
-  const expression = languageValueDdlOn(dialect, quoteSqlIdentifier(index.field), index.code)
+  const value = languageValueDdlOn(dialect, quoteSqlIdentifier(index.field), index.code)
+  const expression = [value, ...(index.closing ?? [])].join(', ')
   return `CREATE UNIQUE INDEX IF NOT EXISTS ${languageUniqueIndexName(relation, index.field, index.code)} ON ${target} (${expression}) WHERE ${LIVE_ROWS_PREDICATE}`
 }
 
@@ -94,9 +100,11 @@ const groupIds = (dialect: DatabaseDialect): string =>
 export const sharedValuesQuery = (
   relation: string,
   expression: string,
-  dialect: DatabaseDialect
+  dialect: DatabaseDialect,
+  /** The columns two records must share too: their organisation, when it holds inside each one. */
+  closing: readonly string[] = []
 ): string =>
-  `SELECT ${expression} AS dup_value, ${groupIds(dialect)} AS dup_ids FROM ${quoteSqlIdentifier(relation)} WHERE ${expression} IS NOT NULL AND ${LIVE_ROWS_PREDICATE} GROUP BY ${expression} HAVING COUNT(*) > 1 ORDER BY COUNT(*) DESC LIMIT ${MAX_LISTED}`
+  `SELECT ${expression} AS dup_value, ${groupIds(dialect)} AS dup_ids FROM ${quoteSqlIdentifier(relation)} WHERE ${expression} IS NOT NULL AND ${LIVE_ROWS_PREDICATE}${closing.map((column) => ` AND ${column} IS NOT NULL`).join('')} GROUP BY ${[expression, ...closing].join(', ')} HAVING COUNT(*) > 1 ORDER BY COUNT(*) DESC LIMIT ${MAX_LISTED}`
 
 /** One language's value of `field`, as the per-language index reads it. */
 export const languageValueExpression = (

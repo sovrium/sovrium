@@ -24,7 +24,7 @@ import { parkedAt } from '../action-handlers/run-park'
 import { redactSecretsForRunHistory } from '../redact-secrets'
 import { runClientErrorAfterStep } from './client-error'
 import { withMetadataOf } from './step-metadata'
-import { buildStep, maskRunSecrets, recordPropsOf, redactString, withDuration } from './step-record'
+import { maskRunSecrets, recordPropsOf, redactString, settledRecordOf } from './step-record'
 import { type RunAccumulator, type StepContext } from './types'
 import { writeOnlyValuesOfStep } from './write-only-values'
 
@@ -174,10 +174,7 @@ const resolveRunStatusAfterStep = (
   return acc.runStatus
 }
 
-/**
- * The step record of a settled action, with how long it took when it was
- * timed, and every secret an earlier step answered masked (`maskRunSecrets`).
- */
+/** The step record of a settled action (`settledRecordOf`), its props as recorded. */
 const recordOf = (input: {
   readonly acc: RunAccumulator
   readonly rawAction: Readonly<Record<string, unknown>>
@@ -186,15 +183,15 @@ const recordOf = (input: {
   readonly outcome: ActionOutcome
   readonly ctx: StepContext
   readonly durationMs?: number
-}) =>
-  withDuration(
-    maskRunSecrets(
-      buildStep(input.rawAction, recordPropsOf(input), input.outcome, input.ctx),
-      input.acc,
-      input.ctx
-    ),
-    input.durationMs
-  )
+}) => settledRecordOf({ ...input, props: recordPropsOf(input) })
+
+/** An error as the run keeps it and hands it on: no secret of the app or of the run in it. */
+const shownError = (
+  error: string,
+  acc: RunAccumulator,
+  ctx: StepContext,
+  own?: readonly string[]
+): string => maskRunSecrets(redactString(error, ctx.app, ctx.processEnv), acc, ctx, own)
 
 /**
  * The run's error after a step: the failure it propagated, or the error stop
@@ -215,8 +212,7 @@ const resolveRunErrorAfterStep = (
     { type: String(step.rawAction['type'] ?? ''), props: step.resolvedProps },
     outcome.output
   )
-  const mask = (error: string) =>
-    maskRunSecrets(redactString(error, ctx.app, ctx.processEnv), acc, ctx, own)
+  const mask = (error: string) => shownError(error, acc, ctx, own)
   if (outcome.stopError !== undefined) return mask(outcome.stopError)
   return shouldPropagateFailure(step.rawAction, outcome)
     ? mask(outcome.error ?? 'Action failed')
@@ -281,7 +277,7 @@ const suspendedOrCancelled = (input: {
   const stepName = String(rawAction['name'] ?? '')
   const steps = [...acc.steps, recordOf(input)]
   if (outcome.park === undefined) {
-    const runError = redactString(outcome.cancelRun ?? 'Run cancelled', ctx.app, ctx.processEnv)
+    const runError = shownError(outcome.cancelRun ?? 'Run cancelled', acc, ctx)
     return { ...acc, steps, runStatus: 'cancelled', runError, halted: true }
   }
   const index = (ctx.resume?.base ?? 0) + (ctx.stepPosition ?? acc.steps.length)
@@ -324,7 +320,7 @@ const skippedRun = (input: {
   const { acc, outcome, ctx } = input
   const runError =
     outcome.unconfigured !== undefined && outcome.error !== undefined
-      ? redactString(outcome.error, ctx.app, ctx.processEnv)
+      ? shownError(outcome.error, acc, ctx)
       : acc.runError
   return {
     ...acc,

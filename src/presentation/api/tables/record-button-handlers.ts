@@ -46,9 +46,10 @@ import { emitAuditEvent } from '@/application/use-cases/admin/audit-log-emit'
 import { resolveActor } from '@/application/use-cases/admin/resolve-actor'
 import { runErrorAsSeenBy } from '@/application/use-cases/automations/run-admin-only-output'
 import { runManualAutomation } from '@/application/use-cases/automations/run-manual-automation'
+import { isRecordOutOfReach } from '@/application/use-cases/tables/record-out-of-reach'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
 import { triggerResponseSchema } from '@/domain/models/api/automations/automations'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { pressDisabledResponse } from '@/presentation/api/runtime/press-disabled-response'
@@ -114,7 +115,10 @@ const enforceButtonWriteGate = (input: Parameters<typeof enforceButtonRoleGate>[
   Effect.gen(function* () {
     const refusal = yield* enforceButtonRoleGate(input)
     if (refusal) return refusal
-    return yield* refuseUnlistedRow(input.c, input.app, input.context.recordId)
+    const { tableName, recordId } = input.context
+    if (yield* isRecordOutOfReach(input.app, input.session, tableName, recordId))
+      return notFoundResponse(input.c)
+    return yield* refuseUnlistedRow(input.c, input.app, recordId)
   })
 
 /** The table's write grant and row-level rules on the pressed record. */
@@ -259,7 +263,7 @@ const runAndRecordPress = (input: PressInput, progress: RunProgress) =>
 
     const error = runErrorAsSeenBy(app, {
       automationName,
-      readsWhole: isAdminEquivalent(userRole, app),
+      readsWhole: callerAdministers(c, userRole, app),
       result: result.success,
     })
     const body = buttonResultBody(result.success, error)

@@ -39,6 +39,10 @@ import {
   deviceApiKeyResponseSchema,
   deviceCodeResponseSchema,
 } from '@/domain/models/api/auth/auth'
+import {
+  DEVICE_APPROVAL_PAGE,
+  deviceCodeInHalves,
+} from '@/domain/models/app/auth/device-approval-page-service'
 import { withFetchStallTimeout } from '@/infrastructure/egress/with-fetch-timeout'
 import { callCloud, describeUnreachable, say } from './cloud-session'
 import { approvedPage, deniedPage, emptyReturnPage, pageHeaders } from './login-loopback-pages'
@@ -73,7 +77,7 @@ const jsonHeaders = { 'Content-Type': 'application/json' } as const
 export const approvalLink = (origin: URL, verificationUri: string): string => {
   const named = URL.parse(verificationUri, origin)
   return named === null
-    ? new URL('/device', origin).href
+    ? new URL(DEVICE_APPROVAL_PAGE, origin).href
     : new URL(`${named.pathname}${named.search}`, origin).href
 }
 
@@ -83,10 +87,8 @@ export const approvalLink = (origin: URL, verificationUri: string): string => {
  *
  * @public
  */
-export const requestReference = (userCode: string): string => {
-  const half = Math.floor(userCode.length / 2)
-  return `(request ${userCode.slice(0, half)}-${userCode.slice(half)})`
-}
+export const requestReference = (userCode: string): string =>
+  `(request ${deviceCodeInHalves(userCode)})`
 
 /** This machine, as it names itself on the approval page; `undefined` when it has no name. */
 const deviceName = (): string | undefined => {
@@ -238,7 +240,7 @@ const continueWithCode = (origin: URL, issued: DeviceCodeResponse, openBrowser: 
     yield* say(
       [
         `To sign in, open ${link}`,
-        `and confirm the code ${issued.user_code}.`,
+        `and confirm the code ${deviceCodeInHalves(issued.user_code)}.`,
         'Waiting for approval…',
       ].join('\n')
     )

@@ -16,6 +16,8 @@ import {
   scopeChangeToReader,
   type RowReadRule,
 } from '@/domain/models/app/tables/realtime-row-scope-service'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
+import { closesOnTooBig } from './client-frame'
 import { orderedDelivery } from './ordered-delivery'
 import {
   readableChange,
@@ -106,6 +108,8 @@ interface WebSocketEventsParams {
   readonly recheck: NonNullable<ConnectionHooks['recheck']>
   /** Whether the account still stands, judged at each change; absent when nothing is judged. */
   readonly standing?: (() => Promise<boolean>) | undefined
+  /** Closes the socket on a message past what one may be, and says so. */
+  readonly closesOnTooBig: ReturnType<typeof closesOnTooBig>
 }
 
 /**
@@ -157,6 +161,7 @@ const buildWebSocketEvents = (params: WebSocketEventsParams) => {
       })
     },
     onMessage(event: { data: unknown }, ws: SendableWebSocket): void {
+      if (params.closesOnTooBig(event.data, ws)) return
       // A client-sent `ping` keep-alive is answered with a `pong`.
       const text = typeof event.data === 'string' ? event.data : ''
       if (text.includes('ping')) {
@@ -192,7 +197,9 @@ export const handleWebSocketUpgrade = (params: {
   readonly standing?: (() => Promise<boolean>) | undefined
 }): Promise<Response> => {
   const { c, ...events } = params
-  const middleware = upgradeWebSocket(() => buildWebSocketEvents(events))
+  const middleware = upgradeWebSocket(() =>
+    buildWebSocketEvents({ ...events, closesOnTooBig: closesOnTooBig(requestEnv(c)) })
+  )
 
   // `upgradeWebSocket` is a Hono middleware: invoke it directly with a no-op
   // `next` so it runs `server.upgrade()` and returns the 101 handshake.

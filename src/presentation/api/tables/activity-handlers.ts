@@ -8,7 +8,6 @@
 import { Effect } from 'effect'
 import { getRecordHistoryProgram } from '@/application/use-cases/tables/activity-programs'
 import { getRecordHistoryResponseSchema } from '@/domain/models/api/tables/comments'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext, getTableContext } from '@/presentation/api/runtime/context-helpers'
@@ -17,6 +16,7 @@ import {
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
+import { readerIsAdmin } from './activity-reader-gate'
 import { parseCreatedAtSortOrder } from './created-at-sort-param'
 import { handleRouteError } from './error-handlers'
 import { validatePaginationParams } from './pagination-validation'
@@ -92,8 +92,8 @@ export async function handleGetRecordHistory(c: Context, app: App) {
             sortOrder: parseCreatedAtSortOrder(c.req.query('sort')),
             // `named=true` lists only the versions that carry a name
             named: c.req.query('named') === 'true',
-            // A record's share entries name who it is shared with: an admin's history alone.
-            includesShares: isAdminEquivalent(getTableContext(c).userRole, app),
+            // A record's share entries name who it is shared with: whoever administers the app.
+            includesShares: readerIsAdmin(c, app),
             app,
             userRole: getTableContext(c).userRole,
             userGroups: getTableContext(c).userGroups,

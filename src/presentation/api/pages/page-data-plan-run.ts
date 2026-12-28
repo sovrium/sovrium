@@ -51,8 +51,7 @@ import type { Context } from 'hono'
  *
  * The app the reads go through is the one the page routes are chained on,
  * remembered on the request by `rememberPageReadApp`; a page drawn
- * without it (a surface mounted elsewhere) carries no block, and its islands
- * read after mount as before.
+ * without it carries no block, and its islands read after mount as before.
  */
 
 /**
@@ -80,17 +79,18 @@ export const plannedKeysIn = (html: string): readonly string[] =>
       .filter((key) => key !== '')
   )
 
-/** The system endpoints each decoded app declares, computed once per app. */
-const systemEndpointsByApp = new WeakMap<object, ReadonlySet<string>>()
+/**
+ * The system endpoints declared by each list of pages, computed once per list.
+ * By the list and not by its app: a mount rebuilds its app on a request that
+ * merges the operator's tables or languages into it, over the same pages.
+ */
+const systemEndpointsByPages = new WeakMap<object, ReadonlySet<string>>()
 
 /** The system endpoints `app`'s pages declare: the plan may read these and the record reads. */
-export const systemEndpointsOf = (app: HonoAppConfig['app']): ReadonlySet<string> => {
-  const known = systemEndpointsByApp.get(app)
-  if (known !== undefined) return known
-  const endpoints = declaredSystemEndpoints(app.pages)
-  systemEndpointsByApp.set(app, endpoints)
-  return endpoints
-}
+export const systemEndpointsOf = ({ pages }: HonoAppConfig['app']): ReadonlySet<string> =>
+  pages === undefined
+    ? new Set()
+    : systemEndpointsByPages.getOrInsertComputed(pages, () => declaredSystemEndpoints(pages))
 
 /** The tables of each decoded app whose records can be shared, as their records routes name them. */
 const sharingTablesByApp = new WeakMap<object, ReadonlySet<string>>()
@@ -177,7 +177,18 @@ export interface PlanRunInputs {
   readonly exempt?: boolean
   /** The reads the plan leaves to the browser ({@link withheldFromPlan}). */
   readonly withheld?: (key: string) => boolean
+  /** The region the data block ends; an app page's main region when absent. */
+  readonly region?: PageRegion
 }
+
+/** A region of a page: its id, and the element it is drawn on when only that one may be it. */
+interface PageRegion {
+  readonly id: string
+  readonly tag?: string
+}
+
+/** The region an app page's navigation swaps. */
+const MAIN_REGION: PageRegion = { id: MAIN_REGION_ID, tag: MAIN_REGION_TAG }
 
 /**
  * Who a page's plan runs as (`planReaderOf`), the system endpoints its app
@@ -204,12 +215,15 @@ export const withReadWidth = (inputs: PlanRunInputs, width: PageReadWidth): Plan
   reader: { ...inputs.reader, width },
 })
 
-/** `page` with the data block carrying `answers` at the end of its main region. */
-export const withDataBlock = <P extends DrawnPage>(page: P, answers: PageDataAnswers): P => {
+/** `page` with the data block carrying `answers` at the end of its main region (or of `region`). */
+export const withDataBlock = <P extends DrawnPage>(
+  page: P,
+  answers: PageDataAnswers,
+  { id, tag }: PageRegion = MAIN_REGION
+): P => {
   const html = htmlOf(page)
   if (html === undefined) return page
-  const blocked =
-    insertAtRegionEnd(html, MAIN_REGION_ID, pageDataBlockHtml(answers), MAIN_REGION_TAG) ?? html
+  const blocked = insertAtRegionEnd(html, id, pageDataBlockHtml(answers), tag) ?? html
   return { ...(page as object), html: blocked } as P
 }
 
@@ -270,8 +284,8 @@ export const planReadsOf = (c: Context, inputs: PlanRunInputs) => {
  * carrying their answers in its data block, and the units no read used handed
  * back once the draw ends. A refused admission makes none of them: the page is
  * drawn with each element whose read is planned in its loading state, and an
- * empty block. A page no app serves (a surface mounted elsewhere) is drawn as
- * it was, with no block. Nothing is kept past the request.
+ * empty block. A page no app serves is drawn as it was, with no block. Nothing
+ * is kept past the request.
  */
 export async function drawWithPlan<P extends DrawnPage>(
   c: Context,
@@ -298,5 +312,5 @@ export async function drawWithPlan<P extends DrawnPage>(
     // The render's own failure reaches the page route as the render threw it.
     throw error instanceof PageDrawError ? error.cause : error
   })
-  return answers === undefined ? page : withDataBlock(page, answers)
+  return answers === undefined ? page : withDataBlock(page, answers, inputs.region)
 }

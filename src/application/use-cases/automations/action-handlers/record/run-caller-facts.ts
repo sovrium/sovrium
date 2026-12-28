@@ -33,6 +33,7 @@ import { Clock, Effect, MutableRef } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { ActionHandler } from '../shared'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** How long a run reuses what it read about its caller, in milliseconds. */
 export const RUN_CALLER_REUSE_MS = 30_000
@@ -77,7 +78,7 @@ export const createRunCallerFacts = (): RunCallerFacts => {
  */
 const recalled =
   (cell: RunCallerFacts, caller: string) =>
-  <A, E>(key: string, userId: string, read: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+  <A, E, R>(key: string, userId: string, read: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     userId !== caller
       ? read
       : Effect.flatMap(Clock.currentTimeMillis, (now) => {
@@ -98,7 +99,7 @@ export const withRunCallerFacts = <A, E, R>(
   cell: RunCallerFacts,
   caller: string,
   program: Effect.Effect<A, E, R>
-): Effect.Effect<A, E, R | AuthRepository | DataSourceRepository> =>
+): Effect.Effect<A, E, R | AuthRepository | DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const auth = yield* AuthRepository
     const source = yield* DataSourceRepository

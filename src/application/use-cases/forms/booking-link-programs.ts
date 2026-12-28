@@ -27,6 +27,7 @@ import {
 import { RecordWriteUnit } from '@/application/ports/repositories/tables/record-write-unit'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { buildSystemSession } from '@/application/use-cases/automations/build-guest-session'
+import { NAMES_NO_FILE } from '@/application/use-cases/buckets/files-named-by'
 import {
   appointmentQuestionOf,
   bookingColumnsOf,
@@ -137,6 +138,9 @@ const updateBooking = (
     userGroups: [],
     linkReader: { session, role: '', judgedByForm: true },
     auditContext: { form: opened.form.name, question: opened.field.name, booking: change.booking },
+    // The link changes the booking's own columns, none of them an attachment.
+    filesNamedBy: NAMES_NO_FILE,
+    replacedFiles: 'keep',
     forgetDerivedVariants: change.forgetDerivedVariants,
   })
 }
@@ -158,6 +162,8 @@ export const cancelBookingProgram = (input: {
     // One transaction, the link spent first: of two changes sent with one link, one is made.
     const spent = yield* Effect.flatMap(RecordWriteUnit, (unit) =>
       unit.inOneTransaction(
+        // Written as the system, whoever holds the link.
+        undefined,
         Effect.gen(function* () {
           const link = yield* spendOrDead(opened)
           yield* updateBooking(input, {
@@ -254,6 +260,7 @@ export const rescheduleBookingProgram = (input: {
     // anywhere rolls all of it back, so the link spent keeps working.
     const change = Effect.flatMap(RecordWriteUnit, (unit) =>
       unit.inOneTransaction(
+        undefined, // Written as the system, whoever holds the link.
         Effect.gen(function* () {
           const link = yield* spendOrDead(opened)
           if (link.moves >= MAX_BOOKING_MOVES) return yield* new BookingMovedTooOftenError()
@@ -272,8 +279,7 @@ export const rescheduleBookingProgram = (input: {
         change.pipe(Effect.catchIf(retried, () => Effect.fail(new BookingSlotTakenError())))
       )
     )
-    const { timezone } = settled
-    return { ...slot, timezone, moves, previousStart: opened.booking.start }
+    return { ...slot, timezone: settled.timezone, moves, previousStart: opened.booking.start }
   }).pipe(
     Effect.withSpan('forms.reschedule-booking', { attributes: { form: input.opened.form.name } })
   )

@@ -7,7 +7,6 @@
 
 import { Effect } from 'effect'
 import {
-  StorageService,
   storageObjectNotFound,
   uploadContentSize,
   uploadTargetParts,
@@ -44,7 +43,7 @@ import { attemptStorage, toStorageError } from './storage-attempt'
 import { absentWhileClaimed, s3ObjectIdentity } from './stored-object-identity'
 import { s3StoredSize, storedObjectSize } from './stored-object-size'
 import type { OwingStore } from './store-identity'
-import type { BucketBinding } from '@/application/ports/services/storage-service'
+import type { BucketBinding, StorageMembers } from '@/application/ports/services/storage-service'
 import type { S3StorageEnvConfig } from '@/domain/models/process-env/storage/storage'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
@@ -85,17 +84,16 @@ const s3StorageUpload =
     client: Bun.S3Client,
     s3Bucket: string,
     store: OwingStore
-  ): StorageService['Service']['upload'] =>
+  ): StorageMembers['upload'] =>
   (key, content, mimeType, target) => {
-    const { bucket, uploadedById, generatedBy, mode, filename } = uploadTargetParts(target)
+    const { bucket, mode, filename, ...behind } = uploadTargetParts(target)
     const recorded: CatalogWrite = {
       key,
       mimeType,
       size: uploadContentSize(content),
       storageProvider: 's3',
       bucket,
-      uploadedById,
-      generatedBy,
+      ...behind,
       ...(filename === undefined ? {} : { filename }),
       store: store.identity,
     }
@@ -122,7 +120,7 @@ const s3Reads = (
   catalog: PortableDb,
   client: Bun.S3Client,
   s3Bucket: string
-): Pick<StorageService['Service'], 'downloadBounded'> => ({
+): Pick<StorageMembers, 'downloadBounded'> => ({
   downloadBounded: (key: string, bucket: BucketBinding, maxBytes: number) =>
     assertBucketBinding(catalog, key, bucket).pipe(
       Effect.andThen(
@@ -143,7 +141,7 @@ const s3Deletes = (
   client: Bun.S3Client,
   s3Bucket: string,
   store: OwingStore
-): Pick<StorageService['Service'], 'delete' | 'deleteUncataloguedBytes'> => {
+): Pick<StorageMembers, 'delete' | 'deleteUncataloguedBytes'> => {
   const guarded = (key: string) =>
     deleteBytesUnlessHeld(catalog, store, key, s3Delete(client, s3Bucket, key))
   return {
@@ -169,7 +167,7 @@ const s3Deletes = (
 export const makeS3Storage = (
   config: S3StorageEnvConfig,
   catalog: PortableDb
-): Effect.Effect<StorageService['Service']> =>
+): Effect.Effect<StorageMembers> =>
   Effect.gen(function* () {
     const client = createS3Client(config)
     const { bucket: s3Bucket } = config
@@ -179,7 +177,7 @@ export const makeS3Storage = (
     yield* Effect.promise(() => warnIfS3BucketUnreachable(client, config.endpoint, s3Bucket))
     const claimed = (key: string) => isClaimed(catalog, key)
     const store = s3StoreOf(config)
-    return StorageService.of({
+    const storage: StorageMembers = {
       upload: s3StorageUpload(catalog, client, s3Bucket, store),
       ...s3Reads(catalog, client, s3Bucket),
       ...s3Deletes(catalog, client, s3Bucket, store),
@@ -209,5 +207,6 @@ export const makeS3Storage = (
       // The catalogue's sizes, as `sovrium usage` reads them: no listing of the
       // bucket per upload, and an object another tool put there does not count.
       getTotalBytes: attemptStorage(() => catalogueStoredBytes(catalog)),
-    })
+    }
+    return storage
   }).pipe(Effect.withSpan('storage.make-s3-storage'))

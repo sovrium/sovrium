@@ -31,7 +31,7 @@ Bind `bank-statements` in the desktop app, under Folders, which lists every name
 - A `path` is relative to its folder: no leading `/` or `\`, no drive letter, no `..`, no empty segment, no control character. Checked when the step runs.
 - Nothing is followed out of a folder: a link leading outside fails `path_refused`; a link, a pipe or a socket is never read, written or copied.
 - A file in a person's folder stays theirs: the app's export and erasure never touch it.
-- Run history names its folder and path and is kept `SOVRIUM_AUTOMATION_RUN_RETENTION_DAYS` days (90 unset). A person's erasure also removes the runs she started; a run a folder trigger started names no one, so only that retention removes it.
+- Run history names its folder and path and is kept `SOVRIUM_AUTOMATION_RUN_RETENTION_DAYS` days (90 unset). A person's erasure empties the runs that name her: their steps and timings stay, their values go (which ones: **What Erasure Removes**). A run started by hand or by a folder trigger names no one, so only that retention removes it.
 - A failure message starts with its code and never shows where the folder is on the machine.
 
 ## Prove it live

@@ -13,6 +13,7 @@ import type { StepLogEntry } from '../action-handlers/shared'
 import type { TriggerData } from '../resolve-trigger-data'
 import type { ClientErrorField, RunClientErrorField } from './client-error'
 import type { RecordEventChannel } from './record-event-channel'
+import type { ReplacedField } from './replaced-in-record'
 import type { ResolvedRetryConfig } from './retry-schedule'
 import type { RunLedgers } from './run-ledger-persistence'
 import type { RunWriteJournal } from './run-write-journal'
@@ -33,15 +34,13 @@ import type { Trigger } from '@/domain/models/app/automations/trigger'
 import type { Effect } from 'effect'
 
 /** A step record in run history, as `GET /api/automations/runs/:id` reads it back. */
-export interface ExecutedStep extends ClientErrorField, StepWindowField {
+export interface ExecutedStep extends ClientErrorField, StepWindowField, ReplacedField {
   readonly name: string
   readonly type: string
   readonly operator?: string
   /**
    * Per-step terminal status:
-   *  - `'success'` — handler returned `outcome.status === 'success'`
-   *  - `'failure'` — handler returned `outcome.status === 'failure'` (whether or
-   *    not the action declared `continueOnError`)
+   *  - `'success'` / `'failure'` — what the handler returned (`continueOnError` or not)
    *  - `'filtered'` — a `filter`/`continue` evaluated false and halted the run via
    *    `onFalse: 'stop'`; recorded so the runs API sees it, later steps omitted from `steps[]`.
    *  - `'skipped'` — never ran: an earlier step propagated a failure (no
@@ -92,10 +91,8 @@ export interface RunAccumulator extends RunClientErrorField {
   /** What later steps read beside each output, never recorded (`./step-metadata`). */
   readonly stepMetadata?: StepMetadataMap
   /**
-   * Shallow-merged outputs from every step that produced one (later steps
-   * win on collisions). Surfaces as `output` in webhook/manual responses;
-   * per-step isolation lives in `actions[stepName]` + the runs API
-   * Single-step runs behave like "last action's output".
+   * Shallow-merged outputs from every step that produced one (later steps win on
+   * collisions): the `output` of webhook/manual responses. Per step: `actions[stepName]`.
    */
   readonly lastOutput: Record<string, unknown> | undefined
   /** True once a filter returns `status: 'filtered'`: later steps are skipped, unrecorded. */
@@ -157,6 +154,8 @@ export interface StepContext {
   readonly triggerType: Trigger['type']
   /** Raw trigger payload — code action sandbox flattens this for `context.trigger.data`. */
   readonly triggerData: Readonly<Record<string, unknown>>
+  /** Something it starts from stands for a value the history replaced (`unkept-values.ts`). */
+  readonly holdsUnkept?: boolean
   /**
    * Automation-level retry config (`automation.retry`), the fallback when an action declares no
    * `retry`; a per-action `retry` REPLACES it whole. Undefined when neither sets one.
@@ -260,6 +259,8 @@ export interface RunAutomationResult extends ClientErrorField {
   readonly stopped?: boolean
   /** The write-only values the runs it called read: masked in its answer like its own. */
   readonly calledWriteOnly?: readonly string[]
+  readonly carriedPasswords?: ReadonlySet<string> // hidden in the answer its starter is given at once
+  readonly asItsPageShows?: (value: unknown) => unknown // what it answers, as a run that failed shows it
 }
 
 /** Inputs for `executeAutomationRun`, shared by every entry point (webhook, manual, record-event…). */
@@ -293,8 +294,7 @@ export interface ExecuteAutomationRunInput {
    * replay): their side effects already happened once. Undefined / empty: every action runs.
    */
   readonly skipActionNames?: ReadonlySet<string>
-  /** Failures `continueOnError` let the skipped steps go past: still `completed-with-errors`. */
-  readonly priorTolerated?: number
+  readonly priorTolerated?: number // failures the skipped steps went past: `completed-with-errors`
   readonly priorStepExecutions?: number // executed before its pause: its step count starts there
   /** Confidential whatever its automation says: a confidential caller's call, a marked run's resume. */
   readonly confidential?: boolean

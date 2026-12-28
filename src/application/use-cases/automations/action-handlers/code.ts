@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { logWarning } from '@/infrastructure/logging/logger'
 import { authoredReferenceRoots } from '../authored-references'
@@ -19,7 +20,7 @@ import { runOnWorker } from './code-step-session'
 import { authoredActionProps } from './run-context-resolution'
 import { actionAttributes } from './shared'
 import { unhandledErrorLog } from './unhandled-error'
-import type { ActionHandler, ActionOutcome } from './shared'
+import type { ActionHandler, ActionOutcome, ActionRunContext } from './shared'
 import type Typescript from 'typescript'
 
 /**
@@ -142,6 +143,7 @@ interface RunCodeActionInput {
   readonly runContext: NonNullable<Parameters<ActionHandler>[3]>
   readonly timeoutMs: number
   readonly quiet: boolean
+  readonly computesOnly: boolean
   readonly reportUnhandled: ((detail: readonly string[]) => void) | undefined
 }
 
@@ -189,6 +191,9 @@ const runCodeAction = (input: RunCodeActionInput): Effect.Effect<ActionOutcome> 
       log: collector.log,
       timeoutMs: input.timeoutMs,
       quiet: input.quiet,
+      ...(input.computesOnly
+        ? { computesOnly: true, refuse: () => 'this step only computes: it has no actions' }
+        : {}),
       ...(input.reportUnhandled === undefined ? {} : { reportUnhandled: input.reportUnhandled }),
     })
     const logs = collector.entries()
@@ -196,20 +201,30 @@ const runCodeAction = (input: RunCodeActionInput): Effect.Effect<ActionOutcome> 
   })
 
 /**
+ * Whether the code only computes on its input: behind a customer's act it is
+ * given no `actions`, so it reaches no record; only a job of the whole app may.
+ */
+const onlyComputes = Effect.map(
+  OrganizationBoundary,
+  ({ kind }) => kind !== 'neutral' && kind !== 'job'
+)
+
+/**
  * Writes an error the script never handled to the server's log, whole, for
- * whoever operates the instance: configured secrets masked, and nothing at all
- * for a confidential automation.
+ * whoever operates the instance: configured secrets and the run's own masked,
+ * and nothing at all for a confidential automation.
  */
 const unhandledReporter = (
   automation: Parameters<ActionHandler>[2],
   app: Parameters<ActionHandler>[1],
-  env: ProcessEnvShape
+  env: ProcessEnvShape,
+  hide: ActionRunContext['maskForReaders'] = (value) => value
 ): RunCodeActionInput['reportUnhandled'] =>
   automation.confidential === true
     ? undefined
     : (detail) =>
         logWarning(
-          unhandledErrorLog(automation.name, detail, (text) => redactString(text, app, env))
+          unhandledErrorLog(automation.name, hide(detail), (text) => redactString(text, app, env))
         )
 
 export const handleCodeRun: ActionHandler = (action, app, automation, runContext) =>
@@ -245,14 +260,16 @@ export const handleCodeRun: ActionHandler = (action, app, automation, runContext
       invokeNativeAction: runContext.invokeNativeAction ?? NOOP_INVOKE_NATIVE,
     })
     const gated = { ...runContext, ...dispatchers }
+    const computesOnly = yield* onlyComputes
     const env = yield* ProcessEnv
-    const reportUnhandled = unhandledReporter(automation, app, env)
+    const reportUnhandled = unhandledReporter(automation, app, env, runContext.maskForReaders)
     return yield* runCodeAction({
       code,
       rawInputData,
       runContext: gated,
       timeoutMs,
       quiet,
+      computesOnly,
       reportUnhandled,
     })
   }).pipe(Effect.withSpan('automations.handle-code-run', { attributes: actionAttributes(action) }))

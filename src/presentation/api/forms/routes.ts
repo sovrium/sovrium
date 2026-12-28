@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { resolveFormOptionSources } from '@/application/use-cases/forms/resolve-form-option-sources'
+import { isMultipartFormData } from '@/domain/kernel/format/media-type'
 import { withRichTextAnswersDrawnBack } from '@/domain/models/app/app-form-ledger-answers-service'
 import { withoutPasswordAnswers } from '@/domain/models/app/forms/form-password-answer-service'
 import { answersOnlyLocalNames } from '@/infrastructure/process/security-posture'
@@ -30,16 +31,23 @@ import {
   keepStep,
 } from '@/presentation/api/forms/step-handlers'
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
+import {
+  noteWhereCallerWorks,
+  organizationMarkOf,
+} from '@/presentation/api/middleware/session-mark'
 import { hostScopedDefaultCaching } from '@/presentation/api/runtime/host-scoped-caching'
 import { answerOnce } from '@/presentation/api/runtime/idempotency'
 import { answerNotFound } from '@/presentation/api/runtime/run-effect'
 import { withFormSpools } from '@/presentation/api/runtime/streamed-multipart-body'
+import { withDrawnMark } from '@/presentation/render/forms/form-drawn-mark'
+import { withDrawnPageScript } from '@/presentation/render/scripts/drawn-page-script'
 import { registerFormReadPages } from './address-suggestions-handler'
 import { servedFormOf } from './draft-form-gate'
+import { answersOfPageDrawnHere } from './drawn-page-post'
 import { handleGetFormClock } from './form-clock-handler'
 import { closedReasonFor } from './form-closed-reason'
 import { asEmbeddableFormPage, serveFormEmbedLauncher } from './form-embed-framing'
-import { buildPrefillContext, servedFormFor } from './form-page-context'
+import { buildPrefillContext, formForCaller, servedFormFor } from './form-page-context'
 import { pageLinkFor, withEarlierAnswersList } from './form-prefetch-page'
 import { awaitForm, runFormProgram } from './form-program'
 import { formQrCodeHandler } from './form-qr-handler'
@@ -52,7 +60,7 @@ import {
   withoutRequiredQuestions,
 } from './form-time-limit-gate'
 import { withTrackerPolicy } from './form-tracker-policy'
-import { formPrompt, handlePostUnlock, unlockPostGuards } from './form-unlock-handlers'
+import { formPrompt, handlePostUnlock, unlockPostGuard } from './form-unlock-handlers'
 import { openCountryDatabaseFor } from './form-visitor-gate'
 import { answerRepeatedPost, answerRowChangePost, rememberPageApp } from './native-post-answer'
 import { answeredInThisBrowser } from './one-response-gate'
@@ -138,20 +146,29 @@ const respondWithForm = (
     )
     // A form drawing tracking pixels names their hosts, and only theirs, in its policy.
     const policy = withTrackerPolicy(shown, headers, serve)
-    return sendFormPage(c, page, formPageHeaders(form, policy, serve, app))
+    return sendFormPage(c, app, page, formPageHeaders(form, policy, serve, app))
   })
 
 /**
  * A form page with its headers. One that declares no caching of its own is
  * kept off shared caches where its sharing image names the request's host.
+ * In an app serving organisations it says which one it was drawn in.
  */
-const sendFormPage = (c: Context, page: string, sent: Readonly<Record<string, string>>): Response =>
-  c.html(page, 200, {
+const sendFormPage = (
+  c: Context,
+  app: App,
+  page: string,
+  sent: Readonly<Record<string, string>>
+): Response => {
+  noteWhereCallerWorks(c)
+  const marked = withDrawnMark(page, organizationMarkOf(c))
+  return c.html(withDrawnPageScript(marked, app), 200, {
     ...sent,
     ...(sent['Cache-Control'] === undefined
       ? hostScopedDefaultCaching(c, { answersOnlyLocalNames: answersOnlyLocalNames() })
       : {}),
   })
+}
 
 /**
  * `GET /forms/:name` — render the form HTML at the canonical route.
@@ -199,7 +216,14 @@ const handlePostSubmission = (c: Context, app: App, read: TableReader): Promise<
       if (answeredInThisBrowser(c, form)) return yield* answerRepeatedPost(c, isJsonClient)
       // A duplicate under its idempotency key is answered here, before anything
       // below — anti-spam, availability and the cap included — counts it.
-      const body = yield* awaitForm(() => readCappedSubmission(c, app, form, isJsonClient))
+      // Its files are taken as the form offered to this submitter takes them.
+      const offered = isMultipartFormData(c.req.header('content-type'))
+        ? yield* formForCaller(c, app, form, { session, read })
+        : form
+      const body = yield* awaitForm(async () => {
+        const sent = await readCappedSubmission(c, app, offered, isJsonClient)
+        return answersOfPageDrawnHere(c, { app, form, isJsonClient }, sent)
+      })
       if (body instanceof Response) return body
       // A repeating group's add or remove button, posted without JavaScript: the page again.
       const redrawn = withoutPasswordAnswers(form, withRichTextAnswersDrawnBack(app, form, body))
@@ -207,7 +231,7 @@ const handlePostSubmission = (c: Context, app: App, read: TableReader): Promise<
       if (rowChange !== undefined) return rowChange
       return yield* answerOnce(
         c,
-        { scope: { kind: 'forms', name, userId: session?.userId }, body },
+        { scope: { app, kind: 'forms', name, userId: session?.userId }, body },
         (rawBody) =>
           acceptSubmission(
             {
@@ -225,10 +249,16 @@ const handlePostSubmission = (c: Context, app: App, read: TableReader): Promise<
     })
   )
 
-/** The four form routes that take an answer, files included: each keeps the upload-sized body limit. */
+/**
+ * The form routes that take an answer: a multipart post to those that take
+ * files may be upload-sized, and any other body is held as elsewhere.
+ */
 const formUploadHandlers = (honoApp: Hono, app: App, renderers: Readonly<FormRenderers>) => {
   const submissionBody = {
-    read: readSubmissionBody,
+    read: async (c: Context, _app: App, offered: Readonly<Form>, isJsonClient: boolean) => {
+      const read = await readSubmissionBody(c, app, offered, isJsonClient)
+      return answersOfPageDrawnHere(c, { app, form: offered, isJsonClient }, read)
+    },
     readTableAsCaller: renderers.readTableAsCaller,
   }
   return {
@@ -238,7 +268,7 @@ const formUploadHandlers = (honoApp: Hono, app: App, renderers: Readonly<FormRen
       )
     ),
     draft: acceptsUploadBody(withFormSpools((c) => handlePostDraft(c, app, submissionBody))),
-    autosave: withFormSpools((c) => handlePutAutosave(c, app, submissionBody)),
+    autosave: acceptsUploadBody(withFormSpools((c) => handlePutAutosave(c, app, submissionBody))),
     edit: acceptsUploadBody(withFormSpools((c) => handleEditSubmission(c, app, submissionBody))),
     advance: acceptsUploadBody(
       withFormSpools((c) => handlePostStepAdvance(c, app, renderers.readTableAsCaller))
@@ -278,7 +308,7 @@ export function chainFormRoutes<T extends Hono>(
     .get('/forms/:name/qr.svg', formQrCodeHandler(app))
     .post('/api/forms/:name/submissions', uploads.submit)
     // A shared password typed at the form's prompt, posted where it was drawn.
-    .post('/forms/:name', ...unlockPostGuards(env), (c) => handlePostUnlock(c, app))
+    .post('/forms/:name', unlockPostGuard(env), (c) => handlePostUnlock(c, app))
     .post('/api/forms/:name/unlock', (c) => handlePostUnlock(c, app))
     // Save and resume: keep a half-filled answer, mail its resume link.
     .post('/api/forms/:name/drafts', uploads.draft)
@@ -324,7 +354,7 @@ export function chainFormRoutes<T extends Hono>(
     // The form's prompt posts its password back to this address too. A post
     // that reaches no prompt (a draft, a caller the gate turns away, a form
     // with no password) goes on to whatever answers an undeclared address.
-    acc.post(form.path, ...unlockPostGuards(env), async (c, next) => {
+    acc.post(form.path, unlockPostGuard(env), async (c, next) => {
       const answer = await handlePostUnlock(c, app, form.name, PASS_ON)
       if (answer !== PASS_ON) return answer
       await next()

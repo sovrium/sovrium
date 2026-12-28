@@ -39,7 +39,7 @@ Prefer what the operator already runs. For data that should not leave the machin
 - `local-only`: no cloud fallback. An app that uses AI refuses to boot when the local model is unreachable; a file in a chat goes to the local model only, and a turn that would need the cloud fails rather than pretending.
 - `cloud-first`: the cloud provider answers when configured.
 
-An unset, empty or **misspelt** value resolves to `local-first`, silently, and matching is case-sensitive. Confirm the route in force on `/api/health` (its `ai` section, read as an admin) rather than trusting the variable. An automation's `ai` step names neither a provider nor a model (both are refused): the operator's routing and `AI_MODEL` decide every call.
+An unset, empty or **misspelt** value resolves to `local-first`, silently, and matching is case-sensitive. Confirm the route in force on `/api/health` (its `ai` section, read as an admin, signed in with a passkey when `auth.passkeys.requireForAdmin` is on) rather than trusting the variable. An automation's `ai` step names neither a provider nor a model (both are refused): the operator's routing and `AI_MODEL` decide every call.
 
 ## Without a provider
 
@@ -71,7 +71,7 @@ Transcription has its own endpoint, never derived from `AI_BASE_URL`: `STT_PROVI
 ```
 - [ ] grep the config for api keys, model ids and an ai: root → none
 - [ ] .env sets AI_PROVIDER (and AI_API_KEY unless ollama), never committed
-- [ ] /api/health as admin → the provider, the precedence and the route you meant
+- [ ] /api/health as admin (passkey session under requireForAdmin) → the provider, the precedence and the route you meant
 - [ ] the app booted with no ⚠ line saying agents are inert
 - [ ] a page with ai-chat, on an instance without a provider → the alternative renders
 ```

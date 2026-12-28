@@ -12,6 +12,8 @@
  */
 
 import type { AutomationRunDatabaseError } from './automation-run-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { RunWord } from '@/domain/models/app/automations/run-withheld-values-service'
 import type { Effect } from 'effect'
 
 /** A run held by flood protection, as the release and the discard read it. */
@@ -20,6 +22,8 @@ export interface HeldRunRow {
   readonly automationId: string
   readonly triggerName: string | null
   readonly triggerData: unknown
+  /** What it said of its passwords as it was held: its release goes on from there. */
+  readonly word: RunWord
   readonly createdAt: Date
 }
 
@@ -31,21 +35,27 @@ export interface StartsSince {
 
 /** The held-run members of `AutomationRunRepository`. */
 export interface HeldRunMethods {
-  /** Flood protection's count: one read of (`automation_id`, `created_at`). */
+  /**
+   * Flood protection's count: one read of (`automation_id`, `created_at`),
+   * over the runs of the organisation the start works in; those working in
+   * none are counted together.
+   */
   readonly countStartsSince: (input: {
     readonly automationId: string
     readonly since: Date
-  }) => Effect.Effect<StartsSince, AutomationRunDatabaseError>
+  }) => Effect.Effect<StartsSince, AutomationRunDatabaseError, OrganizationBoundary>
   /**
    * A page of an automation's held runs, oldest first, past the cursor
-   * `after`, at most `limit`; with `runId`, that one only.
+   * `after`, at most `limit`; with `runId`, that one only; with
+   * `ofOneBurst`, those counted together with a start of the current reach.
    */
   readonly listHeldRuns: (input: {
     readonly automationId: string
     readonly runId?: string
+    readonly ofOneBurst?: true
     readonly after?: { readonly createdAt: Date; readonly id: string }
     readonly limit: number
-  }) => Effect.Effect<readonly HeldRunRow[], AutomationRunDatabaseError>
+  }) => Effect.Effect<readonly HeldRunRow[], AutomationRunDatabaseError, OrganizationBoundary>
   /** Claim a held run for its release, `held` → `running`, by compare-and-set: whether it was. */
   readonly claimHeldRun: (id: string) => Effect.Effect<boolean, AutomationRunDatabaseError>
   /**

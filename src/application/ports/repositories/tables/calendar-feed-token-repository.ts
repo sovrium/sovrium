@@ -6,6 +6,7 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 
 /** Database error for calendar feed address operations. */
 export class CalendarFeedTokenDatabaseError extends Data.TaggedError(
@@ -24,17 +25,21 @@ export interface CalendarFeedTokenRecord {
   readonly userId: string
   readonly tableName: string
   readonly createdAt: Date
+  /** The customer organisation it was made in, whose records it shows; `null` for none. */
+  readonly organizationId: string | null
 }
 
 /**
- * `system.calendar_feed_tokens` port — one live address per person and table.
+ * `system.calendar_feed_tokens` port — one live address per person and table, in
+ * each organisation she works in. An address is found by its digest whoever
+ * asks: it is what says whose records it shows.
  *
  * Lookups are BY DIGEST, so a replaced, revoked or unknown token are the same
  * miss to every caller above this line.
  */
 export class CalendarFeedTokenRepository extends Context.Service<
   CalendarFeedTokenRepository,
-  {
+  WithinOrganization<{
     /**
      * Store `tokenDigest` as the person's address for the table, replacing any
      * earlier one (whose address then stops answering).
@@ -70,5 +75,5 @@ export class CalendarFeedTokenRepository extends Context.Service<
     readonly purgeTablesWithoutFeed: (
       keep: ReadonlySet<string>
     ) => Effect.Effect<number, CalendarFeedTokenDatabaseError>
-  }
+  }>
 >()('CalendarFeedTokenRepository') {}

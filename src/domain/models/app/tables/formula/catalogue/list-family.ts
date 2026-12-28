@@ -16,7 +16,7 @@
  * shape check, over at most 32 KB of text, its steps charged to the meter.
  */
 
-import { parseJsonOr } from '@/domain/kernel/format/json-text'
+import { parseSentJsonOr } from '@/domain/kernel/format/sent-json-text'
 import { golden, implementation, type CatalogueImplementation } from './catalogue-implementation'
 import { replaceMatches, runFormulaPattern, type Replaced } from './formula-pattern-service'
 import {
@@ -217,7 +217,7 @@ const fileField =
   ([file = BLANK]: readonly FormulaValue[]): FormulaValue => {
     if (file.kind !== 'text') return file.kind === 'blank' ? BLANK : wrongType()
     // Text that is no JSON, or the JSON `null`, is no file; any other JSON value is read.
-    const parsed = parseJsonOr(file.value, NOT_JSON)
+    const parsed = parseSentJsonOr(file.value, NOT_JSON)
     if (parsed === NOT_JSON || parsed === null) return wrongType()
     const value = (parsed as Readonly<Record<string, unknown>>)[key]
     return value === undefined ? BLANK : read(value)

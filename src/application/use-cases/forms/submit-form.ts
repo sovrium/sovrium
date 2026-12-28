@@ -26,6 +26,7 @@ import { foldRepeatRows } from '@/domain/models/app/forms/form-repeat-service'
 import { splitSubmissionSurface } from '@/domain/models/app/forms/submission-ledger-service'
 import { findDeclaredLanguage } from '@/domain/models/app/languages/language-detection'
 import { requestedRecordLanguage } from '@/domain/models/app/languages/localized-value-service'
+import { judgeFormFiles } from './judge-form-files'
 import { refuseBlockedAnswers } from './refuse-blocked-answers'
 import {
   buildLinkedRecord,
@@ -49,6 +50,7 @@ import { prefetchedStartingValues, refuseUnfetchedHiddenValues } from './submit-
 import { serverWritesOf, type ServerWrites } from './submit-form-server-writes'
 import { refuseUnofferedSourceChoice } from './submit-form-source-choices'
 import type { SubmitFormConfig } from './submit-form-body'
+import type { JudgedAnswers } from '@/application/ports/repositories/forms/judged-answers'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -56,11 +58,8 @@ import type { Form } from '@/domain/models/app/forms'
 export { FormHoneypotTrippedError } from '@/application/use-cases/forms/submit-form-honeypot'
 export { FormRateLimitedError } from '@/application/use-cases/forms/submit-form-rate-limit'
 export { FormSubmissionLimitError } from '@/application/use-cases/forms/submit-form-ledger'
-
 export { FormFieldFormatError }
 export { FormFieldConstraintError } from '@/application/use-cases/forms/submit-form-constraint-errors'
-// The refusal types live in `submit-form-errors.ts`; re-exported for the same
-// single import surface.
 export {
   FormClosedError,
   FormFieldForeignKeyError,
@@ -228,7 +227,7 @@ type PreparedAnswers = Effect.Success<ReturnType<typeof prepareAnswers>>
 const persistAnswers = (
   config: Readonly<SubmitFormConfig>,
   form: Form,
-  { surface, mapped }: Readonly<PreparedAnswers>,
+  { surface, mapped }: Readonly<PreparedAnswers> & { readonly mapped: JudgedAnswers },
   graded: {
     readonly grade: QuizGrade | undefined
     readonly server: ServerWrites
@@ -238,10 +237,8 @@ const persistAnswers = (
   const { app, submitterIpHash, userAgent, submitterUserId } = config
   const { grade, server, booking } = graded
   const quiz = gradedWrites(form, grade, config.body)
-  // [internal ref] / a forms spec: translate FK violations on the bound-table
-  // write into a structured FormFieldForeignKeyError so the route layer
-  // emits a 400 with `fieldErrors[]` instead of a generic 422. Mirrors the
-  // FormFieldFormatError translation in `processSubmissionBody`.
+  // A foreign key the bound row violates becomes a FormFieldForeignKeyError, so
+  // the route answers a 400 with `fieldErrors[]` instead of a generic 422.
   return persistSubmission({
     ...{ app, form, surface, mapped },
     ...quiz,
@@ -251,7 +248,7 @@ const persistAnswers = (
     // A booking, and its first link, kept in the submission's own transaction.
     booking,
     bookingLink: { digest: config.bookingTokenHash, language: writeLanguageOf(config) },
-    ...{ submitterIpHash, userAgent, submitterUserId },
+    ...{ submitterIpHash, userAgent, submitterUserId, sender: config.sender },
     // The bound row fires the table's record automations and webhooks as it is written.
     // A translatable field's answer is filed under the language the form was answered in.
     language: writeLanguageOf(config),
@@ -377,7 +374,10 @@ export const submitFormProgram = (config: Readonly<SubmitFormConfig>) =>
     yield* refuseUnfetchedHiddenValues(config, form, body)
     const answered = yield* prepareAnswers(config, form, body)
     const server = yield* serverWritesOf(config.app, form, answered.mapped)
-    const prepared = { ...answered, mapped: server.mapped }
+    // The files the final answers name, asked about before the transaction that stores them.
+    const judging = { app: config.app, form, sender: config.sender }
+    const mapped = yield* judgeFormFiles({ ...judging, answers: server.mapped })
+    const prepared = { ...answered, mapped }
     // A quiz is graded here, from the answers every other rule accepted.
     const grade = gradeFormAnswers(form, config.app.tables, prepared.mapped)
     const persisted = yield* persistAnswers(config, form, prepared, { grade, server, booking })

@@ -19,7 +19,7 @@ type Node = Readonly<Record<string, unknown>>
  * `value` with `edit` applied to every object under it, children first, at any
  * depth and inside any slot; the same reference wherever nothing changed.
  */
-const stampTree = (value: unknown, edit: (node: Node) => Node): unknown => {
+export const stampTree = (value: unknown, edit: (node: Node) => Node): unknown => {
   if (Array.isArray(value)) {
     const next = value.map((item) => stampTree(item, edit))
     return next.every((item, index) => item === value[index]) ? value : next

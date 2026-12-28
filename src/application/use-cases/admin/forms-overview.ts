@@ -41,6 +41,7 @@ import {
 } from '@/domain/models/api/admin/forms/list'
 import { classifyPermissionRung } from '@/domain/models/app/auth/permission-evaluation'
 import { SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -170,7 +171,7 @@ export const buildFormsList = (
     readonly nextCursor: string | null
   }>,
   AdminFormsDatabaseError,
-  AdminFormsRepository
+  AdminFormsRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminFormsRepository
@@ -226,7 +227,7 @@ export const buildFormDetail = (
 ): Effect.Effect<
   FormsDetailOutcome<FormAdminItem>,
   AdminFormsDatabaseError,
-  AdminFormsRepository
+  AdminFormsRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminFormsRepository

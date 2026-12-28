@@ -9,6 +9,7 @@ import { Schema } from 'effect'
 import { looseIsoDateTime } from '@/domain/kernel/config-parsing/formats'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
 import { preprocessed } from '@/domain/kernel/config-parsing/preprocess'
+import { strictKeysAnnotation } from '@/domain/kernel/config-parsing/strict-keys'
 import { transformed } from '@/domain/kernel/config-parsing/transform'
 import { paginationSchema } from '../common'
 import { withDefault } from '../schema-defaults'
@@ -460,6 +461,43 @@ export const userAccessRecordSchema = Schema.Struct({
 }).annotate({ description: 'One access grant' })
 
 export type UserAccessRecord = Schema.Schema.Type<typeof userAccessRecordSchema>
+
+/**
+ * What a change of a grant takes: `record_ids`, `role`, or both. The names are
+ * held here and the values judged by the grant rules (`user-access-validation`),
+ * which also refuse the two names a grant keeps for good, in their own words.
+ */
+const grantChangeSchema = Schema.Struct({
+  record_ids: Schema.optional(Schema.Unknown).annotate({
+    description: 'The records the grant names from now on, in place of the ones it named',
+  }),
+  role: Schema.optional(Schema.Unknown).annotate({
+    description: 'The role the account holds over every record of the grant from now on',
+  }),
+  user_id: Schema.optional(Schema.Unknown).annotate({
+    description: 'Refused: a grant keeps its account',
+  }),
+  table_slug: Schema.optional(Schema.Unknown).annotate({
+    description: 'Refused: a grant keeps its table',
+  }),
+}).annotate(strictKeysAnnotation())
+
+/** `PATCH /api/tables/user_access/records/:id`: the change under `fields`, as a record's is. */
+export const updateGrantRequestSchema = Schema.Struct({
+  fields: grantChangeSchema,
+}).annotate(strictKeysAnnotation('UpdateGrantRequest'))
+
+/** The contract a change is read by: under `fields`, or the same names at the top of the body. */
+export const grantChangeContractOf = (
+  body: unknown
+): typeof updateGrantRequestSchema | typeof grantChangeSchema =>
+  typeof body === 'object' &&
+  body !== null &&
+  'fields' in body &&
+  typeof body.fields === 'object' &&
+  body.fields !== null
+    ? updateGrantRequestSchema
+    : grantChangeSchema
 
 /**
  * One grant as a LISTING answers it: the grant, plus what a reader needs to

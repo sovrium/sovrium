@@ -18,6 +18,7 @@ import {
   connectedAppRowSchema,
   connectedAppsResponseSchema,
 } from '@/domain/models/api/auth/connected-apps'
+import { accountDeletionRefusalResponseSchema } from '@/domain/models/api/auth/organization-surfaces'
 import { errorResponseSchema } from '@/domain/models/api/error'
 import {
   effectJsonBody,
@@ -65,7 +66,10 @@ export const accountGroup: StaticGroupSpec = {
         202: effectJsonResponse(accountDeleteScheduledResponseSchema, 'Erasure scheduled'),
         400: errorResponse('Request matches neither the confirm nor the cancel shape'),
         401: errorResponse('Not authenticated'),
-        409: errorResponse('The caller is the last admin who can sign in; nothing is scheduled'),
+        409: effectJsonResponse(
+          Schema.Union([accountDeletionRefusalResponseSchema, errorResponseSchema]),
+          'The caller is the last admin who can sign in, or the last owner of open organisations, then named with `reason` last-owner; nothing is scheduled'
+        ),
       },
     },
     {

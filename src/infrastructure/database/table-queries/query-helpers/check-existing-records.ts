@@ -8,8 +8,7 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { tableIdentifier } from '../statement/validation'
-import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import { tenantRelation, type TenantDatabase } from '../statement/tenant-relation'
 
 /**
  * `AND id NOT IN (…)` for the rows a match must skip, or nothing when there are
@@ -38,7 +37,7 @@ export const excludingIds = (ids: readonly string[]): SQL =>
  * @returns true if any matching records exist
  */
 export async function checkForExistingRecords(
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   match: {
     readonly tableName: string
     readonly records: readonly { fields: Record<string, unknown> }[]
@@ -67,7 +66,7 @@ export async function checkForExistingRecords(
   const existingRecords = await executeRawOn(
     dialect.kind,
     db,
-    sql`SELECT COUNT(*) as count FROM ${tableIdentifier(tableName)}
+    sql`SELECT COUNT(*) as count FROM ${tenantRelation(dialect, tableName)}
          WHERE (${whereClause})${excludingIds(hiddenIds)}`
   )
 
@@ -84,7 +83,7 @@ export async function checkForExistingRecords(
  * them, and the row-level gate that reads this must judge whichever it is.
  */
 export async function findRecordIdsByMergeFields(
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   tableName: string,
   fields: Readonly<Record<string, unknown>>,
   fieldsToMergeOn: readonly string[]
@@ -97,7 +96,7 @@ export async function findRecordIdsByMergeFields(
   const rows = await executeRawOn(
     dialect.kind,
     db,
-    sql`SELECT id FROM ${tableIdentifier(tableName)} WHERE ${sql.join(conditions, sql` AND `)}`
+    sql`SELECT id FROM ${tenantRelation(dialect, tableName)} WHERE ${sql.join(conditions, sql` AND `)}`
   )
   return rows.map((row) => String(row.id))
 }

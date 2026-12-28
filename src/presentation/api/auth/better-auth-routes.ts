@@ -7,6 +7,7 @@
 
 import { type Hono } from 'hono'
 import { claimFor, claimsDomains } from '@/domain/models/app/auth/domains-service'
+import { servesOrganizations } from '@/domain/models/app/auth/organizations-service'
 import { resolveRequireEmailVerification } from '@/domain/models/app/auth/sign-up-service'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { chainAccessRequestRoutes } from './access-request-routes'
@@ -27,6 +28,7 @@ import {
   applyAuthRateLimitMiddleware,
   applyRateLimitMiddleware,
 } from './auth-middleware'
+import { chainDeviceApprovalRoutes, type DeviceApprovalRouteDeps } from './device-approval-routes'
 import { readErrorCode, rewritesForbiddenToNotFound } from './forbidden-to-not-found'
 import { chainInviteLinkRoutes } from './invite-link-routes'
 import { applyMetadataClientBudgetMiddleware } from './metadata-client-budgets'
@@ -34,6 +36,10 @@ import { setupOauthConsentDoors } from './oauth-consent-doors'
 import { authorizeAnswer, setupOauthFailureDoors } from './oauth-failure-doors'
 import { introspectionHeldToConnection } from './oauth-introspect-standing'
 import { setupOauthUserinfoStanding } from './oauth-userinfo-standing'
+import {
+  chainOrganizationInvitationRoutes,
+  type OrganizationInvitationRouteDeps,
+} from './organization-invitation-routes'
 import { chainOrganizationTeamRoutes } from './organization-team-routes'
 import { applyReplacedSessionGuard } from './replaced-session-guard'
 import type { AiChangeJudge } from './connected-app-rows'
@@ -144,6 +150,10 @@ export interface AuthRouteDeps {
    */
   readonly emailHandlers: Readonly<ReturnType<typeof createEmailHandlers>>
   readonly invitations: InvitationServices | undefined // the invitation store + engine
+  /** Builds the calls behind the invitations to a customer organisation. */
+  readonly organizationInvitationEngineOver: OrganizationInvitationRouteDeps['engineOver']
+  /** Builds the calls behind the page approving a sign-in of the command line. */
+  readonly deviceRequestEngineOver: DeviceApprovalRouteDeps['engineOver']
   /** The runtime's security-event stream: an approved access request, and a profile request whose token a network rule ignored, are published to it. */
   readonly publishSecurityEvent?: (event: {
     readonly name: string
@@ -158,6 +168,19 @@ export interface AuthRouteDeps {
   /** Whether the AI tools let an account change nothing, built from them (`api/mcp/change-reach.ts`). */
   readonly aiChangeJudge?: AiChangeJudge | undefined
 }
+
+/**
+ * Close every route of the organisation plugin, the engine's own team adapters
+ * under the same prefix included, in an app serving customer organisations:
+ * each answers 404 to everyone, before a session is read. The library's own
+ * refusals tell an organisation that does not exist from one the caller is not
+ * in; the engine's routes (`organization-routes.ts`) do not, and groups are set
+ * through `PUT /api/admin/users/:userId/groups`.
+ */
+const closeOrganizationPluginRoutes = (honoApp: Readonly<Hono>, app: App): Readonly<Hono> =>
+  servesOrganizations(app)
+    ? honoApp.all('/api/auth/organization/*', (c) => notFound(c, 'Not Found'))
+    : honoApp
 
 export function setupAuthRoutes(
   honoApp: Readonly<Hono>,
@@ -183,7 +206,7 @@ export function setupAuthRoutes(
   // Ahead of every auth route: a late answer to a session the 2FA change
   // replaced must not clear the new session cookie (`replaced-session-guard`).
   const appWithAuthCheck = applyAuthCheckMiddleware(
-    applyReplacedSessionGuard(honoApp),
+    applyReplacedSessionGuard(closeOrganizationPluginRoutes(honoApp, app)),
     authInstance
   )
 
@@ -213,24 +236,41 @@ export function setupAuthRoutes(
   // Better Auth plugin endpoints — they live in the Sovrium engine because
   // Better Auth has no first-class concept of admin-driven invitation that
   // matches Sovrium's "1 app = 1 organization, decoupled user_access" model.
-  const appWithInvitationRoutes = chainInviteLinkRoutes(
-    chainAccessRequestRoutes(
-      chainAdminInvitationRoutes(
-        chainAdminUserAttributesRoutes(appWithAuthRateLimit, authInstance, app),
-        authInstance,
-        { emailHandlers, invitations },
-        app
+  // The invitations to a customer organisation are apart from them, and
+  // chained in an app declaring `auth.organizations` only.
+  const appWithInvitationRoutes = chainOrganizationInvitationRoutes(
+    chainInviteLinkRoutes(
+      chainAccessRequestRoutes(
+        chainAdminInvitationRoutes(
+          chainAdminUserAttributesRoutes(appWithAuthRateLimit, authInstance, app),
+          authInstance,
+          { emailHandlers, invitations },
+          app
+        ),
+        { authInstance, app, emailHandlers, invitations, publishSecurityEvent }
       ),
-      { authInstance, app, emailHandlers, invitations, publishSecurityEvent }
+      { authInstance, app, emailHandlers, invitations }
     ),
-    { authInstance, app, emailHandlers, invitations }
+    {
+      authInstance,
+      app,
+      invitations,
+      send: emailHandlers.organizationInvitation,
+      engineOver: deps.organizationInvitationEngineOver,
+    }
   )
+  // The page approving a sign-in, in an app declaring `auth.deviceAuthorization` only.
+  const appWithDevicePage = chainDeviceApprovalRoutes(appWithInvitationRoutes, {
+    authInstance,
+    app,
+    engineOver: deps.deviceRequestEngineOver,
+  })
 
   // Expose the plugin's RFC 9728 resource-server metadata document at the root
   // path, after the per-reader account lists; it pairs with the authorization-server
   // metadata for the OAuth discovery MCP clients expect, before the catch-all.
   const appWithProtectedResource = setupOauthProtectedResourceRoute(
-    chainAccountListRoutes(appWithInvitationRoutes, { authInstance, invitations, app }),
+    chainAccountListRoutes(appWithDevicePage, { authInstance, invitations, app }),
     authInstance,
     app,
     runtime

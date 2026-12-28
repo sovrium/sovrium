@@ -6,10 +6,12 @@
  */
 
 import { Option, Schema } from 'effect'
+import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import {
   apiKeyScopeAnswerSchema,
   apiKeyScopeSchema,
   apiKeySurfaces,
+  requestedKeyScopeSchema,
   type ApiKeyScope,
   type ApiKeyScopeAnswer,
 } from '@/domain/models/api/auth/api-keys'
@@ -39,19 +41,44 @@ export const decodeRequestedApiKeyScope = (
   requested: unknown
 ): { readonly ok: true; readonly scope: ApiKeyScopeAnswer } | { readonly ok: false } => {
   if (requested === undefined) return { ok: true, scope: FULL_API_KEY_SCOPE }
-  const decoded = Schema.decodeUnknownOption(apiKeyScopeSchema)(requested)
-  return Option.isSome(decoded) ? { ok: true, scope: withDefaults(decoded.value) } : { ok: false }
+  const decoded = decodeSafe(apiKeyScopeSchema)(requested)
+  return decoded.success ? { ok: true, scope: withDefaults(decoded.data) } : { ok: false }
 }
 
-/** A requested scope with every member written out. */
+const isAbsent = (value: unknown): boolean => value === undefined || value === null
+
+/**
+ * Decode the `key_scope` a program asks for a sign-in with, which names no
+ * organisation: the person chooses it. `undefined` when it asks for none.
+ */
+export const decodeRequestedKeyScope = (
+  requested: unknown
+):
+  { readonly ok: true; readonly scope: ApiKeyScopeAnswer | undefined } | { readonly ok: false } => {
+  if (isAbsent(requested)) return { ok: true, scope: undefined }
+  const decoded = decodeSafe(requestedKeyScopeSchema)(requested)
+  return decoded.success ? { ok: true, scope: withDefaults(decoded.data) } : { ok: false }
+}
+
+/** The limits a scope carries: its organisation, its records, its automations; absent when it has none. */
+const limitsOf = (
+  scope: ApiKeyScope
+): Pick<ApiKeyScopeAnswer, 'organization' | 'records' | 'automations'> => ({
+  ...(scope.organization === undefined ? {} : { organization: scope.organization }),
+  ...(scope.records === undefined ? {} : { records: scope.records }),
+  ...(scope.automations === undefined ? {} : { automations: scope.automations }),
+})
+
+/** A requested scope with its access and surfaces written out, and the limits it asked for. */
 const withDefaults = (scope: ApiKeyScope): ApiKeyScopeAnswer => ({
   access: scope.access ?? FULL_API_KEY_SCOPE.access,
   surfaces: scope.surfaces ?? FULL_API_KEY_SCOPE.surfaces,
+  ...limitsOf(scope),
 })
 
-/** The text a scope is stored as, beside the key's permissions. */
+/** The text a scope is stored as, beside the key's permissions: every limit it carries included. */
 export const encodeStoredApiKeyScope = (scope: ApiKeyScopeAnswer): string =>
-  JSON.stringify({ access: scope.access, surfaces: scope.surfaces })
+  JSON.stringify({ access: scope.access, surfaces: scope.surfaces, ...limitsOf(scope) })
 
 /**
  * The scope a stored value holds. No value (a key minted before scopes) is the
@@ -108,6 +135,13 @@ export const isReadOnlyRequest = (method: string, path: string): boolean => {
   if (SAFE_METHODS.has(verb)) return true
   return verb === 'POST' && READ_BY_POST_PATHS.has(path.replace(/\/+$/, ''))
 }
+
+/**
+ * Whether an API key opened `session`, whatever it may do: the key's scope rides
+ * on the session it stands for, and on no other. THE one test of it.
+ */
+export const isKeySession = (session: { readonly apiKeyScope?: unknown } | undefined): boolean =>
+  session?.apiKeyScope !== undefined
 
 /**
  * Whether a session works on `surface`: a session no key opened works

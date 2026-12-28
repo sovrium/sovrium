@@ -11,27 +11,27 @@
  *
  * One rule, three readers of it — the composer's `@` picker (who is offered),
  * the create path (which mentions survive to the comment trigger) and every
- * thread read (which tokens render as a name). Deciding it once here is what
- * stops the three from disagreeing about who is in a record's audience.
+ * thread read (which tokens render as a name) — so the three never disagree.
  *
- * "Can read the record" is the same three gates a direct read of the record
- * applies to that person, evaluated FOR them rather than for the caller:
+ * "Can read the record" is the same gates a direct read of the record applies
+ * to that person, evaluated FOR them rather than for the caller:
  *
  *  1. **table read** — `readsComments` (the table's read grant, then its
  *     comment readers) over their role and, only
  *     when the role alone is refused, their groups (when the app declares any)
  *     and — on a table with a row-level rule — their `user_access` roles, the
  *     same overlay the records API's guard counts;
- *  2. **listed rows** — the rows the records list admits them
+ *  2. **organisation** — a customer's record is read by its people and by staff
+ *     (`keepPeopleOfRecord`), in an app serving several organisations;
+ *  3. **listed rows** — the rows the records list admits them
  *     (`peopleAdmittedToRow`): none, when their own role reads no field of a
  *     table whose field rules decide, or of a table whose every field is read
  *     through a table they may not read, unless a grant opens this row to them;
- *  3. **row-level read** — the table's `rowLevelPermissions.read.when`, judged
+ *  4. **row-level read** — the table's `rowLevelPermissions.read.when`, judged
  *     by the shared `rowPassesRule` against their own context (id, role,
  *     assignments). An unrestricted role passes, as it does on the records API.
  *
- * Accounts a user picker would never offer (agents, banned accounts) and ids
- * naming no account at all are nobody's audience, so they resolve to nothing.
+ * Accounts no picker offers (agents, banned) and ids naming no account resolve to nothing.
  */
 
 import { Effect } from 'effect'
@@ -57,13 +57,16 @@ import { logError } from '@/infrastructure/logging/logger'
 import { loadContextsWithKnownEmails } from './permissions/row-level-enforcement'
 import { peopleAdmittedToRow } from './row-read-admission'
 import { buildEffectiveRoles } from './user-groups'
+import { keepPeopleOfRecord } from './user-organization-check'
 import { getUserRoles } from './user-role'
+import type { RecordReadServices, RowJudgingServices } from './record-read-services'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthDatabaseError } from '@/application/ports/repositories/auth/auth-repository'
 import type {
   UserDirectoryDatabaseError,
   UserDirectoryEntry,
 } from '@/application/ports/repositories/auth/user-directory-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 import type { App, Table } from '@/domain/models/app'
 
@@ -76,8 +79,7 @@ export interface MentionAudienceScope {
   readonly session: Readonly<UserSession>
 }
 
-export type AudienceRequirements =
-  UserDirectoryRepository | AuthRepository | TableRepository | DataSourceRepository
+export type AudienceRequirements = UserDirectoryRepository | RecordReadServices
 
 export type AudienceError = UserDirectoryDatabaseError | AuthDatabaseError | DatabaseError
 
@@ -112,7 +114,7 @@ const groupsOf = (
 const accessRolesOf = (
   table: Table,
   userIds: readonly string[]
-): Effect.Effect<ByPerson, never, DataSourceRepository> =>
+): Effect.Effect<ByPerson, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     if (table.rowLevelPermissions === undefined || userIds.length === 0) return NOBODY
     const data = yield* DataSourceRepository
@@ -136,7 +138,7 @@ const selectTableReaders = (
   scope: MentionAudienceScope,
   people: readonly UserDirectoryEntry[],
   roleOf: (userId: string) => string
-): Effect.Effect<readonly UserDirectoryEntry[], never, AuthRepository | DataSourceRepository> =>
+): Effect.Effect<readonly UserDirectoryEntry[], never, RowJudgingServices> =>
   Effect.gen(function* () {
     const { app, table } = scope
     const byRole = (user: UserDirectoryEntry): boolean =>
@@ -169,7 +171,7 @@ const selectListedReaders = (
   scope: MentionAudienceScope,
   readers: readonly UserDirectoryEntry[],
   roleOf: (userId: string) => string
-): Effect.Effect<readonly UserDirectoryEntry[], never, AuthRepository | DataSourceRepository> =>
+): Effect.Effect<readonly UserDirectoryEntry[], never, RowJudgingServices> =>
   Effect.gen(function* () {
     if (readers.length === 0 || !emptyRowMayClose(scope.app, scope.table.name)) return readers
     const groups = yield* groupsOf(
@@ -186,16 +188,15 @@ const selectListedReaders = (
   })
 
 /**
- * The people among `readers` the row-level read rule admits to `record`, each judged
- * against their own context. Their emails are read in ONE query, and only when a rule names
- * `$currentUser.email`; their assignments in one query per scope table the rules name.
+ * The people among `readers` the row-level read rule admits to `record`, each in their own context:
+ * emails read in ONE query, only when a rule names one; assignments in one per scope table named.
  */
 const selectRowReaders = (
   scope: MentionAudienceScope,
   record: Readonly<Record<string, unknown>>,
   readers: readonly UserDirectoryEntry[],
   roleOf: (userId: string) => string
-): Effect.Effect<readonly UserDirectoryEntry[], never, AuthRepository | DataSourceRepository> =>
+): Effect.Effect<readonly UserDirectoryEntry[], never, RowJudgingServices> =>
   Effect.gen(function* () {
     const rlp = scope.table.rowLevelPermissions
     const restricted = readers.filter((user) => !isAdminEquivalent(roleOf(user.id), scope.app))
@@ -220,7 +221,6 @@ const selectRowReaders = (
       const person =
         known && values.has(user.id) ? { ...known, attributes: values.get(user.id) } : known
       const context = person && withHeldFields(person, scope.table)
-      // An unrestricted role passes, as it does on the records API.
       return context === undefined || rowPassesRule(rlp, 'read', row, context)
     })
   })
@@ -281,7 +281,8 @@ export const selectRecordReaders = (
     )
     const roleOf = (userId: string): string => roles.get(userId) ?? NO_GRANT_ROLE
     const tableReaders = yield* selectTableReaders(scope, people, roleOf)
-    const listed = yield* selectListedReaders(scope, tableReaders, roleOf)
+    const inside = yield* keepPeopleOfRecord(scope, tableReaders, roleOf)
+    const listed = yield* selectListedReaders(scope, inside, roleOf)
     if (scope.table.rowLevelPermissions?.read?.when === undefined) return listed
     if (listed.length === 0) return listed
 
@@ -381,8 +382,7 @@ export const attachCommentMentions = <C extends { readonly content: string }>(
 
 /**
  * One comment, inside its `{ comment }` envelope, with the people its markup
- * mentions — resolved exactly as {@link attachCommentMentions} resolves a
- * thread's. Total, for the same reason.
+ * mentions, resolved and total exactly as {@link attachCommentMentions}.
  */
 export const attachSingleCommentMentions = <C extends { readonly content: string }>(
   scope: MentionAudienceScope,

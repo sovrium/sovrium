@@ -109,6 +109,7 @@ export const activityLogs = systemSchema.table(
     seq: bigint('seq', { mode: 'number' }).default(
       sql`nextval('"system"."activity_logs_seq_seq"'::regclass)`
     ),
+    organizationId: text('organization_id'),
   },
   (table) => [
     // Index for recent activity queries (most common)
@@ -126,6 +127,10 @@ export const activityLogs = systemSchema.table(
     // Index for filtering by action type
     // Supports: GET /api/activity?action=create
     index('activity_logs_action_idx').on(table.action),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('activity_logs_organization_created_at_idx')
+      .on(table.organizationId, table.createdAt)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 

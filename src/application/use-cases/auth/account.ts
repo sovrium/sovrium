@@ -265,10 +265,10 @@ export const exportAccount = (
     const readable = readableFieldsOf(tables)
     const perTable = yield* Effect.forEach(
       recordTables,
-      ({ tableName, columns }) =>
+      (table) =>
         repo
-          .readAuthoredRecords(tableName, columns, userId)
-          .pipe(Effect.map((rows) => rows.map((row) => readable(tableName, row)))),
+          .readAuthoredRecords(table, userId)
+          .pipe(Effect.map((rows) => rows.map((row) => readable(table.tableName, row)))),
       { concurrency: SHARED_POOL_FANOUT_CONCURRENCY }
     )
 

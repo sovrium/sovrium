@@ -7,21 +7,27 @@
 
 import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
-import { StorageService } from '@/application/ports/services/storage-service'
+import {
+  removeFilesLetGo,
+  type FileRemovalRight,
+} from '@/application/use-cases/buckets/remove-files-let-go'
+import { referencesInCell } from '@/domain/models/app/buckets/attachment-reference-service'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
-import { isSignatureNamespaceKey } from '@/domain/models/app/signatures/signature-capture-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { validateAttachmentConstraints } from '../../../buckets/validate-attachment-constraints'
 import { buildSyntheticSession } from '../../build-guest-session'
-import { attachmentRefusal } from '../record/attachment-gate'
+import { attachmentRefusal, fileUnderRecordOrganization } from '../record/attachment-gate'
 import { callerRefusal, writerActorOf } from '../record/caller-gate'
 import { updateAndAnnounce } from '../record/events'
 import { starterReadsRecord } from '../record/read-scope'
+import { inRecordOrganization } from '../record/record-organization'
+import { NAMES_ONE_BEING_ERASED, worksInOneBeingErased } from '../record/step-organization'
 import { guardUnattendedAttach } from './attach-inputs'
 import { GeneratedFileWriteError } from './output-error'
-import { attachmentCells, attachmentColumnKind, attachmentKey } from './record-attachment'
+import { attachmentCells, attachmentColumnKind } from './record-attachment'
 import { type Raw } from './run'
+import type { ReplacedFile } from '../../run/run-replaced-files'
 import type { StepRequirements } from '../../run/types'
 import type { ActionRunContext, AutomationContext } from '../shared'
 import type { UserSession } from '@/application/ports/contracts/user-session'
@@ -35,9 +41,12 @@ import type { App } from '@/domain/models/app'
  * under the automation's writer, and runs the field's own attachment rules
  * (`allowedFileTypes`, `maxFileSize`, `maxFiles`). The file the step just
  * wrote is its own upload, so the "may only reference files you uploaded"
- * rule of the presentation roads does not apply to it. `replace` deletes the
- * files it swaps out unless a record — in any table, in a single or a list
- * cell — still names them, and keeps them when that cannot be answered.
+ * rule of the presentation roads does not apply to it. `replace` removes the
+ * files it swaps out unless a record still names them, or the person who
+ * started the run may not delete them (`remove-files-let-go.ts`); in a run that
+ * undoes its writes on failure, they wait for its end (`run-replaced-files.ts`).
+ * In an automation serving every organisation the step attaches inside the one
+ * its record belongs to, and the file becomes that organisation's.
  */
 
 const refuse = (message: string): Effect.Effect<never, GeneratedFileWriteError> =>
@@ -105,13 +114,20 @@ const currentCells = (
     return attachmentCells(row[target.field])
   })
 
+/** The bucket the target field's files are in. */
+const targetBucket = (app: App, target: AttachTarget): string =>
+  resolveFieldBucket(app, target.table, target.field) ?? SYSTEM_BUCKET_NAME
+
 /** Run the field's own rules over the new value, then write it as a record update. */
 const writeField = (input: {
   readonly target: AttachTarget
   readonly value: unknown
+  /** The generated file, the only one the record does not hold already. */
+  readonly key: string
   readonly session: ReturnType<typeof buildSyntheticSession>
   readonly app: App
   readonly runContext: ActionRunContext | undefined
+  readonly filesLetGo: readonly ReplacedFile[]
 }) =>
   Effect.gen(function* () {
     const { target, value, app } = input
@@ -129,7 +145,12 @@ const writeField = (input: {
       tableName: target.table,
       recordId: target.recordId,
       fields: { [target.field]: value },
+      filesNamedBy: {
+        ...{ asks: 'nobody', because: 'stored-by-the-engine' },
+        files: [{ key: input.key, bucket: targetBucket(app, target) }],
+      },
       runContext: input.runContext,
+      filesLetGo: input.filesLetGo,
       app,
     }).pipe(
       Effect.mapError(
@@ -142,50 +163,45 @@ const writeField = (input: {
   })
 
 /**
- * Delete the files a `replace` swapped out, keeping any a record still names.
- * The record just written no longer holds them in this field, so ANY cell that
- * names one — another table, a list, another field of this record — keeps it;
- * a check that cannot answer keeps it too. A file under the signature
- * namespace (a request's evidence, or a record's signature mark) is kept: it
- * leaves only with its own retention, record or signer.
+ * The files a `replace` swaps out, and whose right the removal of each asks. In
+ * a run someone started by hand each goes only if she may delete it herself, a
+ * file this very run stored aside; in any other run the configuration decides.
  */
-const deleteReplaced = (input: {
-  readonly keys: readonly string[]
+const replacedBy = (input: {
+  readonly key: string
+  readonly before: readonly unknown[]
   readonly target: AttachTarget
   readonly app: App
-}) => {
-  const { target, app } = input
-  const bucket = resolveFieldBucket(app, target.table, target.field) ?? SYSTEM_BUCKET_NAME
-  return Effect.forEach(
-    input.keys.filter((key) => !isSignatureNamespaceKey(key)),
-    (key) =>
-      Effect.gen(function* () {
-        const named = yield* (yield* TableRepository).isFileNamedByAnyRecord(app, key).pipe(
-          Effect.tapCause((cause) =>
-            Effect.sync(() =>
-              logError('[automations] could not check who still names a replaced file', cause, {
-                key,
-              })
-            )
-          ),
-          // effect-swallow: an unanswered check keeps the file — deleting one a record still names is the loss to avoid.
-          Effect.orElseSucceed(() => true)
-        )
-        if (named) return
-        const storage = yield* StorageService
-        yield* storage['delete'](key, bucket)
-      }).pipe(
-        Effect.tapCause((cause) =>
-          Effect.sync(() =>
-            logError('[automations] could not delete a replaced attachment', cause, { key })
-          )
-        ),
-        // effect-swallow: the record already holds the new file; a replaced file that cannot be removed is left (and logged), not a failed step.
-        Effect.ignoreCause
-      ),
+  readonly automation: AutomationContext
+}): readonly ReplacedFile[] => {
+  const { target, app, automation } = input
+  if (target.mode !== 'replace') return []
+  const bucket = targetBucket(app, target)
+  const rightOver = (key: string): FileRemovalRight => {
+    if (automation.startedByHand !== true) return { asks: 'nobody', because: 'unattended-run' }
+    return automation.writtenFiles?.has(bucket, key) === true
+      ? { asks: 'nobody', because: 'stored-by-this-run' }
+      : { asks: 'person', userId: automation.userId }
+  }
+  return [...new Set(input.before.flatMap(referencesInCell))]
+    .filter((old) => old !== input.key)
+    .map((key) => ({ key, bucket, right: rightOver(key) }))
+}
+
+/**
+ * Remove the files a `replace` swapped out, keeping any a record still names. A
+ * run that may be undone keeps them until its end (`run-replaced-files.ts`).
+ */
+const removeReplaced = (
+  app: App,
+  runContext: ActionRunContext | undefined,
+  replaced: readonly ReplacedFile[]
+) =>
+  Effect.forEach(
+    runContext?.writeJournal === undefined ? replaced : [],
+    ({ key, bucket, right }) => removeFilesLetGo({ app, files: [{ key, bucket }], right }),
     { discard: true }
   )
-}
 
 /** Whether the starter may read the target record (a missing row reads as a hidden one). */
 const starterReads = (app: App, automation: AutomationContext, target: AttachTarget) =>
@@ -229,14 +245,51 @@ export const guardStarterAttach = (input: {
     }
   }).pipe(Effect.withSpan('automations.guard-starter-attach'))
 
-/** Attach the generated file at `key` to the record `attachTo` names. */
-export const attachGeneratedFile = (input: {
+interface AttachInput {
   readonly attachTo: Raw
   readonly key: string
   readonly app: App
   readonly automation: AutomationContext
   readonly runContext: ActionRunContext | undefined
-}): Effect.Effect<void, GeneratedFileWriteError, StepRequirements> =>
+}
+
+/** `attach`, in the organisation of the record `attachTo` names. */
+const inTargetOrganization = (
+  input: AttachInput,
+  attach: (within: AttachInput) => Effect.Effect<void, GeneratedFileWriteError, StepRequirements>
+): Effect.Effect<void, GeneratedFileWriteError, StepRequirements> => {
+  const recordId = String(input.attachTo['record'] ?? '')
+  const tableName = recordId === '' ? undefined : String(input.attachTo['table'] ?? '')
+  return inRecordOrganization(input.app, { tableName, recordId }, input.runContext, (runContext) =>
+    attach({ ...input, runContext }).pipe(
+      Effect.catch((failure) =>
+        Effect.flatMap(worksInOneBeingErased, (erasing) =>
+          erasing ? refuse(`the step ${NAMES_ONE_BEING_ERASED}`) : Effect.fail(failure)
+        )
+      )
+    )
+  ).pipe(
+    Effect.mapError((error) =>
+      error instanceof GeneratedFileWriteError
+        ? error
+        : new GeneratedFileWriteError({
+            message: `record ${recordId} of ${tableName ?? ''} could not be read`,
+          })
+    )
+  )
+}
+
+/** Attach the generated file at `key` to the record `attachTo` names. */
+export const attachGeneratedFile = (
+  input: AttachInput
+): Effect.Effect<void, GeneratedFileWriteError, StepRequirements> =>
+  inTargetOrganization(input, attachToRecord).pipe(
+    Effect.withSpan('automations.attach-generated-file')
+  )
+
+const attachToRecord = (
+  input: AttachInput
+): Effect.Effect<void, GeneratedFileWriteError, StepRequirements> =>
   Effect.gen(function* () {
     const { app, key } = input
     const target = attachTargetOf(app, input.attachTo)
@@ -245,13 +298,18 @@ export const attachGeneratedFile = (input: {
     const session = buildSyntheticSession(writerActorOf(input.automation))
     const before = yield* currentCells(target, session, input.automation.startedByHand === true)
     const value = !target.multiple ? key : target.mode === 'append' ? [...before, key] : [key]
-    yield* writeField({ target, value, session, app, runContext: input.runContext })
-    if (target.mode !== 'replace') return
-    const replaced = before
-      .map(attachmentKey)
-      .filter((old): old is string => old !== undefined && old !== key)
-    yield* deleteReplaced({ keys: replaced, target, app })
-  }).pipe(Effect.withSpan('automations.attach-generated-file'))
+    const { runContext, automation } = input
+    // Only a file this run made goes to the record's organisation: one it reused may serve others.
+    const own = automation.writtenFiles?.has(targetBucket(app, target), key) === true ? [key] : []
+    yield* fileUnderRecordOrganization({ app, tableName: target.table, keys: own }).pipe(
+      Effect.mapError(
+        () => new GeneratedFileWriteError({ message: 'the output could not be filed' })
+      )
+    )
+    const filesLetGo = replacedBy({ key, before, target, app, automation })
+    yield* writeField({ target, value, key, session, app, runContext, filesLetGo })
+    yield* removeReplaced(app, runContext, filesLetGo)
+  })
 
 /**
  * Attach a file the step did NOT write — the one `ifExists: skip` kept — under
@@ -260,13 +318,16 @@ export const attachGeneratedFile = (input: {
  * nobody only when this run stored it. A refusal fails the step with the rule's
  * one message and leaves the record unchanged.
  */
-export const attachReusedFile = (input: {
-  readonly attachTo: Raw
-  readonly key: string
-  readonly app: App
-  readonly automation: AutomationContext
-  readonly runContext: ActionRunContext | undefined
-}): Effect.Effect<void, GeneratedFileWriteError, StepRequirements> =>
+export const attachReusedFile = (
+  input: AttachInput
+): Effect.Effect<void, GeneratedFileWriteError, StepRequirements> =>
+  inTargetOrganization(input, attachReusedToRecord).pipe(
+    Effect.withSpan('automations.attach-reused-file')
+  )
+
+const attachReusedToRecord = (
+  input: AttachInput
+): Effect.Effect<void, GeneratedFileWriteError, StepRequirements> =>
   Effect.gen(function* () {
     const tableName = String(input.attachTo['table'] ?? '')
     const field = String(input.attachTo['field'] ?? '')
@@ -278,5 +339,5 @@ export const attachReusedFile = (input: {
       written: input.automation.writtenFiles,
     })
     if (refused !== undefined) return yield* refuse(refused.error)
-    yield* attachGeneratedFile(input)
-  }).pipe(Effect.withSpan('automations.attach-reused-file'))
+    yield* attachToRecord(input)
+  })

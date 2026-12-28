@@ -10,21 +10,30 @@ import {
   AiFactsDatabaseError,
   AiFactsRepository,
 } from '@/application/ports/repositories/ai/ai-facts-repository'
+import { writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
-import { aiFacts as aiFactsPg } from '@/infrastructure/database/drizzle/schema/ai'
-import { aiFacts as aiFactsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/ai'
+import { aiFacts as aiFactsPg } from '@/infrastructure/database/drizzle/schema/ai-facts'
+import { aiFacts as aiFactsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/ai-facts'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import {
+  organizationOfOwnedRow,
+  ownedOrNobodys,
+  ownedWhereFiled,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { AiFact } from '@/application/ports/repositories/ai/ai-facts-repository'
-import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import type { PortableQueries } from '@/infrastructure/database/drizzle/portable-db'
 
 const aiFacts = resolveDialectSchema(aiFactsPg, aiFactsSqlite)
 
 /** Wrap a DB promise, adapting failures to AiFactsDatabaseError. */
-const wrap = makeDbWrap((cause) => new AiFactsDatabaseError({ cause }))
+const failed = (cause: unknown) => new AiFactsDatabaseError({ cause })
+
+const wrap = makeDbWrap(failed)
 
 /**
  * Evict the oldest facts in a namespace until at most `maxFacts` rows remain.
@@ -32,13 +41,18 @@ const wrap = makeDbWrap((cause) => new AiFactsDatabaseError({ cause }))
  * Eviction is FIFO by `created_at`: the rows
  * are listed newest-first, the most recent `maxFacts` are kept, and any
  * surplus older rows are deleted. The cap is enforced per `namespace` so two
- * agents sharing a namespace share the budget.
+ * agents sharing a namespace share the budget, and per customer organisation:
+ * what staff working in none teach is counted apart.
  */
-const enforceMaxFacts = (db: PortableDb, namespace: string, maxFacts: number): Promise<void> =>
+const enforceMaxFacts = (
+  db: PortableQueries,
+  dialect: TenantDialect,
+  { namespace, maxFacts }: { readonly namespace: string; readonly maxFacts: number }
+): Promise<void> =>
   db
     .select({ id: aiFacts.id })
     .from(aiFacts)
-    .where(eq(aiFacts.namespace, namespace))
+    .where(and(eq(aiFacts.namespace, namespace), ownedWhereFiled(dialect, aiFacts.organizationId)))
     .orderBy(desc(aiFacts.createdAt))
     .then((rows) => {
       const surplusIds = rows.slice(maxFacts).map((r) => r.id)
@@ -65,25 +79,30 @@ const tablesOf = (metadata: unknown): ReadonlyArray<string> => {
     : []
 }
 
-const members: MembersOverDatabase<typeof AiFactsRepository> = {
+const members: MembersWithinBoundary<typeof AiFactsRepository> = {
   storeFact:
-    (db) =>
+    (db, dialect) =>
     ({ namespace, agentName, userId, fact, maxFacts, tables }) =>
-      wrap((): Promise<void> =>
-        db
-          .insert(aiFacts)
-          .values({
-            namespace,
-            agentName,
-            userId,
-            fact,
-            ...(tables !== undefined && tables.length > 0 && { metadata: { tables: [...tables] } }),
-          })
-          .then(() => enforceMaxFacts(db, namespace, maxFacts))
+      writeWhileOrganizationOpen(
+        { client: db, dialect },
+        (held): Promise<void> =>
+          held
+            .insert(aiFacts)
+            .values({
+              ...organizationOfOwnedRow(dialect),
+              namespace,
+              agentName,
+              userId,
+              fact,
+              ...(tables !== undefined &&
+                tables.length > 0 && { metadata: { tables: [...tables] } }),
+            })
+            .then(() => enforceMaxFacts(held, dialect, { namespace, maxFacts })),
+        failed
       ),
 
   recallFacts:
-    (db) =>
+    (db, dialect) =>
     ({ namespace, userId }) =>
       wrap(async (): Promise<ReadonlyArray<AiFact>> => {
         const rows = await db
@@ -96,7 +115,13 @@ const members: MembersOverDatabase<typeof AiFactsRepository> = {
             metadata: aiFacts.metadata,
           })
           .from(aiFacts)
-          .where(and(eq(aiFacts.namespace, namespace), eq(aiFacts.userId, userId)))
+          .where(
+            and(
+              eq(aiFacts.namespace, namespace),
+              eq(aiFacts.userId, userId),
+              ownedOrNobodys(dialect, aiFacts.organizationId)
+            )
+          )
           .orderBy(asc(aiFacts.createdAt))
         return rows.map(({ metadata, ...row }) => ({ ...row, tables: tablesOf(metadata) }))
       }),
@@ -108,4 +133,4 @@ const members: MembersOverDatabase<typeof AiFactsRepository> = {
  * Persists learned facts to `system.ai_facts`, scoped by namespace, agent,
  * and user so facts never leak across namespaces or users.
  */
-export const AiFactsRepositoryLive = layerOverDatabase(AiFactsRepository, members)
+export const AiFactsRepositoryLive = layerWithinOrganization(AiFactsRepository, members)

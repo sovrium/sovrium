@@ -29,6 +29,7 @@ import {
   settleGuestUpgrade,
   type GuestUpgrades,
 } from './guest-accounts'
+import { confirmingImpersonator } from './impersonator-confirmation'
 import {
   refusesProviderLinkToInvitee,
   unacceptedInviteeOver,
@@ -46,6 +47,7 @@ import * as ssoPlugin from './plugins/sso'
 import { markedProvedBySso } from './provider-proof-gate'
 import { buildSessionHooks } from './session-database-hooks'
 import { refuseSsoOwnedDomainSelfSignUp } from './sso-owned-domain-guard'
+import { startingOrganizationOver } from './starting-organization'
 import type { createEmailHandlers } from './email-handlers'
 import type { HeldSignUps } from './held-sign-ups'
 import type { AccountHookCtx } from './plugins/sso-account-hooks'
@@ -66,11 +68,12 @@ import type { SecurityEventPublisherShape } from '@/infrastructure/telemetry/sec
  * Optional app metadata used by the organization/team seeding hooks and the
  * AU-03 auth-event → automation dispatch bridge.
  *
- * Sovrium runs exactly one Better Auth organization per app. The user-create
- * hook auto-enrolls every new user into that single organization (so the
- * organization-plugin team endpoints work), and the session-create hook
- * points each session's `activeOrganizationId` at it. Only the display name
- * is needed for org seeding — the organization id/slug are fixed constants.
+ * Every app has one Better Auth organization of its own. The user-create hook
+ * auto-enrolls every new user into it (so the organization-plugin team
+ * endpoints work), and the session-create hook points each session's
+ * `activeOrganizationId` at it, or at the person's own customer organization
+ * in an app declaring `auth.organizations`. Only the display name is needed
+ * for org seeding — the organization id/slug are fixed constants.
  *
  * The `automations` field is consumed by `dispatchAuthEvent` to find
  * matching `trigger.type === 'auth'` automations when Better Auth's
@@ -140,6 +143,8 @@ export type AppMetaForOrg = {
   readonly tables?: App['tables']
   /** The app's forms, whose booking submissions that erasure follows. */
   readonly forms?: App['forms']
+  /** The app's signing flows, whose runs that erasure reads. */
+  readonly signatures?: App['signatures']
   readonly env?: App['env'] // what `$env.NAME` references in `auth.sso` resolve against
   /** The app's pages and templates: where a mailed link to choose a password lands. */
   readonly pages?: App['pages']
@@ -229,7 +234,8 @@ const refusingPlaceholderAddress = (hooks: ReturnType<typeof emailVerifiedHooks>
  * Hooks installed when auth is configured:
  *  - `session.create.before` points every session's `activeOrganizationId`
  *    at the single per-app organization so the organization-plugin team
- *    endpoints (`/api/auth/organization/*`) resolve.
+ *    endpoints (`/api/auth/organization/*`) resolve, or at the person's first
+ *    customer organization (`starting-organization.ts`).
  *  - `session.delete.after` closes the realtime connections opened with the
  *    deleted session — every session Better Auth deletes: sign-out, a
  *    revocation, a ban, an admin-set password, an expired session cleaned up
@@ -263,9 +269,12 @@ export function buildDatabaseHooks(
   const languages = writablePreferenceLanguages(hookContext.appMeta)
   const upgrades = hookContext.guestUpgrades ?? makeGuestUpgrades()
   const signUpEffects = signUpEffectsOf(handlers, authConfig, hookContext, upgrades)
-  const isInvitee = unacceptedInviteeOver(hookContext.database.client)
+  const { database } = hookContext
+  const isInvitee = unacceptedInviteeOver(database.client)
+  const startsIn = startingOrganizationOver(authConfig, database.client)
+  const session = buildSessionHooks(authConfig, hookContext.openedSessions, isInvitee, startsIn)
   return {
-    session: buildSessionHooks(authConfig, hookContext.openedSessions, isInvitee),
+    session: confirmingImpersonator(database)(session),
     account: buildAccountHooks(authConfig, isInvitee),
     user: {
       create: {
@@ -295,18 +304,16 @@ export function buildDatabaseHooks(
           user: Readonly<{ id: string; email?: string | null }>,
           ctx: unknown
         ): Promise<void> => {
-          const { database } = hookContext
+          const { database, appMeta, policies } = hookContext
+          // An administrator's removal is the full erasure (`admin-removal-erasure.ts`), first:
+          // one that is refused leaves the account as it was, its connections included.
+          await eraseOnAdminRemoval({ authConfig, appMeta, database, policies })(user, ctx)
           await endConnectionsOn(database.client, database.dialect, user.id)
           await inReadWriteTransaction(database, (tx) =>
             deleteShareEntriesNaming(
               { tx, dialect: database.dialect },
               { userId: user.id, email: user.email ?? undefined }
             )
-          )
-          // An administrator's removal is the full erasure (`admin-removal-erasure.ts`).
-          await eraseOnAdminRemoval({ authConfig, appMeta: hookContext.appMeta, database })(
-            user,
-            ctx
           )
         },
       },

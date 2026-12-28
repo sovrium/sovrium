@@ -29,10 +29,7 @@
 import { Effect } from 'effect'
 import { runAgentTurnToEnd } from '@/application/use-cases/agents/agent-runtime'
 import { findOwnedChatAttachments } from '@/application/use-cases/ai/chat-attachments'
-import {
-  loadConversationTree,
-  recordConversationBranch,
-} from '@/application/use-cases/ai/conversation-memory'
+import { recordConversationBranch } from '@/application/use-cases/ai/conversation-memory'
 import { chargeChatMessage } from '@/application/use-cases/ai/person-ai-rate-limit'
 import {
   conversationEditRequestSchema,
@@ -62,6 +59,7 @@ import { withChatTurnReads } from './chat-reader-rows'
 import { keepListedExchanges } from './chat-replay-scope'
 import { toolTurnActions } from './chat-tool-reply'
 import { readFilesOf, readmitStoredParts, readStoredHistory } from './chat-turn-parts'
+import { loadShownConversation } from './conversation-standing'
 import { resolveConversationTurnInput } from './conversation-turn-input'
 import { toWireMessages } from './conversation-wire'
 import { memberAllowanceRefusal } from './member-allowance-gate'
@@ -221,8 +219,8 @@ const respondWithBranch = (
     readonly actions: ConversationTurnResponse['actions']
     readonly citations: ConversationTurnResponse['citations']
     readonly toolCalls: ReturnType<typeof storedToolCalls>
-    /** Whether the design declares `code`: the answer's code then carries its role classes. */
-    readonly roleClasses: boolean
+    /** The app: whether its design declares `code`, whose blocks then carry role classes. */
+    readonly app: App
   }
 ) =>
   Effect.gen(function* () {
@@ -235,7 +233,7 @@ const respondWithBranch = (
           parentId: turn.plan.parentId,
           messages: [...turn.plan.leading, answerOf(turn)],
         })
-        const tree = yield* loadConversationTree({ userId, sessionId })
+        const tree = yield* loadShownConversation(c, turn.app, { userId, sessionId })
         // The caller's own uploads the messages name, to give each its name and type.
         const ids = (tree?.messages ?? []).flatMap((message) =>
           (message.parts ?? []).flatMap((part) => (part.type === 'text' ? [] : [part.attachmentId]))
@@ -253,7 +251,8 @@ const respondWithBranch = (
     }
     yield* recordChatActivity({ action: 'ai.chat.message', actorName: userId })
     const { tree, uploads } = written.success
-    const messages = yield* toWireMessages(tree, currentBranch(tree), uploads, turn)
+    const roleClasses = hasCodeRoleClasses(turn.app.design)
+    const messages = yield* toWireMessages(tree, currentBranch(tree), uploads, { roleClasses })
     const body: ConversationTurnResponse = {
       sessionId,
       reply: turn.answer,
@@ -304,7 +303,7 @@ const answerBranch = (c: Context, app: App, opened: OpenedBranchTurn, plan: Bran
       actions: toolResults.length > 0 ? toolTurnActions(toolResults) : [],
       citations: turnCitations(answer, passages),
       toolCalls: storedToolCalls(toolResults),
-      roleClasses: hasCodeRoleClasses(app.design),
+      app,
     })
   })
 
@@ -313,7 +312,7 @@ const answerBranch = (c: Context, app: App, opened: OpenedBranchTurn, plan: Bran
  * configured, the caller's own conversation, and the chat rate limit. Every
  * refusal but the rate limit reads as a conversation that does not exist.
  */
-const openBranchTurn = (c: Context) =>
+const openBranchTurn = (c: Context, app: App) =>
   Effect.gen(function* () {
     const userId = getSessionContext(c)?.userId
     const sessionId = c.req.param('sessionId') ?? ''
@@ -321,7 +320,7 @@ const openBranchTurn = (c: Context) =>
     if (userId === undefined || requestEnv(c)['AI_PROVIDER'] === undefined) {
       return refused(notFound(c, 'Conversation not found.'))
     }
-    const loaded = yield* Effect.result(loadConversationTree({ userId, sessionId }))
+    const loaded = yield* Effect.result(loadShownConversation(c, app, { userId, sessionId }))
     if (loaded._tag === 'Failure') {
       logError('[ai] loading a conversation to branch failed', loaded.failure)
       return refused(
@@ -355,7 +354,7 @@ const runBranchTurn = (
     answerFailures(
       c,
       Effect.gen(function* () {
-        const opened = yield* openBranchTurn(c)
+        const opened = yield* openBranchTurn(c, app)
         if ('refusal' in opened) return opened.refusal
         const plan = planOf(opened)
         if (plan === undefined) return notFound(c, 'Message not found.')

@@ -6,20 +6,33 @@
  */
 
 import { Effect, Layer, type Result } from 'effect'
+import {
+  withinReach,
+  type OrganizationBoundary,
+} from '@/application/ports/services/organization-boundary'
 import { RecordChangeFeed } from '@/application/ports/services/record-change-feed'
+import {
+  reachOfNobody,
+  type OrganizationReach,
+} from '@/domain/models/app/auth/organization-reach-service'
 import {
   Database,
   DatabaseUnownedLive,
   type DatabaseService,
 } from '@/infrastructure/database/drizzle/layer'
 import { UserAccessRepositoryLive } from '@/infrastructure/database/repositories/auth/user-access-repository-live'
+import { SignatureRequestRepositoryLive } from '@/infrastructure/database/repositories/signatures/signature-request-repository-live'
 import {
   repositoriesOver,
   runInOneTransaction,
 } from '@/infrastructure/database/repositories/tables/record-write-unit-repository-live'
 import { TableLive } from '@/infrastructure/database/table-live-layers'
 import { makeServerState, ServerState } from '@/infrastructure/server/server-state'
+import { StorageServiceLive } from '@/infrastructure/storage/storage-service-live'
+import type { SignatureRequestRepository } from '@/application/ports/repositories/signatures/signature-request-repository'
+import type { StorageService } from '@/application/ports/services/storage-service'
 import type { DatabaseError } from '@/domain/errors'
+import type { App } from '@/domain/models/app'
 
 /**
  * The CLI's state: a process that runs no server holds one set of bounds for
@@ -36,6 +49,15 @@ const CliServerState = Layer.succeed(ServerState, makeServerState())
  */
 export type TableServices = Layer.Success<typeof TableLive>
 
+/** The storage a record write asks about the files it names, over the unowned database. */
+const SeedFilesLive = Layer.orDie(Layer.provide(StorageServiceLive, DatabaseUnownedLive))
+
+/** What a record write reads about the files it names: the store, and the requests its signing files are for. */
+type NamedFileServices = StorageService | SignatureRequestRepository
+
+/** What the seeder's runners stand on: the unowned database, its bounds and its files. */
+const SeedBaseLive = Layer.mergeAll(DatabaseUnownedLive, CliServerState, SeedFilesLive)
+
 /**
  * How the seeder's writes are run. The seeder is the only caller of these
  * runners, and it announces none of its rows on the tables' change streams: a
@@ -48,7 +70,7 @@ export type TableServices = Layer.Success<typeof TableLive>
  */
 const SeedTableLive = <ROut>(base: Layer.Layer<ROut>) =>
   Layer.merge(
-    Layer.provideMerge(TableLive, base),
+    Layer.provideMerge(Layer.merge(TableLive, SignatureRequestRepositoryLive), base),
     // Wins over the live feed `TableLive` carries: deferred work runs on this context too.
     Layer.succeed(RecordChangeFeed, { announce: () => Effect.void })
   )
@@ -68,18 +90,23 @@ const UserAccessLive = UserAccessRepositoryLive.pipe(Layer.provide(DatabaseUnown
  *
  * TableLive provides: TableRepository, BatchRepository, CommentRepository, ActivityRepository
  *
+ * In an app serving several organisations, a row is written in the one `reach`
+ * is of; without one, a table holding their records takes none.
+ *
  * @param program - The Effect program to run (may require repository services from TableLive)
  * @returns Promise resolving to a Result (Failure for errors, Success for success)
  *
  * @example
- * const result = await runTableProgram(createCommentProgram({ session, tableId, content }))
+ * const result = await runTableProgram(createCommentProgram({ session, tableId, content }), app)
  * if (result._tag === 'Failure') {
  *   return handleError(c, result.failure)
  * }
  * return c.json(result.success, 201)
  */
 export async function runTableProgram<A, E>(
-  program: Effect.Effect<A, E, TableServices>
+  program: Effect.Effect<A, E, TableServices | NamedFileServices | OrganizationBoundary>,
+  app: App,
+  reach: OrganizationReach = reachOfNobody(app)
 ): Promise<Result.Result<A, E>> {
   // The requirement channel is PINNED to what `TableLive` builds rather than
   // being generic and then asserted away. Effect's R channel is covariant, so a
@@ -88,10 +115,7 @@ export async function runTableProgram<A, E>(
   // instead of dying as a missing-service defect at runtime.
   // These runners serve the CLI's seeding, where no server runtime owns the
   // client: the repositories read the unowned database.
-  const provided = Effect.provide(
-    program,
-    SeedTableLive(Layer.mergeAll(DatabaseUnownedLive, CliServerState))
-  )
+  const provided = Effect.provide(program.pipe(withinReach(reach)), SeedTableLive(SeedBaseLive))
   return Effect.runPromise(Effect.result(provided))
 }
 
@@ -102,7 +126,7 @@ export async function runTableProgram<A, E>(
  * looked up by its values) runs inside the transaction instead of waiting for
  * it on the shared client.
  */
-export type TableUnitServices = TableServices | Database
+export type TableUnitServices = TableServices | Database | NamedFileServices | OrganizationBoundary
 
 /** The record repositories and the `Database` itself, bound to one transaction handle. */
 const unitServicesOver = (database: DatabaseService) =>
@@ -114,8 +138,11 @@ const unitServicesOver = (database: DatabaseService) =>
  * the work its writes defer runs once, after the commit. Exported for its unit
  * test, which hands it a database of its own.
  */
-export const inOneTableUnit = (database: DatabaseService) =>
-  runInOneTransaction(database, unitServicesOver)
+export const inOneTableUnit =
+  (database: DatabaseService) =>
+  <A, E, R>(program: Effect.Effect<A, E, R>) =>
+    // A seed is nobody's write; a row seeded as an account holds it itself, once for the table.
+    runInOneTransaction(database, unitServicesOver)(undefined, program)
 
 /**
  * {@link runTableProgram} as one unit: `TableLive` is built once for the whole
@@ -124,13 +151,14 @@ export const inOneTableUnit = (database: DatabaseService) =>
  * per row, and a row refused anywhere in it keeps none of the table's rows.
  */
 export async function runTableUnit<A, E>(
-  program: Effect.Effect<A, E, TableUnitServices>
+  program: Effect.Effect<A, E, TableUnitServices>,
+  app: App,
+  reach: OrganizationReach = reachOfNobody(app)
 ): Promise<Result.Result<A, E | DatabaseError>> {
-  const unit = Effect.flatMap(Database, (database) => inOneTableUnit(database)(program))
-  const provided = Effect.provide(
-    unit,
-    SeedTableLive(Layer.mergeAll(DatabaseUnownedLive, CliServerState))
+  const unit = Effect.flatMap(Database, (database) => inOneTableUnit(database)(program)).pipe(
+    withinReach(reach)
   )
+  const provided = Effect.provide(unit, SeedTableLive(SeedBaseLive))
   return Effect.runPromise(Effect.result(provided))
 }
 

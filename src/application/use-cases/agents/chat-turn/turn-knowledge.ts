@@ -26,6 +26,7 @@ import type {
   EmbeddingSearchResult,
 } from '@/application/ports/repositories/ai/ai-embedding-repository'
 import type { AiService } from '@/application/ports/services/ai-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
 
@@ -73,7 +74,11 @@ export const gatherTurnKnowledge = <E, R>(input: {
     app: App,
     hits: ReadonlyArray<EmbeddingSearchResult>
   ) => Effect.Effect<ReadonlyArray<EmbeddingSearchResult>, E, R>
-}): Effect.Effect<ReadonlyArray<KnowledgePassage>, E, AiService | AiEmbeddingRepository | R> =>
+}): Effect.Effect<
+  ReadonlyArray<KnowledgePassage>,
+  E,
+  AiService | AiEmbeddingRepository | OrganizationBoundary | R
+> =>
   Effect.withSpan('agents.chat.gather-knowledge')(
     Effect.gen(function* () {
       const { app, question } = input

@@ -27,6 +27,7 @@ SOVRIUM_EGRESS_PROXY=http://user:password@proxy.internal:3128
 ## Constraints on the proxy
 
 - `SOVRIUM_EGRESS_PROXY` takes one `http://` or `https://` proxy. It wins over `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` for these requests and is never bypassed: if it is down, the request fails.
+- It also carries browser automations, on a Chrome Sovrium starts. Their hosts are held by each action's `allowedHosts`, not by `SOVRIUM_EGRESS_ALLOW_HOSTS`.
 - Hosts on `SOVRIUM_ALLOW_PRIVATE_OUTBOUND_HOSTS` are reached directly.
 - A host that resolves to a private address is refused before reaching the proxy. A name the server cannot resolve is handed to the proxy as written, so the proxy must refuse private ranges itself.
 - An MCP server whose name the server cannot resolve is reported unavailable and sent nothing.

@@ -9,8 +9,9 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { FormSubmissionDatabaseError } from '@/application/ports/repositories/forms/form-submission-repository'
 import { formSubmissionsTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { ownedByLink } from '@/infrastructure/database/table-queries/statement/owned-rows'
 import type { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
-import type { MembersOverDatabase } from '@/infrastructure/database/drizzle/layer'
+import type { MembersWithinBoundary } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /** Wrap a DB promise, adapting failures to FormSubmissionDatabaseError. */
 const wrap = makeDbWrap((cause) => new FormSubmissionDatabaseError({ cause }))
@@ -29,7 +30,7 @@ const readStoredData = (value: unknown): Record<string, unknown> => {
  * reached by that digest. Only accepted, live rows of the form are reached.
  */
 export const FormSubmissionResultTokenQueries: Pick<
-  MembersOverDatabase<typeof FormSubmissionRepository>,
+  MembersWithinBoundary<typeof FormSubmissionRepository>,
   'setResultTokenHash' | 'findByResultToken'
 > = {
   setResultTokenHash:
@@ -45,7 +46,7 @@ export const FormSubmissionResultTokenQueries: Pick<
       }),
 
   findByResultToken:
-    (db) =>
+    (db, dialect) =>
     ({ formName, resultTokenHash }) =>
       wrap(async () => {
         const submissions = formSubmissionsTable()
@@ -63,7 +64,8 @@ export const FormSubmissionResultTokenQueries: Pick<
             and(
               eq(submissions.formName, formName),
               eq(submissions.resultTokenHash, resultTokenHash),
-              isNull(submissions.deletedAt)
+              isNull(submissions.deletedAt),
+              ownedByLink(dialect, submissions.organizationId)
             )
           )
           .limit(1)

@@ -23,9 +23,7 @@
  * idempotent read that would flood the audit table without adding security
  * value (no authorization decision flows from it)..
  *
- * Sibling to `mcp-rate-limit.ts` and `mcp-auth.ts`. Split out of
- * `mcp-routes.ts` so each module stays under the project-wide 400-line
- * `max-lines` ceiling.
+ * Sibling to `mcp-rate-limit.ts` and `mcp-auth.ts`, split out of `mcp-routes.ts`.
  *
  * The internal admin tool `{appName}_system_ai_tool_calls_list` is also
  * implemented here — it queries the same table the logger writes
@@ -43,6 +41,7 @@
 import { Effect } from 'effect'
 import { TOOL_CALL_LEDGER_COLUMNS } from '@/application/ports/repositories/mcp/mcp-audit-repository'
 import { listInternalColumns } from '@/application/use-cases/mcp/internal-table-reads'
+import { listAsShown } from '@/application/use-cases/mcp/list-as-shown'
 import { listMcpToolCalls, recordMcpToolCall } from '@/application/use-cases/mcp/tool-call-ledger'
 import {
   InternalTableRegistry,
@@ -56,18 +55,21 @@ import {
   parseInternalListArguments,
   WHERE_VALUE_REFUSAL,
 } from './internal-list-arguments'
+import { ledgerEntryOf, ledgerRowsAsRead } from './ledger-passwords'
 import { ledgerHeldTablesOf, ledgerRecordsOf } from './ledger-records'
-import { withheldLedgerEntry, withWriteOnlyValuesMasked } from './ledger-withholding'
 import { toolFailure, toolSuccess, type McpToolResult } from './tool-call-helpers'
 import type {
   McpAuditRepository,
   McpToolCallRecord,
 } from '@/application/ports/repositories/mcp/mcp-audit-repository'
 import type { McpInternalsRepository } from '@/application/ports/repositories/mcp/mcp-internals-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { RunHistoryJudge } from '@/application/ports/services/run-history-judge'
 import type { App } from '@/domain/models/app'
 import type { Table } from '@/domain/models/app/tables'
-import type { DomainContext } from '@/infrastructure/logging/request-effect'
+import type { RequestContext } from '@/infrastructure/logging/request-effect'
 import type { McpCaller } from '@/presentation/api/mcp/auth'
+import type { McpCallServices } from '@/presentation/api/mcp/automation-call'
 import type { McpCallerRole } from '@/presentation/api/mcp/caller-tier'
 
 // ---------------------------------------------------------------------------
@@ -103,13 +105,10 @@ interface DispatchOutcome {
  * live tool dispatch, so a write failure is logged and the call proceeds. That
  * policy belongs to the dispatcher rather than to the store: the repository
  * REPORTS its failure, and this is the one place that decides to continue
- * anyway. The previous arrangement had the same swallow wrapped around a raw
- * `db.execute` that does not exist on `bun:sqlite`, so the trail was silently
- * empty on the zero-config default engine while every request still answered
- * 200 — the failure mode this split makes impossible to repeat unnoticed.
+ * anyway.
  */
 const insertAuditRow = async (
-  domainContext: DomainContext,
+  domainContext: RequestContext,
   entry: {
     readonly callerRole: McpCallerRole
     readonly callerId: string
@@ -183,7 +182,7 @@ export interface AuditDispatchInput {
   /** The app whose `writeOnly` fields the ledger never keeps a value of. */
   readonly app: App
   /** The resolved domain services this dispatch runs on. */
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
   readonly caller: McpCaller
   readonly toolName: string
   readonly args: Record<string, unknown>
@@ -192,7 +191,8 @@ export interface AuditDispatchInput {
    * values are personal data the ledger must not copy (see {@link withheldLedgerEntry}).
    */
   readonly withholdAnswer?: boolean
-  readonly dispatch: () => Promise<McpToolResult>
+  /** The call itself, told where to note the passwords the run it starts carried. */
+  readonly dispatch: (noteCarried: McpCallServices['noteCarried']) => Promise<McpToolResult>
 }
 
 /**
@@ -211,23 +211,20 @@ export const auditedToolsCallDispatch = async (
   input: AuditDispatchInput
 ): Promise<McpToolResult> => {
   if (!input.auditEnabled) {
-    return input.dispatch()
+    return input.dispatch(() => undefined)
   }
 
   const start = Date.now()
-  const settled = await runDispatchToOutcome(input.dispatch)
+  const carried = new Set<string>()
+  const settled = await runDispatchToOutcome(() =>
+    input.dispatch((passwords) => passwords?.forEach((password) => carried.add(password)))
+  )
   const latencyMs = Date.now() - start
   const identity = deriveCallerIdentity(input.caller)
-  const recorded =
-    input.withholdAnswer === true
-      ? withheldLedgerEntry(input.args, settled.outcome)
-      : withWriteOnlyValuesMasked(input.app, input.args, settled.outcome)
+  const recorded = ledgerEntryOf(input, settled.outcome, carried)
 
-  // The `await` here is intentional: it ensures the audit row is committed
-  // before the response leaves the handler so a subsequent `executeQuery`
-  // from the test (or a follow-up tools/call from a real client) sees the
-  // row. The latency cost is a single INSERT against a 10-column table with
-  // six indexes — measured in single-digit ms.
+  // The `await` is intentional: the row is committed before the response leaves
+  // the handler, so the client's next call reads it, at the cost of one INSERT.
   const records =
     input.withholdAnswer === true
       ? []
@@ -312,11 +309,6 @@ const runDispatchToOutcome = async (
 // `ai_tool_calls` declares `denylistFields: []`, so it would put `session_id`
 // and `request_id` on the wire. The 13-column projection below is the whole
 // point of the ordering, and an AI MCP audit spec pins it.
-//
-// It is NOT an anti-recursion gate: the constraint is about data exposure, not
-// bookkeeping. The generic internals dispatcher IS wrapped in
-// `auditedToolsCallDispatch`; this tool alone is not, so reading the trail does
-// not grow it.
 
 /**
  * True when the given tool name is the internal audit-list tool for `appName`.
@@ -342,8 +334,12 @@ const LEDGER_ENTRY = InternalTableRegistry.find(
  * details — the cause is logged here instead.
  */
 const readLedger = async <A>(
-  domainContext: DomainContext,
-  read: Effect.Effect<A, unknown, McpAuditRepository | McpInternalsRepository>
+  domainContext: RequestContext,
+  read: Effect.Effect<
+    A,
+    unknown,
+    McpAuditRepository | McpInternalsRepository | OrganizationBoundary | RunHistoryJudge
+  >
 ): Promise<A> => {
   try {
     return await runOnDomain(domainContext, read)
@@ -369,11 +365,12 @@ const readLedger = async <A>(
  * value — an equality on a withheld column would be an oracle for it.
  */
 export const handleAuditListCall = async (input: {
+  readonly app: App
   readonly caller: McpCaller
   readonly args: Record<string, unknown>
   /** `MCP_EXPOSE_INTERNALS` — off refuses this tool, admins included. */
   readonly exposeInternals: boolean
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
 }): Promise<McpToolResult> => {
   if (!input.exposeInternals || !isAdminTierCaller(input.caller)) {
     return toolFailure(-32_603, 'Internal tool system.ai_tool_calls is admin-only')
@@ -390,6 +387,13 @@ export const handleAuditListCall = async (input: {
   )
   if (parsed._tag === 'Invalid') return toolFailure(-32_602, parsed.message)
 
-  const rows = await readLedger(input.domainContext, listMcpToolCalls(parsed.query))
+  const rows = await readLedger(
+    input.domainContext,
+    listAsShown(parsed.query, {
+      read: (query) =>
+        Effect.map(listMcpToolCalls(query), (calls) => calls.map((call) => ({ ...call }))),
+      show: (calls) => ledgerRowsAsRead(input.app, calls),
+    })
+  )
   return toolSuccess(rows)
 }

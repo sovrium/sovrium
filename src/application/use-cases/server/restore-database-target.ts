@@ -8,6 +8,8 @@
 import { Effect } from 'effect'
 import { BackupWorkspace } from '@/application/ports/services/backup-workspace'
 import { SQLITE_ENTRY, type BackupManifest } from './backup-manifest'
+import { missingPostgresTool, unusablePostgresAddress } from './postgres-tools'
+import { refuseOldPsql } from './psql-requirement'
 import {
   checkPostgresTargetIsEmpty,
   notEmptyReason,
@@ -60,13 +62,18 @@ const SAME_DIALECT: DatabaseTarget = { crossDialect: undefined, replacePostgres:
 /**
  * The database the archive holds must have somewhere to go on this machine:
  * a SQLite file, an empty PostgreSQL database, or — with `--force` — a
- * PostgreSQL database a dump replaces.
+ * PostgreSQL database a dump replaces. An address the PostgreSQL programs cannot be
+ * given is refused first, whatever the archive holds and with `--force` as without.
  */
 export const checkDatabaseTarget = Effect.fn('server.restore-check-database-target')(function* (
   request: DatabaseRequest,
   manifest: Readonly<BackupManifest>
 ) {
-  const workspace = yield* BackupWorkspace
+  const unusable =
+    request.postgresUrl === undefined
+      ? undefined
+      : yield* unusablePostgresAddress('restore', request.postgresUrl)
+  if (unusable !== undefined) return yield* refuse(unusable.reason, unusable.guidance)
   if (manifest.database.path === SQLITE_ENTRY) {
     if (request.postgresUrl === undefined) return SAME_DIALECT
     yield* refuseCodeConfig(manifest)
@@ -80,12 +87,9 @@ export const checkDatabaseTarget = Effect.fn('server.restore-check-database-targ
       'Set DATABASE_URL to the PostgreSQL database to restore into.'
     )
   }
-  if (!(yield* workspace.hasExecutable('psql'))) {
-    return yield* refuse(
-      'The PostgreSQL client tool psql is not on PATH, so the dump cannot be replayed',
-      "Install the PostgreSQL client tools (pg_dump and psql), then run 'sovrium restore' again."
-    )
-  }
+  const missing = yield* missingPostgresTool('restore')
+  if (missing !== undefined) return yield* refuse(missing.reason, missing.guidance)
+  yield* refuseOldPsql()
   const populated = yield* checkPostgresTargetIsReplaceable(request.postgresUrl, request.force)
   return { crossDialect: undefined, replacePostgres: populated } satisfies DatabaseTarget
 })

@@ -18,14 +18,15 @@
  * depends on any of the others.
  */
 
-import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
 import { resolveSystemSource } from '@/domain/models/app/system-sources'
 import { componentField, keyOf, rewriteComponent } from './component-rewrite'
+import type { ReadOrganizationFacts } from '@/application/ports/contracts/organization-facts'
 import type { ReadAnsweredForms } from '@/application/ports/repositories/forms/form-submission-repository'
 import type { ReadReadPosition } from '@/application/ports/repositories/tables/read-state-repository'
 import type { LookupReadMask } from '@/application/ports/repositories/tables/table-repository'
 import type { ViewStateReads } from '@/application/ports/repositories/tables/view-state-repository'
 import type { BoundRecordOperator } from '@/application/ports/services/bound-record-operator'
+import type { ReadOrganizationPages } from '@/application/ports/services/organization-pages-reader'
 import type { InProcessApiReads } from '@/application/ports/services/page-endpoint-reads'
 import type {
   LoadRowRuleContext,
@@ -196,9 +197,9 @@ export interface DataSourceDb extends ViewStateReads, InProcessApiReads {
   readonly callerFieldReader?: CallerFieldReader
 
   /**
-   * Optional — that mounted caller's id, email and two-step state, for a
-   * `$user.id` / `$user.email` / `$user.twoFactorEnabled` condition, and the
-   * signal that a form acting on her own account may be drawn for her.
+   * Optional — who that mounted caller is (`ViewerIdentity`): the gates a page
+   * answers from it without a session, and the signal that a form acting on her
+   * own account may be drawn for her.
    */
   readonly viewerIdentity?: ViewerIdentity
 
@@ -232,6 +233,16 @@ export interface DataSourceDb extends ViewStateReads, InProcessApiReads {
    * of such a form draws the form, and only its submission is refused.
    */
   readonly readAnsweredForms?: ReadAnsweredForms
+
+  /** Optional — what the organisation blocks draw. Absent, no organisation block is drawn. */
+  readonly readOrganizationFacts?: ReadOrganizationFacts
+
+  /**
+   * Optional — the reader's organisations, on an app serving several, for a
+   * page that sends her to choose or open one and for those two pages. Absent,
+   * nobody is sent and neither page is drawn.
+   */
+  readonly readOrganizationPages?: ReadOrganizationPages
 
   /**
    * Optional — the context a table's row-level rule judges a reader by, as the
@@ -357,18 +368,6 @@ export function validateDataSourceFields(
     `Error: fields not found in table "${tableName}": ${missingFields.join(', ')}`
   )
 }
-
-/**
- * Replaces `$record.fieldName` placeholders with actual field values from a
- * record — re-exported from the ONE implementation in
- * `@/domain/utils/substitute-record-vars`.
- *
- * No local copy: a copy testing `value !== undefined` only would paint an
- * explicit `null` as the literal text `null` into whatever it was substituted
- * into. See the shared module's header for the coercion contract and the `|`
- * fallback chain, both of which every caller of this name gets.
- */
-export { substituteRecordVars }
 
 /**
  * Desugar the `{ systemSource: <name> }` named-catalog shorthand (CAP-4) into the

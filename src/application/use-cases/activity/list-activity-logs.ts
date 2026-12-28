@@ -14,6 +14,7 @@ import {
   type LiveRecordsQuery,
 } from '@/application/ports/repositories/analytics/activity-log-repository'
 import type { UserMetadata } from '@/application/ports/contracts/user-metadata'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
 
 /**
@@ -68,7 +69,7 @@ export const listActivityLogs = (
 ): Effect.Effect<
   { readonly activities: readonly ActivityLogOutput[]; readonly total: number },
   ActivityLogDatabaseError | UncompilableFilterOperatorError,
-  ActivityLogRepository
+  ActivityLogRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const activityLogRepo = yield* ActivityLogRepository
@@ -86,7 +87,7 @@ export const listActivityGateRecords = (
 ): Effect.Effect<
   readonly Readonly<Record<string, unknown>>[],
   ActivityLogDatabaseError | UncompilableFilterOperatorError,
-  ActivityLogRepository
+  ActivityLogRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const activityLogRepo = yield* ActivityLogRepository

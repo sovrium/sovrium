@@ -25,7 +25,7 @@ An upload over the file cap answers `413`. One that would push the total past it
 - On S3 the total is the sizes Sovrium recorded, so an object another tool put in the bucket does not count.
 - Every cap counts the bytes received, so an upload past one is refused while still arriving, and nothing of it is kept.
 - A request the bucket refuses whatever its body (no upload right, an invalid or expired signed URL, a declared size over a cap or the quota) is refused as soon as its headers arrive.
-- A route that takes a file accepts a body up to the largest file cap plus 1 MB, and never less than 25 MB. Every other API route accepts `API_BODY_LIMIT_BYTES`, 1 MB by default; a larger body answers `413`.
+- A multipart post to a route that takes a file, and a signed upload, accept a body up to the largest file cap plus 1 MB, and never less than 25 MB. Any other body sent to them, and every body on a route that takes no file, is held to `API_BODY_LIMIT_BYTES`, 1 MB by default; a larger one answers `413` (**Cross-Origin Front-Ends**).
 
 ## Constraints on uploads in progress
 

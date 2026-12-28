@@ -49,9 +49,14 @@ const READER_CHANGED_EVENT = 'sovrium:reader-changed'
 /** The root element's mark of the same close, for a listener that arrived after it. */
 const READER_CHANGED_ATTRIBUTE = 'data-reader-changed'
 
-/** The auth API's steps that change who is reading, as a path segment. */
+/**
+ * The auth API's steps that change who is reading, as a path segment, and the
+ * steps by which she moves to another of her customer organisations, or out of
+ * one. Opening one is not told apart from listing hers by its address: the
+ * session mark its answer sets says it.
+ */
 const ACCOUNT_STEP =
-  /^\/api\/auth\/(?:[\w-]+\/)*(?:sign-(?:in|up|out)|impersonate-user|stop-impersonating|set-active|accept-invitation|delete-user|revoke-[\w-]+|verify[\w-]*|callback)(?:\/|$)/
+  /^\/api\/organizations\/(?:active|[^/]+\/(?:leave|close))\/?$|^\/api\/auth\/(?:[\w-]+\/)*(?:sign-(?:in|up|out)|impersonate-user|stop-impersonating|set-active|accept-invitation|delete-user|revoke-[\w-]+|verify[\w-]*|callback)(?:\/|$)/
 
 /** Whether a request to `url` from a page on `origin` may have changed the reader. */
 export function isAccountChangeRequest(url: string, origin: string): boolean {

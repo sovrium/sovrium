@@ -23,7 +23,7 @@ Each refuses to start on an unknown value, naming the variable. See [Security ha
 
 - `SOVRIUM_FORMS_AUDIENCE` (default `everyone`): `signed-in` refuses every form everyone may answer (no `access`, or `access.require: all`) at start, on a watched reload, and by `sovrium validate` when the variable is set there. The message names each form, and an `embed.enabled` form with that second reason. Pages are not covered. Any other value but `everyone` refuses to start.
 - `SOVRIUM_FORM_FILE_UPLOADS` (default `on`): `off` takes no file on any form; an app whose form asks for one refuses to start.
-- `SOVRIUM_AUTOMATION_DISABLED_ACTIONS`: action kinds the instance does not run (`code`, `http.post`); an app whose steps or agents name one refuses to start.
+- `SOVRIUM_AUTOMATION_DISABLED_ACTIONS`: action kinds the instance does not run (`code`, `http.post`); an app whose steps or agents name one refuses to start, and a script's call to one is refused.
 - `SOVRIUM_API_KEYS` (default `on`): `off` ignores every API key and answers the key endpoints `404`; the keys are kept.
 - `SOVRIUM_SECURITY_EVENTS_SYSLOG`: `udp://`, `tcp://` or `tls://host:port`, a host name or an address; security events go there as RFC 5424 `authpriv` messages.
 - `SOVRIUM_SECURITY_EVENTS_OTLP_ENDPOINT`: an OTLP/HTTP logs URL, used as written, receiving security events only. `SOVRIUM_SECURITY_EVENTS_OTLP_HEADERS`: `name=value` pairs sent to it; a secret, never logged.

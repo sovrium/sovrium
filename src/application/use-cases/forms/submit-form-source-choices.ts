@@ -35,6 +35,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -88,7 +89,7 @@ export const findUnofferedSourceChoice = (input: {
 }): Effect.Effect<
   string | undefined,
   DataSourceDatabaseError | TableReadError,
-  DataSourceRepository | AuthRepository | TableRepository
+  DataSourceRepository | AuthRepository | TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, form, mapped, visitor } = input

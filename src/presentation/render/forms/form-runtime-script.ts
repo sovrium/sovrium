@@ -142,6 +142,8 @@ ${FORM_RUNTIME_FIELD_ERRORS_SCRIPT}${FORM_RUNTIME_EDIT_LINK_SCRIPT}${FORM_RUNTIM
     form.parentNode.insertBefore(box, form)
   }
   function renderOnError(message) {
+    // An answer with no words is one the page has already shown.
+    if (message === '') return
     var msg = message || onError.message || FAILED
     if (onError.type === 'message' || onError.type === 'errorPage') {
       renderBanner({

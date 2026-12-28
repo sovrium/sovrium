@@ -13,6 +13,10 @@ import {
   ACCEPTED_OAUTH_SCOPES,
   ADVERTISED_OAUTH_SCOPES,
 } from '@/domain/models/app/auth/mcp-oauth-scope-service'
+import {
+  administratorHeldForPasskey,
+  adminPlaneAdmits,
+} from '@/domain/models/app/auth/passkeys-service'
 import { isAdminTier } from '@/domain/models/app/auth/roles'
 import { roleSegments } from '@/domain/models/app/auth/roles/role-write-validation'
 import { parseOAuthServerBaseUrl } from '@/domain/models/process-env/mcp'
@@ -26,7 +30,9 @@ import { buildOauthClientMetadataBoundsPlugin } from './oauth-client-metadata-bo
 import { buildOauthConsoleScopePlugin } from './oauth-console-scope'
 import { buildOauthGrantStandingPlugin } from './oauth-grant-standing'
 import { buildOauthLoopbackSignInClientPlugin } from './oauth-loopback-sign-in-client'
+import { buildOauthOrganizationPlugin, connectionOrganizationOptions } from './oauth-organization'
 import { buildOauthUnservedMcpResourcePlugin } from './oauth-unserved-mcp-resource'
+import type { ProgramApprovalPolicies } from './device-approval'
 import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-policies'
 import type { Auth } from '@/domain/models/app/auth'
 
@@ -68,22 +74,41 @@ import type { Auth } from '@/domain/models/app/auth'
  * route wiring is complete and we know which knobs schema authors actually
  * need vs which stay operator-only.
  */
+/** The client actions that change nothing. */
+const READS_OF_A_CLIENT: ReadonlySet<string> = new Set(['read', 'list'])
+
 /**
  * The `clientPrivileges` decision. Upstream reads `undefined` or `false` as a
  * refusal, so every action is answered explicitly:
  *
- * - `create`: an admin-tier session, or anyone when the operator set
+ * - `create`: an admin-tier account, on a session a passkey opened where the
+ *   app requires one of its administrators, or anyone when the operator set
  *   `SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true`.
  * - `configure-client-credentials-scopes`: refused, as upstream refuses it
  *   when no hook is configured.
- * - every other action: allowed, as with no hook; upstream still checks that
- *   the caller owns the client.
+ * - reading a client or the caller's own list: allowed, as with no hook;
+ *   upstream still checks that the caller owns the client.
+ * - every other action (changing a client, its secret, deleting it): the same,
+ *   except that an administrator does it on a session a passkey opened where
+ *   the app requires one of her. Open registration opens `create` alone.
  */
-const mayActOnClient = (authConfig: Auth, action: string, role: unknown): boolean => {
+export const mayActOnClient = (
+  authConfig: Auth,
+  action: string,
+  caller: { readonly role: unknown; readonly signInMethod: unknown }
+): boolean => {
   if (action === 'configure-client-credentials-scopes') return false
-  if (action !== 'create') return true
+  if (READS_OF_A_CLIENT.has(action)) return true
+  const app = { auth: authConfig }
+  const { role } = caller
+  const signInMethod = typeof caller.signInMethod === 'string' ? caller.signInMethod : undefined
+  if (action !== 'create') return !administratorHeldForPasskey({ role, signInMethod }, app)
   if (isAnonymousClientRegistrationEnabled(process.env)) return true
-  return roleSegments(role).some((segment) => isAdminTier(segment, { auth: authConfig }))
+  return adminPlaneAdmits(
+    roleSegments(role).some((segment) => isAdminTier(segment, app)),
+    app,
+    signInMethod
+  )
 }
 
 /**
@@ -119,9 +144,14 @@ const clientMetadataDocumentPlugins = (toolsServed: boolean) =>
       ]
     : []
 
+/** The engine's consent screen (`oauth-consent-routes.ts`). */
+const CONSENT_PAGE = '/oauth/consent'
+
 export const buildOauthServerPlugin = (
   authConfig?: Auth,
-  hookContext?: { readonly policies: Pick<AuthHookPolicies, 'recordOAuthRefreshRefused'> }
+  hookContext?: {
+    readonly policies: Pick<AuthHookPolicies, 'recordOAuthRefreshRefused'> & ProgramApprovalPolicies
+  }
 ) => {
   if (!authConfig) return []
   // Refuse a plain-http public origin in Sovrium's own words, naming BASE_URL,
@@ -196,12 +226,14 @@ export const buildOauthServerPlugin = (
       // - `allowDynamicClientRegistration: true` serves the RFC 7591 endpoint.
       // - `clientPrivileges` (below) decides, for a caller WITH a session,
       //   whether it may create a client: only an administrator (an admin-tier
-      //   role, the same predicate the operator plane uses), unless the
+      //   role, the same predicate the operator plane uses, on a session a
+      //   passkey opened where the app requires one of them), unless the
       //   operator opened registration with the environment variable below,
       //   which then admits every caller. A refused member gets upstream's 401
       //   and nothing is written to `auth.oauth_client`. A client's name is what
       //   the consent screen shows the user, so letting any member write one is
-      //   a phishing primitive inside the app's own domain.
+      //   a phishing primitive inside the app's own domain. Changing or deleting
+      //   a client is its owner's, an administrator's on the same session.
       // - `allowUnauthenticatedClientRegistration` decides the caller WITHOUT a
       //   session.
       //
@@ -232,8 +264,11 @@ export const buildOauthServerPlugin = (
       // ──────────────────────────────────────────────────────────────────────
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: isAnonymousClientRegistrationEnabled(process.env),
-      clientPrivileges: ({ action, user }) =>
-        mayActOnClient(authConfig, action, (user as { readonly role?: unknown } | undefined)?.role),
+      clientPrivileges: ({ action, user, session }) =>
+        mayActOnClient(authConfig, action, {
+          role: user?.['role'],
+          signInMethod: session?.['signInMethod'],
+        }),
 
       // ──────────────────────────────────────────────────────────────────────
       // Token lifetimes (industry-standard defaults)
@@ -260,7 +295,9 @@ export const buildOauthServerPlugin = (
       //   Sovrium engine page; schema authors don't change it.
       // ──────────────────────────────────────────────────────────────────────
       loginPage: loginPageOf(authConfig),
-      consentPage: '/oauth/consent',
+      consentPage: CONSENT_PAGE,
+      // In an app serving organisations, a connection works in the one consented to.
+      ...connectionOrganizationOptions(authConfig, hookContext?.policies, CONSENT_PAGE),
 
       // No `silenceWarnings` here: the plugin has no such option and emits no
       // startup warning to silence. A warning that the metadata path is
@@ -290,6 +327,10 @@ export const buildOauthServerPlugin = (
         ]
       : []),
     // The token endpoint refuses a code or refresh token whose connection has ended.
-    buildOauthGrantStandingPlugin(hookContext?.policies.recordOAuthRefreshRefused),
+    buildOauthGrantStandingPlugin(hookContext?.policies.recordOAuthRefreshRefused, authConfig),
+    // The organisation a consent names is judged before the provider writes it.
+    ...(authConfig.organizations === undefined
+      ? []
+      : [buildOauthOrganizationPlugin(hookContext?.policies)]),
   ]
 }

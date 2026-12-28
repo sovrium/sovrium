@@ -20,6 +20,7 @@ import { findTableByName } from '@/domain/models/app/tables/table-lookup-service
 import { logError } from '@/infrastructure/logging/logger'
 import { addressesOfRecordReaders, type ThreadPerson } from './thread-participant-readers'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { AudienceRequirements } from '@/application/use-cases/tables/comment-mention-programs'
 import type { App } from '@/domain/models/app'
 
@@ -83,7 +84,7 @@ const resolveOwner = (
   record: Readonly<Record<string, unknown>>,
   newAuthorId: string,
   createdByNames: readonly string[]
-): Effect.Effect<readonly ThreadPerson[], never, CommentRepository> =>
+): Effect.Effect<readonly ThreadPerson[], never, CommentRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const comments = yield* CommentRepository
     const ownerId = readOwnerId(record, createdByNames)
@@ -120,7 +121,11 @@ export const resolveThreadParticipants = (params: {
   readonly input: CommentRecipientsScope
   readonly record: Readonly<Record<string, unknown>>
   readonly createdByNames: readonly string[]
-}): Effect.Effect<readonly string[], never, CommentRepository | AudienceRequirements> =>
+}): Effect.Effect<
+  readonly string[],
+  never,
+  CommentRepository | OrganizationBoundary | AudienceRequirements
+> =>
   Effect.gen(function* () {
     const { input, record, createdByNames } = params
     const { session, recordId } = input
@@ -171,7 +176,7 @@ export const resolveMentionedEmails = (params: {
   readonly session: Readonly<UserSession>
   readonly mentions: readonly string[]
   readonly newAuthorId: string
-}): Effect.Effect<readonly string[], never, CommentRepository> =>
+}): Effect.Effect<readonly string[], never, CommentRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { session, mentions, newAuthorId } = params
     const targets = [...new Set(mentions)].filter((userId) => userId !== newAuthorId)

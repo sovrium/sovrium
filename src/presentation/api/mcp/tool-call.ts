@@ -58,14 +58,19 @@ import {
   RESOURCE_NOT_FOUND as RECORD_NOT_FOUND,
   runProgramAsToolResult,
 } from './tool-call-helpers'
-import { runMcpRecordCreate, runMcpRecordDelete, runMcpRecordUpdate } from './write-calls'
+import {
+  removingFilesOfRefusedCall,
+  runMcpRecordCreate,
+  runMcpRecordDelete,
+  runMcpRecordUpdate,
+} from './write-calls'
 import { applyCreateRules, applyUpdateRules, refuseEngineKeptNames } from './write-tool-rules'
 import type { McpCaller } from './auth'
 import type { McpCallServices } from './automation-call'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { App, Table } from '@/domain/models/app'
-import type { DomainContext } from '@/infrastructure/logging/request-effect'
+import type { RequestContext } from '@/infrastructure/logging/request-effect'
 
 interface CallEnvelope {
   readonly toolName: string
@@ -84,12 +89,13 @@ export async function handleToolsCall(
   envelope: CallEnvelope,
   services: McpCallServices
 ): Promise<McpToolResult> {
-  const { domainContext, selfCall } = services
+  const { domainContext, selfCall, noteCarried } = services
   // M-8: automation tools first: the `_automation_` infix is unambiguous (table
   // tools end in one of the 5 CRUD operation suffixes).
   const automation = resolveAutomationTool(app, envelope.toolName)
   if (automation !== undefined) {
-    return handleAutomationCall({ app, caller, automation, envelope, domainContext, selfCall })
+    const context = { domainContext, selfCall, noteCarried }
+    return handleAutomationCall({ app, caller, automation, envelope, ...context })
   }
 
   const resolved = resolveTableTool(app, envelope.toolName)
@@ -122,7 +128,7 @@ interface ExecuteToolInput {
   readonly resolved: ResolvedTool
   /** The read tools' proof that the records list answers the caller ({@link listedTableFor}). */
   readonly listed: ListedTable | undefined
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
 }
 
 /**
@@ -145,9 +151,9 @@ async function executeTool(input: ExecuteToolInput): Promise<McpToolResult> {
     refuseUnshapedRecordId(app, table, envelope)
     return executeRead(branch, listed)
   }
-  if (operation === 'create') return executeCreate(branch)
+  if (operation === 'create') return removingFilesOfRefusedCall(branch, executeCreate)
   refuseUnshapedRecordId(app, table, envelope)
-  if (operation === 'update') return executeUpdate(branch)
+  if (operation === 'update') return removingFilesOfRefusedCall(branch, executeUpdate)
   return executeDelete(branch)
 }
 
@@ -168,7 +174,7 @@ interface ExecBranchInput {
   readonly envelope: CallEnvelope
   readonly table: Table
   readonly session: UserSession
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
 }
 
 /**

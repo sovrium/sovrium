@@ -19,13 +19,14 @@ MCP_AUDIT_ENABLED=true # the default: every tool call is recorded, failed calls 
 - Every tool call goes to the system tool-call table and the activity stream. Admins read that table back through MCP; that read is not itself recorded.
 - Turning auditing off is allowed for compliance cases. Keep it on otherwise: an assistant's calls are the ones you will need to reconstruct.
 - Run-history lists, run reads and the automations overview also write an admin audit log entry, once per call, as the owner of the credential. A not-found read writes none. `MCP_AUDIT_ENABLED=false` never silences that log.
-- Upgrading to this version cleared the arguments and answers of calls logged before it. The tool, caller and time stay.
+- The first start on 0.51.0 or later cleared the arguments and answers of the calls logged before it. The tool, caller and time stay.
 
 ## Constraints on what a row keeps
 
 - For a tool over your own tables, the row keeps the arguments sent and the answer returned. A value held under the name of a `writeOnly` field is kept as `"***"` (`""` when empty), at any depth; the field's name stays.
+- A password sent to the tool of an automation that opens an account, or carried by its answer, is kept as `"***"`. A row 0.51.0 logged keeps it in the database as received, for up to a year, and every reader sees `***`: change that password, or empty the row's `input` and `output`. A call to a tool the app does not have keeps the names of its arguments only. One 0.51.0 logged reads the same way, each value as `***`; its arguments stay in the database for up to a year, unless you empty the row's `input`.
 - For admin read tools and raw internal tools, it keeps each argument's name, numbers and true/false values, and `"[withheld]"` for every other value. A successful call's output is `{ "withheld": true, "bytes": … }`, whatever `ADMIN_DETAIL_CAPTURE_BODIES_ALLOWED` says.
-- The trail's raw list leaves out the client's session id and the request id. Filtering on either is refused like an unknown column.
+- The trail's raw list leaves out the client's session id and the request id. Filtering on either is refused like an unknown column. A `where` on an error that shows `***` answers no row: filter on `error_code` instead.
 - The raw AI message tools (`system_ai_messages`) leave out what each message says: its text, its parts and its tool calls; filtering on them is refused like an unknown column. Read a conversation with `{app}_admin_agent_conversation_read`, which writes one audit entry per conversation.
 - A call that returned more than 1,000 records keeps no arguments or answer.
 

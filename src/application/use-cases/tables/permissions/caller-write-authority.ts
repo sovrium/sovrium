@@ -41,6 +41,7 @@ import { forbiddenWriteFields } from '@/domain/models/app/tables/field-write-per
 import { createAllowed } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { logError } from '@/infrastructure/logging/logger'
+import { presentedKeyMayWrite, type KeyJudgedWrite } from '../key-record-reach'
 import { rowsReaderMayNotList } from '../row-read-admission'
 import { authorizeCreate, authorizeDelete, authorizeUpdate } from './authorize-record-verbs'
 import { loadCurrentUserContext, rowRuleScopeOf } from './row-level-enforcement'
@@ -48,6 +49,7 @@ import type { AuthorizationCaller } from './authorization-caller'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
 
@@ -66,7 +68,7 @@ export type CallerWriteRequest =
     }
   | { readonly op: 'delete'; readonly tableName: string; readonly recordId: string }
 
-type Requirements = AuthRepository | DataSourceRepository | TableRepository
+type Requirements = AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 
 /** Everything the decisions read about the caller, gathered once per check. */
 export interface CallerIdentity {
@@ -203,7 +205,7 @@ const namedCallerMayWrite = (input: {
   readonly request: CallerWriteRequest
   readonly identity: CallerIdentity
   readonly session: Readonly<UserSession>
-}): Effect.Effect<boolean, never, TableRepository> => {
+}): Effect.Effect<boolean, never, TableRepository | OrganizationBoundary> => {
   const { app, table, request, identity, session } = input
   const caller: AuthorizationCaller = {
     current: identity.ctx,
@@ -228,6 +230,10 @@ const namedCallerMayWrite = (input: {
       judged._tag === 'Allowed' && forbiddenFieldsOf(app, table, request, identity).length === 0
   )
 }
+
+/** `request` as the API key the work answers to is judged on it. */
+const keyJudged = (request: CallerWriteRequest): KeyJudgedWrite =>
+  request.op === 'update' ? { op: 'update', fields: request.change } : request
 
 /**
  * Whether the caller the session names may perform each of `requests` — all on
@@ -259,12 +265,17 @@ export const authorizeCallerWrites = (
     const unlisted = new Set(yield* rowsReaderMayNotList(app, tableName, reader, stored))
     const listed = (request: CallerWriteRequest): boolean =>
       request.op === 'create' || !unlisted.has(request.recordId)
-    return yield* Effect.forEach(requests, (request) => {
-      if (request.tableName !== tableName || !listed(request)) return Effect.succeed(false)
-      return identity.role === SIGNED_OUT_VISITOR_ROLE
+    const judged = (request: CallerWriteRequest) =>
+      identity.role === SIGNED_OUT_VISITOR_ROLE
         ? Effect.succeed(visitorMayWrite(app, table, request, identity))
         : namedCallerMayWrite({ app, table, request, identity, session })
-    })
+    return yield* Effect.forEach(requests, (request) =>
+      request.tableName !== tableName || !listed(request)
+        ? Effect.succeed(false)
+        : Effect.flatMap(presentedKeyMayWrite(app, tableName, keyJudged(request)), (within) =>
+            within ? judged(request) : Effect.succeed(false)
+          )
+    )
   }).pipe(
     Effect.withSpan('tables.authorize-caller-writes', {
       attributes: { 'table.name': tableName, 'write.count': requests.length },

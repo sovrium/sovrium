@@ -16,6 +16,8 @@ import { AuthEmailTemplatesSchema } from './email-templates'
 import { GroupSchema } from './groups'
 import { AuthInviteLinksSchema } from './invite-links'
 import { AuthNetworkAccessSchema } from './network-access'
+import { AuthOrganizationsSchema } from './organizations'
+import { validateOrganizationCreation } from './organizations-validation'
 import { PasskeysConfigSchema } from './passkeys'
 import { AuthPresenceSchema } from './presence'
 import {
@@ -171,7 +173,8 @@ export const ImmediateAccountDeletionSchema = Schema.Boolean.pipe(
 /**
  * Invitation Token Expiry Schema
  *
- * Lifetime of single-use tokens issued by `POST /api/auth/admin/invite-user`.
+ * Lifetime of single-use invitation links, to the app
+ * (`POST /api/auth/admin/invite-user`) and to a customer organisation.
  * Default is 72h (3 days). Accepted forms:
  *
  * - Duration string: `<positive integer><unit>` where `unit ∈ {s, m, h, d}`
@@ -200,7 +203,8 @@ export const InvitationTokenExpirySchema = Schema.Union([
   Schema.annotate({
     defaultNote: '72h',
     title: 'Invitation Token Expiry',
-    description: 'Lifetime of single-use admin invitation tokens. Defaults to 72h when omitted.',
+    description:
+      'How long an invitation link works, to the app or to a customer organisation. Each link works once. Default: 72h.',
     examples: ['72h', '24h', '7d', 259_200_000],
   })
 )
@@ -463,8 +467,8 @@ export const AuthSchema = Schema.Struct({
   /**
    * Invitation token lifetime (optional, defaults to 72h)
    *
-   * Controls how long single-use tokens issued by
-   * `POST /api/auth/admin/invite-user` remain valid. Accepts a duration
+   * Controls how long an invitation link works, to the app or to a customer
+   * organisation. Accepts a duration
    * string (`'72h'`, `'7d'`) or a positive integer of milliseconds.
    *
    * Shorter expiries are recommended for high-security customer portals;
@@ -544,6 +548,16 @@ export const AuthSchema = Schema.Struct({
       })
     )
   ),
+
+  // ============================================================================
+  // Organizations (optional)
+  // ============================================================================
+
+  /**
+   * Customer organisations (optional): the app serves separate customers, each
+   * with its own people and its own records. See {@link AuthOrganizationsSchema}.
+   */
+  organizations: Schema.optional(AuthOrganizationsSchema),
 
   // ============================================================================
   // Scope Tables (optional)
@@ -723,6 +737,7 @@ export const AuthSchema = Schema.Struct({
         validateDefaultRoleExists(config) ??
         validateGroupNames(config) ??
         validateScopeTables(config) ??
+        validateOrganizationCreation(config) ??
         validateLandingPathRequiredWhenRolesHaveLanding(config) ??
         validateEnterpriseAuth(config) ??
         validateAccountDeletionTemplateLink(config)

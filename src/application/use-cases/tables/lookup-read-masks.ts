@@ -65,6 +65,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 /** What a list query names: its filter, its sort, its aggregates and its groups. */
@@ -149,12 +150,15 @@ const chainedLookupsOf = (
       .filter((field) => !refused.has(field))
   )
 
+/** What judging a reader's lookups needs. */
+type MaskRequirements = DataSourceRepository | AuthRepository | OrganizationBoundary
+
 /** `table`'s row-level read rule projected for `reader`; `undefined` when it carries none. */
 export const projectedRuleOf = (
   app: App,
   table: Table,
   reader: LinkReader
-): Effect.Effect<QueryFilterNode | undefined, never, DataSourceRepository | AuthRepository> =>
+): Effect.Effect<QueryFilterNode | undefined, never, MaskRequirements> =>
   Effect.gen(function* () {
     const rlp = table.rowLevelPermissions
     const when = rlp?.read?.when
@@ -177,7 +181,7 @@ const ruledMaskOf = (
   tableName: string,
   link: LookupLink,
   reader: LinkReader
-): Effect.Effect<LookupReadMask, never, DataSourceRepository | AuthRepository> =>
+): Effect.Effect<LookupReadMask, never, MaskRequirements> =>
   Effect.all([projectedRuleOf(app, link.relatedTable, reader), filtersNow(link)]).pipe(
     Effect.map(([readable, filters]): LookupReadMask => ({
       lookup: link.lookup,
@@ -198,7 +202,7 @@ const listOf = (
   list: LookupLink,
   sourceTable: string,
   reader: LinkReader
-): Effect.Effect<LookupReadList, never, DataSourceRepository | AuthRepository> =>
+): Effect.Effect<LookupReadList, never, MaskRequirements> =>
   Effect.all([projectedRuleOf(app, list.relatedTable, reader), filtersNow(list)]).pipe(
     Effect.map(([readable, filters]): LookupReadList => ({
       sourceTable,
@@ -237,7 +241,7 @@ const chainMaskOf = (
   app: App,
   { hops, list }: JudgedChain,
   reader: LinkReader
-): Effect.Effect<LookupReadMask, never, DataSourceRepository | AuthRepository> =>
+): Effect.Effect<LookupReadMask, never, MaskRequirements> =>
   Effect.gen(function* () {
     const last = hops.at(-1)
     return list === undefined || last === undefined
@@ -254,7 +258,7 @@ const chainHopsMaskOf = (
   hops: readonly LookupLink[],
   reader: LinkReader,
   list: LookupReadList | undefined
-): Effect.Effect<LookupReadMask, never, DataSourceRepository | AuthRepository> =>
+): Effect.Effect<LookupReadMask, never, MaskRequirements> =>
   Effect.forEach(hops, (hop) =>
     projectedRuleOf(app, hop.relatedTable, reader).pipe(
       Effect.map((readable) => ({
@@ -291,7 +295,7 @@ export const lookupReadMasks = (
   tableName: string,
   reader: LinkReader | undefined,
   query: NamedByQuery
-): Effect.Effect<readonly LookupReadMask[], never, DataSourceRepository | AuthRepository> =>
+): Effect.Effect<readonly LookupReadMask[], never, MaskRequirements> =>
   Effect.gen(function* () {
     if (reader === undefined) return []
     const named = namedFields(query)
@@ -319,13 +323,11 @@ export const lookupReadMasks = (
         return chain === undefined ? [] : [[field, chain] as const]
       })
     const judged = new Set(chains.map(([field]) => field))
-    const formulaMasks = [
-      ...withFormulasOver(app, tableName, new Set([...ruledLookups, ...chained])),
-    ]
-      .filter(
-        (field) =>
-          !ruledLookups.has(field) && !judged.has(field) && !refused.has(field) && named.has(field)
-      )
+    const isMaskedElsewhere = (field: string) =>
+      ruledLookups.has(field) || judged.has(field) || refused.has(field)
+    const formulas = withFormulasOver(app, tableName, new Set([...ruledLookups, ...chained]))
+    const formulaMasks = [...formulas]
+      .filter((field) => named.has(field) && !isMaskedElsewhere(field))
       .map(refusedMask)
     const links = ruledLinks.filter((link) => named.has(link.lookup))
     const ruledMasks = yield* Effect.forEach(links, (link) =>
@@ -352,7 +354,7 @@ export const lookupReadMasks = (
 const withRuledRelatedText = (
   query: { readonly app: App; readonly filter?: QueryFilter | undefined },
   reader: LinkReader
-): Effect.Effect<QueryFilter | undefined, never, DataSourceRepository | AuthRepository> =>
+): Effect.Effect<QueryFilter | undefined, never, MaskRequirements> =>
   Effect.gen(function* () {
     const { app, filter } = query
     const names = ruledRelatedTablesIn(filter)
@@ -373,11 +375,7 @@ const withRuledRelatedText = (
 export const withReaderLinkConditions = (
   query: { readonly app: App; readonly filter?: QueryFilter | undefined },
   reader: LinkReader
-): Effect.Effect<
-  QueryFilter | undefined,
-  TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
-> =>
+): Effect.Effect<QueryFilter | undefined, TableReadError, TableRepository | MaskRequirements> =>
   withRuledRelatedText(query, reader).pipe(
     Effect.flatMap((filter) => narrowLinkedRecordIds(query.app, filter, reader)),
     Effect.withSpan('tables.reader-link-conditions')

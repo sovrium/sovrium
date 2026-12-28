@@ -12,10 +12,12 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { holdAuthorAnd } from '@/infrastructure/database/account-hold'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import type { UserAccessRecordGrant } from '@/application/ports/repositories/auth/user-access-repository'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { PortableTx } from '@/infrastructure/database'
+import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /** The transaction a grant write runs in. */
 export type GrantTransaction = Readonly<PortableTx>
@@ -39,4 +41,18 @@ export const lockGrantsOfOn = async (
   if (dialect === 'sqlite') return
   const key = JSON.stringify(['user_access', grant.userId, grant.tableSlug])
   await executeRawOn(dialect, tx, sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`)
+}
+
+/**
+ * {@link lockGrantsOfOn} for a write that may store a new grant: who gives it
+ * and who receives it are held first, since a grant keeps both names with no
+ * foreign key.
+ */
+export const holdPeopleAndGrants = async (
+  { tx, dialect }: TransactionOn,
+  grant: Readonly<Pick<UserAccessRecordGrant, 'userId' | 'tableSlug'>>,
+  createdBy: string
+): Promise<void> => {
+  await holdAuthorAnd({ tx, dialect }, createdBy, { account: grant.userId, field: 'user_id' })
+  await lockGrantsOfOn(dialect.kind, tx, grant)
 }

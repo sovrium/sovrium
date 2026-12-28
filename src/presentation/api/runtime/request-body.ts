@@ -7,6 +7,9 @@
 
 import { Data, Effect, type Schema } from 'effect'
 import { decodeSafe, type SafeDecodeResult } from '@/domain/kernel/config-parsing/decode'
+import { unknownNameIn, type UnknownName } from '@/domain/kernel/config-parsing/unknown-name'
+import { formValuesLeaveOutTooMany } from '@/domain/kernel/format/form-left-out-numbers'
+import { payloadTooLarge } from './auth-helpers'
 import type { Context } from 'hono'
 
 /** A JSON request body as read, and as decoded against its wire contract. */
@@ -19,6 +22,12 @@ export interface DecodedJsonBody<A> {
   readonly raw: unknown
   /** The body decoded against the route's `src/domain/models/api/` schema. */
   readonly decoded: SafeDecodeResult<A>
+  /**
+   * The name a strict contract does not know, `undefined` when the body holds
+   * none or the contract takes any. A door that gives an access answers it
+   * first, with its own code.
+   */
+  readonly unknownName: UnknownName | undefined
 }
 
 /**
@@ -36,7 +45,7 @@ export const decodeJsonBody = async <S extends Schema.Top>(
   schema: S
 ): Promise<DecodedJsonBody<S['Type']>> => {
   const raw: unknown = await c.req.json().catch(() => undefined)
-  return { raw, decoded: decodeSafe(schema)(raw) }
+  return { raw, decoded: decodeSafe(schema)(raw), unknownName: unknownNameIn(schema)(raw) }
 }
 
 /** Join chunks into one buffer. */
@@ -52,17 +61,19 @@ const concat = (chunks: readonly Uint8Array[], total: number): Uint8Array => {
 /** Read `reader` to its end, or `undefined` once more than `limit` bytes arrived. */
 const readChunks = async (
   reader: ReadableStreamDefaultReader<Uint8Array>,
-  limit: number,
-  read: { readonly chunks: readonly Uint8Array[]; readonly total: number }
+  limit: number
 ): Promise<Uint8Array | undefined> => {
-  const { done, value } = await reader.read()
-  if (done) return concat(read.chunks, read.total)
-  const total = read.total + value.byteLength
-  if (total > limit) {
-    await reader.cancel()
-    return undefined
+  const chunks: Uint8Array[] = []
+  let total = 0
+  while (total <= limit) {
+    const { done, value } = await reader.read()
+    if (done) return concat(chunks, total)
+    // eslint-disable-next-line no-restricted-syntax -- a sender chooses how many pieces a body comes in: copying the list for each would cost their square
+    chunks.push(value)
+    total += value.byteLength
   }
-  return readChunks(reader, limit, { chunks: [...read.chunks, value], total })
+  await reader.cancel()
+  return undefined
 }
 
 /**
@@ -75,9 +86,7 @@ export const readAtMost = (
   stream: ReadableStream<Uint8Array> | null,
   limit: number
 ): Promise<Uint8Array | undefined> =>
-  stream === null
-    ? Promise.resolve(new Uint8Array(0))
-    : readChunks(stream.getReader(), limit, { chunks: [], total: 0 })
+  stream === null ? Promise.resolve(new Uint8Array(0)) : readChunks(stream.getReader(), limit)
 
 /** A form post whose body the runtime could not read. */
 class FormBodyReadError extends Data.TaggedError('FormBodyReadError')<{
@@ -93,3 +102,19 @@ export const readFormBody = (c: Context) =>
     try: () => c.req.parseBody(),
     catch: (cause) => new FormBodyReadError({ cause }),
   })
+
+/** A form post's fields as read, before anything in them is parsed. */
+export type FormBody = Effect.Success<ReturnType<typeof readFormBody>>
+
+/**
+ * Read a form post whose fields hold JSON as text, and answer it with
+ * `respond`: a post whose values spell what no JSON body may is refused `413`
+ * before any of them is parsed.
+ */
+export const withFormBody = <E, R>(
+  c: Context,
+  respond: (body: FormBody) => Effect.Effect<Response, E, R>
+) =>
+  Effect.flatMap(readFormBody(c), (body) =>
+    formValuesLeaveOutTooMany(body) ? Effect.succeed(payloadTooLarge(c)) : respond(body)
+  )

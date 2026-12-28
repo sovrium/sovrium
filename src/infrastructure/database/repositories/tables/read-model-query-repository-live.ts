@@ -14,14 +14,13 @@
  * answer the same rows.
  */
 
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 import {
   ReadModelQueryError,
   ReadModelQueryRepository,
   type ReadModelQueryPlan,
 } from '@/application/ports/repositories/tables/read-model-query-repository'
 import { parseJsonOr } from '@/domain/kernel/format/json-text'
-import { Database } from '@/infrastructure/database/drizzle/layer'
 import { makeDbWrap, passingFilterRefusal } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
 import {
@@ -32,6 +31,7 @@ import {
   readModelRowsStatement,
   readModelTotalStatement,
 } from '@/infrastructure/database/table-queries/read-model-query-sql'
+import { layerWithinOrganization } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 type Row = Readonly<Record<string, unknown>>
 
@@ -103,38 +103,33 @@ const pageOf = (plan: ReadModelQueryPlan): { readonly count: number; readonly of
   return { count: Math.min(plan.limit, left), offset: plan.offset }
 }
 
-export const ReadModelQueryRepositoryLive = Layer.effect(
-  ReadModelQueryRepository,
-  Effect.map(Database, ({ client: db, dialect }) =>
-    ReadModelQueryRepository.of({
-      run: (plan) =>
-        wrap(async () => {
-          const page = pageOf(plan)
-          const rows =
-            page.count === 0
-              ? []
-              : await executeRawTypedOn<Row>(
-                  dialect.kind,
-                  db,
-                  readModelRowsStatement(dialect.kind, plan, page)
-                )
-          const totals = isAggregatePlan(plan) && plan.groups.length + plan.fields.length === 0
-          const counted = totals
-            ? 1
-            : Number(
-                (
-                  await executeRawTypedOn<{ readonly total: unknown }>(
-                    dialect.kind,
-                    db,
-                    readModelTotalStatement(dialect.kind, plan)
-                  )
-                )[0]?.total ?? 0
+export const ReadModelQueryRepositoryLive = layerWithinOrganization(ReadModelQueryRepository, {
+  run: (db, dialect) => (plan) =>
+    wrap(async () => {
+      const page = pageOf(plan)
+      const rows =
+        page.count === 0
+          ? []
+          : await executeRawTypedOn<Row>(
+              dialect.kind,
+              db,
+              readModelRowsStatement(dialect, plan, page)
+            )
+      const totals = isAggregatePlan(plan) && plan.groups.length + plan.fields.length === 0
+      const counted = totals
+        ? 1
+        : Number(
+            (
+              await executeRawTypedOn<{ readonly total: unknown }>(
+                dialect.kind,
+                db,
+                readModelTotalStatement(dialect, plan)
               )
-          const total = plan.cap === undefined ? counted : Math.min(counted, plan.cap)
-          return { rows: rows.map((row) => shapeRow(plan, row)), total }
-        }).pipe(
-          Effect.withSpan('tables.read-model-query', { attributes: { 'table.name': plan.table } })
-        ),
-    })
-  )
-)
+            )[0]?.total ?? 0
+          )
+      const total = plan.cap === undefined ? counted : Math.min(counted, plan.cap)
+      return { rows: rows.map((row) => shapeRow(plan, row)), total }
+    }).pipe(
+      Effect.withSpan('tables.read-model-query', { attributes: { 'table.name': plan.table } })
+    ),
+})

@@ -8,15 +8,17 @@
 import { sql, and, eq, ne, or, gt, inArray, isNull } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { DatabaseError } from '@/infrastructure/database'
+import { writeWhileAccountExists } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import { commentReadState as commentReadStatePg } from '@/infrastructure/database/drizzle/schema/comment-read-state'
 import { recordComments as recordCommentsPg } from '@/infrastructure/database/drizzle/schema/record-comments'
 import { commentReadState as commentReadStateSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/comment-read-state'
 import { recordComments as recordCommentsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/record-comments'
 import { wrapDatabaseError } from '../statement/error-handling'
+import { ownedOrNobodys } from '../statement/owned-rows'
+import type { TenantDialect } from '../statement/tenant-relation'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 const commentReadState = resolveDialectSchema(commentReadStatePg, commentReadStateSqlite)
 const recordComments = resolveDialectSchema(recordCommentsPg, recordCommentsSqlite)
@@ -33,7 +35,8 @@ const recordComments = resolveDialectSchema(recordCommentsPg, recordCommentsSqli
  * raw `sql` bind), which sidesteps the bun:sqlite Date→NULL coercion gotcha.
  */
 export function markRecordCommentsRead(
-  db: PortableDb,
+  client: PortableDb,
+  dialect: TenantDialect,
   config: {
     readonly session: Readonly<Session>
     readonly tableKey: string
@@ -42,8 +45,10 @@ export function markRecordCommentsRead(
 ): Effect.Effect<void, DatabaseError> {
   const { session, tableKey, recordId } = config
   const now = new Date()
-  return Effect.tryPromise({
-    try: () =>
+  return writeWhileAccountExists(
+    { client, dialect },
+    session.userId,
+    (db) =>
       db
         .insert(commentReadState)
         .values({
@@ -58,8 +63,8 @@ export function markRecordCommentsRead(
           set: { lastReadAt: now },
         })
         .then(() => undefined),
-    catch: wrapDatabaseError('Failed to mark comments read'),
-  })
+    wrapDatabaseError('Failed to mark comments read')
+  )
 }
 
 /**
@@ -85,7 +90,7 @@ export function markRecordCommentsRead(
  */
 export function getUnreadCommentCount(
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   config: {
     readonly session: Readonly<Session>
     readonly tableKeys: readonly string[]
@@ -115,6 +120,7 @@ export function getUnreadCommentCount(
             eq(recordComments.recordId, recordId),
             isNull(recordComments.deletedAt),
             eq(recordComments.status, 'approved'),
+            ownedOrNobodys(dialect, recordComments.organizationId),
             or(isNull(recordComments.userId), ne(recordComments.userId, userId)),
             or(sql`(${watermark}) IS NULL`, gt(recordComments.createdAt, sql`(${watermark})`))
           )

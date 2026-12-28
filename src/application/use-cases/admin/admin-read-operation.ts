@@ -31,7 +31,7 @@ import { ProcessEnv, type ProcessEnvShape as Env } from '@/application/ports/ser
 import { emitAuditEvent } from '@/application/use-cases/admin/audit-log-emit'
 import { resolveActor } from '@/application/use-cases/admin/resolve-actor'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
-import { declaredApp } from '@/domain/models/app/pages/built-in-sign-in-page-service'
+import { declaredApp } from '@/domain/models/app/pages/engine-built-page-service'
 import type { AdminReadError, AdminReadServices } from './admin-read-services'
 import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
 import type {
@@ -197,6 +197,8 @@ export interface AdminReadOperation {
   readonly method: 'get'
   /** The route path in Hono form (`/api/admin/x/:id`). */
   readonly path: string
+  /** The apps it exists in; omit for every app. */
+  readonly servedWhen?: (app: Pick<App, 'auth'>) => boolean
   /** Path parameter names, in path order. */
   readonly pathParams: ReadonlyArray<string>
   /** Query parameter names the route reads — an ALLOW-LIST. */
@@ -303,11 +305,9 @@ const readAuditEvents = (
 ]
 
 /**
- * Close an authored definition over its input type, read over the app as its
- * author declared it ({@link declaredApp}: never a page the engine added), into
- * the surface-neutral {@link AdminReadOperation} both adapters consume. Audited
- * ONLY on `Ok`: a refused, not-found or schema-failed read writes none, since an
- * audit row per probe would itself be an enumeration surface.
+ * Close an authored definition over its input type, read over the app as its author declared it
+ * ({@link declaredApp}: never a page the engine added), into the {@link AdminReadOperation} both
+ * adapters consume. Audited ONLY on `Ok`: an audit row per probe would be an enumeration surface.
  */
 export const defineAdminRead = <I>(definition: AdminReadDefinition<I>): AdminReadOperation => {
   const { decode, read, audit, ...described } = definition

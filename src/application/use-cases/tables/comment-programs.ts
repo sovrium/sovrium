@@ -19,6 +19,7 @@ import { belongsToAddress } from '@/domain/models/app/tables/comment-address-ser
 import { refuseVisitorAsAuthor } from './comment-author-gate'
 import { formatCommentResponse, type CommentDisplayUser } from './comment-query-programs'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
 import type { CommentAddress } from '@/domain/models/app/tables/comment-address-service'
@@ -45,7 +46,11 @@ interface DeleteCommentConfig {
  */
 export function deleteCommentProgram(
   config: DeleteCommentConfig
-): Effect.Effect<void, DatabaseError | ForbiddenError | NotFoundError, CommentRepository> {
+): Effect.Effect<
+  void,
+  DatabaseError | ForbiddenError | NotFoundError,
+  CommentRepository | OrganizationBoundary
+> {
   return Effect.gen(function* () {
     const { session, commentId, tableName, address } = config
     // A visitor is never an author: refused before the comment store is reached
@@ -125,7 +130,7 @@ export function updateCommentProgram(config: UpdateCommentConfig): Effect.Effect
     }
   },
   DatabaseError | ForbiddenError | NotFoundError,
-  CommentRepository
+  CommentRepository | OrganizationBoundary
 > {
   return Effect.gen(function* () {
     const { session, commentId, tableName, content, address } = config
@@ -208,7 +213,11 @@ export interface ModeratedCommentResult {
  */
 export function updateCommentStatusProgram(
   config: UpdateCommentStatusConfig
-): Effect.Effect<ModeratedCommentResult | undefined, DatabaseError, CommentRepository> {
+): Effect.Effect<
+  ModeratedCommentResult | undefined,
+  DatabaseError,
+  CommentRepository | OrganizationBoundary
+> {
   return Effect.gen(function* () {
     const comments = yield* CommentRepository
     const { session, commentId, tableName, address, status } = config

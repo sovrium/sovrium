@@ -25,6 +25,8 @@ import {
   type ReleaseWrite,
   type ReleaseWriteResult,
 } from '@/application/ports/services/instance-supervisor'
+import { sortOutPaths } from '@/domain/kernel/identity/left-out-path'
+import { terminalPath, terminalPathList } from '@/domain/kernel/sanitize/terminal-text'
 import { INSTANCE_REVISION_PATTERN } from '@/domain/models/app/automations/actions/instance/apply'
 import { INSTANCE_ENGINE_VERSION_PATTERN } from '@/domain/models/app/automations/actions/instance/engine-install'
 import { ENGINE_LINK_ENTRY } from '@/domain/models/app/automations/actions/instance/engine-version-service'
@@ -37,7 +39,8 @@ import { requireInstalledEngine, withEngineLinksLock } from './instance-engines'
  * The release directories of supervised apps, under
  * `SOVRIUM_INSTANCES_DIR/<slug>/`:
  *
- *   rev-<revision>/   every bundle entry, manifest.json included, written whole,
+ *   rev-<revision>/   every bundle entry, manifest.json included, but an environment
+ *                     file and a data directory (skipped and logged), written whole,
  *                     plus `.engine`: an absolute link to the engine binary it runs on
  *   current           relative symlink to the rev-<revision> in service
  *   env               KEY="value" lines (systemd EnvironmentFile syntax), mode 0640
@@ -157,38 +160,64 @@ const writeStatus = (dir: string, status: InstanceReleaseStatus) =>
   writeAtomically(join(dir, 'status.json'), `${JSON.stringify(status, undefined, 2)}\n`, 0o644)
 
 /**
- * Write every entry under `rev-<revision>`, and `.engine` linking the engine
- * binary, through a temporary directory renamed into place — so the link
- * exists exactly when the release does.
+ * The entries of a release a host writes. An environment file, a data directory
+ * or a version control folder in a bundle never reaches the app: it is skipped
+ * and logged, never refused, so an app that runs from an older bundle keeps
+ * updating.
  */
-const writeReleaseDirectory = (
+const releasedEntries = (dir: string, entries: ReadonlyMap<string, Uint8Array>) =>
+  Effect.gen(function* () {
+    const { kept, leftOut } = sortOutPaths([...entries], {
+      pathOf: ([path]) => path,
+      bytesOf: ([, bytes]) => bytes,
+    })
+    if (leftOut.length > 0) {
+      yield* Effect.logWarning(
+        `instance: left out of ${dir}: ${terminalPathList(leftOut.map(({ path }) => path))} (an environment file, a data directory or a version control folder in a bundle is never written)`
+      )
+    }
+    return kept
+  })
+
+/**
+ * Write every entry of the release ({@link releasedEntries}) under
+ * `rev-<revision>`, and `.engine` linking the engine binary, through a
+ * temporary directory renamed into place — so the link exists exactly when the
+ * release does.
+ */
+export const writeReleaseDirectory = (
   dir: string,
   revision: string,
   entries: ReadonlyMap<string, Uint8Array>,
   engine: string
-) =>
-  fsStep(`write ${join(dir, `rev-${revision}`)}`, async () => {
-    const staging = join(dir, `.rev-${revision}.${randomUUID()}.tmp`)
-    const target = join(dir, `rev-${revision}`)
-    const link = join(staging, ENGINE_LINK_ENTRY)
-    try {
-      await mkdir(staging, { recursive: true })
-      for (const [path, bytes] of entries) {
-        const file = resolve(staging, path)
-        if (!file.startsWith(staging + sep)) throw new Error(`entry ${path} leaves the release`)
-        if (file === link || file.startsWith(link + sep)) {
-          throw new Error(`entry ${path} is under ${ENGINE_LINK_ENTRY}, which the host reserves`)
+): Effect.Effect<void, InstanceSupervisorError> =>
+  Effect.flatMap(releasedEntries(dir, entries), (written) =>
+    fsStep(`write ${join(dir, `rev-${revision}`)}`, async () => {
+      const staging = join(dir, `.rev-${revision}.${randomUUID()}.tmp`)
+      const target = join(dir, `rev-${revision}`)
+      const link = join(staging, ENGINE_LINK_ENTRY)
+      try {
+        await mkdir(staging, { recursive: true })
+        for (const [path, bytes] of written) {
+          const file = resolve(staging, path)
+          if (!file.startsWith(staging + sep))
+            throw new Error(`entry ${terminalPath(path)} leaves the release`)
+          if (file === link || file.startsWith(link + sep)) {
+            throw new Error(
+              `entry ${terminalPath(path)} is under ${ENGINE_LINK_ENTRY}, which the host reserves`
+            )
+          }
+          await mkdir(dirname(file), { recursive: true })
+          await writeFile(file, bytes)
         }
-        await mkdir(dirname(file), { recursive: true })
-        await writeFile(file, bytes)
+        await symlink(resolve(resolveEnginesDir(process.env), engine, 'sovrium'), link)
+        await rm(target, { recursive: true, force: true })
+        await rename(staging, target)
+      } finally {
+        await rm(staging, { recursive: true, force: true })
       }
-      await symlink(resolve(resolveEnginesDir(process.env), engine, 'sovrium'), link)
-      await rm(target, { recursive: true, force: true })
-      await rename(staging, target)
-    } finally {
-      await rm(staging, { recursive: true, force: true })
-    }
-  })
+    })
+  )
 
 /**
  * The env file, one `NAME="value"` line per variable, in the syntax systemd's

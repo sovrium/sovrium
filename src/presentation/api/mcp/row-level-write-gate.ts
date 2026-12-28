@@ -39,7 +39,7 @@ import {
   createAllowed,
   existingRowIsGoverned,
 } from '@/domain/models/app/tables/row-level-write-decision-service'
-import { runOnDomain, type DomainContext } from '@/infrastructure/logging/request-effect'
+import { runOnDomain, type RequestContext } from '@/infrastructure/logging/request-effect'
 import { authorizationCallerOf } from './caller-row-context'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
@@ -79,7 +79,7 @@ export interface ExistingRowScopeInput {
   /** The change an update proposes — checked against the row as written too. */
   readonly change?: Readonly<Record<string, unknown>>
   /** The server runtime's services, built once at boot. */
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
 }
 
 /**
@@ -114,7 +114,7 @@ export const callerMayNotList = async (input: {
   readonly table: Table
   readonly reader: LinkReader
   readonly recordId: string
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
 }): Promise<boolean> => {
   const { app, table, reader, recordId } = input
   const unlisted = await runOnDomain(

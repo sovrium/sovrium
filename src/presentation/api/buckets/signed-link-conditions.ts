@@ -25,6 +25,7 @@ import {
   constraintsForSign,
   judgedUploadType,
   withJudgedType,
+  withOrganization,
   type SignRequestBody,
 } from '@/application/use-cases/buckets/signed-upload-constraints'
 import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
@@ -77,6 +78,8 @@ export const boundConstraints = (
     readonly operation: 'download' | 'upload'
     readonly path: string
     readonly body: SignRequestBody
+    /** The organisation the signer files under (`filingOrganization`). */
+    readonly organization: string | undefined
   }
 ) => {
   const signer = { bucket: link.bucket, uploadedBy: getSessionContext(c)?.userId }
@@ -85,7 +88,10 @@ export const boundConstraints = (
     return c.json(storageErrorBody(constraintRefusalMessage(asked), 'BAD_REQUEST'), 400)
   }
   if (asked === undefined) return { constraints: undefined, type: undefined }
-  const constraints = withJudgedType(asked, link.bucket, link.path)
+  const constraints = withOrganization(
+    withJudgedType(asked, link.bucket, link.path),
+    link.organization
+  )
   return { constraints, type: judgedUploadType(constraints, link.path) }
 }
 

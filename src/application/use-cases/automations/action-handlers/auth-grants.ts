@@ -58,6 +58,7 @@ import { actionAttributes, stringProp, tableProp } from './shared'
 import type { ActionHandler, ActionOutcome, AutomationContext } from './shared'
 import type { OrganizationTeamRepository } from '@/application/ports/repositories/auth/organization-team-repository'
 import type { ConfigInvitationIssuer } from '@/application/ports/services/invitation-issuer'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -65,7 +66,7 @@ import type { App } from '@/domain/models/app'
  * the account store.
  */
 export type AuthStepRequirements =
-  OrganizationTeamRepository | UserAccessRepository | ConfigInvitationIssuer
+  OrganizationTeamRepository | UserAccessRepository | OrganizationBoundary | ConfigInvitationIssuer
 
 type GrantOperator = 'grantAccess' | 'revokeAccess' | 'listGrantees'
 

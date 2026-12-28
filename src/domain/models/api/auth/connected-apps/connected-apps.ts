@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { strictKeysAnnotation } from '@/domain/kernel/config-parsing/strict-keys'
 import type { ConnectionAccess } from '@/domain/models/app/auth/oauth-connection-access-service'
 
 /**
@@ -90,7 +91,7 @@ export const connectedAppsResponseSchema = Schema.Struct({
 /** `PATCH /api/account/connected-apps/{id}` — the body: what the connection may do from now on. */
 export const connectedAppAccessRequestSchema = Schema.Struct({
   access: connectionAccessSchema,
-}).annotate({ identifier: 'ConnectedAppAccessRequest' })
+}).annotate(strictKeysAnnotation('ConnectedAppAccessRequest'))
 
 /** `DELETE /api/account/connected-apps/{id}` — answered once the connection has ended. */
 export const connectedAppDisconnectResponseSchema = Schema.Struct({

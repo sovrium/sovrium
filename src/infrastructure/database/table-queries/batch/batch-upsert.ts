@@ -19,14 +19,20 @@ import { withoutUnchangedEncrypted } from '@/infrastructure/crypto/field-encrypt
 import { DatabaseError, ValidationError } from '@/infrastructure/database'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { withOutboxTransaction } from '@/infrastructure/webhooks/webhook-outbox-queries'
-import { confirmBatchAccounts } from '../mutation-helpers/account-confirmation'
 import { injectCreateAuthorship } from '../mutation-helpers/authorship-helpers'
 import { givenEntries, resolveArrayColumnTypes } from '../mutation-helpers/column-value-encoding'
 import { rowAfterTriggers } from '../mutation-helpers/record-fetch-helpers'
+import { confirmBatchReferences } from '../mutation-helpers/reference-confirmation'
 import { buildUpdateSetClauseCRUD, emptyColumnsGuard } from '../mutation-helpers/update-helpers'
 import { activityEntriesWriter } from '../query-helpers/activity-log-helpers'
 import { entriesBeforeCommit } from '../query-helpers/row-change-entries'
-import { validateColumnName, tableIdentifier } from '../statement/validation'
+import {
+  andWritableWithinReach,
+  tenantTarget,
+  type TenantDialect,
+  type TenantTransactionOn,
+} from '../statement/tenant-relation'
+import { validateColumnName } from '../statement/validation'
 import { createSingleRecord } from './batch-helpers'
 import {
   findExistingRecord,
@@ -41,11 +47,10 @@ import {
 } from './batch-upsert-validation'
 import type { UpsertRowDrafter } from '@/application/ports/repositories/tables/batch-repository'
 import type { UpsertRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
-import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
+import type { HeldReference } from '@/application/ports/repositories/tables/record-write-references'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * Helper to update existing record
@@ -65,7 +70,7 @@ import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/l
  * the same defect, so every path delegates.
  */
 async function updateSingleRecord(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   recordId: string,
   params: {
@@ -87,7 +92,7 @@ async function updateSingleRecord(
   // reason: a `text[]` column needs a native array literal, a `jsonb` one needs
   // JSON, and PostgreSQL rejects the wrong choice outright.
   const setClause = buildUpdateSetClauseCRUD(
-    on.dialect.kind,
+    { dialect: on.dialect, tableName },
     updateEntries,
     await resolveArrayColumnTypes(on, tableName, [Object.fromEntries(updateEntries)]),
     params.encrypted
@@ -102,7 +107,7 @@ async function updateSingleRecord(
   const result = await executeRawOn(
     on.dialect.kind,
     on.tx,
-    sql`UPDATE ${tableIdentifier(tableName)} SET ${setClause} WHERE id = ${recordId}${guard} RETURNING *`
+    sql`UPDATE ${tenantTarget(on.dialect, tableName)} SET ${setClause} WHERE id = ${recordId}${guard}${andWritableWithinReach(on.dialect, tableName)} RETURNING *`
   )
 
   const [updated] = result
@@ -135,7 +140,7 @@ const withCommitted = (
  * Handle update path in upsert
  */
 function handleUpsertUpdate(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   params: {
     readonly session: Readonly<Session>
     readonly tableName: string
@@ -191,7 +196,7 @@ function handleUpsertUpdate(
  * Handle create path in upsert
  */
 function handleUpsertCreate(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   params: {
     readonly session: Readonly<Session>
     readonly tableName: string
@@ -250,7 +255,7 @@ function handleUpsertCreate(
  * Process single upsert operation
  */
 function processSingleUpsert(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   params: {
     readonly session: Readonly<Session>
     readonly tableName: string
@@ -291,7 +296,7 @@ function processSingleUpsert(
  * as what it has become, and written.
  */
 const judgedUpsertRows = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   recordsData: readonly Record<string, unknown>[],
   write: Omit<Parameters<typeof processSingleUpsert>[1], 'fields' | 'index' | 'acc'>
 ) =>
@@ -310,7 +315,7 @@ interface UpsertOptions {
   readonly fieldsToMergeOn: readonly string[]
   readonly insertOnlyFields?: readonly string[]
   readonly hiddenIds?: readonly string[]
-  readonly accounts?: readonly AccountReference[]
+  readonly references?: readonly HeldReference[]
   /** The rules, judged on every row inside the transaction (keyed by row position). */
   readonly judge?: UpsertRuleJudge | undefined
   /** Columns a matched row has written only while empty (signatures). */
@@ -328,7 +333,7 @@ const committedOf = (upserted: UpsertResult): readonly CommittedRowChange[] => u
  * Upsert records (create or update based on merge fields)
  */
 export const upsertRecords =
-  (db: PortableDb, dialect: Dialect) =>
+  (db: PortableDb, dialect: TenantDialect) =>
   (
     session: Readonly<Session>,
     tableName: string,
@@ -351,15 +356,17 @@ export const upsertRecords =
       }
       const result = yield* withOutboxTransaction(
         { client: db, dialect },
+        session.userId,
         committedOf,
         // The entries commit with the rows: their locks order them before a delete for good.
-        entriesBeforeCommit(yield* activityEntriesWriter, session, committedOf)
+        entriesBeforeCommit(yield* activityEntriesWriter(dialect), session, committedOf)
       )(
         (tx) =>
           Effect.gen(function* () {
-            yield* confirmBatchAccounts(tx, dialect, options.accounts)
-            yield* validateAllRecordsHaveRequiredFields({ tx, dialect }, tableName, recordsData)
-            return yield* judgedUpsertRows({ tx, dialect }, recordsData, write)
+            const on = { tx, dialect }
+            yield* confirmBatchReferences(on, tableName, options.references)
+            yield* validateAllRecordsHaveRequiredFields(on, tableName, recordsData)
+            return yield* judgedUpsertRows(on, recordsData, write)
           }),
         (error) => {
           if (error instanceof DatabaseError || error instanceof BusinessRuleViolationError) {

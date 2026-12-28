@@ -6,6 +6,7 @@
  */
 
 import { getSessionFromCtx } from 'better-auth/api'
+import { servesOrganizations } from '@/domain/models/app/auth/organizations-service'
 import { adminPlaneAdmits } from '@/domain/models/app/auth/passkeys-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import { logError } from '@/infrastructure/logging/logger'
@@ -106,6 +107,16 @@ const currentRole = async (ctx: AuthMiddlewareCtx, userId: string): Promise<stri
   return typeof user?.role === 'string' ? user.role : undefined
 }
 
+/** Whether the account administers the app, by its role as stored now. */
+const administersNow = async (
+  ctx: AuthMiddlewareCtx,
+  app: AdminRoleResolvable,
+  userId: string
+): Promise<boolean> => {
+  const role = await currentRole(ctx, userId)
+  return role !== undefined && isAdminEquivalent(role, app)
+}
+
 /**
  * Keep every change to the app's organisation and its groups to administrators.
  *
@@ -130,25 +141,28 @@ const currentRole = async (ctx: AuthMiddlewareCtx, userId: string): Promise<stri
  *   passkey opened is answered as any other account, as at every other
  *   administrator door.
  *
+ * An app serving customer organisations closes every one of these routes, so a
+ * call that reaches the library there is the engine's own, made for a person
+ * whose role inside that organisation it has checked: nothing is judged here.
+ *
  * No session: the route answers 401 on its own, so it is let through. An API
  * key carries no session here (see `applyApiKeyAdminPlaneGuard`, which runs
  * first), so a keyed request raises nothing.
  */
 export async function applyOrganizationAdminGuard(
   ctx: AuthMiddlewareCtx,
-  app: AdminRoleResolvable,
+  app: AdminRoleResolvable & Parameters<typeof servesOrganizations>[0],
   client: PortableDb | undefined
 ): Promise<void> {
   const path = ctx.path ?? ''
-  if (!path.startsWith('/organization/')) return
+  if (!path.startsWith('/organization/') || servesOrganizations(app)) return
   const changing = ORGANIZATION_MUTATION_PATHS.has(path)
 
   const session = await getSessionFromCtx(ctx, { disableRefresh: true })
   const userId = sessionUserId(session)
   if (userId === undefined) return
 
-  const role = await currentRole(ctx, userId)
-  const administers = role !== undefined && isAdminEquivalent(role, app)
+  const administers = await administersNow(ctx, app, userId)
   if (!adminPlaneAdmits(administers, app, session?.session.signInMethod)) {
     if (changing || readsOtherAccounts(ctx, userId)) throw notFoundError()
     return

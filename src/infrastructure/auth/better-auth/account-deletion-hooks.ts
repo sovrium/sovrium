@@ -10,6 +10,7 @@ import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { purgeAccount } from '@/infrastructure/database/account-purge'
 import { resolvePurgeTableAuthorship } from '@/infrastructure/database/account-purge-authorship'
 import { liveErasureSeams } from '@/infrastructure/database/account-purge-objects'
+import { answerErasure } from './account-erasure-answer'
 import { presentsApiKey } from './api-key-admin-plane-guard'
 import { notFoundError } from './auth-not-found'
 import { endpointSucceeded, sessionUserId, type AuthMiddlewareCtx } from './hook-context'
@@ -17,6 +18,7 @@ import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-p
 import type { App } from '@/domain/models/app'
 import type { Auth } from '@/domain/models/app/auth'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
+import type { RunPeopleApp } from '@/domain/models/app/automations/run-named-people-service'
 import type { ErasedApp } from '@/infrastructure/database/account-purge-rail'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
@@ -70,12 +72,18 @@ type AccountDeletionMailer = (
   input: Readonly<{ email: string; name?: string; url: string }>
 ) => Promise<void>
 
-/** The app's tables and forms, as the erasure an immediate account deletion runs reads them. */
+/** The app's tables, forms and automations, as the erasure an immediate account deletion runs reads them. */
 export const erasureScopeOf = (
-  app: Readonly<{ tables?: App['tables']; forms?: App['forms'] }> | undefined
-): Readonly<{ tables: App['tables']; forms: App['forms'] }> => ({
+  app: (Readonly<{ forms?: App['forms'] }> & RunPeopleApp) | undefined
+): Readonly<{ tables: App['tables']; forms: App['forms']; runs: RunPeopleApp }> => ({
   tables: app?.tables,
   forms: app?.forms,
+  runs: {
+    tables: app?.tables,
+    automations: app?.automations,
+    signatures: app?.signatures,
+    auth: app?.auth,
+  },
 })
 
 /**
@@ -90,7 +98,11 @@ export const buildDeleteUserConfig = (
     tables: App['tables']
     /** The app's forms: a booking form's submissions name the bookings the erasure takes. */
     forms?: App['forms']
+    /** What says whom the runs of the app's automations name. */
+    runs: RunPeopleApp
     database: DatabaseService
+    /** The erasure of her rows in the app's outside tables, which goes first. */
+    eraseRowsElsewhere: AuthHookPolicies['eraseRowsElsewhere']
     /**
      * The app's name, which keys the delete of the erased records' AI-field
      * statuses. An instance built with no app (one that serves no request)
@@ -103,7 +115,8 @@ export const buildDeleteUserConfig = (
 ) => {
   if (input.appName === undefined) return undefined
   if (!isImmediateAccountDeletionOpen(input.authConfig, input.emailConfigured)) return undefined
-  const app: ErasedApp = { auth: input.authConfig, name: input.appName, forms: input.forms }
+  const { appName: name, forms, runs } = input
+  const app: ErasedApp = { auth: input.authConfig, name, forms, runs }
   return {
     enabled: true,
     sendDeleteAccountVerification: async (
@@ -112,18 +125,20 @@ export const buildDeleteUserConfig = (
     // Runs when the link is followed, before Better Auth's own deletes: the
     // scheduled purge's erasure itself, which runs the last-admin rail inside
     // its own transaction (the other admins may have been demoted since the
-    // request). A refusal wrote nothing and answers 409 with the rail's words.
+    // request). Her rows in outside tables go first. A refusal wrote nothing and
+    // answers 409 with the rail's words; the failures are `answerErasure`'s.
     // It erases through the client the auth engine writes through.
     beforeDelete: async (user: Readonly<{ id: string }>) => {
-      const outcome = await purge(
-        user.id,
-        (input.tables ?? []).map((table) => resolvePurgeTableAuthorship(input.tables, table.name)),
-        app,
-        liveErasureSeams(input.database)
+      const tables = (input.tables ?? []).map((table) =>
+        resolvePurgeTableAuthorship(input.tables, table.name)
       )
-      if (outcome._tag === 'Refused') {
-        throw new APIError('CONFLICT', { message: outcome.message })
-      }
+      await answerErasure({
+        userId: user.id,
+        app: { auth: input.authConfig, tables: input.tables },
+        eraseRowsElsewhere: input.eraseRowsElsewhere,
+        database: input.database,
+        erase: () => purge(user.id, tables, app, liveErasureSeams(input.database)),
+      })
     },
   }
 }
@@ -173,7 +188,12 @@ export async function applyAccountDeletionBeforeHooks(
   if (userId === undefined) return
   const refusal = await policies.refuseAccountRemoval(userId, app)
   if (refusal === undefined) return
-  throw new APIError('CONFLICT', { message: refusal })
+  throw new APIError(
+    'CONFLICT',
+    refusal.reason === 'last-admin'
+      ? { message: refusal.message }
+      : { success: false, code: 'CONFLICT', ...refusal }
+  )
 }
 
 /**

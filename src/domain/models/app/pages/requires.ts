@@ -47,6 +47,8 @@ export const PAGE_CAPABILITIES = [
   'auth.apiKeys',
   'auth.twoFactor',
   'auth.groups',
+  // The app serves separate customer organisations (`auth.organizations`)
+  'auth.organizations',
   // The sign-in ways and sign-up, so a library block draws only the
   // alternatives the app configured: a strategy the app does not offer is
   // absent from the page, never a dead button

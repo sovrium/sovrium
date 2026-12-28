@@ -38,6 +38,7 @@ DATABASE_URL=postgres://user:password@localhost:5432/app      # PostgreSQL
 - `Error: Invalid port number "99999". Must be between 0 and 65535 (0 = auto-select).`
 - `Error: Server already running (PID: 12345, port: 3000)`: an instance is serving. Stop it with `sovrium stop`. A lock left by a process that crashed or no longer answers on its port is removed on its own; `sovrium stop` clears such a lock too, and never signals the process it names.
 - `Unsupported DATABASE_URL scheme: "./data/app.db". Use postgres://, postgresql://, file:, sqlite:, or :memory:.` A bare filesystem path is not accepted: prefix it with `file:`. See **Database Infrastructure**.
+- `extension "vector" is not available`: the PostgreSQL server lacks pgvector, which every app on PostgreSQL needs. Install it, or use a server that has it. See **Connect Sovrium to PostgreSQL**.
 - `Sovrium could not write its encryption key to /srv/app/.sovrium/encryption-key (EACCES: permission denied).` The data directory is read-only, owned by another user, or a file sits where it should be. Set `SOVRIUM_DATA_DIR` to a directory the process can write (`/var/lib/sovrium`), or set `SOVRIUM_ENCRYPTION_KEY` (64 hex characters) so no key needs to be written. Set the key yourself when the data it protects lives elsewhere, such as an external database with a filesystem that resets. See **Environment Variables**.
 
 ## Prove it live

@@ -29,7 +29,7 @@ Set it yourself when the key and the data do not share a fate: an external datab
 
 ## Constraints
 
-- An `AUTH_SECRET` under 32 characters starts with a warning; from 0.52.0 it is refused.
+- An `AUTH_SECRET` under 32 characters starts with a warning; from 0.53.0 it is refused.
 - A restart that reports "generated" instead of "from" means the previous key is gone, and everything encrypted under it is unreadable.
 - A data directory that cannot be written refuses to start, so the app never runs on a key it would forget.
 - To stop supplying the variable on an existing install, run `sovrium secret adopt` first, so the key is kept in the file.

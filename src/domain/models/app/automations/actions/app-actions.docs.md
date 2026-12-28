@@ -27,6 +27,7 @@ automations:
 - `if-empty` seeds only the tables that hold no rows. `upsert` replays each seed file on its merge key: rows are created or updated, none is deleted. `replace` deletes the rows of each seeded table, then inserts the seed. `reset` brings the whole app back to its seed: rows, accounts, sessions and uploads.
 - `mode` is written literally, never as a template. `tables`, `today` and `dryRun` mean what `--table`, `--today` and `--dry-run` mean for `sovrium seed`.
 - `tables` beside `reset` is refused: a reset covers every table.
+- `reset` is refused in an app holding the tables of customer organisations (`auth.organizations`): it would empty the records of every one of them.
 
 ## Constraints of a reset
 

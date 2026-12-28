@@ -46,7 +46,7 @@ import { deriveInitials } from '@/presentation/design/avatar-initials'
 import { resolveSessionTemplate } from '@/presentation/design/session-template'
 import type { SessionUser } from '@/presentation/design/session-template'
 
-export { resolveSessionTemplate }
+export { deriveInitials, resolveSessionTemplate }
 export type { SessionUser }
 
 /**

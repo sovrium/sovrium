@@ -19,7 +19,7 @@ import {
 import { keptOutputText } from '@/domain/models/app/automations/actions/ssh/ssh-command-output-service'
 import { actionAttributes } from '../shared'
 import { sshHostOf } from './ssh-host'
-import type { ActionHandler, ActionOutcome } from '../shared'
+import type { ActionHandler, ActionOutcome, ActionRunContext } from '../shared'
 
 /**
  * `ssh/command`: run the command fixed in the config on the host its `ssh`
@@ -87,13 +87,25 @@ const END_OF_OPTIONS = '--'
 /**
  * The arguments as the config wrote them, before rendering, or `undefined` when
  * the step's raw props are not at hand: every argument is then judged as
- * rendered from run data (fail closed).
+ * rendered from run data (fail closed). A step of a loop or a branch, and a
+ * named action code calls, carry them under `$configuredProps`.
+ *
+ * Final props without them are a direct call's: code built them, so where each
+ * argument comes from is not known. Only the `--` it passes is taken as
+ * written; every other argument is judged as rendered from run data.
  */
-const authoredArgsOf = (rawAction: Props | undefined): readonly unknown[] | undefined => {
-  const props = rawAction?.['props']
+const authoredArgsOf = (
+  runContext: ActionRunContext | undefined,
+  args: readonly unknown[]
+): readonly unknown[] | undefined => {
+  const configured = runContext?.rawAction['$configuredProps']
+  if (configured === undefined && runContext?.propsFinal === true) {
+    return args.map((value) => (value === END_OF_OPTIONS ? value : undefined))
+  }
+  const props = configured ?? runContext?.rawAction['props']
   if (typeof props !== 'object' || props === null) return undefined
-  const { args } = props as Props
-  return Array.isArray(args) ? args : undefined
+  const { args: authored } = props as Props
+  return Array.isArray(authored) ? authored : undefined
 }
 
 const isLiteral = (authored: unknown): boolean =>
@@ -131,13 +143,13 @@ const wordOf = (text: string, authored: unknown): string | undefined =>
  */
 const commandLineOf = (
   props: Props,
-  rawAction: Props | undefined
+  runContext: ActionRunContext | undefined
 ):
   | { readonly line: string }
   | { readonly nulArgument: number }
   | { readonly optionArgument: number } => {
   const args = Array.isArray(props['args']) ? (props['args'] as readonly unknown[]) : []
-  const authored = authoredArgsOf(rawAction)
+  const authored = authoredArgsOf(runContext, args)
   const texts = args.map(argumentText)
   const words = texts.map((text, position) => wordOf(text, authored?.[position]))
   const nul = words.findIndex((word) => word === undefined)
@@ -194,7 +206,7 @@ export const handleSshCommand: ActionHandler = (action, app, automation, runCont
   const props = (action['props'] ?? {}) as Props
   const step = String(action['name'] ?? '')
   return Effect.gen(function* () {
-    const command = commandLineOf(props, runContext?.rawAction)
+    const command = commandLineOf(props, runContext)
     if ('nulArgument' in command) {
       return failed(
         step,

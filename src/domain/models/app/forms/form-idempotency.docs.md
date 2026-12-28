@@ -35,7 +35,7 @@ forms:
 - A key that is not 16 to 128 letters, digits, `-` or `_`: `400`, nothing stored.
 - Only a success holds a key: a submission refused for a missing field leaves it free for the corrected retry.
 - A sending answered busy holds no key: the form keeps every answer, says in the page language how many seconds to wait (at most 60), and focuses Send.
-- A key belongs to its caller (an account, or a signed-out browser): the same key from another one is different, even from one address. A signed-out retry dropping the `sovrium_visitor_key` cookie is new.
+- A key belongs to its caller (an account, or a signed-out browser): the same key from another one is different, even from one address. In an app serving customer organisations, so is the same key sent from another of hers. With `auth.passkeys.requireForAdmin` on, a session opened with a passkey holds its own keys. A signed-out retry dropping the `sovrium_visitor_key` cookie is new.
 - Keys live in the running server's memory: a restart forgets them, each process keeps its own, and an answer over 64 KB is not kept.
 
 ## Prove it live

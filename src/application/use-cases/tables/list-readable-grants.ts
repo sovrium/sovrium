@@ -17,6 +17,7 @@ import {
 import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { declaresWriteOnly } from '@/domain/models/app/tables/write-only-field-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** One grant, with what a reader needs to read it without a second request. */
@@ -75,7 +76,11 @@ const labelsOfTable = (app: App, tableSlug: string, grants: readonly UserAccessR
 export const listReadableGrants = (
   app: App,
   filter: Readonly<UserAccessFilter>
-): Effect.Effect<readonly ReadableGrant[], UserAccessDatabaseError, UserAccessRepository> =>
+): Effect.Effect<
+  readonly ReadableGrant[],
+  UserAccessDatabaseError,
+  UserAccessRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* UserAccessRepository
     const grants = yield* repo.list(filter)

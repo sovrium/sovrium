@@ -55,6 +55,7 @@ import type {
 } from '@/application/ports/services/record-webhook-dispatcher'
 import type { TriggerRequester } from '@/application/use-cases/automations/resolve-trigger-data'
 import type { TriggerRecordEventInput } from '@/application/use-cases/automations/trigger-record-event'
+import type { FilesNamedBy } from '@/application/use-cases/buckets/files-named-by'
 import type { App } from '@/domain/models/app'
 
 /** The write's answer: the record as the caller may read it. */
@@ -77,10 +78,17 @@ export interface RecordCreateInput {
   readonly tableName: string
   /** The validated fields, as the caller asked to write them (pre-baseline). */
   readonly fields: StoredRow
+  /** Who names the files the record stores, stated by every road: asked on the values as stored. */
+  readonly filesNamedBy: FilesNamedBy
   /** The caller's role, which judges the echo; absent for a write no person made. */
   readonly userRole?: string
   /** The caller's groups: a field read grant may name a group. */
   readonly userGroups?: readonly string[]
+  /**
+   * The table's rules were judged for this very record already, as the person
+   * who asks for it: the system writes it (the opening of an organisation).
+   */
+  readonly rulesJudged?: true
   /** The reader a link target is judged as — a visitor's record included. */
   readonly linkReader?: LinkReader
   /** The request origin, for the attachment URLs of the echo. */
@@ -189,14 +197,16 @@ export function orchestrateRecordCreate<E, R, RD = never, RA = never>(
  * The rules' step of a create: the row as it will be stored, stamped with the
  * writer, the caller's role read against `exemptRoles`.
  */
-const createRulesStep = (input: RecordCreateInput) => (fields: StoredRow) =>
-  authorizeBusinessRules({
+const createRulesStep = (input: RecordCreateInput) => (fields: StoredRow) => {
+  if (input.rulesJudged === true) return Effect.void
+  return authorizeBusinessRules({
     ...{ app: input.app, tableName: input.tableName },
     userId: (input.writer ?? input.session).userId,
     ...(input.userRole === undefined ? {} : { userRole: input.userRole }),
     ...(input.userGroups === undefined ? {} : { userGroups: input.userGroups }),
     writes: [{ op: 'create', change: fields }],
   })
+}
 
 /**
  * One create with every side effect it carries, its record automations started by
@@ -246,6 +256,7 @@ function createCheckedRecord<RA>(
           tableName,
           fields,
           app,
+          filesNamedBy: input.filesNamedBy,
           ...(input.userRole === undefined ? {} : { userRole: input.userRole }),
           ...(input.userGroups === undefined ? {} : { userGroups: input.userGroups }),
           ...(input.origin === undefined ? {} : { origin: input.origin }),

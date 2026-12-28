@@ -21,6 +21,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** The reader a filter's conditions are rewritten for. */
@@ -72,7 +73,7 @@ export const listFilterForReader = (
 ): Effect.Effect<
   QueryFilter | undefined,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   withReaderLinkConditions(translatedFilter(query), reader).pipe(
     Effect.withSpan('tables.list-filter-for-reader')

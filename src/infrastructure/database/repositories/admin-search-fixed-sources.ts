@@ -9,11 +9,16 @@ import { sql, type SQL } from 'drizzle-orm'
 import { stripStorageKeyUuidPrefix } from '@/domain/kernel/identity/storage-key'
 import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import {
+  organizationColumnOf,
+  organizationReadIn,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
 import { bestEffort } from '@/infrastructure/logging/best-effort'
 import { notClaimed } from '@/infrastructure/storage/catalog-claim'
 import type { AdminSearchUpsertRow } from '@/application/ports/repositories/admin-search-repository'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
+import type { TenantDialect } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /**
  * The admin search index's five fixed sources — form submissions, automation
@@ -83,7 +88,7 @@ const momentOf = (raw: unknown, now: Readonly<Date>): Date => {
  */
 export const readSubmissions = (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   formTitles: Readonly<Record<string, string>>,
   now: Readonly<Date>
 ): Promise<readonly AdminSearchUpsertRow[]> =>
@@ -91,7 +96,7 @@ export const readSubmissions = (
     executeRawOn(
       dialect.kind,
       db,
-      sql`SELECT id AS entity_id, form_name, submitted_at
+      sql`SELECT id AS entity_id, form_name, submitted_at${organizationColumnOf(dialect)}
         FROM ${dialect.sql.systemTableRef('form_submissions')}
         WHERE deleted_at IS NULL AND (status IS NULL OR status <> 'draft') -- a draft was never sent
         LIMIT 500`
@@ -111,16 +116,21 @@ export const readSubmissions = (
           body: `${entityId} ${formName}`,
           href: `/_admin/submissions/${formName}?record=${encodeURIComponent(entityId)}`,
           updatedAt: momentOf(row['submitted_at'], now),
+          ...organizationReadIn(row),
         }
       })
     ),
     []
   )
 
-/** Read automation runs into index rows — never a run whose values were erased with an account. */
+/**
+ * Read automation runs into index rows: the automation's name and the run's
+ * status. Never its error, whose words can quote a record or an address: the
+ * runs page searches those. Never a run whose values were erased with an account.
+ */
 export const readRuns = (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   now: Readonly<Date>
 ): Promise<readonly AdminSearchUpsertRow[]> =>
   bestEffort('[admin-search] search source unreadable', { source: 'runs' }).promise(
@@ -128,7 +138,7 @@ export const readRuns = (
       dialect.kind,
       db,
       sql`SELECT r.id AS entity_id, d.name AS automation_name, r.status AS status,
-               COALESCE(r.error, '') AS error, COALESCE(r.started_at, r.created_at) AS started_at
+               COALESCE(r.started_at, r.created_at) AS started_at${organizationColumnOf(dialect, 'r')}
         FROM ${dialect.sql.systemTableRef('automation_runs')} AS r
         LEFT JOIN ${dialect.sql.systemTableRef('automation_definitions')} AS d ON d.id = r.automation_id
         WHERE r.values_erased_at IS NULL
@@ -139,15 +149,15 @@ export const readRuns = (
           typeof row['automation_name'] === 'string'
             ? row['automation_name']
             : String(row['entity_id'])
-        const status = typeof row['status'] === 'string' ? row['status'] : ''
         const entityId = String(row['entity_id'])
         return {
           type: 'run',
           entityId,
           title: name,
-          body: `${status} ${typeof row['error'] === 'string' ? row['error'] : ''}`.trim(),
+          body: typeof row['status'] === 'string' ? row['status'] : '',
           href: `/_admin/runs/${encodeURIComponent(entityId)}`,
           updatedAt: momentOf(row['started_at'], now),
+          ...organizationReadIn(row),
         }
       })
     ),
@@ -192,14 +202,14 @@ export const readUsers = (
  */
 export const readFiles = (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   now: Readonly<Date>
 ): Promise<readonly AdminSearchUpsertRow[]> =>
   bestEffort('[admin-search] search source unreadable', { source: 'files' }).promise(
     executeRawOn(
       dialect.kind,
       db,
-      sql`SELECT id AS entity_id, filename, created_at
+      sql`SELECT id AS entity_id, filename, created_at${organizationColumnOf(dialect)}
         FROM ${dialect.sql.systemTableRef('file_storage_metadata')}
         WHERE ${notClaimed()}
         LIMIT 500`
@@ -221,6 +231,7 @@ export const readFiles = (
             .trim(),
           href: '/_admin/files',
           updatedAt: momentOf(row['created_at'], now),
+          ...organizationReadIn(row),
         }
       })
     ),
@@ -230,7 +241,7 @@ export const readFiles = (
 /** Read agent conversations into index rows (title/agent only). */
 export const readConversations = (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   now: Readonly<Date>
 ): Promise<readonly AdminSearchUpsertRow[]> =>
   bestEffort('[admin-search] search source unreadable', { source: 'conversations' }).promise(
@@ -238,7 +249,7 @@ export const readConversations = (
       dialect.kind,
       db,
       sql`SELECT id AS entity_id, COALESCE(title, '') AS title, COALESCE(agent_name, '') AS agent_name,
-               updated_at
+               updated_at${organizationColumnOf(dialect)}
         FROM ${dialect.sql.systemTableRef('ai_conversations')}
         LIMIT 500`
     ).then((rows) =>
@@ -256,6 +267,7 @@ export const readConversations = (
           body: typeof row['agent_name'] === 'string' ? row['agent_name'] : '',
           href: '/_admin/conversations',
           updatedAt: momentOf(row['updated_at'], now),
+          ...organizationReadIn(row),
         }
       })
     ),

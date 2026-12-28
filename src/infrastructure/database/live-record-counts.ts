@@ -37,12 +37,14 @@ import { logWarning } from '@/infrastructure/logging/logger'
 import { withReadOnlyTx } from './schema/schema-dry-run'
 import { postgresClientOptions } from './sql/postgres-client-options'
 import { postgresTransactionLike, type TransactionLike } from './sql/sql-execution'
+import { listMemberCondition } from './table-queries/server-operator-fragment'
 import type { DatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
 
 /**
- * What to count: the live records of a kind of thing, those holding a value in
- * one detail, or those whose details equal the values given; or the accounts
- * of the app signing in with one email address.
+ * What to count: the live records of a kind of thing (or those in its trash),
+ * those holding a value in one detail, those whose details equal the values
+ * given, or those whose list holds one of them; or the accounts of the app
+ * signing in with one email address.
  */
 export type RecordCountTarget =
   | {
@@ -53,8 +55,13 @@ export type RecordCountTarget =
       /** Details (stored names) and the value each must equal, compared as text. */
       readonly where?:
         ReadonlyArray<{ readonly column: string; readonly value: string }> | undefined
+      /** A detail holding several values, and those of which each record must hold one at least, letter case kept. */
+      readonly holdsAny?:
+        { readonly column: string; readonly values: readonly string[] } | undefined
       /** With `column`: count only the records sharing their value with another one. */
       readonly duplicates?: true | undefined
+      /** Count the records in the trash instead of the live ones; none when the table keeps no trash. */
+      readonly trashed?: true | undefined
     }
   | {
       /** An email address: the accounts of the app signing in with it, letter case ignored. */
@@ -118,15 +125,40 @@ const countAccounts = async (tx: TransactionLike, email: string): Promise<Record
   return numberOf(rows)
 }
 
-/** `"column" = $n` (or `?`), its value bound, for each condition. */
-const equalsConditions = (
+type TableTarget = Extract<RecordCountTarget, { readonly table: string }>
+
+/** Every detail a target names: each must be a column of its table. */
+const columnsNamed = ({ column, where = [], holdsAny }: TableTarget): readonly string[] => [
+  ...(column === undefined ? [] : [column]),
+  ...where.map((condition) => condition.column),
+  ...(holdsAny === undefined ? [] : [holdsAny.column]),
+]
+
+/**
+ * The conditions comparing a value, each bound: a detail equal to it, then a
+ * list holding one of several. `values` are in the order of the placeholders.
+ */
+const boundConditions = (
   tx: TransactionLike,
-  where: ReadonlyArray<{ readonly column: string; readonly value: string }>
-): readonly string[] =>
-  where.map(
+  { where = [], holdsAny }: TableTarget
+): { readonly conditions: readonly string[]; readonly values: readonly string[] } => {
+  const placeholder = (index: number): string =>
+    tx.dialect === 'postgres' ? `$${String(index + 1)}` : '?'
+  const equal = where.map(
     (condition, index) =>
-      `CAST(${quoteSqlIdentifier(condition.column)} AS TEXT) = ${tx.dialect === 'postgres' ? `$${String(index + 1)}` : '?'}`
+      `CAST(${quoteSqlIdentifier(condition.column)} AS TEXT) = ${placeholder(index)}`
   )
+  const values = where.map((condition) => condition.value)
+  if (holdsAny === undefined) return { conditions: equal, values }
+  const list = quoteSqlIdentifier(holdsAny.column)
+  const held = holdsAny.values.map((_, index) =>
+    listMemberCondition(tx.dialect, list, placeholder(where.length + index))
+  )
+  return {
+    conditions: [...equal, `(${held.join(' OR ')})`],
+    values: [...values, ...holdsAny.values],
+  }
+}
 
 /** The records whose `column` value another live record of `table` also holds; identifiers quoted. */
 const sharedValueCondition = (table: string, column: string, live: readonly string[]): string => {
@@ -138,7 +170,7 @@ const sharedValueCondition = (table: string, column: string, live: readonly stri
 /** What a target's `column` adds: a value held, and shared with another record when asked. */
 const columnConditions = (
   table: string,
-  target: Extract<RecordCountTarget, { readonly table: string }>,
+  target: TableTarget,
   live: readonly string[]
 ): readonly string[] => {
   if (target.column === undefined) return []
@@ -148,28 +180,28 @@ const columnConditions = (
     : [held]
 }
 
+/** Live records alone, or those in the trash alone; `undefined` for the trash of a table keeping none. */
+const keptConditions = (
+  columns: readonly string[],
+  trashed: boolean
+): readonly string[] | undefined => {
+  if (!columns.includes('deleted_at')) return trashed ? undefined : []
+  return [trashed ? 'deleted_at IS NOT NULL' : 'deleted_at IS NULL']
+}
+
 const countOne = async (tx: TransactionLike, target: RecordCountTarget): Promise<RecordCount> => {
   if ('account' in target) return countAccounts(tx, target.account)
   const table = sanitizeTableName(target.table)
   if (!IDENTIFIER.test(table)) return null
   const columns = await columnsOf(tx, table)
   if (columns.length === 0) return 0
-  if (target.column !== undefined && !columns.includes(target.column)) return null
-  const where = target.where ?? []
-  if (where.some((condition) => !columns.includes(condition.column))) return null
-  const live = columns.includes('deleted_at') ? ['deleted_at IS NULL'] : []
-  const conditions = [
-    ...live,
-    ...columnConditions(table, target, live),
-    ...equalsConditions(tx, where),
-  ]
+  if (columnsNamed(target).some((column) => !columns.includes(column))) return null
+  const kept = keptConditions(columns, target.trashed === true)
+  if (kept === undefined) return 0
+  const bound = boundConditions(tx, target)
+  const conditions = [...kept, ...columnConditions(table, target, kept), ...bound.conditions]
   return withinCeiling(
-    numberOf(
-      await tx.unsafe(
-        boundedCountStatement(table, conditions),
-        where.map((condition) => condition.value)
-      )
-    )
+    numberOf(await tx.unsafe(boundedCountStatement(table, conditions), bound.values))
   )
 }
 

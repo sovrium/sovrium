@@ -21,6 +21,7 @@ import {
 } from '@/application/ports/repositories/automations/notification-repository'
 import { EmailSender } from '@/application/ports/services/email-sender'
 import { findUserEmailsByIds } from '@/application/use-cases/auth/find-user-email'
+import { keepPeopleWrittenTo } from '@/application/use-cases/tables/user-organization-check'
 import { mailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import {
   changeChannels,
@@ -31,6 +32,8 @@ import {
 } from '@/domain/models/app/notifications/notifications-service'
 import { logError } from '@/infrastructure/logging/logger'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { DatabaseError } from '@/domain/errors'
 import type { App } from '@/domain/models/app'
 
 /** The most notifications a list answers: the newest ones. */
@@ -50,6 +53,10 @@ export interface NotificationRequest {
   readonly title: string
   readonly body: string | undefined
   readonly source: { readonly table: string; readonly recordId: string } | undefined
+  /** The account the run was started as, and whether she started it by hand. */
+  readonly startedAs: { readonly userId: string | undefined; readonly byPerson: boolean }
+  /** Whether staff alone hear of it, whoever else is named: its record is of a closed organisation. */
+  readonly staffAlone: boolean
 }
 
 /**
@@ -90,29 +97,37 @@ const emailOne = (app: App, to: string, request: NotificationRequest) =>
     Effect.orElseSucceed(() => 0)
   )
 
+/** The account address of each recipient who exists and whom the run writes to. */
+const addressesReached = (app: App, { recipientIds, startedAs, staffAlone }: NotificationRequest) =>
+  Effect.gen(function* () {
+    const written = yield* keepPeopleWrittenTo({ app, ...startedAs, staffAlone }, [
+      ...new Set(recipientIds),
+    ])
+    const read = yield* Effect.forEach(batchesOf(written, RECIPIENT_BATCH), findUserEmailsByIds)
+    return new Map(read.flatMap((batch) => [...batch]))
+  })
+
 /**
  * Write one notification per recipient who exists, on the channels she chose
  * for the kind (its defaults where she chose none): a row she lists in the app
  * or a digest collects, and an email to her account address. An id that names
- * nobody is skipped. Answers how many were notified, and how many by email.
+ * nobody is skipped, and so is somebody outside the organisation the run works
+ * in, staff aside, and everybody but staff for a record of a closed
+ * organisation (`keepPeopleWrittenTo`). Answers how many were notified, and
+ * how many by email.
  */
 export const sendNotificationsProgram = (
   app: App,
   request: NotificationRequest
 ): Effect.Effect<
   { readonly notified: number; readonly emailed: number },
-  NotificationDatabaseError,
-  NotificationRepository | AuthRepository | EmailSender
+  NotificationDatabaseError | DatabaseError,
+  NotificationRepository | OrganizationBoundary | AuthRepository | EmailSender
 > =>
   Effect.gen(function* () {
     const kind = declaredKind(app.notifications, request.kind)
     if (kind === undefined) return { notified: 0, emailed: 0 }
-    const recipients = batchesOf([...new Set(request.recipientIds)], RECIPIENT_BATCH)
-    const addresses = new Map(
-      (yield* Effect.forEach(recipients, (batch) => findUserEmailsByIds(batch))).flatMap(
-        (batch) => [...batch]
-      )
-    )
+    const addresses = yield* addressesReached(app, request)
     const people = [...addresses.keys()]
     const repo = yield* NotificationRepository
     const chosen = chosenByPerson(
@@ -152,7 +167,7 @@ export const listMyNotificationsProgram = (
 ): Effect.Effect<
   { readonly notifications: readonly StoredNotification[]; readonly unreadCount: number },
   NotificationDatabaseError,
-  NotificationRepository
+  NotificationRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* NotificationRepository
@@ -169,7 +184,7 @@ export const markMyNotificationReadProgram = (
 ): Effect.Effect<
   { readonly notification: StoredNotification; readonly unreadCount: number } | undefined,
   NotificationDatabaseError,
-  NotificationRepository
+  NotificationRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* NotificationRepository
@@ -184,7 +199,7 @@ export const markAllMyNotificationsReadProgram = (
 ): Effect.Effect<
   { readonly marked: number; readonly unreadCount: number },
   NotificationDatabaseError,
-  NotificationRepository
+  NotificationRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* NotificationRepository
@@ -196,7 +211,11 @@ export const markAllMyNotificationsReadProgram = (
 export const myNotificationPreferencesProgram = (
   app: App,
   userId: string
-): Effect.Effect<readonly KindPreference[], NotificationDatabaseError, NotificationRepository> =>
+): Effect.Effect<
+  readonly KindPreference[],
+  NotificationDatabaseError,
+  NotificationRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* NotificationRepository
     const chosen = chosenByPerson(yield* repo.preferencesOf([userId]))
@@ -220,7 +239,7 @@ export const changeMyNotificationPreferencesProgram = (
   | { readonly _tag: 'Undeclared'; readonly undeclared: readonly string[] }
   | { readonly _tag: 'Changed'; readonly preferences: readonly KindPreference[] },
   NotificationDatabaseError,
-  NotificationRepository
+  NotificationRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const undeclared = changes
@@ -256,7 +275,7 @@ export const exportMyNotificationsProgram = (
     readonly preferences: readonly ChosenChannels[]
   },
   NotificationDatabaseError,
-  NotificationRepository
+  NotificationRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* NotificationRepository

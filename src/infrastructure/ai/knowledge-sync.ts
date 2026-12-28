@@ -25,6 +25,7 @@ import {
   resolveChunkSettings,
   type ChunkSettings,
 } from '@/domain/models/app/agents/rag-chunking'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import { INTRINSIC_DELETED_AT_COLUMN } from '@/domain/models/app/tables/system-fields'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
@@ -33,7 +34,7 @@ import { bestEffort } from '@/infrastructure/logging/best-effort'
 import { logError } from '@/infrastructure/logging/logger'
 import { countRowsBy, embedChunksToRows, ragSyncLayerOver, swallowLogged } from './embed-pipeline'
 import type { RagSyncServices } from './embed-pipeline'
-import type { RagAgent } from './rag-agent-input'
+import type { RagAgent, RagKnowledgeTable } from './rag-agent-input'
 import type { NewEmbedding } from '@/application/ports/repositories/ai/ai-embedding-repository'
 import type { AiService } from '@/application/ports/services/ai-service'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
@@ -41,22 +42,15 @@ import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 /** A record loaded from a knowledge table — `id` plus the requested fields. */
 interface KnowledgeRecord {
   readonly id: string
+  /** The customer organisation it belongs to, in a table where each record has one. */
+  readonly organizationId?: string
   readonly fields: Readonly<Record<string, string>>
-}
-
-/** One table-knowledge entry on an agent. */
-interface KnowledgeTableEntry {
-  readonly table: string
-  readonly fields: ReadonlyArray<string>
-  /** `fields` partitioned by effective read grant; absent = one group. */
-  readonly fieldGroups?: ReadonlyArray<ReadonlyArray<string>>
-  readonly filter?: Readonly<Record<string, unknown>>
 }
 
 /** An agent's table-knowledge configuration. */
 interface AgentKnowledgeInput {
   readonly name: string
-  readonly tables: ReadonlyArray<KnowledgeTableEntry>
+  readonly tables: ReadonlyArray<RagKnowledgeTable>
 }
 
 /** Per-table chunk counts produced by a sync run. */
@@ -84,6 +78,18 @@ class KnowledgeTableUnreadable extends Data.TaggedError('KnowledgeTableUnreadabl
   readonly cause: unknown
 }> {}
 
+/** One row of a knowledge table as text, with its organisation when the read named it. */
+const recordRead = (
+  row: Readonly<Record<string, unknown>>,
+  fields: ReadonlyArray<string>
+): KnowledgeRecord => ({
+  id: String(row['id']),
+  fields: Object.fromEntries(fields.map((field) => [field, String(row[field] ?? '')])),
+  ...(row[ORGANIZATION_COLUMN] === undefined
+    ? {}
+    : { organizationId: String(row[ORGANIZATION_COLUMN]) }),
+})
+
 /**
  * Load the live records for one knowledge-table entry. Selects `id` plus each
  * configured field, applying the optional equality filter. Failures resolve
@@ -94,11 +100,16 @@ const loadKnowledgeRecords = (input: {
   readonly table: string
   readonly fields: ReadonlyArray<string>
   readonly filter: Readonly<Record<string, unknown>> | undefined
+  readonly perOrganization?: boolean | undefined
 }): Effect.Effect<ReadonlyArray<KnowledgeRecord>, never> =>
   Effect.tryPromise({
     try: async () => {
       const columns = sql.join(
-        ['id', ...input.fields].map((column) => sql.identifier(column)),
+        [
+          'id',
+          ...(input.perOrganization === true ? [ORGANIZATION_COLUMN] : []),
+          ...input.fields,
+        ].map((column) => sql.identifier(column)),
         sql`, `
       )
       const filterEntries = Object.entries(input.filter ?? {})
@@ -108,6 +119,10 @@ const loadKnowledgeRecords = (input: {
       const whereClause = sql` WHERE ${sql.join(
         [
           sql`${sql.identifier(INTRINSIC_DELETED_AT_COLUMN)} IS NULL`,
+          // A record filed under no organisation yet is nobody's to search.
+          ...(input.perOrganization === true
+            ? [sql`${sql.identifier(ORGANIZATION_COLUMN)} IS NOT NULL`]
+            : []),
           ...filterEntries.map(([key, value]) => sql`${sql.identifier(key)} = ${value as string}`),
         ],
         sql` AND `
@@ -118,15 +133,7 @@ const loadKnowledgeRecords = (input: {
         // `help_articles`, and `"Help Articles"` is a relation nobody created.
         sql`SELECT ${columns} FROM ${tableIdentifier(input.table)}${whereClause}`
       )
-      return rows.map((row): KnowledgeRecord => {
-        const fields = Object.fromEntries(
-          input.fields.map((field) => {
-            const value = row[field]
-            return [field, value === null || value === undefined ? '' : String(value)] as const
-          })
-        )
-        return { id: String(row['id']), fields }
-      })
+      return rows.map((row) => recordRead(row, input.fields))
     },
     // Keep the cause so the tap below can name it. A `catch: () => []` here (and
     // again in the `orElseSucceed`) would discard it, so a renamed table and an
@@ -153,6 +160,7 @@ interface PendingChunk {
   readonly chunkIndex: number
   readonly content: string
   readonly fields: ReadonlyArray<string>
+  readonly organizationId?: string
 }
 
 /**
@@ -172,6 +180,7 @@ const toTableEmbeddingRow = (
   content: chunk.content,
   embedding,
   metadata: { table: chunk.table, recordId: chunk.recordId, fields: chunk.fields },
+  ...(chunk.organizationId === undefined ? {} : { organizationId: chunk.organizationId }),
 })
 
 /**
@@ -205,6 +214,7 @@ const recordToChunks = (
       chunkIndex,
       content,
       fields,
+      ...(record.organizationId === undefined ? {} : { organizationId: record.organizationId }),
     }))
 
 /** The field groups of an entry: its partition, or one group of every field. */
@@ -241,6 +251,7 @@ const syncAgentKnowledge = (input: {
         table: entry.table,
         fields: entry.fields,
         filter: entry.filter,
+        perOrganization: entry.perOrganization,
       }).pipe(
         Effect.map((records) =>
           records.flatMap((record) =>
@@ -293,13 +304,7 @@ export const runSyncKnowledgeAtStartup = async (input: {
 }): Promise<Readonly<Record<string, SyncKnowledgeStats>>> => {
   const agents = (input.agents ?? [])
     .map((agent): AgentKnowledgeInput => {
-      const tableEntries = (agent.knowledge?.tables ?? []).map((t) => ({
-        table: t.table,
-        fields: t.fields,
-        ...(t.fieldGroups !== undefined ? { fieldGroups: t.fieldGroups } : {}),
-        ...(t.filter !== undefined ? { filter: t.filter } : {}),
-      }))
-      return { name: agent.name, tables: tableEntries }
+      return { name: agent.name, tables: agent.knowledge?.tables ?? [] }
     })
     .filter((agent) => agent.tables.length > 0)
   if (agents.length === 0) return {}
@@ -316,20 +321,11 @@ export const runSyncKnowledgeAtStartup = async (input: {
  */
 export const buildKnowledgeBindings = (
   agents: ReadonlyArray<RagAgent> | undefined
-): ReadonlyArray<{
-  readonly agentName: string
-  readonly table: string
-  readonly fields: ReadonlyArray<string>
-  readonly fieldGroups?: ReadonlyArray<ReadonlyArray<string>>
-  readonly filter?: Readonly<Record<string, unknown>>
-}> =>
+): ReadonlyArray<RagKnowledgeTable & { readonly agentName: string }> =>
   (agents ?? []).flatMap((agent) =>
     (agent.knowledge?.tables ?? []).map((t) => ({
       agentName: agent.name,
-      table: t.table,
-      fields: t.fields,
-      ...(t.fieldGroups !== undefined ? { fieldGroups: t.fieldGroups } : {}),
-      ...(t.filter !== undefined ? { filter: t.filter } : {}),
+      ...t,
     }))
   )
 
@@ -341,6 +337,7 @@ const loadSingleRecord = (input: {
   readonly table: string
   readonly fields: ReadonlyArray<string>
   readonly filter: Readonly<Record<string, unknown>> | undefined
+  readonly perOrganization?: boolean | undefined
   readonly recordId: string
 }): Effect.Effect<KnowledgeRecord | undefined, never, Database> => {
   const unread = bestEffort('[ai-rag] knowledge record not read', { table: input.table })
@@ -363,6 +360,7 @@ export const embedKnowledgeRecord = async (input: {
   readonly fields: ReadonlyArray<string>
   readonly fieldGroups?: ReadonlyArray<ReadonlyArray<string>> | undefined
   readonly filter: Readonly<Record<string, unknown>> | undefined
+  readonly perOrganization?: boolean | undefined
   readonly recordId: string
   readonly rag: RagSyncServices
 }): Promise<void> => {

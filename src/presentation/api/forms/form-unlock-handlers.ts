@@ -10,7 +10,6 @@ import {
   evaluateFormAccessForRequest,
   formPasswordDoor,
 } from '@/presentation/api/forms/access-gate'
-import { apiBodyLimit, apiBodyLimitBytes } from '@/presentation/api/middleware/request-body-limit'
 import { apiGatewayTimeout } from '@/presentation/api/middleware/request-guards'
 import { servedFormOf } from './draft-form-gate'
 import { awaitForm, runFormProgram } from './form-program'
@@ -36,15 +35,11 @@ export const formPrompt = (c: Context) => {
 
 /**
  * What the prompt's posts outside `/api/*` (`/forms/:name`, `form.path`) carry
- * themselves, as every `/api/*` route gets them: its body limit and its
- * deadline, sized by the server's environment `env`. The per-address ceiling
- * is mounted with the others (`api-ip-ceiling.ts`).
+ * themselves, as every `/api/*` route gets it: its deadline, sized by the
+ * server's environment `env`. The per-address ceiling is mounted with the
+ * others (`api-ip-ceiling.ts`), and the body limit ahead of every route.
  */
-export const unlockPostGuards = (
-  env: ProcessEnvShape
-): readonly [MiddlewareHandler, MiddlewareHandler] => {
-  return [apiBodyLimit(apiBodyLimitBytes(env)), apiGatewayTimeout(env)]
-}
+export const unlockPostGuard = (env: ProcessEnvShape): MiddlewareHandler => apiGatewayTimeout(env)
 
 /**
  * A password typed at a form's prompt: `POST /forms/:name`, `POST <form.path>`,

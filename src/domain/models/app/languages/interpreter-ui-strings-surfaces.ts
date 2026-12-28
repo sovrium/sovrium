@@ -111,6 +111,18 @@ export const SURFACE_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
   },
   'forms.rejected': { en: 'This submission was rejected', fr: 'Cet envoi a été refusé.' },
 
+  // ---- What a page drawn in another customer organisation sent (`auth.organizations`) ----
+  /** `{organization}` is the name of the one its reader works in now. */
+  'organization.changed': {
+    en: 'You now work in {organization}. Nothing was saved from this page: open it again to continue there.',
+    fr: 'Vous travaillez maintenant dans {organization}. Rien n’a été enregistré depuis cette page : rouvrez-la pour y continuer.',
+  },
+  /** The same, for a reader who works in none any more. */
+  'organization.changed.none': {
+    en: 'You work in no organisation at the moment. Nothing was saved from this page: choose one to continue.',
+    fr: 'Vous ne travaillez dans aucune organisation pour le moment. Rien n’a été enregistré depuis cette page : choisissez-en une pour continuer.',
+  },
+
   // ---- A hosted form's refusals of a ranking and a grid, its one-question
   // progress bar, its save-for-later refusal; an enrolment page's reason ----
   /** Above an enrolment form, for an account the app requires to enrol; `{app}` is its name. */

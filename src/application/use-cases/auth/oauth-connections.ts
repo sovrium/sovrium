@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Effect } from 'effect'
+import { DateTime, Effect } from 'effect'
 import { OAuthConnectionRepository } from '@/application/ports/repositories/auth/oauth-connection-repository'
 import {
   connectedClientIdentity,
@@ -16,6 +16,7 @@ import type { AuditLogRepository } from '@/application/ports/repositories/admin/
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type {
   OAuthConnectionError,
+  OAuthConnectionKey,
   OAuthConnectionRecord,
 } from '@/application/ports/repositories/auth/oauth-connection-repository'
 import type { AccountExportConnectedApp } from '@/domain/models/api/auth/account/export'
@@ -161,6 +162,21 @@ export const setOAuthConnectionAccess = (input: {
   }).pipe(Effect.withSpan('auth.set-oauth-connection-access'))
 
 /**
+ * What `userId`'s standing connection to the client `clientId` may do in the
+ * organisation `organizationId`, `undefined` when she holds none there: her
+ * connections to the same client in other organisations say nothing of it.
+ */
+export const oauthConnectionAccessIn = Effect.fn('auth.oauth-connection-access-in')(function* (
+  connection: OAuthConnectionKey
+) {
+  const now = yield* DateTime.now
+  return yield* (yield* OAuthConnectionRepository).connectionAccess(
+    connection,
+    DateTime.toDate(now)
+  )
+})
+
+/**
  * Record the access a person chose when she allowed the client `clientId`,
  * on the consent the sign-in library has just written. Answers how many
  * consents carry it (none when the consent was not written).
@@ -169,10 +185,17 @@ export const recordOAuthConnectionAccess = (input: {
   readonly userId: string
   readonly clientId: string
   readonly access: ConnectionAccess
+  /** The organisation she named, when she named one: her other connections keep their access. */
+  readonly organizationId?: string | undefined
 }): Effect.Effect<number, OAuthConnectionError, OAuthConnectionRepository> =>
   Effect.gen(function* () {
     const repository = yield* OAuthConnectionRepository
-    return yield* repository.setConnectionAccess(input.userId, input.clientId, input.access)
+    return yield* repository.setConnectionAccess(
+      input.userId,
+      input.clientId,
+      input.access,
+      input.organizationId
+    )
   }).pipe(Effect.withSpan('auth.record-oauth-connection-access'))
 
 /**

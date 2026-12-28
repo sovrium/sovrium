@@ -482,6 +482,29 @@ fn a_cancelled_run_ends_the_engine_it_waits_on() {
     assert_eq!(done.run(command).unwrap(), (true, "{\"ok\":1}".to_string()));
 }
 
+/// A stop reaches a program the engine started too. The helper here holds the
+/// run's output for thirty seconds, so an early answer proves it ended. (Some
+/// shells replace themselves with their last command, so the test above has a
+/// helper on some systems only; this one has one on all of them.)
+#[cfg(unix)]
+#[test]
+fn a_cancelled_run_ends_what_the_engine_started() {
+    let run = Arc::new(StartRun::default());
+    let canceller = {
+        let run = run.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            run.cancel();
+        })
+    };
+    let started = std::time::Instant::now();
+    let mut command = std::process::Command::new("/bin/sh");
+    command.args(["-c", "sleep 30 & wait"]);
+    assert!(run.run(command).is_err());
+    canceller.join().unwrap();
+    assert!(started.elapsed() < std::time::Duration::from_secs(10));
+}
+
 #[test]
 fn a_confirmed_link_waits_for_its_own_window_and_is_taken_once() {
     let pending = PendingLink::default();

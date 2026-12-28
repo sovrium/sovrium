@@ -43,7 +43,7 @@ const administers = (roleName: string, roles: readonly DeclaredRole[]): boolean 
 /**
  * Warn when `auth.defaultRole` names a role that administers the app: every
  * account that signs up would then administer it. Still accepted in this
- * release, refused from 0.52.0. Read off the RAW config, so `sovrium validate`
+ * release, refused from 0.53.0. Read off the RAW config, so `sovrium validate`
  * and the boot print the same line.
  */
 export const collectDefaultRoleWarnings = (config: unknown): readonly DefaultRoleWarning[] => {
@@ -54,7 +54,7 @@ export const collectDefaultRoleWarnings = (config: unknown): readonly DefaultRol
   return [
     {
       path: 'auth.defaultRole',
-      message: `auth.defaultRole is "${role}", a role that administers the app: every new account would administer the app. It still starts; from 0.52.0 it is refused. Give new accounts a role such as "member".`,
+      message: `auth.defaultRole is "${role}", a role that administers the app: every new account would administer the app. It still starts; from 0.53.0 it is refused. Give new accounts a role such as "member".`,
     },
   ]
 }

@@ -38,7 +38,10 @@
  * rule hides it from.
  */
 
+import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { ORGANIZATION_COLUMN } from '../auth/organizations-service'
 import { admitsRow, type RowReadAdmission } from './row-read-admission-service'
+import type { OrganizationReach } from '../auth/organization-reach-service'
 
 type Row = Readonly<Record<string, unknown>>
 
@@ -61,6 +64,26 @@ export const withinAdmittedRows = (
   admission.kind === 'every-row'
     ? reads
     : (row) => admitsRow(admission, String(row['id'])) && (reads === undefined || reads(row))
+
+/**
+ * A subscriber's read rule held to the organisation she works in, in an app
+ * serving several: a row of a customer table passes only when it belongs to
+ * hers. Unchanged on a shared table, for staff, who read every organisation,
+ * and in an app serving none. A row that does not say whose it is passes for
+ * nobody but them: it is withheld, never guessed.
+ */
+export const withinOrganization = (
+  reads: RowReadRule | undefined,
+  reach: OrganizationReach,
+  tableName: string
+): RowReadRule | undefined => {
+  if (reach.kind === 'neutral' || reach.kind === 'staff' || reach.kind === 'job') return reads
+  if (!reach.tables.has(sanitizeTableName(tableName))) return reads
+  return (row) =>
+    reach.kind === 'one' &&
+    row[ORGANIZATION_COLUMN] === reach.organizationId &&
+    (reads === undefined || reads(row))
+}
 
 /** Flatten a `{ id, fields }` payload back into the row a rule reads. */
 const rowOf = (payload: unknown): Row | undefined => {

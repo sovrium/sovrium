@@ -6,8 +6,12 @@
  */
 
 import { type Context } from 'hono'
+import { hasReachLimits } from '@/domain/models/app/auth/api-key-limits-service'
 import { scopeAdmitsSurface } from '@/domain/models/app/auth/api-key-scope-service'
+import { connectionOrganizationOf } from '@/domain/models/app/auth/oauth-connection-organization-service'
+import { PASSKEY_SIGN_IN_METHOD } from '@/domain/models/app/auth/passkeys-service'
 import { logError } from '@/infrastructure/logging/logger'
+import { publishPresentedKey } from '@/infrastructure/logging/request-effect'
 import { isHeldForPasskey } from '@/presentation/api/mcp/admin-passkey-proof'
 import {
   MCP_ADMIN_TIER,
@@ -20,14 +24,17 @@ import {
   oauthConnectionStateFor,
 } from '@/presentation/api/mcp/oauth-connection-standing'
 import { mcpDpopUrl, mcpTokenExpectations } from '@/presentation/api/mcp/resource-server-options'
+import { publishCallerReach } from '@/presentation/api/middleware/caller-reach'
 import {
   refusedOAuthCallerAnswer,
   withoutCredential,
   type OAuthRefusalAnswers,
 } from '@/presentation/api/runtime/oauth-caller-standing'
 import { toErrorResponse } from '@/presentation/api/runtime/run-effect'
+import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { ApiKeyScopeAnswer } from '@/domain/models/api/auth/api-keys'
 import type { ConnectionAccess } from '@/domain/models/app/auth/oauth-connection-access-service'
+import type { OrganizationsAppLike } from '@/domain/models/app/auth/organizations-service'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
 import type { AuthRuntime } from '@/infrastructure/auth/better-auth/server-runtime'
@@ -94,6 +101,12 @@ export interface McpCaller {
    * nothing; every other tool answers as one the server does not have.
    */
   readonly readOnly?: boolean
+  /**
+   * The records and the automations an API key is limited to, when it is
+   * limited to any: the tools outside them answer as ones the server does not
+   * have (`read-key-tools.ts`).
+   */
+  readonly keyLimits?: Pick<ApiKeyScopeAnswer, 'records' | 'automations'>
   /** The credential presented: an API key, or an OAuth access token. */
   readonly credential?: 'api-key' | 'oauth'
   /** The scopes an OAuth access token was granted; `console` lists the console tools. */
@@ -183,7 +196,7 @@ export type McpAuthOutcome =
 export const authenticateMcpRequest = async (
   c: Context,
   auth: McpAuth | undefined,
-  app: AdminRoleResolvable,
+  app: AdminRoleResolvable & OrganizationsAppLike,
   refusedHere?: OAuthRefusalAnswers['refusedHere']
 ): Promise<McpAuthOutcome> => {
   const presentedKey = c.req.header('x-api-key')
@@ -207,7 +220,7 @@ export const authenticateMcpRequest = async (
   if (!checked.verified) return { ok: false, response: checked.response }
   // A token outlives neither a disconnect, a ban, a password reset nor a deletion.
   // One read tells standing (ended, or merely unread) and the access it leaves.
-  const connection = await oauthConnectionStateFor(c, checked.claims)
+  const connection = await oauthConnectionStateFor(c, app, checked.claims)
   if (connection.standing !== 'stands') {
     const ended = { description: ENDED_CONNECTION }
     const response = mcpTokenChallenge(c.req.raw, expected.audience, ended)
@@ -238,7 +251,14 @@ const authenticateStandingToken = async (
   const refused = await refusedOAuthCallerAnswer(c, app, bridged.row, answers)
   if (refused !== undefined) return { ok: false, response: refused }
   const oauthClientRowId = await oauthClientRowIdFor(c, token.claims)
+  // A connection works in the organisation its token names, whichever one she works in now.
+  const { id: userId } = bridged.row
+  const organization = connectionOrganizationOf(token.claims)
   const caller = withConnectionAccess(bridged.caller, token.access)
+  // The bridge judged the session it was allowed from: the admin tools' answer is the reach's too.
+  const signInMethod = caller.heldForPasskey === true ? undefined : PASSKEY_SIGN_IN_METHOD
+  const asked = { userId, activeOrganizationId: organization, byKey: true, signInMethod }
+  await publishCallerReach(c, asked)
   return { ok: true, caller: { ...caller, oauthClientRowId } }
 }
 
@@ -267,6 +287,20 @@ const checkTokenInProcess = async <A>(check: () => Promise<A>): Promise<A | unde
     logError('[mcp-auth] the access-token check failed', error)
     return undefined
   }
+}
+
+/**
+ * The limits of a presented key, made known to every program the call runs: they
+ * keep to its records, and a run it starts to all of them.
+ */
+const limitsOfKey = (
+  c: Context,
+  { id, apiKeyName, apiKeyScope: scope }: Pick<UserSession, 'id' | 'apiKeyScope' | 'apiKeyName'>,
+  userId: string
+): Pick<McpCaller, 'keyLimits'> => {
+  if (scope === undefined) return {}
+  publishPresentedKey(c, { id, name: apiKeyName ?? null, userId, scope })
+  return hasReachLimits(scope) ? { keyLimits: scope } : {}
 }
 
 /**
@@ -308,7 +342,8 @@ const authenticateWithApiKey = async (
     const session = await authInstance.api.getSession({ headers: c.req.raw.headers })
     if (!session) return { ok: false, response: buildUnauthenticatedResponse() }
     // A key minted for other surfaces answers here as an unknown key does.
-    const scope = (session.session as { readonly apiKeyScope?: ApiKeyScopeAnswer }).apiKeyScope
+    const keyed = session.session as Pick<UserSession, 'id' | 'apiKeyScope' | 'apiKeyName'>
+    const scope = keyed.apiKeyScope
     if (scope !== undefined && !scopeAdmitsSurface(scope, 'mcp')) {
       return { ok: false, response: buildUnauthenticatedResponse() }
     }
@@ -318,10 +353,14 @@ const authenticateWithApiKey = async (
     // A key never proves a passkey: it records no sign-in session of its own.
     const heldForPasskey = role === MCP_ADMIN_TIER && (await isHeldForPasskey(c, app, undefined))
     const readOnly = scope?.access === 'read'
+    const organization = scope?.organization
+    const { id: userId } = user
+    await publishCallerReach(c, { userId, activeOrganizationId: organization, byKey: true })
     return {
       ok: true,
       caller: {
         ...{ role, userId: user.id, accountRole: user.role, heldForPasskey, readOnly },
+        ...limitsOfKey(c, keyed, user.id),
         credential: 'api-key',
       },
     }

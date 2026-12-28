@@ -13,27 +13,22 @@
  * connection announces her online, each close dates her `lastSeen` (when
  * `lastSeen` is on), and the close of her last announces her offline. Those `user-presence`
  * frames reach only the connections of readers whose role is in `visibleTo`;
- * an anonymous visitor holds no connection at all (401) and is never sent the
- * script that would open one.
+ * an anonymous visitor holds no connection at all (401) and is sent no script opening one.
  *
- * Each connection counts against its owner's presence pool (429 past it) and
- * ends with her session or a change to her grants, as a presence stream does.
- * It holds no queue: a frame is written to the socket as it is published, and
- * a socket that cannot take it drops it.
+ * Each connection counts against its owner's presence pool (429 past it) and ends with her
+ * session or a change to her grants. It holds no queue: a socket that cannot take a frame drops it.
  *
  * It follows the page its reader is on (`app-connection-follow.ts`): the row
  * events of the page's tables, and each comment thread drawn on it, once her
  * read of its record is admitted: the changes to that thread (filtered as the
- * thread is: a comment awaiting moderation reaches its moderators and its
- * author only), and, under `auth.presence.typing`, who types under the first
- * one, shown to readers in `visibleTo` by her display name. Each frame about a
- * record is sent only while she may still read it. When she moves to another
- * page in place, the browser names that page in a `follow` message and the
+ * thread is: a comment awaiting moderation reaches its moderators and its author only), and,
+ * under `auth.presence.typing`, who types under the first one, shown to readers in `visibleTo`
+ * by her display name. Each frame about a record is sent only while she may still read it. When
+ * she moves to another page in place, the browser names that page in a `follow` message and the
  * same connection follows it from then on, judged as on opening.
  */
 
 import { upgradeWebSocket } from '@hono/bun'
-import { recordLastSeenProgram } from '@/application/use-cases/auth/user-presence-programs'
 import { REALTIME_TRANSPORT_CONFIG } from '@/domain/models/api/realtime/realtime'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { seesPresence } from '@/domain/models/app/auth/presence-audience-service'
@@ -41,9 +36,10 @@ import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { logError } from '@/infrastructure/logging/logger'
 import { unauthorized } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext, getTableContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { requestRealtime, type RequestRealtime } from '@/presentation/api/runtime/request-realtime'
-import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import {
+  followNextPage,
   followRequestOf,
   forgetOnRecordChange,
   recordActivityOf,
@@ -54,8 +50,10 @@ import {
   type RecordJudge,
   type WatchedRecord,
 } from './app-connection-follow'
+import { announcePresence, closeConnection, hearsPresence } from './app-connection-presence'
 import { sinceOf } from './app-connection-rows'
-import { parseClientFrame, typingNameOf, typingRelay } from './app-connection-typing'
+import { typingNameOf, typingRelay } from './app-connection-typing'
+import { clientMessages } from './client-frame'
 import { judgedDelivery, judgedPerBurst, orderedDelivery } from './ordered-delivery'
 import { tooManyConnectionsResponse } from './subscribe-handlers'
 import { accountStandingOf, stampSourceOf } from './subscription-grant'
@@ -102,38 +100,6 @@ interface Owner {
   readonly standing: (() => Promise<boolean>) | undefined
   /** Whether she may still read a record it follows, judged before each frame about it. */
   readonly mayRead: RecordJudge
-}
-
-/** Announce a person online or offline to the readers shown presence. */
-const announcePresence = (owner: Owner, online: boolean, lastSeen: Date | undefined): void => {
-  const presence = owner.app.auth?.presence
-  if (presence === undefined) return
-  owner.realtime.channels.publish(
-    { kind: 'app-presence', appId: owner.app.name },
-    {
-      type: 'user-presence',
-      userId: owner.userId,
-      online,
-      ...(presence.lastSeen === true && { lastSeen: lastSeen?.toISOString() ?? null }),
-    }
-  )
-}
-
-/**
- * One of her connections has closed: date her `lastSeen` first — every close,
- * so once she is offline it is the time her last connection closed, and a
- * reader who finds her offline finds that time with it — then count her out,
- * announcing her offline when it was her last.
- */
-const closeConnection = async (owner: Owner, person: PersonConnection): Promise<void> => {
-  const seen = new Date()
-  if (owner.app.auth?.presence?.lastSeen === true) {
-    const written = await runOnRequest(owner.c, recordLastSeenProgram(owner.userId))
-    if (written._tag === 'Failure') {
-      logError('[presence] last-seen write failed; she reads as never seen', written.failure)
-    }
-  }
-  if (person.disconnect()) announcePresence(owner, false, seen)
 }
 
 /**
@@ -198,7 +164,7 @@ const listenPerson = (owner: Owner, ws: Socket): readonly (() => void)[] => {
   const { channels } = owner.realtime
   return [
     channels.listen({ kind: 'app-presence', appId: owner.app.name }, (frame) => {
-      if (owner.sees) sendFrame(ws, frame)
+      if (owner.sees && hearsPresence(owner, frame)) sendFrame(ws, frame)
     }),
     // Her own notifications changed: a bell re-reads them.
     channels.listen({ kind: 'user-notifications', userId: owner.userId }, (frame) =>
@@ -248,7 +214,7 @@ const pageFollower = (owner: Owner, swap: (following: Following) => void) => {
     follow: (request: FollowRequest): void => {
       asked.count += 1
       const mine = asked.count
-      void resolveFollowing(owner.c, owner.app, owner.session, request)
+      void followNextPage(owner.c, owner.app, owner.session, request)
         .then((following) => {
           if (mine === asked.count) swap(following)
         })
@@ -310,15 +276,14 @@ const connectionEvents = (
       }, REALTIME_TRANSPORT_CONFIG.heartbeatIntervalMs)
       bindSocket(registration.bind, ws, holder.current)
     },
-    onMessage(event: { readonly data: unknown }, ws: Socket): void {
-      const message = parseClientFrame(event.data)
-      if (message['type'] === 'ping' || event.data === 'ping') {
-        sendFrame(ws, { type: 'pong', timestamp: new Date().toISOString() })
-      }
-      const request = followRequestOf(message)
-      if (request !== undefined) follower.follow(request)
-      typing.receive(message)
-    },
+    onMessage: clientMessages<Socket>(requestEnv(owner.c), {
+      pong: (ws) => sendFrame(ws, { type: 'pong', timestamp: new Date().toISOString() }),
+      take: (message) => {
+        const request = followRequestOf(message)
+        if (request !== undefined) follower.follow(request)
+        typing.receive(message)
+      },
+    }),
     onClose(): void {
       typing.stop()
       follower.cancel()
@@ -360,7 +325,7 @@ const ownerOf = async (
       since: sinceOf(c.req.query('since')),
     }),
     standing: standing === undefined ? undefined : judgedPerBurst(standing, { stamp }),
-    mayRead: recordJudgeFor(c, app, stamp),
+    mayRead: recordJudgeFor(c, app, { session, stamp }),
   }
 }
 

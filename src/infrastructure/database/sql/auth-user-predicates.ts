@@ -8,8 +8,9 @@
 /**
  * Shared SQL predicates over the Better Auth `user` table.
  *
- * One rule lives here today, and it is the kind of rule that must live in
- * exactly one place: **an AI agent is not a person.**
+ * Two rules live here, and each is the kind that must live in exactly one
+ * place: whom a person works with ({@link worksWithCaller}), and **an AI agent
+ * is not a person.**
  *
  * `app.agents[]` entries are mirrored into `auth.user` with a synthetic
  * `{name}@agents.sovrium.local` address so they inherit RBAC exactly as a human
@@ -27,9 +28,12 @@
  * discriminator true on both engines.
  */
 
-import { sql, type SQL } from 'drizzle-orm'
+import { eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { GUEST_ADDRESS_DOMAIN } from '@/domain/models/app/auth/anonymous-sign-in-service'
+import { authMembersTable, authUsersTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { notEndsWithInsensitive, type LikeOperand } from './dialect-sql-helpers'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
+import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 /** Accounts mirrored from `app.agents[]` carry this email suffix. */
 const AGENT_EMAIL_SUFFIX = '@agents.sovrium.local'
@@ -57,3 +61,30 @@ export const notAnAgentAccount = (emailColumn: LikeOperand): SQL =>
  */
 export const searchableAddress = (emailColumn: LikeOperand): SQL =>
   sql`CASE WHEN lower(${emailColumn}) LIKE ${`%@${GUEST_ADDRESS_DOMAIN}`} THEN NULL ELSE ${emailColumn} END`
+
+/** The accounts that belong to the organisation `organizationId`, as a condition on the account's id. */
+export const belongsTo = (db: PortableDb, organizationId: string): SQL => {
+  const members = authMembersTable()
+  return inArray(
+    authUsersTable().id,
+    db
+      .select({ id: members.userId })
+      .from(members)
+      .where(eq(members.organizationId, organizationId))
+  )
+}
+
+/**
+ * The accounts a caller of `reach` is offered, as a condition on the account's
+ * id: the people of the organisation she works in, every account where nothing
+ * limits her (`undefined`, so the statement is the one it always was), and
+ * `'nobody'` when she works in none. Staff who belong to no organisation are
+ * not among the people of one.
+ */
+export const worksWithCaller = (
+  db: PortableDb,
+  reach: OrganizationReach
+): SQL | 'nobody' | undefined => {
+  if (reach.kind === 'none') return 'nobody'
+  return reach.kind === 'one' ? belongsTo(db, reach.organizationId) : undefined
+}

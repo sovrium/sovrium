@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { stampedRecordFields } from '@/presentation/render/elements/crud-form/endpoint-form-with-record'
 import { drawsMediaPlayer } from '@/presentation/render/elements/media-renderers'
 import { isMenuBreadcrumb } from '@/presentation/render/registry/breadcrumb-menu-mode'
 import { pageFoldsDocsNav } from '@/presentation/render/registry/docs-nav-drawer-mode'
@@ -40,7 +41,7 @@ import type { Component } from '@/domain/models/app/pages/components'
  * React island runtime. Recursively descends into `children` so nested
  * data-tables and other islands are detected when wrapped in containers.
  */
-const ISLAND_ACTION_TYPES = new Set(['auth', 'crud', 'automation'])
+const ISLAND_ACTION_TYPES = new Set(['auth', 'crud', 'automation', 'openOrganization'])
 
 /**
  * PG-04: a `form` bound to a single-record dataSource has a
@@ -87,6 +88,7 @@ function hasDataIslandProp(item: Component): boolean {
  *    its summary panel or its drafts panel;
  *  - a form embedded through `formRef` whose markup holds a `form-field` marker;
  *  - a form bound to a custom endpoint that draws a `select` → `form-field`;
+ *  - a form opening an organisation that asks for its record → `crud-form`;
  *  - a self-hosted `audio` or `video` with `controls` → `media-player`.
  */
 export function bindsToIsland(item: Component): boolean {
@@ -99,7 +101,8 @@ export function bindsToIsland(item: Component): boolean {
     isSearchPalette(item) ||
     isMenuBreadcrumb(item) ||
     embedsIslandMarkup(item) ||
-    endpointFormDrawsSelect(item)
+    endpointFormDrawsSelect(item) ||
+    stampedRecordFields(item).length > 0
   )
 }
 

@@ -38,11 +38,16 @@ Here an email waits for a person. After ten minutes nobody has acted, so the req
 - `selective` needs `required`, listing only actions the agent holds.
 - `escalation.after` must be less than `timeout`. Leave the escalated role time to answer.
 - A second decision answers `409`.
+- When the account of the person who asked is erased, her waiting call is closed as rejected: it keeps no `arguments`, and approving it answers `409`. A call raised by an automation run the erasure empties is closed the same way.
+- A decided call keeps who decided, what and when; those erasures take its arguments, its message and its outcome. A decision that could not be saved answers `503` and the call goes on waiting: decide again. A call asked for somebody whose account is gone is refused, not held.
+- When its run is deleted, a request goes with it: it answers `404`, and one still waiting never runs.
 - A call a person asked for, in a chat or through `POST /api/agents/{name}/execute`, runs with her table and field permissions. What she may not write fails, whoever approves it.
 - A request outside the caller's grant answers `404` before its id is looked up, so a real request and a made-up one look the same.
 - Deciding needs a role level at least the agent's `role`, else `404`, and always a session, else `401`, even when the grant is `all`.
+- An `auth.*` call (opening an account, giving a role, banning, lifting a ban) is approved by an administrator alone, whatever the agent's `role` and `escalation.to`. Anyone else who may decide only rejects it; approving answers `403`. `POST /api/agents/{name}/execute` refuses an `auth.*` action with `400`.
 - The person who asked through the execute route may reject her request but not approve it (`403`), unless her role has admin rights.
 - A call held in someone's chat is listed, read and decided only by her and by admins; anyone else gets the `404` of an unknown request. In a chat an email, web request, file upload or file deletion always waits, and a record write waits for her confirmation unless `mode: none`. Automation and scheduled runs follow `approval` alone.
+- With `auth.passkeys.requireForAdmin` on, those admin rights need a session opened with a passkey: a password session or an API key decides as a member's does. From those she only rejects (approving: `403`) an `auth.*` call, or any call of an agent with a `computer.*` tool.
 - What a decision returns: **Agent Approval Decisions**.
 
 ## Choosing a mode

@@ -5,13 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, asc, count, countDistinct, eq, inArray, isNull, not, or } from 'drizzle-orm'
+import { and, asc, count, countDistinct, eq, inArray, isNull, or } from 'drizzle-orm'
 import { Effect } from 'effect'
 import {
   AuthRepository,
   AuthDatabaseError,
 } from '@/application/ports/repositories/auth/auth-repository'
-import { redactEmail } from '@/domain/kernel/sanitize/email-redaction'
 import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { isBanInForce } from '@/domain/models/app/auth/ban-standing-service'
 import {
@@ -27,6 +26,7 @@ import {
 } from '@/infrastructure/database/drizzle/layer'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { endBannedAccountAccess, endLiftedBanConnections, writeAccountBan } from '../../account-ban'
+import * as accountChoiceReads from './account-choice-repository-live'
 import * as contactReads from './user-contact-repository-live'
 
 /**
@@ -45,19 +45,6 @@ const accountLabel = (row: { readonly name: string | null; readonly email: strin
   return name.length > 0 ? name : (readableAddress(row.email) ?? '')
 }
 
-/**
- * The label the account DIRECTORY prints: the name, or — for an account with
- * none — its email with the mailbox masked. The picker lists every account to
- * every signed-in visitor, unlike a read surface, which labels only the
- * accounts a record the reader may see already references; an app open to
- * sign-up would otherwise publish its users' addresses to each of them.
- */
-const directoryLabel = (row: { readonly name: string | null; readonly email: string }): string => {
-  const name = typeof row.name === 'string' ? row.name.trim() : ''
-  const email = readableAddress(row.email)
-  return name.length > 0 || email === null ? name : redactEmail(email)
-}
-
 /** Wrap a DB promise, adapting failures to AuthDatabaseError. */
 const wrap = makeDbWrap((error) => new AuthDatabaseError({ cause: error }))
 
@@ -72,8 +59,9 @@ const members: MembersOverDatabase<typeof AuthRepository> = {
       return db.update(users).set({ emailVerified: true }).where(eq(users.id, userId))
     }).pipe(Effect.asVoid),
 
-  // The contact reads, each export of `user-contact-repository-live.ts`.
+  // The contact reads and the people a picker offers, each export of its module.
   ...contactReads,
+  ...accountChoiceReads,
 
   getUserRole: (db) => (userId: string) =>
     Effect.gen(function* () {
@@ -133,30 +121,6 @@ const members: MembersOverDatabase<typeof AuthRepository> = {
       // A blank name falls back to the email, so the label is never empty for
       // an account that exists.
       return new Map(rows.map((row) => [row.id, accountLabel(row)] as const))
-    }),
-
-  listAccountChoices: (db) => (limit: number, roles?: readonly string[]) =>
-    Effect.gen(function* () {
-      const bound = Math.max(0, Math.min(limit, MAX_LABELLED_ACCOUNTS))
-      if (bound === 0 || roles?.length === 0) return []
-      const rows = yield* wrap(async () => {
-        const users = authUsersTable()
-        // No banned account, as in the directory; candidate roles narrow in the query.
-        const held = roles === undefined ? undefined : inArray(users.role, [...roles])
-        return await db
-          .select({ id: users.id, name: users.name, email: users.email, role: users.role })
-          .from(users)
-          .where(and(or(isNull(users.banned), not(users.banned)), held))
-          .orderBy(asc(users.name), asc(users.email))
-          .limit(bound)
-      })
-      return rows
-        .map((row) => ({
-          id: row.id,
-          label: directoryLabel(row),
-          ...(row.role ? { role: row.role } : {}),
-        }))
-        .toSorted((a, b) => a.label.localeCompare(b.label))
     }),
 
   updateUserRole: (db) => (userId: string, role: string) =>

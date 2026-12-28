@@ -6,6 +6,7 @@
  */
 
 import { sessionAdmitsSurface } from '@/domain/models/app/auth/api-key-scope-service'
+import { consoleAdmits } from '@/domain/models/app/auth/passkeys-service'
 import type { ApiKeyScopeAnswer } from '@/domain/models/api/auth/api-keys'
 import type { AdminRoleResolvable } from '@/domain/models/app'
 import type { Context } from 'hono'
@@ -54,8 +55,9 @@ const sessionLookupHeaders = (c: Context): Headers => {
  * the two from disagreeing about who is an admin.
  *
  * A missing, expired or unrecognised session is `anonymous`. The tier comes
- * from the canonical, custom-role-aware `isAdminTier` threaded with the `app`,
- * never from `role === 'admin'`. A failure to resolve the session or the role
+ * from the console's own judgement (`consoleAdmits`): an admin-tier role, custom
+ * ones included, on a session opened with a passkey where the app requires one
+ * of its admins, which no API key is. A failure to resolve the session or the role
  * REJECTS: each caller decides what a failure means for its own answer, and
  * both current callers treat it as "not an admin".
  */
@@ -66,7 +68,11 @@ export const resolveCallerTier = async (
   readRole: ReadUserRole
 ): Promise<CallerTier> => {
   const sessionResult = (await auth.api.getSession({ headers: sessionLookupHeaders(c) })) as {
-    readonly session?: { readonly userId: string; readonly apiKeyScope?: ApiKeyScopeAnswer }
+    readonly session?: {
+      readonly userId: string
+      readonly apiKeyScope?: ApiKeyScopeAnswer
+      readonly signInMethod?: string | null
+    }
   } | null
 
   // A key minted for other surfaces than the API is nobody here.
@@ -74,10 +80,8 @@ export const resolveCallerTier = async (
     return 'anonymous'
   }
 
-  // Lazy import: the domain barrel is kept off the import-time path, as in the
-  // `/api/admin/*` guard.
-  const { isAdminTier } = await import('@/domain/models/app')
-  const role = await readRole(sessionResult.session.userId, app)
+  const { userId, signInMethod } = sessionResult.session
+  const role = await readRole(userId, app)
 
-  return isAdminTier(role, app) ? 'admin' : 'non-admin'
+  return consoleAdmits({ role, signInMethod }, app) ? 'admin' : 'non-admin'
 }

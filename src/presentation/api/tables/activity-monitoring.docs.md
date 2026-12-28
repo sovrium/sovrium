@@ -43,7 +43,7 @@ curl -b cookies.txt "http://localhost:3000/api/activity?page=1&pageSize=20&table
 
 ## Constraints on who may read it
 
-- An admin (the built-in `admin` role or the app's top role) reads the whole feed. Anyone else reads only the entries of tables and rows the records API lets her read, and `pagination.total` counts what she is shown. Anonymous requests answer `401`.
+- An admin (the built-in `admin` role or the app's top role, signed in with a passkey when `auth.passkeys.requireForAdmin` is on) reads the whole feed. Anyone else reads only the entries of tables and rows the records API lets her read, and `pagination.total` counts what she is shown. Anonymous requests answer `401`.
 - A table you may read no row of is left out whole; `?tableName=` naming it answers as for a table that does not exist. An entry of a table the app no longer declares is shown to an admin only.
 - One entry by id that you may not read answers `404`. One you may read keeps, in `changes`, only your readable fields. The list carries no `changes`.
 - `?userId=` naming someone else answers `404` unless you are an admin.

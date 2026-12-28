@@ -13,7 +13,8 @@
  *
  * - **One send budget** shared by every route that mails a sign-in or
  *   recovery code or link to the address in the body (a claimed domain's
- *   password sign-up included, which mails a link to choose one): at most
+ *   password sign-up included, which mails a link to choose one), and by the
+ *   invitations to a customer organisation: at most
  *   {@link ADDRESS_SEND_BUDGET} mails per address per rate-limit window,
  *   whichever routes asked for them.
  * - **A lock on code guesses**: {@link CODE_ATTEMPT_BUDGET} attempts at an
@@ -43,6 +44,7 @@ import {
 } from '@/presentation/api/runtime/rate-limit-response'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { getRateLimitWindowMs } from './auth-route-utils'
+import type { MailingWait } from '@/application/use-cases/auth/organization-invitations'
 import type { Context, Hono, Next } from 'hono'
 
 /** Mails one address may be sent per rate-limit window, all sending routes together. */
@@ -79,7 +81,14 @@ export const CODE_CHECK_PATHS: readonly string[] = [
   '/api/auth/email-otp/reset-password',
 ]
 
+/**
+ * Invitations to a customer organisation one account may send per rate-limit
+ * window, whatever the addresses: enough to invite a team at once.
+ */
+const INVITER_SEND_BUDGET = 30
+
 const sendLimiter = createSlidingWindowLimiter()
+const inviterLimiter = createSlidingWindowLimiter()
 const attemptLimiter = createSlidingWindowLimiter()
 
 const decodeEmailBody = Schema.decodeUnknownOption(
@@ -118,6 +127,24 @@ const guardSendWhen = (draws: DrawsOnBudget) => async (c: Context, next: Next) =
   }
   await next()
   return undefined
+}
+
+/**
+ * Draw an invitation to a customer organisation on the budget of the account
+ * sending it, then on the address's: which one is spent and the seconds to
+ * wait, and then nothing is mailed. Called by the use-case once it knows she may
+ * invite, so nobody else spends an address's budget here.
+ */
+export const invitationSendWait = (
+  c: Context,
+  inviterId: string,
+  address: string
+): MailingWait | undefined => {
+  const windowMs = getRateLimitWindowMs(requestEnv(c))
+  const hers = inviterLimiter.consume(inviterId, { windowMs, maxRequests: INVITER_SEND_BUDGET })
+  if (hers.limited) return { reason: 'inviter', retryAfter: hers.retryAfter }
+  const theirs = sendLimiter.consume(address, { windowMs, maxRequests: ADDRESS_SEND_BUDGET })
+  return theirs.limited ? { reason: 'address', retryAfter: theirs.retryAfter } : undefined
 }
 
 /** The tail of each address's queue of code checks, while one is running. */

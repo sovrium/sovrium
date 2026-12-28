@@ -15,6 +15,13 @@
  * the token the clearing attempt read or wrote: a debt owed again in between
  * is newer than that attempt, and stays owed.
  *
+ * An entry also names the customer organisation whose file it was, when it was
+ * one's ({@link owedKeysOf}): the row that said so is gone, and that
+ * organisation is not erased while bytes of its own are still owed. The bytes
+ * at a key are deleted once, whoever owed them, so an entry never loses that
+ * name: owed again for nobody it keeps it, and an organisation named later
+ * takes its place.
+ *
  * An entry may also carry the earliest time a retry may run it (`not_before`;
  * none means now): an upload whose answer timed out owes its key with a wait,
  * since its request may still land. A retry passes over an entry whose time
@@ -24,10 +31,11 @@
 
 import { and, count, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { owedObjectDeletesTable } from '@/infrastructure/database/drizzle/dialect-schema'
-import type { PortableDb, PortableTx } from '@/infrastructure/database/drizzle/db'
+import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import type { PortableQueries } from '@/infrastructure/database/drizzle/portable-db'
 
 /** A catalog client or an open transaction: whatever the ledger is written through. */
-export type LedgerWriter = Readonly<PortableDb> | Readonly<PortableTx>
+export type LedgerWriter = Readonly<PortableQueries>
 
 /** One owed delete: the key, the store it is owed on, and the token of its latest owe. */
 export interface OwedEntry {
@@ -52,25 +60,32 @@ const chunksOf = (keys: readonly string[]): readonly (readonly string[])[] =>
     keys.slice(n * LEDGER_CHUNK, (n + 1) * LEDGER_CHUNK)
   )
 
+/** Whose files a delete is owed for, and when it may first run. */
+export interface OwedFor {
+  /** The customer organisation the files were of; `null` says they were of none, or that nobody knows. */
+  readonly organizationId: string | null
+  readonly notBefore?: Date | undefined
+}
+
 /**
  * Record that the bytes of `keys` are owed a delete on `store`, answering each
  * key's fresh token. Call it in the transaction that removes their catalog
  * rows. A key already owed on that store keeps its entry and its first date,
  * and takes the new token. `notBefore` is the earliest time a retry may run
  * the delete (none: now); a key already owed keeps the later of its own time
- * and this one.
+ * and this one, and the organisation it names unless this one names another.
  */
 export const oweByteDeletes = async (
   writer: LedgerWriter,
   store: string,
   keys: readonly string[],
-  notBefore?: Date
+  { notBefore, organizationId }: OwedFor
 ): Promise<ReadonlyMap<string, string>> => {
   const owed = owedObjectDeletesTable()
   const tokens = new Map([...new Set(keys)].map((key) => [key, crypto.randomUUID()] as const))
   const proposed = sql`excluded.${sql.identifier('not_before')}`
   for (const chunk of chunksOf([...tokens.keys()])) {
-    await (writer as PortableDb)
+    await writer
       .insert(owed)
       .values(
         chunk.map((key) => ({
@@ -78,6 +93,7 @@ export const oweByteDeletes = async (
           key,
           token: tokens.get(key) ?? '',
           notBefore: notBefore ?? null,
+          organizationId,
         }))
       )
       .onConflictDoUpdate({
@@ -86,6 +102,7 @@ export const oweByteDeletes = async (
           token: sql`excluded.${sql.identifier('token')}`,
           // The later of the two times; a NULL on either side is the other.
           notBefore: sql`CASE WHEN ${proposed} IS NULL OR ${owed.notBefore} >= ${proposed} THEN ${owed.notBefore} ELSE ${proposed} END`,
+          organizationId: sql`coalesce(excluded.${sql.identifier('organization_id')}, ${owed.organizationId})`,
         },
       })
   }
@@ -106,6 +123,27 @@ export const clearOwedDelete = async (
   await client.delete(owed).where(and(eq(owed.key, key), eq(owed.token, token)))
 }
 
+/** {@link clearOwedDelete} for each of `entries`, in one statement: a token is one entry's alone. */
+export const clearOwedDeletes = async (
+  client: Readonly<PortableDb>,
+  entries: readonly OwedEntry[]
+): Promise<void> => {
+  if (entries.length === 0) return
+  const owed = owedObjectDeletesTable()
+  await client.delete(owed).where(
+    and(
+      inArray(
+        owed.key,
+        entries.map((entry) => entry.key)
+      ),
+      inArray(
+        owed.token,
+        entries.map((entry) => entry.token)
+      )
+    )
+  )
+}
+
 /** The keys among `keys` whose bytes are still owed a delete, on any store. */
 export const owedKeysAmong = async (
   client: Readonly<PortableDb>,
@@ -113,6 +151,18 @@ export const owedKeysAmong = async (
 ): Promise<readonly string[]> => [
   ...new Set((await owedEntriesAmong(client, keys)).map((entry) => entry.key)),
 ]
+
+/** The keys whose bytes are still owed a delete for files of `organizationId`, and where. */
+export const owedKeysOf = async (
+  client: Readonly<PortableDb>,
+  organizationId: string
+): Promise<readonly { readonly key: string; readonly store: string }[]> => {
+  const owed = owedObjectDeletesTable()
+  return client
+    .select({ key: owed.key, store: owed.store })
+    .from(owed)
+    .where(eq(owed.organizationId, organizationId))
+}
 
 /** The entries owed for any of `keys`, on every store. */
 export const owedEntriesAmong = async (
@@ -216,7 +266,7 @@ export const removeOwedEntries = async (
   const owed = owedObjectDeletesTable()
   let removed = 0
   for (const entry of entries) {
-    const rows = await (writer as PortableDb)
+    const rows = await writer
       .delete(owed)
       .where(and(eq(owed.store, entry.store), eq(owed.key, entry.key), eq(owed.token, entry.token)))
       .returning({ key: owed.key })

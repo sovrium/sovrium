@@ -44,14 +44,19 @@ import { networkAllows, networkRulesOf } from '@/domain/models/app/auth/network-
 import { mustEnrol } from '@/domain/models/app/auth/two-factor-requirement-service'
 import { isPersistedApprover } from '@/domain/models/app/automations/actions/approval/approver-validation'
 import { loadApprovalCaller } from './list-automation-approvals'
+import { requestsAsTheirRunsRead } from './request-message'
 import {
   resolveAutomationApproval,
   type ResolveApprovalError,
   type ResolveRequirements,
 } from './resolve-automation-approval'
+import { inReachOfRunFor } from './run/stored-run-reach'
 import type { AuthDatabaseError } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationRepository } from '@/application/ports/repositories/auth/organization-repository'
 import type { AutomationApprovalRow } from '@/application/ports/repositories/automations/automation-approval-repository'
+import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { ApprovalDecisionClaims } from '@/application/ports/services/email-link-tokens'
+import type { RunHistoryJudge } from '@/application/ports/services/run-history-judge'
 import type { App } from '@/domain/models/app'
 
 /** Whether the recipient's address is inside `allowedEmailDomains` (always, without a list). */
@@ -123,6 +128,11 @@ const checkToken = (token: string, app: App, address: string) =>
     if (approval === undefined || approval.runId === null) {
       return { ok: false, answer: NOT_FOUND } satisfies Checked
     }
+    // Hers to answer only where the run is: a request of another organisation is none.
+    const answerable = yield* (yield* AutomationApprovalRepository)
+      .findAnswerable(approval.id)
+      .pipe(inReachOfRunFor(app, approval.runId, claims.recipient))
+    if (answerable === undefined) return { ok: false, answer: NOT_FOUND } satisfies Checked
     if (!(yield* recipientMayAnswer(claims.recipient, approval.approvers, app, address))) {
       return { ok: false, answer: NOT_FOUND } satisfies Checked
     }
@@ -144,14 +154,20 @@ export const previewApprovalByEmail = (
 ): Effect.Effect<
   EmailDecisionAnswer,
   ResolveApprovalError | AuthDatabaseError,
-  AuthRepository | AutomationApprovalRepository | EmailLinkTokens
+  | AuthRepository
+  | AutomationApprovalRepository
+  | AutomationRunRepository
+  | EmailLinkTokens
+  | OrganizationRepository
+  | RunHistoryJudge
 > =>
   Effect.gen(function* () {
     const checked: Checked = yield* checkToken(token, app, address)
     if (!checked.ok) return checked.answer
     const { approval, claims } = checked
     if (approval.status !== 'pending') return { kind: 'decided', status: approval.status } as const
-    return { kind: 'confirm', message: approval.message ?? '', decision: claims.decision } as const
+    const [asked = approval] = yield* requestsAsTheirRunsRead(app, [approval])
+    return { kind: 'confirm', message: asked.message ?? '', decision: claims.decision } as const
   }).pipe(Effect.withSpan('automations.preview-approval-by-email'))
 
 /** Decide the request a link names, as its recipient (see the module header). */
@@ -175,7 +191,7 @@ export const decideApprovalByEmail = (
         decision: claims.decision,
         app,
         caller: yield* loadApprovalCaller(claims.recipient, app),
-      })
+      }).pipe(inReachOfRunFor(app, approval.runId, claims.recipient))
     )
     if (resolved._tag === 'Success')
       return { kind: 'done', decision: resolved.success.decision } as const

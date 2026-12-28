@@ -142,6 +142,7 @@ export const consoleDetailArticles: readonly DocArticle[] = [
     body: adminConsolePagesPeopleBody,
     documents: [],
     stories: [
+      'US-ADMIN-CONSOLE-DASHBOARD-CUSTOMER-ORGANIZATIONS',
       'US-ADMIN-CONSOLE-DASHBOARD-NOT-FOUND-IN-SHELL',
       'US-ADMIN-CONSOLE-DASHBOARD-ORGANISATION',
       'US-ADMIN-DASHBOARD-AUTH-ENDUSERS',

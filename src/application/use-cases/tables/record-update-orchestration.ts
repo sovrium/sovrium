@@ -14,8 +14,7 @@
  * automation step — runs this program, each behind its own authorization.
  * Whether or not a record-update automation watches the table, an update runs
  * this one program, so the side effects cannot differ between the two cases —
- * a replaced attachment's stored file, for one, is deleted in both; keeping it
- * would leave an object in the bucket that no record names.
+ * a file the record let go, for one, is removed in both.
  *
  * The order is fixed, and the unit tests pin it:
  *
@@ -33,7 +32,8 @@
  *  6. deliver the webhook deliveries the write recorded
  *  7. signal the AI-compute write phase, detached, judged on the row the write's
  *     transaction read (`record-update-judged-row.ts`)
- *  8. delete the stored files the write replaced
+ *  8. remove the stored files the write let go, once the road's own right and
+ *     the other records allow it (`remove-files-let-go.ts`)
  *
  * Steps 6–8 run only when the write touched a row.
  */
@@ -45,6 +45,10 @@ import { signalAiComputeWritePhase } from '@/application/use-cases/ai/enqueue-re
 import { acceptedProposalsOf } from '@/application/use-cases/ai/proposal-acceptance'
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
 import { startInTrackedBackground } from '@/application/use-cases/automations/tracked-background'
+import {
+  removeFilesLetGo,
+  type FileRemovalRight,
+} from '@/application/use-cases/buckets/remove-files-let-go'
 import { cleanStoredRichTextRow } from '@/domain/models/app/tables/record-transformer-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { previousRowAsWritten } from '@/domain/models/app/tables/update-previous-row-service'
@@ -54,10 +58,8 @@ import { storedRowOf } from './record-stored-row'
 import { aiDraftsOn, rowAsTheWriteRead } from './record-update-judged-row'
 import {
   collectReplacedAttachments,
-  deleteStoredFiles,
   readPreviousLinkLists,
   readReplacedRow,
-  type ReplacedAttachment,
 } from './record-update-replaced'
 import { asRecordWrite, deliverRecordWebhooks } from './record-webhook-outbox'
 import { checkedWriteValues, writerMaskedChange } from './record-write-values'
@@ -77,6 +79,8 @@ import type {
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { TriggerRequester } from '@/application/use-cases/automations/resolve-trigger-data'
 import type { TriggerRecordEventInput } from '@/application/use-cases/automations/trigger-record-event'
+import type { FilesNamedBy } from '@/application/use-cases/buckets/files-named-by'
+import type { JudgedFile } from '@/application/use-cases/buckets/stored-file-removal-right'
 import type { DataProtectionBlockedError } from '@/domain/errors/data-protection-blocked-error'
 import type { App } from '@/domain/models/app'
 
@@ -94,6 +98,7 @@ export interface RecordUpdateInput {
   readonly recordId: string
   /** The fields the caller may write, as they asked to write them. */
   readonly fields: StoredRow
+  readonly filesNamedBy: FilesNamedBy // who names the files the change stores
   /** The caller's role, which judges the echo; absent for a write no person made. */
   readonly userRole?: string
   /** Who made the write, as the automations' `trigger.user`: absent for a write no person made. */
@@ -113,16 +118,12 @@ export interface RecordUpdateInput {
   /** Whether the write waits for its webhook deliveries; unnamed, the caller's receipt decides. */
   readonly deliveryMode?: DeliveryMode
   /**
-   * Whether the stored files the write replaced are deleted (`delete`, the
-   * default). An automation step keeps them: its own attach step deletes a
-   * replaced file only once no record names it any more.
+   * What becomes of the stored files the write lets go, stated by every road:
+   * removed as the one who acts may delete them, once nothing names them
+   * (`remove-files-let-go.ts`), or kept. An automation step keeps them.
    */
-  readonly replacedAttachments?: 'delete' | 'keep'
-  /**
-   * Also forgets the derived variants (resized, converted) of a stored file the
-   * write replaced, once the file itself is deleted. Optional: the storage
-   * service forgets them on every delete already.
-   */
+  readonly replacedFiles: 'keep' | FileRemovalRight
+  /** Also forgets a replaced file's derived variants; the storage does on every delete already. */
   readonly forgetDerivedVariants?: ((key: string) => void) | undefined
   /** The request origin, for the attachment URLs of the echo. */
   readonly origin?: string
@@ -165,7 +166,7 @@ export interface RecordUpdateSteps<E, R, RD = never, RA = never> {
     record: StoredRow,
     old: StoredRow | undefined
   ) => Effect.Effect<void, never, R>
-  readonly deleteAttachments: (refs: readonly ReplacedAttachment[]) => Effect.Effect<void, never, R>
+  readonly removeLetGo: (files: readonly JudgedFile[]) => Effect.Effect<void, never, R>
 }
 
 /** The table an update addresses, in the app that declares it. */
@@ -268,7 +269,7 @@ export function orchestrateRecordUpdate<E, R, RD = never, RA = never>(
         const judged = rowAsTheWriteRead({ tableName, before: previous, record, changes })
         yield* steps.signalAiCompute(record, judged)
         if (previous !== undefined) {
-          yield* steps.deleteAttachments(collectReplacedAttachments(input, previous, fields))
+          yield* steps.removeLetGo(collectReplacedAttachments(input, previous, fields))
         }
       })
     )
@@ -293,6 +294,7 @@ type UpdateRequirements =
   | Effect.Services<ReturnType<typeof signalAiComputeWritePhase>>
   | AutomationFiberBridge
   | Effect.Services<ReturnType<typeof prepareRuleJudge>>
+  | Effect.Services<ReturnType<typeof removeFilesLetGo>>
   | StorageService
 
 /**
@@ -361,7 +363,7 @@ function updateAcceptingRecord<RA>(
       authorizeRules: updateRulesStep(input),
       write: (fields, judge, draftsOn) =>
         updateRecordProgram(session, tableName, recordId, {
-          ...{ fields, app, judge, draftsOn },
+          ...{ fields, app, judge, draftsOn, filesNamedBy: input.filesNamedBy },
           ...(input.userRole === undefined ? {} : { userRole: input.userRole }),
           ...(input.userGroups === undefined ? {} : { userGroups: input.userGroups }),
           ...(input.linkReader === undefined ? {} : { linkReader: input.linkReader }),
@@ -385,10 +387,12 @@ function updateAcceptingRecord<RA>(
             ...{ old, record, requesterId, accepted },
           })
         ),
-      deleteAttachments: (refs) =>
-        input.replacedAttachments === 'keep'
+      removeLetGo: (files) => {
+        const { replacedFiles: right, forgetDerivedVariants } = input
+        return right === 'keep' || files.length === 0
           ? Effect.void
-          : deleteStoredFiles(refs, input.forgetDerivedVariants),
+          : removeFilesLetGo({ app, files, right, forgetDerivedVariants })
+      },
     }
   ).pipe(Effect.withSpan('tables.update-record-with-side-effects', { attributes: { tableName } }))
 }

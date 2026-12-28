@@ -88,8 +88,7 @@ export function selectParams(
  * `bindTo` is author-supplied config, and a channel named `a"]` would otherwise
  * build a broken (or hostile) selector.
  *
- * An empty selection is skipped, exactly as the input capture skips `''` — an
- * untouched filter must not force a re-read on mount.
+ * An empty selection is skipped: an untouched filter must not force a re-read.
  */
 function readDomPublisherContributions(bindTo: string): Record<string, string> {
   return Object.fromEntries(domPublisherValues(bindTo).filter(([, value]) => value !== ''))
@@ -153,6 +152,10 @@ function mergeDomPublisherSeed(
   if (Object.keys(seeded).length === 0) return previous
   return { kind: 'bag', value: previous === undefined ? seeded : { ...previous.value, ...seeded } }
 }
+
+/** What `bindTo` holds as a subscriber mounts: its first read asks for what the controls show. */
+export const openingChannelValue = (bindTo: string): PublishedValue | undefined =>
+  mergeDomPublisherSeed(undefined, bindTo)
 
 type SetPublished = (
   update: (prev: PublishedValue | undefined) => PublishedValue | undefined

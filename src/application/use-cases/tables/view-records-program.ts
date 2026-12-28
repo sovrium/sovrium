@@ -74,6 +74,7 @@ import type {
   QueryFilter,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { AiComputeProjectionServices } from '@/application/use-cases/ai/status-projection'
 import type { ValidationError } from '@/domain/errors'
 import type { ListRecordsResponse } from '@/domain/models/api/tables/tables'
@@ -173,7 +174,7 @@ const readViewRatio = (
 ): Effect.Effect<
   { readonly ratio?: AggregateRatio },
   TableReadError | ValidationError | TableNotFoundError,
-  TableRepository | AuthRepository | DataSourceRepository
+  TableRepository | AuthRepository | DataSourceRepository | OrganizationBoundary
 > => {
   const sides = config.query?.ratio
   if (sides === undefined) return Effect.succeed({})
@@ -254,6 +255,14 @@ const groupingServedTo = (
     })
   )
 
+/** What serving a view to a reader needs. */
+type ViewRequirements =
+  | TableRepository
+  | AuthRepository
+  | DataSourceRepository
+  | AiComputeProjectionServices
+  | OrganizationBoundary
+
 /**
  * The records of a view as one reader is served them. A relative date in its
  * filters (`$today`, `$now-1h`) reads as of this request, its day in the
@@ -264,7 +273,7 @@ export function getViewRecordsProgram(config: ViewRecordsConfig): Effect.Effect<
     readonly ratio?: AggregateRatio
   },
   TableNotFoundError | ForbiddenError | TableReadError | ValidationError,
-  TableRepository | AuthRepository | DataSourceRepository | AiComputeProjectionServices
+  ViewRequirements
 > {
   return Effect.gen(function* () {
     const { tableId, viewId, app, userRole, session, query = {} } = config

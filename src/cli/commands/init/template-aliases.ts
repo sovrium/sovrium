@@ -11,7 +11,7 @@
  * A `--template` name is a live slug of the catalogue it is handed, so
  * `sovrium templates --json` and `init` can never disagree on it, or a name in
  * a template's list of former names: a name it shipped under before a rename,
- * which still opens it, with a notice, until the next minor release. A name in
+ * which still opens it, with a notice, until a later release. A name in
  * a `replaces` list is retired and opens nothing. The old
  * `sovrium/<name>-template` repository addresses are read here too, as local
  * aliases of the embedded templates. Pure, so the unit tests drive it with a
@@ -77,7 +77,7 @@ export const aliasForRepository = (
 /** The line `init` prints when a former name opened the template that now carries it. */
 export const renderRenameNotice = (former: string, slug: string): string =>
   `"${former}" is now named "${slug}", so this scaffolds ${slug}. ` +
-  `Use --template ${slug}: the old name stops working at the next minor release.`
+  `Use --template ${slug}: the old name works until a later release.`
 
 /** The line `init` prints when an old repository address opened the bundled template. */
 export const renderRepositoryHint = (slug: string): string =>

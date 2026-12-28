@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { sql } from 'drizzle-orm'
 import { text, integer, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { users } from './auth-tables'
 import { systemTable } from './table-helpers'
@@ -238,6 +239,7 @@ export const automationRuns = systemTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('automation_runs_automationId_idx').on(table.automationId),
@@ -245,6 +247,10 @@ export const automationRuns = systemTable(
     index('automation_runs_createdAt_idx').on(table.createdAt),
     index('automation_runs_triggeredByUserId_idx').on(table.triggeredByUserId),
     index('automation_runs_status_resumeAt_idx').on(table.status, table.resumeAt),
+    // Erasing an account clears this link: without it, a read of the whole history.
+    index('automation_runs_actedAs_idx')
+      .on(table.actedAs)
+      .where(sql`acted_as IS NOT NULL`),
     // Flood protection counts an automation's starts in a trailing window, and the
     // retention sweep pages through the held runs oldest first.
     index('automation_runs_automationId_createdAt_idx').on(table.automationId, table.createdAt),
@@ -256,6 +262,10 @@ export const automationRuns = systemTable(
       table.automationId,
       table.failureKey
     ),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('automation_runs_organization_created_idx')
+      .on(table.organizationId, table.createdAt)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 
@@ -313,7 +323,8 @@ export const automationRunSteps = systemTable(
  * an account scrubs exactly the runs that read one of its records, a record
  * naming it, or a record removed with its own. `record_id` is `'*'` when a run
  * read a whole table, or read more than the per-run cap; a row with an empty
- * `table_name` marks a run recorded before runs kept refs.
+ * `table_name` marks a run recorded before runs kept refs. A name starting with
+ * `@`, which no table can take, is a person's: `run-named-people-service.ts`.
  */
 export const automationRunRefs = systemTable(
   'automation_run_refs',

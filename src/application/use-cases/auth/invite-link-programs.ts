@@ -16,7 +16,9 @@
  *    nor revoke. Every refusal of who is calling answers as a route that does
  *    not exist (`not-found`, a 404).
  *  - A creator holds a creator role; she lists and revokes her own links. An
- *    administrator lists and revokes every live link.
+ *    administrator lists and revokes every live link. Where the app names no
+ *    creators, making one is an administrator's act and is asked as one
+ *    (`administers`).
  *
  * WHAT a link may be is `invite-links-service.ts`'s. The link's address is
  * built on the server's configured origin (`ServerOrigin`), never on the
@@ -37,17 +39,21 @@ import {
   MAX_LIVE_INVITE_LINKS_PER_CREATOR,
   readInviteLinkDraft,
 } from '@/domain/models/app/auth/invite-links-service'
+import { adminPlaneAdmits } from '@/domain/models/app/auth/passkeys-service'
 import { canEditOperations } from '@/domain/models/app/auth/roles'
 import { roleSegments } from '@/domain/models/app/auth/roles/role-write-validation'
 import { logError } from '@/infrastructure/logging/logger'
 import { personActor } from './access-request-settle'
 import type { InviteLinkRow } from '@/application/ports/repositories/auth/invite-link-repository'
 import type { App } from '@/domain/models/app'
+import type { InviteLinkPolicy } from '@/domain/models/app/auth/invite-links-service'
 
 /** Who calls, as the route resolved it. */
 export interface InviteLinkCaller {
   readonly id: string
   readonly role: string | undefined
+  /** How her session was opened (`passkey`, or nothing); an API key says nothing. */
+  readonly signInMethod: string | null | undefined
   /** `session` for a person's own session; `api-key` for an API key, which may only list. */
   readonly credential: 'session' | 'api-key'
   /** An administrator acting as this person: she may neither create nor revoke. */
@@ -72,9 +78,26 @@ const SWEEP_BATCH = 100
 const actsAsHerself = (caller: InviteLinkCaller): boolean =>
   caller.credential === 'session' && !caller.impersonated
 
-/** Whether the caller's role administers the app (she sees and revokes every link). */
+/**
+ * Whether the caller administers the app here (she sees and revokes every
+ * link): her role, on a session opened with a passkey where the app requires
+ * one of its administrators. Without it she keeps the links she made.
+ */
 const administers = (app: App, caller: InviteLinkCaller): boolean =>
-  roleSegments(caller.role).some((segment) => canEditOperations(segment, app))
+  adminPlaneAdmits(
+    roleSegments(caller.role).some((segment) => canEditOperations(segment, app)),
+    app,
+    caller.signInMethod
+  )
+
+/**
+ * Whether the caller may make a link: her role is one of the creators, and,
+ * where the app names none (`creators` absent), she administers the app here.
+ * Naming her role is the app's own grant, which asks nothing more.
+ */
+const mayMakeLink = (app: App, policy: InviteLinkPolicy, caller: InviteLinkCaller): boolean =>
+  isInviteLinkCreator(policy, caller.role) &&
+  (app.auth?.inviteLinks?.creators !== undefined || administers(app, caller))
 
 /**
  * Delete the links expired or revoked 30 days ago, a bounded batch. A failed
@@ -121,7 +144,7 @@ export const createInviteLink = Effect.fn('auth.create-invite-link')(function* (
 }) {
   const { app, caller } = input
   const policy = inviteLinkPolicyOf(app)
-  if (policy === undefined || !actsAsHerself(caller) || !isInviteLinkCreator(policy, caller.role)) {
+  if (policy === undefined || !actsAsHerself(caller) || !mayMakeLink(app, policy, caller)) {
     return NOT_FOUND
   }
   const reading = readInviteLinkDraft(input.body, policy, { app, creatorRole: caller.role })

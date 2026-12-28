@@ -42,6 +42,7 @@ import { logError } from '@/infrastructure/logging'
 import { withChainMatches, type RowRuleScope } from './row-rule-chain-matches'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { RowLevelPermissions } from '@/domain/models/app/tables/permissions'
 
 export { rowRuleScopeOf, type RowRuleScope } from './row-rule-chain-matches'
@@ -72,7 +73,11 @@ export const loadCurrentUserContext = (
   session: SessionProjection,
   rlp: RowLevelPermissions | undefined,
   scope?: RowRuleScope
-): Effect.Effect<CurrentUserContext, never, DataSourceRepository | AuthRepository> =>
+): Effect.Effect<
+  CurrentUserContext,
+  never,
+  DataSourceRepository | AuthRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     if (isGuestSession(session.userId)) {
       return yield* withChainMatches(signedOutContext(session.userId, session.role), rlp, scope)
@@ -100,7 +105,7 @@ export const loadCurrentUserContext = (
 export const loadContextWithKnownEmail = (
   session: SessionProjection,
   rlp: RowLevelPermissions | undefined
-): Effect.Effect<ReaderFacts, never, DataSourceRepository> =>
+): Effect.Effect<ReaderFacts, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     if (isGuestSession(session.userId)) return signedOutContext(session.userId, session.role)
     const repo = yield* DataSourceRepository
@@ -163,7 +168,11 @@ export const loadContextWithKnownEmail = (
 export const loadContextsWithKnownEmails = (
   readers: readonly SessionProjection[],
   rlp: RowLevelPermissions | undefined
-): Effect.Effect<ReadonlyMap<string, ReaderFacts>, never, DataSourceRepository> =>
+): Effect.Effect<
+  ReadonlyMap<string, ReaderFacts>,
+  never,
+  DataSourceRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* DataSourceRepository
     const signedIn = readers.filter((reader) => !isGuestSession(reader.userId))

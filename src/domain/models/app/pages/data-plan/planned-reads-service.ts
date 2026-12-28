@@ -6,7 +6,7 @@
  */
 
 import { MAX_PAGE_SIZE } from '@/domain/kernel/sql/page-window'
-import { readKeyOf, readOfKey, type ReadQuery } from '@/domain/models/api/tables/read-key'
+import { readOfKey, type ReadQuery } from '@/domain/models/api/tables/read-key'
 import {
   cappedPageSize,
   figureAggregateParam,
@@ -23,6 +23,14 @@ import {
   readModelSystemSource,
   type ReadModelBindingValue,
 } from './read-model-read-service'
+import {
+  plannableEndpoint,
+  planned,
+  planSystemPageRead,
+  planSystemRead,
+  type PlannedRead,
+  type PlannedSystemSource,
+} from './system-read-service'
 import type {
   DataTableColumn,
   DataTablePagination,
@@ -47,16 +55,9 @@ export const PAGE_DATA_PLAN_WIDTH = 6
  * (`application/use-cases/pages/run-page-data-plan.ts`), so a case decides
  * only WHICH question an island asks, and answers `undefined` for an island
  * whose first question depends on something only the browser knows (a control
- * it is bound to, a view the reader picks, a system endpoint): that island
- * reads after mount, as before.
+ * it is bound to, a view the reader picks): that island reads after mount, as
+ * before. A system endpoint's reads are planned in `system-read-service.ts`.
  */
-
-/** One planned read: the key the island looks its answer up by, and the GET it names. */
-export interface PlannedRead {
-  readonly key: string
-  readonly path: string
-  readonly query: ReadQuery
-}
 
 /** The parts of a table binding a case reads. */
 export interface PlannedBinding {
@@ -88,12 +89,6 @@ const param = (name: string, value: string | undefined): ReadQuery =>
  */
 const fieldsQuery = (binding: PlannedBinding | undefined): ReadQuery =>
   typeof binding?.readFields === 'string' ? { fields: binding.readFields, envelope: 'lean' } : {}
-
-const planned = (path: string, query: ReadQuery): PlannedRead => ({
-  key: readKeyOf(path, query),
-  path,
-  query,
-})
 
 /**
  * The table a binding reads by itself, or `undefined` when its first question
@@ -170,13 +165,15 @@ const gridFirstPageQuery = (
 /**
  * A grid's first page, from its table's records route or, opening on a view
  * (the one it is bound to, or its switcher's default), from the view's own
- * records route (the view's read grant). Not planned when it groups, when its
+ * records route (the view's read grant); over a system endpoint, the endpoint's
+ * own first page (`planSystemPageRead`). Not planned when it groups, when its
  * opening view is not known on the server, or when it reads as a feed
  * (`loadMore`, `infinite`) from an offset.
  */
 export function planGridRead(inputs: PlannedGridInputs): PlannedRead | undefined {
   const model = readModelReadOf(inputs.dataSource, 'table')
   if (model !== undefined) return model.read && planReadModelPage(model.read, inputs.pagination)
+  if (inputs.dataSource?.system !== undefined) return planSystemPageRead(inputs)
   const table = ownTableOf(inputs.dataSource)
   const opening = openingViewOf(inputs)
   if (table === undefined || opening === undefined || inputs.groupBy !== undefined) return undefined
@@ -499,36 +496,6 @@ export const plannedReadsOf = (
   [plannedReadOf(type, inputs), ...(PLANNED_SIDE_CASES[type]?.(inputs) ?? [])].filter(
     (read): read is PlannedRead => read !== undefined
   )
-
-/** A system endpoint the plan may read: a path of the app's own API, no placeholder left. */
-const PLANNABLE_ENDPOINT = /^\/api\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_.-]+)*$/
-
-/** The endpoint, when the plan may read it; `undefined` for anything else. */
-export const plannableEndpoint = (endpoint: unknown): string | undefined =>
-  typeof endpoint === 'string' && PLANNABLE_ENDPOINT.test(endpoint) && !endpoint.includes('..')
-    ? endpoint
-    : undefined
-
-/** A system source: an endpoint of the app's own API, and the static query it is read with. */
-export interface PlannedSystemSource {
-  readonly endpoint?: unknown
-  readonly query?: Readonly<Record<string, string | number | boolean>>
-}
-
-/**
- * The read of a system source: the GET its island sends, its endpoint with its
- * static query (every value as text, as the browser writes it). Not planned for
- * an endpoint that still holds a placeholder or names anything but the app's
- * own API.
- */
-export function planSystemRead(system: PlannedSystemSource | undefined): PlannedRead | undefined {
-  const endpoint = plannableEndpoint(system?.endpoint)
-  if (endpoint === undefined) return undefined
-  const query = Object.fromEntries(
-    Object.entries(system?.query ?? {}).map(([name, value]) => [name, String(value)] as const)
-  )
-  return planned(endpoint, query)
-}
 
 /** The objects a walk over a decoded config visits: every object, at any depth. */
 const objectsIn = (value: unknown): readonly Readonly<Record<string, unknown>>[] => {

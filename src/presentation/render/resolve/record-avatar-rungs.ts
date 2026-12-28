@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { substituteRecordVars } from '@/presentation/render/resolve/data-source-contracts'
+import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
 import { fillAddressProp } from './record-address-attributes'
 
 /** The four rungs of an avatar's fallback chain, each of which may name the record. */

@@ -12,11 +12,19 @@ import {
 } from '@/infrastructure/database/lookup/admin-search-fts-ddl'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { dialectSqlStrategyFor } from '@/infrastructure/database/sql/dialect-sql-strategy'
+import {
+  andOwned,
+  ownedWithinReach,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
 import type { AdminSearchIndexHit } from '@/application/ports/repositories/admin-search-repository'
 import type { AdminSearchEntityType } from '@/domain/models/api/admin/search/search'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect, DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { Dialect } from '@/infrastructure/database/drizzle/layer'
+import type {
+  TenantDatabase,
+  TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /**
  * The admin-search content table reference on one engine.
@@ -53,7 +61,7 @@ const toHit = (row: Readonly<Record<string, unknown>>): AdminSearchIndexHit => (
 
 /** Run the SQLite FTS5 search. */
 const searchSqlite = (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   query: string
 ): Promise<readonly AdminSearchIndexHit[]> => {
   const match = toFtsMatch(query)
@@ -68,7 +76,7 @@ const searchSqlite = (
     sql`SELECT c.type, c.entity_id, c.title, c.href, c.updated_at
         FROM ${contentTable} AS c
         JOIN ${ftsTable} AS f ON f.rowid = c.id
-        WHERE ${ftsTable} MATCH ${match}
+        WHERE ${ftsTable} MATCH ${match}${andOwned(ownedWithinReach(dialect, sql`c.organization_id`))}
         ORDER BY c.updated_at DESC
         LIMIT 200`
   )
@@ -78,7 +86,7 @@ const searchSqlite = (
 
 /** Run the PostgreSQL tsvector search. */
 const searchPostgres = (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   query: string
 ): Promise<readonly AdminSearchIndexHit[]> =>
   executeRawOn(
@@ -86,7 +94,7 @@ const searchPostgres = (
     db,
     sql`SELECT type, entity_id, title, href, updated_at
         FROM system."_admin_search_index"
-        WHERE content_tsv @@ plainto_tsquery('simple', ${query})
+        WHERE content_tsv @@ plainto_tsquery('simple', ${query})${andOwned(ownedWithinReach(dialect, sql`organization_id`))}
         ORDER BY updated_at DESC
         LIMIT 200`
   )
@@ -96,11 +104,13 @@ const searchPostgres = (
 /**
  * The admin search index's full-text query, dispatched on the dialect
  * (an FTS5 `MATCH` join on SQLite, `content_tsv @@ plainto_tsquery` on PG).
- * A failing query resolves to no hits rather than rejecting.
+ * A failing query resolves to no hits rather than rejecting. A key naming one
+ * customer organisation finds what is that one's: an account, a connection or a
+ * page belongs to none, and is left out with the other organisations' entries.
  */
 export const searchAdminIndex = (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   query: string
 ): Promise<readonly AdminSearchIndexHit[]> =>
   dialect.sql.byEngine({ sqlite: searchSqlite, postgres: searchPostgres })(

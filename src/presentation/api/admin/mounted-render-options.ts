@@ -16,6 +16,7 @@ import {
 } from '@/domain/models/app/pages/component-session-visibility-service'
 import { callerFieldReaderOf } from '@/domain/models/app/tables/field-read-filter-service'
 import { logError } from '@/infrastructure/logging/logger'
+import { publishedReach } from '@/infrastructure/logging/request-effect'
 import { pageEndpointReadersOf } from '@/presentation/api/runtime/page-endpoint-readers'
 import { watchPageRead } from '@/presentation/api/runtime/page-read-failure'
 import { readRequestQuery } from '@/presentation/api/runtime/request-query'
@@ -32,6 +33,18 @@ import type { Context } from 'hono'
 
 /** The options `config.renderPage` takes, as a mounted page passes them. */
 export type MountedRenderOptions = NonNullable<Parameters<HonoAppConfig['renderPage']>[2]>
+
+/** Draws a mounted page with the first page of its lists, from the page routes (`api/pages/mounted-page-plan.ts`). */
+export type MountedPageDraw = (
+  page: {
+    readonly c: Context
+    readonly config: HonoAppConfig
+    readonly app: App
+    readonly path: string
+    readonly session: SessionInfo | undefined
+  },
+  options: MountedRenderOptions
+) => Promise<PageRenderResult>
 
 /**
  * The operator's language against the MOUNTED app's `languages.supported`:
@@ -81,8 +94,9 @@ export interface MountedRenderOptionsInput {
  * admitted write agree. A capability set cannot be read as a role, cannot
  * resolve `$user.*`, and cannot reach a row filter; the anonymous public
  * carve-out holds no session and is given nothing. Her id, email and two-step
- * state travel too (`viewerIdentity`), answering a `$user.id` / `$user.email` /
- * `$user.twoFactorEnabled` condition and nothing else.
+ * state travel too (`viewerIdentity`), with whether a key asks in her place,
+ * answering a `$user.id` / `$user.email` / `$user.twoFactorEnabled` condition,
+ * `when: authenticated`, and nothing else.
  */
 export const mountedRenderOptions = ({
   mount,
@@ -130,6 +144,7 @@ export const mountedRenderOptions = ({
   ...pageEndpointReadersOf(c, config, session),
   callerCapabilities: grantedCallerCapabilities(session, config.app),
   callerFieldReader: callerFieldReaderOf(session),
+  reach: publishedReach(c),
   // The reader's IDENTITY — id, email and two-step state, never her role, groups or session —
   // so a `$user.email neq $param.email` gate can tell her own account page.
   viewerIdentity: viewerIdentityOf(session),

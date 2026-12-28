@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { ORGANIZATION_RECORDS_UI_STRINGS } from './interpreter-ui-strings-organization-records'
+
 /**
  * The interpreter strings of the console's own islands mounted from a plain
  * container: the API-key manager (`apiKeys.*`) and the agents' conversation
@@ -12,7 +14,8 @@
  * the list states the components table holds), and the search palette's kind
  * words (`commandPalette.kind.*` for a group, `commandPalette.kindOne.*` for a
  * row), and the bug report link a console offers for the engine's own
- * failures (`report.*`). Part of
+ * failures (`report.*`), and what it says of customer organisations
+ * (`organizations.*`). Part of
  * {@link INTERPRETER_UI_STRINGS} through the components table; kept apart only
  * so no file outgrows its ceiling. English is today's literal word for word,
  * French is built in, and an author renames any key under `sovrium.<key>`.
@@ -197,4 +200,6 @@ export const CONSOLE_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
     en: 'The database ran out of room. Free disk space or connections, or fix the permissions of the database file.',
     fr: 'La base de données manque de place. Libère de l’espace disque ou des connexions, ou corrige les permissions du fichier de la base.',
   },
+  // ---- Customer organisations: whose a record is, and ending one ----
+  ...ORGANIZATION_RECORDS_UI_STRINGS,
 }

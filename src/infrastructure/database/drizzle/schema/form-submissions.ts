@@ -81,6 +81,7 @@ export const formSubmissions = systemSchema.table(
     // never. With the count and the newest `submitted_at` it tells a results
     // summary whether the accepted answers changed since it was computed.
     editedAt: timestamp('edited_at', { withTimezone: true }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('form_submissions_shareToken_idx').on(table.shareToken),
@@ -91,6 +92,10 @@ export const formSubmissions = systemSchema.table(
     index('form_submissions_formName_submitted_idx').on(table.formName, table.submittedAt),
     index('form_submissions_accessTokenHash_idx').on(table.accessTokenHash),
     index('form_submissions_resultTokenHash_idx').on(table.resultTokenHash),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('form_submissions_organization_submitted_idx')
+      .on(table.organizationId, table.submittedAt)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 

@@ -87,11 +87,11 @@ const pickerPatch = (node: Node, record: Node): Node | undefined => {
 
 /**
  * The same for a picker on a page bound to one record, whose components are
- * substituted by the collection template (`data-source-rows.ts`): that pass
- * leaves an action's strings alone, so here the picker's action is filled
- * from the record — its field's token kept for the pick, and each value filled
- * into the address it requests as one value — and spread with the record's
- * value over the node. Empty for any other node.
+ * filled by `collection-template-substitution.ts`: that pass fills a `fetch`
+ * action whole, the pick's token with it, so the picker's action is filled here
+ * instead, its field's token kept for the pick and each value filled into the
+ * address it requests as one value. It is spread, with the record's value, over
+ * what that pass made of the node. Empty for any other node.
  */
 export const editSelectRecordPatch = (
   component: Node,

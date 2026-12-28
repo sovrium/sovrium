@@ -6,7 +6,7 @@
  */
 
 import { moveCounts, settleCounts, type CountsMoved } from './apply-write-counts'
-import { sendPart } from './apply-write-parts'
+import { isSaved, sendPart } from './apply-write-parts'
 import { applyWrite, markUnanswered, takeEarlyChanges } from './apply-write-refresh'
 import { reportRefusal } from './apply-write-refusal'
 import {
@@ -151,9 +151,6 @@ interface StartedWrite {
   readonly moved: Set<string>
 }
 
-const answered = (status: number | undefined): boolean =>
-  status !== undefined && status >= 200 && status < 300
-
 /** The comment thread a comment write changed; `undefined` for any other write. */
 const threadOf = ({ intent, ids }: Pick<StartedWrite, 'intent' | 'ids'>) =>
   intent.kind === 'comment' && ids[0] !== undefined
@@ -167,6 +164,9 @@ async function refuse(started: StartedWrite, answer: WriteAnswer, client: QueryC
   putBack(client, started.removed)
   // A refusal the server answered reads the table again below.
   settleCounts(client, started.counts, true, answer.status !== undefined)
+  // An answer with no words is one the page has said itself: it was drawn in another
+  // organisation than its reader works in now, whose records its lists do not show.
+  if ((answer.body as { readonly message?: unknown } | undefined)?.message === '') return false
   reportRefusal(intent, answer, started.ids)
   // The server answered no: the record may have moved meanwhile, so the
   // lists holding it read it again, and show it where it now is.
@@ -260,7 +260,7 @@ async function confirmByEcho(
 
 /** End a write on its answer. */
 async function settleWrite(started: StartedWrite, answer: WriteAnswer, client: QueryClient) {
-  const ok = answered(answer.status)
+  const ok = isSaved(answer)
   const receipt = ok ? parseReceipt(answer.receipt) : undefined
   // A run still going takes its early changes when its window opens; any other write takes them now.
   const early = receipt?.pending === true ? [] : takeEarlyChanges(started.mutationId).tables

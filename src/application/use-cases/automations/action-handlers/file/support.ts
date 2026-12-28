@@ -21,6 +21,7 @@ import {
 import { sweepAgedTempFiles } from '@/application/use-cases/buckets/sweep-temp-storage'
 import { FILE_SOURCE_FETCH_TIMEOUT_MS } from '@/domain/kernel/time/timeouts'
 import { TEMP_STORAGE_PREFIX } from '@/domain/models/app/automations/actions/file/shared'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { UploadTarget } from '@/application/ports/services/storage-service'
 
 /**
@@ -92,7 +93,7 @@ const writeArtifact = (
   key: string,
   file: ArtifactFile,
   target: UploadTarget
-): Effect.Effect<ArtifactWrite, never> =>
+): Effect.Effect<ArtifactWrite, never, OrganizationBoundary> =>
   Effect.gen(function* () {
     const wrote = yield* Effect.result(storage.upload(key, file.bytes, file.contentType, target))
     if (wrote._tag === 'Failure') {
@@ -122,7 +123,7 @@ export const uploadArtifactTo = (
   key: string,
   file: ArtifactFile,
   target: UploadTarget
-): Effect.Effect<boolean, never> =>
+): Effect.Effect<boolean, never, OrganizationBoundary> =>
   writeArtifact(storage, key, file, target).pipe(
     Effect.map((wrote) => wrote === 'written'),
     Effect.withSpan('automations.upload-artifact')
@@ -137,7 +138,7 @@ export const storeArtifact = (
   key: string,
   file: ArtifactFile,
   target: UploadTarget
-): Effect.Effect<ArtifactWrite, never> =>
+): Effect.Effect<ArtifactWrite, never, OrganizationBoundary> =>
   writeArtifact(storage, key, file, target).pipe(Effect.withSpan('automations.store-artifact'))
 
 /** {@link uploadArtifactTo} with no bucket: the write path of every artifact a step makes. */
@@ -146,7 +147,7 @@ export const uploadArtifact = (
   key: string,
   bytes: Uint8Array,
   contentType: string
-): Effect.Effect<boolean, never> =>
+): Effect.Effect<boolean, never, OrganizationBoundary> =>
   writeArtifact(storage, key, { bytes, contentType }, UNATTRIBUTED_BUCKET).pipe(
     Effect.map((wrote) => wrote === 'written'),
     Effect.withSpan('automations.upload-artifact')
@@ -220,7 +221,7 @@ export const readStoredSource = (
 ): Effect.Effect<
   Uint8Array,
   StoredSourceTooLargeError | StoredSourceUnreadableError,
-  StorageService
+  StorageService | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const storage = yield* StorageService
@@ -344,7 +345,7 @@ export const resolveSource = (
 ): Effect.Effect<
   ResolvedSource,
   OutboundUrlBlockedError | StoredSourceTooLargeError,
-  StorageService | OutboundHttp
+  StorageService | OrganizationBoundary | OutboundHttp
 > => {
   const dataUri = parseDataUri(source)
   if (dataUri) return Effect.succeed(dataUri)

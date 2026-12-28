@@ -28,7 +28,8 @@ pages:
 - On a record page, you must be able to read that record. An address naming no record answers `404`.
 - Losing access, or the record moving out of your view or off the address, ends your presence stream; the others get your `leave`.
 - Ten presence streams per person, apart from the ten record subscriptions. The eleventh of either answers `429` with `Retry-After`.
-- Presence goes stale after one minute, with at most fifty entries per page.
+- In an app serving several customer organisations (**Organizations**), a person sees the people of her own, whether or not the page shows a record. Staff see everybody and are shown to no customer.
+- Presence goes stale after one minute, with at most fifty entries per page, counted for each organisation.
 - When a concurrent edit overwrites a pending optimistic change, the server sends `conflict` and its value wins. To refuse the overwrite instead, send `updatedAt` on the `PATCH` (**Updating a Record**).
 
 ## Prove it live

@@ -51,6 +51,8 @@ import { TableDateDependenciesSchema } from './date-dependencies'
 import { FieldsSchema } from './fields'
 import { ForeignKeySchema } from './foreign-keys'
 import { TableImportSchema } from './import'
+import { TableLegalKeepSchema } from './legal-keep'
+import { validateLegalKeep } from './legal-keep-validation'
 import { NameSchema } from './name'
 import { TablePermissionsSchema } from './permissions'
 import { PrimaryKeySchema } from './primary-key'
@@ -163,7 +165,7 @@ const validateTableSchema = (table: TableShape): ValidationError | true => {
   const webhookError = validateWebhooks(table.webhooks, fieldNames)
   if (webhookError) return webhookError
 
-  return validateRetention(table) ?? validateCalendarFeed(table) ?? true
+  return validateRetention(table) ?? validateLegalKeep(table) ?? validateCalendarFeed(table) ?? true
 }
 
 const TableStruct = Schema.Struct({
@@ -330,6 +332,9 @@ const TableStruct = Schema.Struct({
 
   /** How long the rows of this table are kept — see {@link TableRetentionSchema}. */
   retention: Schema.optional(TableRetentionSchema),
+
+  /** How long the law asks for these records once their organisation is erased — see {@link TableLegalKeepSchema}. */
+  legalKeep: Schema.optional(TableLegalKeepSchema),
   /** The rows of this table as a calendar people subscribe to — see {@link TableCalendarFeedSchema}. */
   calendarFeed: Schema.optional(TableCalendarFeedSchema),
   cellColors: Schema.optional(TableCellColorsSchema),

@@ -106,6 +106,7 @@ export const adminSearchIndex = systemSchema.table(
         sql`to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(body, ''))`
       ),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('idx_admin_search_tsv').using('gin', table.contentTsv),

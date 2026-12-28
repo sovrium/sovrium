@@ -17,8 +17,10 @@
  * Everything here is pure: it reads `app.tables[]` and nothing else.
  */
 
-import { parseJsonArrayCell, parseJsonObjectCell } from '@/domain/kernel/sql/sqlite-json-cell'
-import { parseBucketFileUrl } from '@/domain/kernel/url/bucket-file-url'
+import {
+  extractAttachmentReferences,
+  referencesInCell,
+} from '@/domain/models/app/buckets/attachment-reference-service'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
@@ -97,60 +99,6 @@ export const isMimeTypeAllowed = (mimeType: string, allowedFileTypes: readonly s
 export const stripUuidPrefix = (key: string): string =>
   key.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(.+)$/i)?.[1] ?? key
 
-/** The storage key a bucket download URL (public `files/` or signed form) addresses. */
-const keyFromBucketUrl = (url: unknown): string | undefined =>
-  typeof url === 'string' ? parseBucketFileUrl(url)?.key : undefined
-
-/**
- * Every key an object-shaped attachment item references: its `key`, and the
- * key inside its `url` and its `signedUrl`. ALL of them, not the first found —
- * each reader picks its own (the record enricher reads `key`, the
- * `ai/transcribe` step reads `key` else the first URL, the purge reads `url`),
- * so a value is admissible only when every address it carries is.
- */
-const referencedKeysOfObject = (record: Readonly<Record<string, unknown>>): readonly string[] => {
-  // An inline `{ name, content }` payload carries its own bytes: it is stored
-  // into the column's bucket by the write itself and references nothing. Only
-  // the whole shape is skipped — an object with a `content` but no string
-  // `name` is not stored by the write, so every address it carries is judged.
-  if (typeof record['content'] === 'string' && typeof record['name'] === 'string') return []
-  const { key } = record
-  return [
-    typeof key === 'string' && key.length > 0 ? key : undefined,
-    keyFromBucketUrl(record['url']),
-    keyFromBucketUrl(record['signedUrl']),
-  ].filter((candidate): candidate is string => candidate !== undefined)
-}
-
-/** The storage keys one attachment ITEM references (none when it names no stored file). */
-const referencedKeys = (item: unknown): readonly string[] => {
-  if (typeof item === 'string') {
-    return item.length === 0 ? [] : [keyFromBucketUrl(item) ?? item]
-  }
-  if (typeof item !== 'object' || item === null || Array.isArray(item)) return []
-  return referencedKeysOfObject(item as Readonly<Record<string, unknown>>)
-}
-
-/**
- * Every EXISTING storage key an attachment value names, de-duplicated.
- *
- * Wider than {@link extractAttachmentKeys}, which reads bare string keys for the
- * type and size caps: a reference can also arrive as an object carrying `key`,
- * a `url` or a `signedUrl` in either bucket download form (read by
- * `parseBucketFileUrl`, the parser every downstream reader shares) — the shapes
- * the read path and the multipart form path produce, and so the shapes a
- * client can echo back. Inline `{ name, content }` payloads are skipped: they
- * carry bytes, not a reference. So is an object whose URL is external: it
- * names no stored file, and no reader resolves one out of it.
- */
-export const extractAttachmentReferences = (value: unknown): readonly string[] => [
-  ...new Set((Array.isArray(value) ? value : [value]).flatMap(referencedKeys)),
-]
-
-/** A stored attachment cell as its readers see it: SQLite hands a JSON-valued column back as text. */
-const decodedCell = (value: unknown): unknown =>
-  parseJsonArrayCell(value) ?? parseJsonObjectCell(value) ?? value
-
 /**
  * The keys `supplied[fieldName]` names that are NEW references: every one but
  * those each row in `held` already holds in that SAME field. `held` is the rows
@@ -168,8 +116,6 @@ export const newAttachmentReferences = (
 ): readonly string[] => {
   const keys = extractAttachmentReferences(supplied[fieldName])
   if (held.length === 0) return keys
-  const heldSets = held.map(
-    (row) => new Set(extractAttachmentReferences(decodedCell(row[fieldName])))
-  )
+  const heldSets = held.map((row) => new Set(referencesInCell(row[fieldName])))
   return keys.filter((key) => !heldSets.every((set) => set.has(key)))
 }

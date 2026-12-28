@@ -11,7 +11,7 @@ import type {
   QuotableFileCharacters,
 } from '@/domain/models/app/agents/agent-daily-budget-service'
 import type { ChatToolDefinition } from '@/domain/models/app/agents/ai-chat-tools'
-import type { Effect, Stream } from 'effect'
+import type { Effect, Schema, Stream } from 'effect'
 
 export type { ChatToolDefinition } from '@/domain/models/app/agents/ai-chat-tools'
 
@@ -154,6 +154,12 @@ export interface ChatToolCall {
   readonly name: string
   /** The parsed call arguments. */
   readonly arguments: Record<string, unknown>
+  /**
+   * What the provider attached to the call, when it attached anything: opaque,
+   * and returned with the call unread and unchanged. Gemini signs its calls
+   * here and refuses the next request when the signature does not come back.
+   */
+  readonly attached?: Schema.JsonObject
 }
 
 /** Input to `embed`. */
@@ -274,6 +280,8 @@ export type ChatChunk =
       readonly id: string
       readonly name: string
       readonly arguments: Record<string, unknown>
+      /** What the provider attached to the call; see {@link ChatToolCall.attached}. */
+      readonly attached?: Schema.JsonObject
     }
   | {
       readonly type: 'done'

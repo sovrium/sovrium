@@ -5,12 +5,18 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-// The sqlite-core mirror of `auth/better-auth/schema-tables.ts`: same symbols and columns, the
-// `pgSchema('auth')` namespace an `auth_` table prefix (`authTable()`).
+// The sqlite-core mirror of `auth/better-auth/schema-tables.ts`, its `auth` schema an `auth_` prefix.
 
 import { sql } from 'drizzle-orm'
 import { index, integer, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { authTable } from './table-helpers'
+
+/** When the row last changed, moved by every update made through Drizzle. */
+const changedAt = () =>
+  integer('updated_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .$defaultFn(() => new Date())
+    .$onUpdate(() => new Date())
 
 // Better Auth tables, native names, `auth_`-prefixed apart from the app's own tables.
 export const users = authTable(
@@ -32,10 +38,7 @@ export const users = authTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
-    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .$defaultFn(() => new Date())
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
     // Admin plugin fields
     role: text('role'),
     banned: integer('banned', { mode: 'boolean' }).default(false),
@@ -53,6 +56,7 @@ export const users = authTable(
     phoneNumberVerified: integer('phone_number_verified', { mode: 'boolean' })
       .notNull()
       .default(false),
+    lastOrganizationId: text('last_organization_id'), // where her next sign-in returns her
   },
   (table) => [
     uniqueIndex('user_phone_number_confirmed_uidx')
@@ -73,10 +77,7 @@ export const sessions = authTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
-    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .$defaultFn(() => new Date())
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
     userId: text('user_id')
@@ -110,10 +111,7 @@ export const accounts = authTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
-    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .$defaultFn(() => new Date())
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
   },
   (table) => [
     index('account_userId_idx').on(table.userId),
@@ -170,6 +168,8 @@ export const organizations = authTable('organization', {
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
     .$defaultFn(() => new Date()),
+  // When its erasure began: the engine's own, unknown to the library (`organization-hold.ts`).
+  erasingSince: integer('erasing_since', { mode: 'timestamp_ms' }),
 })
 
 export const members = authTable(
@@ -230,10 +230,7 @@ export const teams = authTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
-    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .$defaultFn(() => new Date())
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
   },
   (table) => [index('team_organizationId_idx').on(table.organizationId)]
 )
@@ -289,10 +286,7 @@ export const oauthClients = authTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
-    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .$defaultFn(() => new Date())
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
     name: text('name'),
     uri: text('uri'),
     icon: text('icon'),
@@ -409,10 +403,7 @@ export const oauthConsents = authTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
-    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .$defaultFn(() => new Date())
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
   },
   (table) => [
     index('oauthConsent_userId_idx').on(table.userId),

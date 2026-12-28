@@ -25,6 +25,7 @@
 import { Effect, Schema } from 'effect'
 import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
 import { announceSignatureMoves } from '@/application/use-cases/signatures/announce-signature-moves'
+import { inRequestOrganization } from '@/application/use-cases/signatures/request-organization'
 import {
   declineSignatureRequest,
   signSignatureRequest,
@@ -49,7 +50,7 @@ import { SIGNING_REFUSAL_STATUS } from '@/presentation/api/runtime/signing-refus
 import { renderSigningLinkInvalidPage } from '@/presentation/render/page/signing-link-invalid-page'
 import type { SigningCodeAnswer } from '@/application/use-cases/signatures/challenge-verify'
 import type { App } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
 
 /**
@@ -169,24 +170,28 @@ const declineResponse = (c: Context, app: App, signerId: string) =>
   })
 
 /**
- * `respond` for the session's signer. No signing session, nothing read: the
+ * `respond` for the session's signer, in the organisation her request was
+ * sent in. No signing session, nothing read: the
  * one not-found answer, before any body is (S1).
  */
-const inSigningSession = (
+export const inSigningSession = (
   c: Context,
-  respond: (signerId: string) => Effect.Effect<Response, never, DomainServices>
+  app: App,
+  respond: (signerId: string) => Effect.Effect<Response, never, RequestServices>
 ): Promise<Response> =>
   runHandlerEffect(
     c,
     Effect.flatMap(signingSessionOf(c), (signerId) =>
-      signerId === undefined ? Effect.succeed(signingNotFound(c)) : respond(signerId)
+      signerId === undefined
+        ? Effect.succeed(signingNotFound(c))
+        : respond(signerId).pipe(inRequestOrganization(app, { signerId }))
     )
   )
 
 export function handleSign(c: Context, app: App): Promise<Response> {
-  return inSigningSession(c, (signerId) => signResponse(c, app, signerId))
+  return inSigningSession(c, app, (signerId) => signResponse(c, app, signerId))
 }
 
 export function handleDecline(c: Context, app: App): Promise<Response> {
-  return inSigningSession(c, (signerId) => declineResponse(c, app, signerId))
+  return inSigningSession(c, app, (signerId) => declineResponse(c, app, signerId))
 }

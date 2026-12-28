@@ -6,19 +6,24 @@
  */
 
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
 import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { openChromeEgress, type ChromeEgressSession } from '@/infrastructure/export/chrome-egress'
 import { closeView, sandboxLaunchHint } from '@/infrastructure/export/webview-lifecycle'
 import { logError } from '@/infrastructure/logging/logger'
 import { isSsrfRelaxed } from '@/infrastructure/process/security-posture'
-import { cdpQueue, messageOf, StepError, withDeadline, type CdpSend } from './browser-cdp'
-import { failHeld } from './browser-page-gate'
 import {
-  attachChromeListeners,
-  enableChromeGuard,
-  newPageState,
-  type PageState,
-} from './browser-page-state'
+  cdpQueue,
+  eventData,
+  messageOf,
+  stringField,
+  StepError,
+  withDeadline,
+  type CdpSend,
+} from './browser-cdp'
+import { networkLockdownSource } from './browser-network-lockdown-runtime'
+import { failHeld } from './browser-page-gate'
+import { attachChromeListeners, newPageState, type PageState } from './browser-page-state'
+import { webkitStoreDir, type NamedSession } from './webkit-session-store'
 import type { BrowserSendGate } from '@/application/ports/services/browser-driver'
 
 /**
@@ -30,7 +35,7 @@ import type { BrowserSendGate } from '@/application/ports/services/browser-drive
  * view of the process — is cleared, then given the stored session's cookies.
  *
  * WEBKIT (desktop app, macOS). A view on the session's own data directory under
- * the data dir, `browser-sessions/<digest>` (mode 0700), which keeps its
+ * the data dir (mode 0700; `webkit-session-store.ts`), which keeps its
  * cookies across runs; an unnamed session is ephemeral. WebKit answers dialogs
  * itself and has no request interception: the guard there is the check of
  * every address the run opens or ends on.
@@ -87,12 +92,64 @@ const grantLocalNetwork = async (send: CdpSend, allowedHosts: readonly string[])
   )
 }
 
+/**
+ * Answer the engine's own proxy with its credential. A site asking for a
+ * password is answered as without this listener: Chrome shows its refusal.
+ */
+const answerProxy = (state: PageState, send: CdpSend): void => {
+  state.view.addEventListener('Fetch.authRequired', (event: Event) => {
+    const data = eventData(event)
+    const challenge = data['authChallenge'] as Readonly<Record<string, unknown>> | undefined
+    const credential =
+      stringField(challenge, 'source') === 'Proxy' ? state.egress?.credential : undefined
+    void send('Fetch.continueWithAuth', {
+      requestId: stringField(data, 'requestId'),
+      authChallengeResponse:
+        credential === undefined
+          ? { response: 'Default' }
+          : { response: 'ProvideCredentials', ...credential },
+      // A view closed mid-request rejects here; there is nothing left to answer.
+    }).catch(() => undefined)
+  })
+}
+
+/** The CDP domains and the interception a Chrome session turns on, after its first navigation. */
+const enableChromeGuard = async (state: PageState, send: CdpSend): Promise<void> => {
+  await send('Page.enable')
+  const tree = await send<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree')
+  state.mainFrameId = tree.frameTree.frame.id
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: networkLockdownSource,
+    runImmediately: true,
+  })
+  await send('Fetch.enable', {
+    handleAuthRequests: state.egress?.credential !== undefined,
+    patterns: [
+      { urlPattern: '*', requestStage: 'Request' },
+      { urlPattern: '*', resourceType: 'Document', requestStage: 'Response' },
+    ],
+  })
+}
+
+/** The session's view; a Chrome that will not start gives the session's hosts back. */
+const openView = (backend: Bun.WebView.Backend, egress: ChromeEgressSession): Bun.WebView => {
+  try {
+    return new Bun.WebView({ backend, ...VIEWPORT, dataStore: 'ephemeral' })
+  } catch (error) {
+    egress.end()
+    throw error
+  }
+}
+
 /** Open a Chrome session, guarded from its first request. */
 export const openChromeSession = async (input: ChromeOpenInput): Promise<PageState> => {
-  const view = new Bun.WebView({ backend: input.backend, ...VIEWPORT, dataStore: 'ephemeral' })
+  const egress = await openChromeEgress(input.allowedHosts)
+  const view = openView(input.backend, egress)
   const send = cdpQueue(view)
   const state = newPageState(view, send, input.allowedHosts, input.sendGate)
+  state.egress = egress
   attachChromeListeners(state, send)
+  answerProxy(state, send)
   try {
     await withDeadline(view.navigate('about:blank'), OPEN_TIMEOUT_MS, 'the browser')
     input.onFirstView()
@@ -112,10 +169,9 @@ export const openChromeSession = async (input: ChromeOpenInput): Promise<PageSta
   }
 }
 
-/** The directory a named WebKit session keeps its cookies in. */
-const webkitStoreDir = (dataDir: string, sessionName: string): string => {
-  const digest = new Bun.CryptoHasher('sha256').update(sessionName).digest('hex').slice(0, 32)
-  const dir = join(dataDir, 'browser-sessions', digest)
+/** The directory a named WebKit session keeps its cookies in, made when it is not there. */
+const openStoreDir = (dataDir: string, session: NamedSession): string => {
+  const dir = webkitStoreDir(dataDir, session)
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   return dir
 }
@@ -123,13 +179,13 @@ const webkitStoreDir = (dataDir: string, sessionName: string): string => {
 /** Open a WebKit session (desktop app, macOS). */
 export const openWebkitSession = async (input: {
   readonly allowedHosts: readonly string[]
-  readonly sessionName: string | undefined
+  readonly named: NamedSession | undefined
   readonly dataDir: string
 }): Promise<PageState> => {
   const dataStore =
-    input.sessionName === undefined
+    input.named === undefined
       ? ('ephemeral' as const)
-      : { directory: webkitStoreDir(input.dataDir, input.sessionName) }
+      : { directory: openStoreDir(input.dataDir, input.named) }
   const view = new Bun.WebView({ backend: 'webkit', ...VIEWPORT, dataStore })
   const state = newPageState(view, undefined, input.allowedHosts)
   view.onNavigated = () => {
@@ -176,6 +232,7 @@ export const closeSession = async (state: PageState): Promise<void> => {
   state.typedSecrets = []
   state.closed = true
   closeView(state.view)
+  state.egress?.end()
 }
 
 /** The Chrome jar, serialised for the session store. */

@@ -40,6 +40,7 @@ pages:
 
 - Pairs are announced together by screen readers.
 - An empty detail keeps its row, as a dash.
+- `detail: ''` beside an `action` draws the link alone: the link is the detail.
 - `format` takes the grid column formats, such as `{ term: Last run, detail: '$record.finished_at', format: day-relative-time }`.
 - A write-only field reads Set or Not set.
 - With a page bound to `$param.table`, one page shows a record of any table; head it with `$record._title`.

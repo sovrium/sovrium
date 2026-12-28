@@ -109,6 +109,7 @@ export const activityLogs = systemTable(
     // migration adds nothing). Declared nullable like its PostgreSQL mirror,
     // whose entries written before that column existed hold no number.
     seq: integer('rowid', { mode: 'number' }).generatedAlwaysAs(sql`rowid`, { mode: 'virtual' }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     // Index for recent activity queries (most common)
@@ -126,5 +127,9 @@ export const activityLogs = systemTable(
     // Index for filtering by action type
     // Supports: GET /api/activity?action=create
     index('activity_logs_action_idx').on(table.action),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('activity_logs_organization_created_at_idx')
+      .on(table.organizationId, table.createdAt)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )

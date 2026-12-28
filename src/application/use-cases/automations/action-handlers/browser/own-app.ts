@@ -26,6 +26,7 @@ import { httpUrlOf, ownStoredKeyOfUrl } from '../own-file-url'
 import { noteStepFileInput, stepFileInputs } from '../step-file-inputs'
 import type { AutomationContext } from '../shared'
 import type { BrowserSession } from '@/application/ports/services/browser-driver'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { StorageService } from '@/application/ports/services/storage-service'
 
 /**
@@ -120,7 +121,7 @@ const ownOrigins = Effect.gen(function* () {
 export const isOwnAppAddress = (
   url: string,
   own: readonly string[]
-): Effect.Effect<boolean, never, StorageService> =>
+): Effect.Effect<boolean, never, StorageService | OrganizationBoundary> =>
   (isOnOwnOrigin(url, own)
     ? Effect.succeed(true)
     : Effect.map(ownStoredKeyOfUrl(url), (key) => key !== undefined)
@@ -133,7 +134,7 @@ export const isOwnAppAddress = (
 export const observeOwnApp = (
   seen: Ref.Ref<boolean>,
   session: BrowserSession
-): Effect.Effect<boolean, never, ServerOrigin | StorageService> =>
+): Effect.Effect<boolean, never, ServerOrigin | StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const requested = yield* session.takeRequested
     if (yield* Ref.get(seen)) return true
@@ -174,7 +175,7 @@ export const keepStepReading = (
   automation: AutomationContext,
   seenOwnApp: Ref.Ref<boolean>,
   session: BrowserSession
-): Effect.Effect<void, never, ServerOrigin | StorageService> =>
+): Effect.Effect<void, never, ServerOrigin | StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const sawOwnApp = yield* observeOwnApp(seenOwnApp, session)
     const { inputs } = yield* stepFileInputs

@@ -185,6 +185,38 @@ export const EMAIL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string, s
     en: 'This link is single-use.',
     fr: 'Ce lien ne fonctionne qu’une fois.',
   },
+  /** The invitation to a customer organisation: `{organization}` is its name, `{app}` the app's. */
+  'email.organizationInvitation.subject': {
+    en: 'You are invited to join {organization} on {app}',
+    fr: 'Invitation à rejoindre {organization} sur {app}',
+  },
+  'email.organizationInvitation.invited': {
+    en: '{inviter} invited you to join {organization} on {app}.',
+    fr: '{inviter} vous invite à rejoindre {organization} sur {app}.',
+  },
+  /** The same, when the person who invites has no name to show. */
+  'email.organizationInvitation.invitedUnnamed': {
+    en: 'You are invited to join {organization} on {app}.',
+    fr: 'Vous avez reçu une invitation à rejoindre {organization} sur {app}.',
+  },
+  'email.organizationInvitation.open': {
+    en: 'Open this link to accept the invitation:',
+    fr: 'Ouvrez ce lien pour accepter l’invitation :',
+  },
+  'email.organizationInvitation.button': {
+    en: 'Accept invitation',
+    fr: 'Accepter l’invitation',
+  },
+  'email.organizationInvitation.ignore': {
+    en: 'The link works once, for {duration}. If you do not know this person, ignore this email.',
+    fr: 'Ce lien fonctionne une seule fois, pendant {duration}. Si vous ne connaissez pas cette personne, ignorez cet e-mail.',
+  },
+  /** `{duration}`: days from two of them on, else hours, else minutes. */
+  'email.organizationInvitation.days': { en: '{count} days', fr: '{count} jours' },
+  'email.organizationInvitation.hour': { en: '1 hour', fr: '1 heure' },
+  'email.organizationInvitation.hours': { en: '{count} hours', fr: '{count} heures' },
+  'email.organizationInvitation.minute': { en: '1 minute', fr: '1 minute' },
+  'email.organizationInvitation.minutes': { en: '{count} minutes', fr: '{count} minutes' },
   /** The reminder an address with an account receives when it is asked through an invite link. */
   'email.inviteLinkReminder.subject': {
     en: 'You already have an account on {app}',

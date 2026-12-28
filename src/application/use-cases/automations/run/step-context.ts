@@ -20,6 +20,7 @@ import { mailOriginOf, type MailOrigin } from '@/domain/models/app/automations/m
 import { messageDerivedSteps } from '@/domain/models/app/automations/message-taint-service'
 import { triggerEntryName } from '@/domain/models/app/automations/trigger-list-validation'
 import { withTriggerLanguageText } from '@/domain/models/app/tables/translatable-template-service'
+import { createOrganizationsRead } from '../action-handlers/organizations-read'
 import { createParkedStepCell } from '../action-handlers/parked-step-files'
 import { createRunCallerFacts } from '../action-handlers/record/run-caller-facts'
 import { createRunWrittenFiles } from '../action-handlers/run-written-files'
@@ -33,6 +34,7 @@ import {
   resolveRunAs,
   type RunAsAccount,
 } from './run-as-account'
+import { ledgerOfRun } from './run-word'
 import { withWriteJournal } from './run-write-journal'
 import { stepBudgetOf } from './step-budget'
 import { readStoreVariables, type StoreVariables } from './store-variables'
@@ -49,6 +51,7 @@ import type { AutomationContext } from '../action-handlers/shared'
 import type { RunLedgers } from './run-ledger-persistence'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
@@ -74,13 +77,46 @@ const ledgersOrFresh = (ledgers: RunLedgers | undefined): RunLedgers =>
   ledgers ?? {
     writtenFiles: createRunWrittenFiles(),
     readFiles: createRunWrittenFiles(),
+    readOrganizations: createOrganizationsRead(),
     parkedStep: createParkedStepCell(),
   }
 
+/**
+ * A run as it starts, holding the ledgers it will run with, so whatever ends it
+ * knows what it read. A job serving every organisation, started by something
+ * that happened in one of them, has read that one: what it was handed is hers.
+ */
+export const withStartLedgers = <
+  T extends Pick<ExecuteAutomationRunInput, 'automation' | 'triggerData' | 'ledgers'>,
+>(
+  started: T
+): T & { readonly ledgers: RunLedgers } => {
+  const { inOrganization } = started.triggerData
+  const handed = started.automation.organizations === 'all' ? inOrganization : undefined
+  return {
+    ...started,
+    ledgers: {
+      ...ledgersOrFresh(started.ledgers),
+      readOrganizations: createOrganizationsRead({ handed }),
+    },
+  }
+}
+
 /** A run's input holding the ledgers it will run with, so the same pair is stored if it pauses. */
-export const withRunLedgers = <T extends { readonly ledgers?: RunLedgers }>(
+export const withRunLedgers = <
+  T extends { readonly ledgers?: RunLedgers; readonly writeOnly?: WriteOnlyInheritance },
+>(
   input: T
-): T & { readonly ledgers: RunLedgers } => ({ ...input, ledgers: ledgersOrFresh(input.ledgers) })
+): T & { readonly ledgers: RunLedgers; readonly writeOnly: WriteOnlyInheritance } => ({
+  ...input,
+  ledgers: ledgersOrFresh(input.ledgers),
+  // The one its steps note values in, read again as the run is stored.
+  writeOnly: {
+    blind: false,
+    ...input.writeOnly,
+    called: ledgerOfRun(input.writeOnly?.called ?? createCalledWriteOnlyValues()),
+  },
+})
 
 /** The run's marks about its starter: who it acts as, and who reads what it answers. */
 const starterMarksOf = (input: {
@@ -284,7 +320,7 @@ export const actingStepContext = (
 ): Effect.Effect<
   { readonly ctx: StepContext; readonly refused: RunAccumulator | undefined },
   never,
-  AuthRepository | TemplateEngine | AutomationRunRepository | SecretStore
+  AuthRepository | TemplateEngine | AutomationRunRepository | OrganizationBoundary | SecretStore
 > =>
   Effect.gen(function* () {
     const stored = yield* readStoreVariables({

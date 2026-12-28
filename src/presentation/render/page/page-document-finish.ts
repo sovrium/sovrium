@@ -13,11 +13,14 @@
  * once for each section drawn on its own (`page-sections.ts`).
  */
 
+import { openerOf } from '@/domain/models/app/auth/organization-record-service'
 import { frontmatterAccess, isArticleReadable } from '@/domain/models/app/pages/content-dir-access'
+import { isEngineOrganizationPage } from '@/domain/models/app/pages/engine-built-page-service'
 import {
   isContentDirSlugNotFound,
   resolveMarkdownPage,
 } from '@/presentation/render/markdown/markdown-page-resolver'
+import { stampAccountDeletion } from '@/presentation/render/resolve/account-deletion-stamp'
 import { resolvePageBacklinks } from '@/presentation/render/resolve/backlinks-resolver'
 import {
   codeContentLanguageOf,
@@ -27,11 +30,18 @@ import {
 import { highlightComponentCodeBlocks } from '@/presentation/render/resolve/component-code-highlighter'
 import { stampTemplateIslands } from '@/presentation/render/resolve/data-source-rows'
 import { resolveDerivedBreadcrumbs } from '@/presentation/render/resolve/derived-breadcrumb-resolver'
+import { stampOpeningForms } from '@/presentation/render/resolve/opening-form-stamp'
+import {
+  stampOrganizationBlocks,
+  organizationFactsForPage,
+} from '@/presentation/render/resolve/organization-blocks-stamp'
+import { stampPasskeyAsk } from '@/presentation/render/resolve/passkey-ask-stamp'
 import { gatePresenceChoices } from '@/presentation/render/resolve/presence-choice-resolver'
 import { stampChannelControls } from '@/presentation/render/resolve/shared-channel-controls'
 import { resolveSidebarCurrentEntries } from '@/presentation/render/resolve/sidebar-current-resolver'
 import { resolvePageSidebar } from '@/presentation/render/resolve/sidebar-resolver'
 import { withAppConnectionScript } from '@/presentation/render/scripts/app-connection-script'
+import { withDrawnPageScript } from '@/presentation/render/scripts/drawn-page-script'
 import { withInstallTags } from '@/presentation/render/scripts/install-tags'
 import { resolveSidebarScopedEntries } from '../resolve/sidebar-scope-resolver'
 import { rootRelativeFavicons, servedBelowRoot } from './favicon-address'
@@ -87,6 +97,25 @@ export interface PageDocumentContext {
 }
 
 /**
+ * The page and the app's templates with what a form opening an organisation and
+ * a button asking for a passkey read, both in the language of the page.
+ */
+const withStaffStamps = (
+  { page }: RequestPage,
+  { app, session, options }: PageDocumentContext,
+  lang: string
+) => {
+  const kept = options?.hostApp ?? app
+  const opener = session === undefined ? options?.db?.callerFieldReader : openerOf(kept, session)
+  const opening = [kept, opener, lang] as const
+  const ending = [kept, lang, app.languages] as const
+  return {
+    templates: stampPasskeyAsk(stampOpeningForms(app.components, ...opening), ...ending),
+    drawn: stampPasskeyAsk(stampOpeningForms(page, ...opening), ...ending),
+  }
+}
+
+/**
  * The document of a resolved page: `undefined` for a 404 and the 401 of a
  * guarded data source as they are. `bound` is the page as its head phase left
  * it, when this document is drawn around sections sent after it: what the
@@ -118,11 +147,13 @@ export async function finishPageDocument(
   // be an `aria-current` nobody can reach; both island call-sites get this same `page`.
   // G3 takes the RAW request query (`?category=…` is current only when the reader carries
   // it). A filter bar's Online / Offline choice is kept only for a reader shown presence.
+  const { lang } = resolvePageLanguage(resolved.page, app.languages, detectedLanguage, urlLanguage)
+  const { templates, drawn } = withStaffStamps(resolved, context, lang)
   const page: Page = rootRelativeFavicons(
     resolveSidebarCurrentEntries(
       resolveSidebarScopedEntries(
         resolveDerivedBreadcrumbs(
-          resolvePageBacklinks(gatePresenceChoices(resolved.page, app, session), {
+          resolvePageBacklinks(gatePresenceChoices(drawn, app, session), {
             app,
             session,
             path,
@@ -147,11 +178,9 @@ export async function finishPageDocument(
 
   // What the document loads is decided with the sections sent after it, though it draws none.
   const loaded = pageWithHeldSections(page, bound)
+  const navigation = appNavigates(app, basePath) && !isEngineOrganizationPage(page)
   // Highlight `code` blocks before `renderToString` (a `tabs` panel serialises early), in-language.
-  const codeLanguage = codeContentLanguageOf(
-    app,
-    resolvePageLanguage(page, app.languages, detectedLanguage, urlLanguage).lang
-  )
+  const codeLanguage = codeContentLanguageOf(app, lang)
   const [
     resolvedSidebar,
     islandAssets,
@@ -159,9 +188,10 @@ export async function finishPageDocument(
     markdownPayload,
     highlightedComponents,
     highlightedTemplates,
+    organizationFacts,
   ] = await Promise.all([
     resolvePageSidebar(page.layout?.sidebar, app, { session, cookies, db: db ?? noopDb }),
-    resolveIslandAssets(loaded, app.components, islandBuilder, appNavigates(app, basePath)),
+    resolveIslandAssets(loaded, templates, islandBuilder, navigation),
     resolveClientScriptPaths(islandBuilder),
     resolveMarkdownPage(page, routeParams, app, detectedLanguage, indexBasePathPattern, (fm) =>
       isArticleReadable(undefined, frontmatterAccess(fm), app, session)
@@ -169,9 +199,10 @@ export async function finishPageDocument(
     resolvePageCodeHighlights(page.components, codeLanguage),
     // A `{ component: name }` list is stamped in its TEMPLATE, which the renderer expands.
     resolveComponentsCodeHighlights(
-      stampTemplateIslands(app.components, { app, routeParams }),
+      stampTemplateIslands(templates, { app, routeParams }),
       codeLanguage
     ),
+    organizationFactsForPage(page.components, app, session, db),
   ])
 
   // A contentDir slug with no markdown file is a 404, not an empty article shell.
@@ -180,14 +211,23 @@ export async function finishPageDocument(
     !articleAdmits(markdownPayload, app, session)
   )
     return undefined
+  const inOrganizations = <T extends Page['components'] | App['components']>(drawn: T): T =>
+    stampAccountDeletion(stampOrganizationBlocks(drawn, organizationFacts), {
+      app,
+      lang,
+      urlLanguage,
+    })
   const pageHtml = await islandAssets.withIslandPreloads(
     renderPageHtml({
       app,
       page: pageWithHeldSections(
-        stampChannelControls({ ...page, components: highlightedComponents }),
+        stampChannelControls({
+          ...page,
+          components: inOrganizations(highlightedComponents),
+        }),
         bound
       ),
-      appComponents: highlightedTemplates,
+      appComponents: inOrganizations(highlightedTemplates),
       routeParams,
       detectedLanguage,
       urlLanguage,
@@ -198,7 +238,7 @@ export async function finishPageDocument(
       markdownPayload,
       session,
       devNotice: options?.devNotice,
-      navigation: appNavigates(app, basePath),
+      navigation,
       languageAddresses: resolved.languageAddresses,
       ...documentRequestFacts(app, routeParams, path, options),
     })
@@ -206,11 +246,10 @@ export async function finishPageDocument(
   // Shiki splices its markup into each standalone `code` placeholder (a no-op without one), after
   // the one filter over every island payload: nothing names a field the reader may not read.
   const readerHtml = await pagePayloadForReader(pageHtml, { app, session, db })
-  return withInstallTags(
-    withAppConnectionScript(
-      await highlightComponentCodeBlocks(absolutizeSharingImage(readerHtml, requestOrigin)),
-      { app, session, page: loaded, drawnAt: readsBegan }
-    ),
-    { app, engine: engineVersion ?? '' }
+  const connected = withAppConnectionScript(
+    await highlightComponentCodeBlocks(absolutizeSharingImage(readerHtml, requestOrigin)),
+    { app, session, page: loaded, drawnAt: readsBegan }
   )
+  // An app serving several organisations: what the page sends names the one it was drawn in.
+  return withInstallTags(withDrawnPageScript(connected, app), { app, engine: engineVersion ?? '' })
 }

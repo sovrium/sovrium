@@ -23,6 +23,7 @@ import {
   type LookupFieldInput,
 } from './lookup-field-kinds'
 import { generateLookupExpression, hasRelatedTable, relationFor } from './lookup-link-expression'
+import { ofSameOrganization } from './lookup-organization'
 import {
   compileRelationalFilter,
   relatedAliasOf,
@@ -89,6 +90,18 @@ const computedSourceOf = (
   return { relatedTable, alias, source }
 }
 
+/** The condition that a source row is of the organisation of the row the field is on. */
+const ownOrganization = (
+  context: ComputedFieldContext,
+  relatedTable: string,
+  alias: string
+): readonly string[] =>
+  ofSameOrganization(
+    context.allTables,
+    { table: relatedTable, alias },
+    { table: context.parentTableName, alias: context.tableAlias }
+  )
+
 /**
  * A rollup or count read over the related table's BASE rows
  * (`lookup-base-read.ts`): the relation it reads, the alias, unique in the
@@ -142,6 +155,7 @@ export const rollupValue = (
   const whereClause = [
     ...source.where,
     notDeleted,
+    ...ownOrganization(context, relatedTable, alias),
     ...(filterCondition ? [filterCondition] : []),
   ].join(' AND ')
 
@@ -190,6 +204,7 @@ export const countValue = (
   const whereConditions = [
     ...source.where,
     notDeleted,
+    ...ownOrganization(context, relatedTable, alias),
     ...(filterCondition ? [filterCondition] : []),
   ]
   const whereClause = whereConditions.join(' AND ')
@@ -248,7 +263,16 @@ export const buildForwardLookupJoins = (
       const alias = relatedAliasOf(relatedTable, field.name)
       // A linked record in the trash contributes nothing through a link to ONE
       // record either, as through a link to many (`lookup-expressions.ts`).
-      return `LEFT JOIN ${relationFor(relatedTable, currentTable, { field, allTables })} AS ${alias} ON ${alias}.id = base.${field.relationshipField} AND ${alias}.deleted_at IS NULL`
+      const on = [
+        `${alias}.id = base.${field.relationshipField}`,
+        `${alias}.deleted_at IS NULL`,
+        ...ofSameOrganization(
+          allTables,
+          { table: relatedTable, alias },
+          { table: currentTable, alias: 'base' }
+        ),
+      ].join(' AND ')
+      return `LEFT JOIN ${relationFor(relatedTable, currentTable, { field, allTables })} AS ${alias} ON ${on}`
     })
     .filter((join) => join !== '')
     .join('\n  ')

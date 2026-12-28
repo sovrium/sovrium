@@ -12,8 +12,8 @@
  * visitor: each doorway that finds no form by this lookup takes the very path
  * an unknown name takes, so its status, headers and body are the unknown
  * name's own and nothing tells a draft apart from a name never declared. The
- * one caller who finds it is a signed-in account whose role is the app's
- * administrator, previewing it; even she does not find it on a doorway that
+ * one caller who finds it is a signed-in administrator of the app, previewing
+ * it (with a passkey where the app requires one of its administrators); even she does not find it on a doorway that
  * keeps something (a saved draft, an autosave, an edit link), since a preview
  * keeps nothing and an edit link issued while it was live waits, unused, for
  * the form to be published again. A visitor a form's country rule or role
@@ -22,10 +22,10 @@
 
 import { Effect } from 'effect'
 import { findFormByName } from '@/application/use-cases/forms/submit-form'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import { isDraftForm } from '@/domain/models/app/forms/form-availability-flow'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { logError } from '@/infrastructure/logging/logger'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { resolveDocumentLang } from '@/presentation/render/forms/form-document-lang'
 import { resolveFormSession } from './access-gate'
 import { admittedByFormGate } from './form-visitor-gate'
@@ -79,7 +79,7 @@ const declaredFormFor = (c: Context, app: Readonly<App>, name: string, use: Form
         Effect.orElseSucceed(() => undefined)
       ),
       (session) =>
-        session !== undefined && isAdminEquivalent(session.role, app) ? form : undefined
+        session !== undefined && callerAdministers(c, session.role, app) ? form : undefined
     )
   })
 

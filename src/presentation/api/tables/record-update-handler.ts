@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { namedByPerson } from '@/application/use-cases/buckets/files-named-by'
 import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
 import { recordWriteRequester } from '@/application/use-cases/tables/record-create-orchestration'
 import { updateRecordWithSideEffects } from '@/application/use-cases/tables/record-write-roads'
@@ -17,8 +18,8 @@ import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
 import { handleRouteError } from './error-handlers'
 import { isAuthorizationError } from './error-helpers'
+import { getLinkReader } from './link-reader'
 import { withWebhookReceipt } from './record-webhook-receipt'
-import { getLinkReader } from './relationship-rules'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
@@ -94,6 +95,8 @@ export function updateResponse(config: {
       fields: allowedData,
       userRole,
       requester: recordWriteRequester(session.userId, userRole),
+      filesNamedBy: namedByPerson(session.userId, userRole),
+      replacedFiles: { asks: 'person', userId: session.userId },
       userGroups: getTableContext(c).userGroups,
       linkReader: getLinkReader(c),
       ...(clientUpdatedAt === undefined ? {} : { expectedUpdatedAt: clientUpdatedAt }),

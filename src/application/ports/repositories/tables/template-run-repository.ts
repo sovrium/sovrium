@@ -8,11 +8,15 @@
 import { Context, type Effect } from 'effect'
 import type { DatabaseError } from '@/domain/errors'
 
-/** One run of a repeating template: its table, its template, the minute its cron named. */
+/**
+ * One run of a repeating template: its table, its template, the minute its
+ * cron named and, in an app serving organisations, the one it runs for.
+ */
 export interface TemplateRunSlot {
   readonly tableName: string
   readonly templateName: string
   readonly scheduledAt: Date
+  readonly organizationId?: string
 }
 
 /**

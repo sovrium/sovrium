@@ -20,6 +20,7 @@
  */
 
 import { answeredFormNamesIn } from '@/domain/models/app/forms/form-one-response-service'
+import { isEngineOrganizationPage } from '@/domain/models/app/pages/engine-built-page-service'
 import { resolvePageQueryValues } from '@/domain/models/app/pages/query-props'
 import {
   drawsSeveralForms,
@@ -113,7 +114,7 @@ interface PageComponentFilterInput {
    * only which fields her record sheet shows and lets her edit.
    */
   readonly callerFieldReader?: CallerFieldReader | undefined
-  /** The mounted console reader's id and email, for a `$user.id` / `$user.email` condition only. */
+  /** Who reads a mounted console, for the gates `viewer-identity-gate.ts` answers from it. */
   readonly viewerIdentity?: ViewerIdentity | undefined
   /** The table-backed choices of each embedded form, read before this pass. */
   readonly formOptions?: FormRefOptionSets
@@ -214,8 +215,8 @@ export function gatePageComponents(
   // an argument so it stays trivially testable. The resolver is handed
   // `hostApp`, never the preset — a mounted console must answer about the
   // operator's app, not about itself.
-  // A session-less render (a mounted console) answers its `$user.id` /
-  // `$user.email` conditions from the viewer's identity before the session gates.
+  // A session-less render (a mounted console) answers its `$user.id` / `$user.email`
+  // conditions and `when: authenticated` from the viewer's identity before the session gates.
   const identityGated =
     session === undefined
       ? applyViewerIdentityConditions(oauthFiltered, input.viewerIdentity)
@@ -257,6 +258,10 @@ export function gatePageComponents(
   const updatePermFiltered = applyCrudUpdatePermissions(createPermFiltered, app.tables, session)
   return applyCrudDeletePermissions(updatePermFiltered, app.tables, session)
 }
+
+/** Opted out, or the engine's page to choose or open an organisation, which nothing surrounds. */
+const drawsNoPalette = (app: App, page: Page): boolean =>
+  app.palette?.enabled === false || isEngineOrganizationPage(page)
 
 export function applyPageComponentFilters(input: PageComponentFilterInput): Page {
   const { rawPage, app, session, detectedLanguage, urlLanguage } = input
@@ -336,7 +341,7 @@ export function applyPageComponentFilters(input: PageComponentFilterInput): Page
   // ships its own search overlay also bound to Cmd+K, so both would otherwise
   // open on the same keystroke. When opted out, the synthesized component is
   // omitted entirely (and with it the palette's global keybinding).
-  if (app.palette?.enabled === false) {
+  if (drawsNoPalette(app, rawPage)) {
     return { ...rawPage, components: withDrawerDispatches }
   }
   // A page that AUTHORS a palette carries exactly the one it declared. The

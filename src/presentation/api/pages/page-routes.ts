@@ -27,6 +27,7 @@ import {
 } from './language-negotiation'
 import { answerLanguageRemainder, answerNotFound } from './language-remainder-route'
 import { setupMarkdownExportRoutes } from './markdown-export-routes'
+import { drawMountedPage } from './mounted-page-plan'
 import { renderInLanguage } from './page-language-request'
 import { keepRegionsAnswersPrivate } from './page-regions-answer'
 import { renderTracedPage } from './page-render-pipeline'
@@ -43,7 +44,7 @@ export function setupHomepageRoute(honoApp: Readonly<Hono>, config: HonoAppConfi
 
   return honoApp.get('/', async (c) => {
     try {
-      const session = await extractSession(config, c.req.raw.headers)
+      const session = await extractSession(config, c)
       const cookies = getCookie(c)
       const previewMode = resolvePreviewMode(c, session)
       const urlLanguage = preferredLanguageFor(config, cookies, c, session)
@@ -143,7 +144,7 @@ function handleLanguageHomepageRoute(config: HonoAppConfig) {
   return async (c: Context) => {
     try {
       const { path } = c.req
-      const session = await extractSession(config, c.req.raw.headers)
+      const session = await extractSession(config, c)
       const cookies = getCookie(c)
       const detectedLanguage = detectLanguageIfEnabled(app, c.req.header('Accept-Language'))
       // On exact `/:lang/` matches, the URL prefix is authoritative for locale —
@@ -189,7 +190,7 @@ function handleLanguagePageRoute(config: HonoAppConfig) {
   const { app, renderErrorPage } = config
   return async (c: Context) => {
     const { path } = c.req
-    const session = await extractSession(config, c.req.raw.headers)
+    const session = await extractSession(config, c)
     const cookies = getCookie(c)
     const detectedLanguage = detectLanguageIfEnabled(app, c.req.header('Accept-Language'))
     // A `/:lang/` prefix beats Accept-Language and `meta.lang`. `/:lang/*` also
@@ -248,7 +249,7 @@ export function setupDynamicPageRoutes(
 
   return honoApp.get('*', async (c) => {
     const { path } = c.req
-    const session = await extractSession(config, c.req.raw.headers)
+    const session = await extractSession(config, c)
     const cookies = getCookie(c)
     const detectedLanguage = detectLanguageIfEnabled(app, c.req.header('Accept-Language'))
     const previewMode = resolvePreviewMode(c, session)
@@ -281,21 +282,16 @@ export function setupDynamicPageRoutes(
  * Chains the embedded console's mount onto a Hono instance, or returns it
  * untouched when the console is not served.
  *
- * INJECTED rather than imported (W5c). The registrar lives in
- * `presentation/api/admin/mount-routes.ts`, beside the handlers it chains, and
- * this module is still in `infrastructure/`; importing it directly would be the
- * reverse-arrow edge the wave exists to remove. The same inversion closed
- * `register-agent-schedules.ts` in W5b — the callback is supplied by
- * `compose-hono-app.ts`, a pinned composition root that may already reach
- * presentation, so the EDGE moves instead of the file.
- *
- * It stays injected after `page-routes.ts` itself moves: `admin` is a different
- * slug from `pages`, so a direct import would be a cross-slug edge there too.
+ * INJECTED rather than imported: the registrar lives beside the handlers it
+ * chains, in `api/admin/mount-routes.ts`, and `admin` is a different slug from
+ * `pages`, so a direct import would cross slugs. The composition root supplies
+ * it (`compose-hono-app.ts`).
  */
 type MountRegistrar = (
   honoApp: Readonly<Hono>,
   config: HonoAppConfig,
-  callerReaders: typeof callerTableReaders
+  callerReaders: typeof callerTableReaders,
+  drawPage: typeof drawMountedPage
 ) => Readonly<Hono>
 
 /**
@@ -379,7 +375,8 @@ export function setupPageRoutes(
                     config
                   ),
                   config,
-                  callerTableReaders
+                  callerTableReaders,
+                  drawMountedPage
                 ),
                 config
               ),

@@ -21,11 +21,10 @@
 import { Data, Effect } from 'effect'
 import { type Context } from 'hono'
 import { routePath } from 'hono/route'
-import { PageCache, type CachedPage } from '@/application/ports/services/page-cache'
 import { withRepeatedWindowsVoided } from '@/domain/models/app/pages/components/component-types/data/list/list-window-service'
 import { PAGE_DATA_PLAN_WIDTH } from '@/domain/models/app/pages/data-plan/planned-reads-service'
 import {
-  runDomainPromise,
+  publishedReach,
   runRequestEffect,
   servedRequest,
 } from '@/infrastructure/logging/request-effect'
@@ -57,12 +56,15 @@ import {
   decidePageCache,
 } from './page-cache-decision'
 import { drawWithPlan, planRunInputsOf, withReadWidth } from './page-data-plan-run'
+import { readCachedPage, storeRenderedPage } from './page-output-store'
 import { answerInParts, sendsInParts } from './page-parts-answer'
 import { resolvePageResult, withReadFailure, type ResolvedPage } from './page-render-result'
 import { tablesReaderReads } from './regions-tables-read'
 import type { HonoAppConfig } from '../../../application/ports/contracts/hono-app-config'
+import type { ReadOrganizationFacts } from '@/application/ports/contracts/organization-facts'
 import type { ReadAnsweredForms } from '@/application/ports/repositories/forms/form-submission-repository'
 import type { ReadReadPosition } from '@/application/ports/repositories/tables/read-state-repository'
+import type { ReadOrganizationPages } from '@/application/ports/services/organization-pages-reader'
 import type {
   PlannedReadMade,
   ReadEndpointAnswer,
@@ -76,6 +78,7 @@ import type {
   ReadTableAsCaller,
   SignFileUrl,
 } from '@/application/ports/services/page-renderer'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { RegionsAsked } from '@/domain/models/app/pages/data-plan/region-read-sets-service'
 
@@ -120,39 +123,16 @@ export interface PageRequestContext {
   readonly readRecordLabels?: ReadRecordLabels
   readonly loadRowRuleContext?: LoadRowRuleContext
   readonly readReadPosition?: ReadReadPosition
+  readonly readOrganizationPages?: ReadOrganizationPages
+  readonly askedAddress?: string
   readonly readAnsweredForms?: ReadAnsweredForms
+  readonly readOrganizationFacts?: ReadOrganizationFacts
   readonly readReaderRows?: ReadReaderRows
   readonly signFileUrl?: SignFileUrl // the `file-preview` signer, attached beside the readers
   readonly readSigningPage?: () => ReturnType<typeof admittedSigningPage> // what its gate admitted
   readonly unlockedReadPasswords?: ReadonlySet<string> // table passwords she typed on a page
+  readonly reach?: OrganizationReach | undefined
 }
-
-/**
- * The two ends of the page store, reached through the `PageCache` port on THIS
- * request's services. Named rather than inlined so {@link renderWithCache} keeps
- * reading as the decision sequence it is: hit or miss.
- */
-const readCachedPage = (c: Context, cacheKey: string): Promise<CachedPage | undefined> =>
-  runDomainPromise(
-    c,
-    Effect.gen(function* () {
-      const cache = yield* PageCache
-      return yield* cache.get(cacheKey)
-    })
-  )
-
-/** The store holds UTF-8 bytes (see `CachedPage`); a hit is decoded once, here. */
-const cachedPageText = new TextDecoder('utf-8', { ignoreBOM: true })
-
-/** @see readCachedPage */
-const storeRenderedPage = (c: Context, cacheKey: string, html: string): Promise<void> =>
-  runDomainPromise(
-    c,
-    Effect.gen(function* () {
-      const cache = yield* PageCache
-      return yield* cache.set(cacheKey, { html, timestamp: Date.now() })
-    })
-  )
 
 /** P3: the request-bound readers and file signer, built in the one funnel holding the request. */
 const requestRenderContext = (
@@ -178,6 +158,7 @@ const requestRenderContext = (
   // its reader; a `file-preview` draws its file through an address signed for her.
   ...callerTableReaders(c, app),
   signFileUrl: fileUrlSigner(app, reqCtx.session, c),
+  reach: publishedReach(c), // whose records the page is drawn from
   readSigningPage: () => admittedSigningPage(c), // a flow's signing page renders only in its session
 })
 
@@ -346,7 +327,7 @@ async function answerPage(
   const { requestOrigin, ...originFreeCtx } = renderCtx
   const cached = await readCachedPage(c, cacheKey)
   if (cached !== undefined) {
-    const html = absolutizeSharingImage(cachedPageText.decode(cached.body), requestOrigin)
+    const html = absolutizeSharingImage(cached, requestOrigin)
     return send({ html }, 'hit', CACHED_PAGE_CACHE_CONTROL)
   }
 

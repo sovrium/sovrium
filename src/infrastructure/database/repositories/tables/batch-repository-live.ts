@@ -6,7 +6,6 @@
  */
 
 import { BatchRepository } from '@/application/ports/repositories/tables/batch-repository'
-import { layerOverDatabase } from '@/infrastructure/database/drizzle/layer'
 import {
   batchCreateRecords,
   batchUpdateRecords,
@@ -14,6 +13,7 @@ import {
   batchRestoreRecords,
   upsertRecords,
 } from '@/infrastructure/database/table-queries'
+import { layerWithinOrganization } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /**
  * Live implementation of BatchRepository using table-queries infrastructure
@@ -21,7 +21,7 @@ import {
  * Maps port method names to infrastructure function names, each built over the
  * `Database` service's client and dialect.
  */
-export const BatchRepositoryLive = layerOverDatabase(BatchRepository, {
+export const BatchRepositoryLive = layerWithinOrganization(BatchRepository, {
   batchCreate: batchCreateRecords,
   batchUpdate: batchUpdateRecords,
   batchDelete: batchDeleteRecords,

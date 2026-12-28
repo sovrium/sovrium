@@ -32,4 +32,7 @@ import {
 
 const auditLogSqlite = pgTable('system_audit_log', auditLogColumns)
 
-export const auditLog = resolveDialectSchema(auditLogPg, auditLogSqlite)
+/** The table on the engine running now: for a write made inside another repository's transaction. */
+export const auditLogTable = () => resolveDialectSchema(auditLogPg, auditLogSqlite)
+
+export const auditLog = auditLogTable()

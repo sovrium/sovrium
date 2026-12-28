@@ -24,7 +24,7 @@ An app hosted on Sovrium Cloud receives these variables. With them, its console 
 - The first three variables go together. Setting only some refuses to boot, naming the missing ones.
 - A password pair, when set, wins over the admin subject.
 - A Cloud user signs in only to the account bound to her Cloud user id. Signing in never creates an account, and a matching email binds nothing.
-- An admin with a password connects a Cloud account from her profile page. The Cloud must report the email as verified.
+- An admin with a password connects a Cloud account from her profile page. The Cloud must report the email as verified. With `auth.passkeys.requireForAdmin` on, she starts it from a session opened with her passkey.
 - A Cloud user bound elsewhere cannot be connected. An account binds one Cloud user. Disconnecting is refused when it is the account's only way in.
 - When the Cloud's ID token carries no address, the app reads it from the Cloud's user-info answer, only when that answer names the same Cloud user as the verified token.
 - The app keeps none of the Cloud's tokens after sign-in, and starts while the Cloud is unreachable.

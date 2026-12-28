@@ -22,10 +22,15 @@
 
 import { join } from 'node:path'
 import { refuseCommand } from '@/cli/runtime/run-command'
+import { terminalName } from '@/domain/kernel/sanitize/terminal-text'
 import { parseSchemaContent } from '@/domain/models/app/app-content-parsing'
 import { codeStepsOf, type CodeStep } from '@/domain/models/app/automations/code-steps-service'
 import { resolveRefs } from '@/infrastructure/config'
 import { printDocument, type CliBlock } from '@/infrastructure/logging/cli-output'
+
+/** What the output says, once, of any project made from a repository or a bundle. */
+export const READ_IT_FIRST =
+  'Read this project before you start it, install its dependencies, or open it in an editor or an AI tool: each of them can run what it holds.'
 
 /** Where a project runs code: its `app.ts`, and its automation steps that run code. */
 export interface CodeSites {
@@ -36,12 +41,12 @@ export interface CodeSites {
 /** Whether any code was found. */
 export const containsCode = (sites: CodeSites): boolean => sites.appTs || sites.steps.length > 0
 
-/** One sentence per place that runs code. */
-const siteLines = (sites: CodeSites): readonly string[] => [
+/** One sentence per place that runs code; the names are the source's, drawn as harmless words. */
+export const siteLines = (sites: CodeSites): readonly string[] => [
   ...(sites.appTs ? ['app.ts runs as a program when the project starts.'] : []),
   ...sites.steps.map(
     ({ automation, step }) =>
-      `The automation ${automation} runs TypeScript in its step ${step}, with the access the project has.`
+      `The automation ${terminalName(automation)} runs TypeScript in its step ${terminalName(step)}, with the access the project has.`
   ),
 ]
 

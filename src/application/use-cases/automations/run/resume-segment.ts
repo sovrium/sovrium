@@ -28,8 +28,12 @@ import { AutomationScheduler } from '@/application/ports/services/automation-sch
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { TemplateEngine } from '@/application/ports/services/template-engine'
 import { withKeptWriteMark } from '@/application/ports/services/write-context'
-import { isConfidentialRun } from '@/domain/models/app/automations/confidential-run-service'
 import { mailOriginFromRow } from '@/domain/models/app/automations/mail-origin-service'
+import {
+  keptForResumeOf,
+  type KeptForResume,
+} from '@/domain/models/app/automations/run-resume-cursor-service'
+import { wordOf } from '@/domain/models/app/automations/run-withheld-values-service'
 import { triggerNamedOrFirst } from '@/domain/models/app/automations/trigger-entries-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { restoreHydratedTrigger } from '../restore-hydrated-trigger'
@@ -38,28 +42,43 @@ import {
   executeAutomationRun,
   resolveAutomationId,
 } from '../run-automation'
+import { toGoOnFrom } from '../run-password-view'
 import { resolveRunTimeoutMs, runActionsWithTimeout } from './action-loop'
 import { buildAutomationInvoker } from './automation-call-invoker'
+import { asCancelled, inClosedOrganization } from './closed-organization'
 import { resolveConcurrencyLimit } from './concurrency-limit'
 import { finaliseOnAbandon } from './defect-finaliser'
-import { handedInheritanceOf } from './handed-values'
+import { maskEarlierRows } from './earlier-rows'
+import { handedInheritanceOf, heldTriggerDataOf } from './handed-values'
+import { underRunKey } from './key-started-run'
+import { keptByRow } from './replaced-in-record'
+import { resumedLedger } from './resume-cursor'
 import { actingAs, inheritedRunAsAddress, refusedRunAs, resolveRunAs } from './run-as-account'
 import { clearBodyUnderWay } from './run-body-storage'
 import { restoreRunLedgers, type RunLedgers } from './run-ledger-persistence'
-import { finalisePausableRun } from './run-persistence'
+import { inReachOfRun } from './run-organization-reach'
+import { finalisePausableRun, recordedSteps, type FinaliseRunInput } from './run-persistence'
+import { endingRun } from './run-replaced-files'
 import { withPriorTolerated } from './run-status'
 import { stepRowOf } from './run-step-rows'
+import { ledgerOfRun } from './run-word'
 import { withWriteJournal } from './run-write-journal'
 import { segmentStarterOf } from './segment-starter'
 import { unlessStarterGone } from './starter-standing'
 import { executedSteps } from './step-budget'
 import { buildStepContext, withStoreValues } from './step-context'
 import { readStoreVariables } from './store-variables'
-import { EMPTY_RUN_ACCUMULATOR, type RunAccumulator, type RunRequirements } from './types'
-import { createCalledWriteOnlyValues, type WriteOnlyInheritance } from './write-only-values'
+import { inReachRunStartedIn } from './stored-run-reach'
+import { toldRunOf } from './told-run'
+import {
+  EMPTY_RUN_ACCUMULATOR,
+  type ExecutedStep,
+  type RunAccumulator,
+  type RunRequirements,
+} from './types'
 import type { ActionHandler, ActionKey } from '../action-handlers'
-import type { TriggerData } from '../resolve-trigger-data'
 import type { ResumeSegmentPlan } from './resume-plan'
+import type { WriteOnlyInheritance } from './write-only-values'
 import type {
   CreateStepInput,
   PersistedRun,
@@ -82,9 +101,6 @@ const boundAutomationInvoker = buildAutomationInvoker({
   executeAutomationRun,
 })
 
-const triggerDataOf = (raw: unknown): TriggerData =>
-  raw !== null && typeof raw === 'object' ? (raw as TriggerData) : {}
-
 /** The entry that started the run, by the name it recorded. */
 const runEntryOf = ({ automation, run }: ResumedSegmentInput): Trigger =>
   triggerNamedOrFirst(automation, run.triggerName)
@@ -102,47 +118,87 @@ const rewriteStep = (runId: string, step: CreateStepInput) =>
     }
   })
 
+/** Complete the wait step the run paused on; one cancelled before it ran leaves it as it parked. */
+const completeWait = ({ run, segment }: ResumedSegmentInput, state: RunAccumulator) => {
+  const ranNothing = state.runStatus === 'cancelled' && state.steps.length === 0
+  return segment.waitRow === undefined || ranNothing
+    ? Effect.void
+    : rewriteStep(run.id, segment.waitRow)
+}
+
 /**
  * Store the segment: the paused row completed, the new step rows appended
  * after it, the run's status, active time and — when it parked again — its
- * new resume time and cursor.
+ * new resume time and cursor. Answers the end it stored.
  */
 const storeSegment = (
   input: ResumedSegmentInput,
   state: RunAccumulator,
   timing: { readonly admittedAt: Date; readonly finishedAt: Date },
-  stored: { readonly ledgers: RunLedgers; readonly stepExecutions: number }
+  stored: SegmentHoldings & { readonly stepExecutions: number }
 ) =>
   Effect.gen(function* () {
     const { run, segment } = input
     const [first, ...rest] = state.steps
     const reentered = segment.container !== undefined && first !== undefined
-    // A segment cancelled before it ran leaves the wait step as it parked.
-    const ranNothing = state.runStatus === 'cancelled' && state.steps.length === 0
-    if (segment.waitRow !== undefined && !ranNothing) yield* rewriteStep(run.id, segment.waitRow)
-    if (reentered) {
-      yield* rewriteStep(run.id, stepRowOf(first, segment.pausedRow, timing.finishedAt))
-    }
-    yield* finalisePausableRun({
+    yield* completeWait(input, state)
+    const stands: FinaliseRunInput = {
       runId: run.id,
       automationId: input.automationId,
       engineStatus: state.runStatus,
       engineError: state.runError,
-      triggerData: triggerDataOf(run.triggerData),
+      triggerData: heldTriggerDataOf(run),
       startedAt: timing.admittedAt,
       finishedAt: timing.finishedAt,
       steps: reentered ? rest : state.steps,
+      outputs: state.actions,
       // The starter and its markers, as the first segment passed them: a fallback row keeps both.
       ...startedByOf(run),
       // Its ledgers: a segment pausing again keeps the files the run stored and read.
-      source: { ...sourceOf(input), ledgers: stored.ledgers },
-      segment: { stepIndexBase: segment.pausedRow + 1, priorActiveMs: run.durationMs ?? 0 },
+      source: { ...sourceOf(input), ledgers: stored.ledgers, writeOnly: stored.writeOnly },
       // Counted from what the run executed before this segment, for the next one to count from.
       stepExecutions: stored.stepExecutions,
       ...(state.forgetsWrites === undefined ? {} : { forgetsWrites: state.forgetsWrites }),
       ...(state.runStatus.startsWith('waiting-') ? { park: state.park } : {}),
-    })
+    }
+    const [completed] = reentered ? recordedSteps({ ...stands, steps: [first] }) : []
+    if (completed !== undefined) {
+      yield* rewriteStep(run.id, stepRowOf(completed, segment.pausedRow, timing.finishedAt))
+    }
+    const met = keptForResumeOf(run.resumeCursor)
+    const passwords = passwordsSince(met, stored.writeOnly)
+    yield* maskEarlierRows({ runId: run.id, beforeRow: segment.pausedRow + 1, passwords })
+    const end: FinaliseRunInput = {
+      ...stands,
+      segment: {
+        stepIndexBase: segment.pausedRow + 1,
+        priorActiveMs: run.durationMs ?? 0,
+        kept: keptBeyond(met, segment.pausedRow, completed),
+        completed: reentered ? [first] : [],
+      },
+    }
+    yield* endingRun({ app: input.app, finalise: end }, finalisePausableRun(end))
+    return end
   })
+
+/** The passwords the run met since it went on: the rows before its pause may show them. */
+const passwordsSince = (met: KeptForResume, { called }: WriteOnlyInheritance): readonly string[] =>
+  called.passwords().filter((password) => met.passwords?.includes(password) !== true)
+
+/**
+ * What the run still needs of what it kept, should it pause again: the values of
+ * the rows this segment did not write. `completed` is the record that completed
+ * the row it paused on, whose own values take the place of the ones kept for it.
+ */
+const keptBeyond = (
+  met: KeptForResume,
+  pausedRow: number,
+  completed: ExecutedStep | undefined
+): KeptForResume => {
+  if (completed === undefined) return met
+  const others = (met.kept ?? []).filter(({ row }) => row !== pausedRow)
+  return { ...met, kept: [...others, ...keptByRow([completed], pausedRow)] }
+}
 
 /** What the run's row records it started as: its app, automation, trigger entry and mark. */
 const sourceOf = (input: ResumedSegmentInput) => ({
@@ -155,19 +211,26 @@ const sourceOf = (input: ResumedSegmentInput) => ({
   writeOnly: resumedWriteOnly(input.run),
 })
 
-/** What a resumed segment inherits: a fresh ledger, and the values its row says it was handed. */
+/** What a segment inherits: what the run met and said so far, and the values it was handed. */
 const resumedWriteOnly = (run: PersistedRun): WriteOnlyInheritance => ({
   blind: false,
-  called: createCalledWriteOnlyValues(),
+  called: ledgerOfRun(resumedLedger(keptForResumeOf(run.resumeCursor), run.sentPasswords)),
   ...handedInheritanceOf(run),
+  before: wordOf(run),
 })
+
+/** What a segment runs with, and is stored with: its file ledgers, and the values it notes. */
+interface SegmentHoldings {
+  readonly ledgers: RunLedgers
+  readonly writeOnly: WriteOnlyInheritance
+}
 
 /**
  * Run the segment's actions under what remains of the run timeout, with the
  * run's ledgers and its step count so far: answers the segment's state and the
  * step executions of the whole run.
  */
-const runSegmentActions = (input: ResumedSegmentInput, ledgers: RunLedgers) =>
+const runSegmentActions = (input: ResumedSegmentInput, held: SegmentHoldings) =>
   Effect.gen(function* () {
     const { app, handlers, automation, run, segment } = input
     const startedBy = startedByOf(run)
@@ -183,7 +246,7 @@ const runSegmentActions = (input: ResumedSegmentInput, ledgers: RunLedgers) =>
       automation,
       trigger: runEntryOf(input),
       // Its record's related rows read as their ids again, as before the pause.
-      triggerData: restoreHydratedTrigger(app, runEntryOf(input), triggerDataOf(run.triggerData)),
+      triggerData: restoreHydratedTrigger(app, runEntryOf(input), heldTriggerDataOf(run)),
       handlers,
       ...startedBy,
       ...(runAs.kind === 'account' ? actingAs(runAs.account) : {}),
@@ -191,14 +254,14 @@ const runSegmentActions = (input: ResumedSegmentInput, ledgers: RunLedgers) =>
       runProgram,
       templates: yield* TemplateEngine,
       processEnv: withStoreValues(yield* ProcessEnv, stored),
-      ledgers,
+      ledgers: held.ledgers,
       // The step ceiling counts what the run executed before its pause.
       priorStepExecutions: run.stepExecutions ?? 0,
       confidential: run.confidential === true,
       // The mail mark it started with: a resumed segment is still mail-started.
       ...mailOriginArgOf(run),
       // Handed again: its steps receive the real values, its records mask them.
-      writeOnly: resumedWriteOnly(run),
+      writeOnly: held.writeOnly,
     })
     const container = segment.container === undefined ? {} : { container: segment.container }
     // The whole sequence, started past the pause: a later `flow/goto` can jump back before it.
@@ -251,23 +314,24 @@ const runAdmittedSegment = (
     const scheduler = yield* AutomationScheduler
     // The files the run stored and read before it paused, less any changed meanwhile.
     const ledgers = yield* restoreRunLedgers(run.filesLedger)
-    // A cancel that came while the segment waited for its slot: nothing runs.
+    // A cancel that came while the segment waited for its slot, or its organisation closed: nothing runs.
+    if (yield* inClosedOrganization) yield* scheduler.signalCancellation(run.id)
+    const writeOnly = resumedWriteOnly(run)
     const { ran, stepExecutions } = (yield* scheduler.isCancelled(run.id))
       ? { ran: EMPTY_RUN_ACCUMULATOR, stepExecutions: run.stepExecutions ?? 0 }
-      : yield* runSegmentActions(input, ledgers)
+      : yield* runSegmentActions(input, { ledgers, writeOnly })
     const state: RunAccumulator = (yield* scheduler.isCancelled(run.id))
-      ? { ...ran, runStatus: 'cancelled', runError: ran.runError ?? 'Run cancelled' }
+      ? yield* asCancelled(ran)
       : withPriorTolerated(ran, input.segment.priorTolerated)
     const finishedAt = new Date()
     const timing = { admittedAt: admission.admittedAt, finishedAt }
-    yield* storeSegment(input, state, timing, { ledgers, stepExecutions })
+    const end = yield* storeSegment(input, state, timing, { ledgers, stepExecutions, writeOnly })
     yield* Ref.set(admission.finalised, true)
     // Given back before the failure fan-out; the caller's scope drops the canceller.
     yield* admission.releaseSlot
     yield* dispatchPostRunFailureEffects({
       app: input.app,
-      // Its alert and handlers read the error as its mark says: the withheld note when marked.
-      automation: { ...automation, confidential: isConfidentialRun({ automation, ...run }) },
+      automation,
       trigger: runEntryOf(input),
       name: automation.name,
       runId: run.id,
@@ -277,6 +341,7 @@ const runAdmittedSegment = (
       // Nothing in memory: what the run indexed, its segments before the pause included,
       // is read from its row, which a failed run keeps whatever history it keeps.
       reads: { refs: [], calledRuns: [] },
+      told: yield* toldRunOf(end),
     })
     return state
   })
@@ -286,12 +351,15 @@ const runAdmittedSegment = (
  * outcome. Answers the segment's final state.
  */
 export const runResumedSegment = (
-  input: ResumedSegmentInput
+  resumed: ResumedSegmentInput
 ): Effect.Effect<RunAccumulator, never, RunRequirements> =>
   Effect.gen(function* () {
+    const { seedOutputs, container } = resumed.segment
+    const from = yield* toGoOnFrom(resumed.app, resumed.run, { seedOutputs, container })
+    const input = { ...resumed, run: from.run, segment: { ...resumed.segment, ...from.held } }
     const { run, automation } = input
     // Under way again: a minimal or none run takes its body off the row, and runs on this one.
-    yield* clearBodyUnderWay(runEntryOf(input), run.id, run.triggerData)
+    yield* clearBodyUnderWay(runEntryOf(input), run)
     // The canceller is registered by the caller before its claim (`resume-delayed-runs.ts`).
     // The slot belongs to this segment's scope: interrupted while it waits, it takes none.
     const releaseSlot = yield* (yield* AutomationScheduler).admit(
@@ -306,7 +374,7 @@ export const runResumedSegment = (
         name: automation.name,
         automationId: input.automationId,
         runId: run.id,
-        triggerData: triggerDataOf(run.triggerData),
+        triggerData: heldTriggerDataOf(run),
         admittedAt,
         userId: startedByOf(run).userId,
         source: sourceOf(input),
@@ -315,8 +383,12 @@ export const runResumedSegment = (
     )
   }).pipe(
     Effect.scoped,
+    inReachOfRun(resumed.app, resumed.automation),
+    // Whoever takes it up again (a sweep, an approver), it goes on where it started.
+    inReachRunStartedIn(resumed.app, resumed.run),
     // The mutation id of the request that started it: its later change events still carry it.
-    withKeptWriteMark(input.run.writeMark),
+    withKeptWriteMark(resumed.run.writeMark),
+    underRunKey(resumed.run.triggerData),
     Effect.withSpan('automations.run-resumed-segment')
   )
 

@@ -40,6 +40,7 @@ import {
 } from './support'
 import { uploadPlacement } from './upload-placement'
 import type { ActionOutcome } from '../shared'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { OutboundHttp } from '@/application/ports/services/outbound-http'
 
 /**
@@ -300,7 +301,9 @@ type CsvBytes =
  * `resolveSource` on purpose: `resolveSource` degrades a missing key to empty
  * bytes, which would turn "file not found" into a silent empty parse.
  */
-const loadCsvBytes = (ref: string): Effect.Effect<CsvBytes, never, StorageService | OutboundHttp> =>
+const loadCsvBytes = (
+  ref: string
+): Effect.Effect<CsvBytes, never, StorageService | OrganizationBoundary | OutboundHttp> =>
   Effect.gen(function* () {
     if (isSelfContainedSource(ref)) {
       const resolved = yield* Effect.result(resolveSource(ref))
@@ -320,7 +323,7 @@ const csvText = (
 ): Effect.Effect<
   CsvBytes | { readonly ok: true; readonly text: string },
   never,
-  StorageService | OutboundHttp
+  StorageService | OrganizationBoundary | OutboundHttp
 > =>
   Effect.gen(function* () {
     const inline = p.content

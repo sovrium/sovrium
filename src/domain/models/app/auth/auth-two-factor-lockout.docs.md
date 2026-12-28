@@ -55,6 +55,7 @@ pages:
 - The password check is not affected by the lock.
 - An administrator clears the lock early without turning two-step off: `POST /api/auth/two-factor/unlock` with `{ "userId": "…" }`.
 - The unlock route answers `404` to anyone not an administrator, and for an account with no second step or that does not exist.
+- With `auth.passkeys.requireForAdmin` on, the unlock also needs a session opened with a passkey: a password session or an API key gets `404`, and the lock stays.
 
 ## Prove it live
 

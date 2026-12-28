@@ -14,6 +14,7 @@ import {
 } from '@/domain/errors/statement-stopped-error'
 import { beginDbWork } from '@/infrastructure/telemetry/db-query-counter'
 import { onlySteers, plainlyReads } from './own-write-statements'
+import { statementFigureMoves } from './statement-figures'
 
 /**
  * WHAT HAPPENS TO THE STATEMENTS OF A REQUEST NOBODY WAITS FOR ANY MORE.
@@ -58,7 +59,7 @@ import { onlySteers, plainlyReads } from './own-write-statements'
  * once started, so a read still waiting its turn is dropped, and a running read
  * is answered at once while its reader is set aside to finish it. Statements
  * still running after their request was abandoned are counted until they
- * return, on both engines ({@link statementFigures}).
+ * return, on both engines (`statement-figures.ts`).
  *
  * Why `AsyncLocalStorage`: the driver is reached through drizzle, whose calls
  * carry no request. The box is the one mechanism that reaches both the request
@@ -96,20 +97,6 @@ export interface TransactionWrites {
 }
 
 const storage = new AsyncLocalStorage<ScopeState>()
-
-/**
- * Figures of the whole process, read by the metrics exposition before each
- * scrape (`telemetry/runtime-metrics.ts`): how many statements are still
- * running although their request was abandoned, and how many statements were
- * stopped for time since the process started.
- */
-const figures = { abandonedRunning: 0, timeouts: 0 }
-
-/** The statement figures of the process (see `figures`). */
-export const statementFigures = (): {
-  readonly abandonedRunning: number
-  readonly timeouts: number
-} => ({ ...figures })
 
 /** What a request needs to say to open its scope. */
 export interface StatementScopeOptions {
@@ -193,6 +180,16 @@ export const runInStatementScope = <A>(scope: ScopeState, body: () => A): A =>
 
 /** The scope of the request being served, as it holds it, if any. */
 export const servedScope = (): ScopeState | undefined => storage.getStore()
+
+/**
+ * Count the request being served as having begun to write: none of its
+ * statements is stopped from now on. For a write that begins where its scope
+ * sees no statement, in an outside database; every other write marks it by itself.
+ */
+export const markWriteStarted = (): void => {
+  const scope = storage.getStore()
+  if (scope !== undefined) scope.writeStarted = true
+}
 
 /** Run `body`, and what it starts, under no request's scope. */
 export const underNoScope = <A>(body: () => A): A => storage.exit(body)
@@ -278,7 +275,7 @@ const noteIfTimedOut = (
   flight: { readonly cancelledByDeadline: boolean; readonly cancelAsked: boolean }
 ): void => {
   const byDatabase = !flight.cancelAsked && isQueryCanceledByDatabase(error)
-  if (flight.cancelledByDeadline || byDatabase) figures.timeouts += 1
+  if (flight.cancelledByDeadline || byDatabase) statementFigureMoves.timedOut()
 }
 
 /**
@@ -295,7 +292,7 @@ const sendUnder = (
 ): Promise<unknown> => {
   const stopped = stopReasonOf(scope)
   if (stopped !== undefined && mayStop(scope, kind)) {
-    if (stopped === 'deadline') figures.timeouts += 1
+    if (stopped === 'deadline') statementFigureMoves.timedOut()
     return Promise.reject(new StatementStoppedError(stopped))
   }
   noteSent(scope, kind)
@@ -304,7 +301,7 @@ const sendUnder = (
   const flight = { runningAfterAbandon: false, cancelledByDeadline: false, cancelAsked: false }
   const onStop = (): void => {
     flight.runningAfterAbandon = true
-    figures.abandonedRunning += 1
+    statementFigureMoves.abandonedStarted()
     if (!mayStop(scope, kind)) return
     flight.cancelAsked = true
     flight.cancelledByDeadline = stopReasonOf(scope) === 'deadline'
@@ -316,7 +313,7 @@ const sendUnder = (
   const settle = (): void => {
     endWork()
     scope.statements.signal.removeEventListener('abort', onStop)
-    if (flight.runningAfterAbandon) figures.abandonedRunning -= 1
+    if (flight.runningAfterAbandon) statementFigureMoves.abandonedEnded()
   }
   return Promise.resolve(pick(query)).then(
     (value) => {
@@ -376,24 +373,7 @@ export const queuedStatementRefusal = (
   return () => {
     const stopped = stopReasonOf(scope)
     if (stopped === undefined || !mayStop(scope, kind)) return undefined
-    if (stopped === 'deadline') figures.timeouts += 1
+    if (stopped === 'deadline') statementFigureMoves.timedOut()
     return new StatementStoppedError(stopped)
   }
 }
-
-/**
- * The figures a statement run beside the server moves itself (a read on a
- * SQLite reader, `drizzle/sqlite-reader-routing.ts`): one more running for
- * nobody, one fewer once it has returned, one more stopped for time.
- */
-export const statementFigureMoves = {
-  abandonedStarted: (): void => {
-    figures.abandonedRunning += 1
-  },
-  abandonedEnded: (): void => {
-    figures.abandonedRunning -= 1
-  },
-  timedOut: (): void => {
-    figures.timeouts += 1
-  },
-} as const

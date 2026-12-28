@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 /**
@@ -38,6 +39,8 @@ export interface NewEmbedding {
   readonly content: string
   readonly embedding: ReadonlyArray<number>
   readonly metadata?: Record<string, unknown>
+  /** The customer organisation of the record the chunk was cut from; absent when it has none. */
+  readonly organizationId?: string | undefined
 }
 
 /**
@@ -80,7 +83,8 @@ export class AiEmbeddingRepository extends Context.Service<
     /**
      * Cosine-similarity nearest-neighbour search over the query embedding.
      * Results are filtered by `minSimilarity` and capped at `maxResults`,
-     * optionally scoped to a single `agentName`.
+     * optionally scoped to a single `agentName`. The chunks of a record of
+     * another customer organisation are never among them.
      */
     readonly search: (input: {
       readonly embedding: ReadonlyArray<number>
@@ -99,7 +103,11 @@ export class AiEmbeddingRepository extends Context.Service<
       readonly includeGlobal?: boolean
       readonly minSimilarity: number
       readonly maxResults: number
-    }) => Effect.Effect<ReadonlyArray<EmbeddingSearchResult>, AiEmbeddingDatabaseError>
+    }) => Effect.Effect<
+      ReadonlyArray<EmbeddingSearchResult>,
+      AiEmbeddingDatabaseError,
+      OrganizationBoundary
+    >
     /**
      * Delete every embedding whose `source_id` starts with the given prefix.
      * Used to clear an agent's knowledge before a rebuild, or to drop the

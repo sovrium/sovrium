@@ -21,21 +21,26 @@
  *     container's new record, then runs the steps after it.
  *
  * Either way the steps before the park are never run again: their outputs are
- * restored from their rows, so `{{steps.<earlier>.…}}` reads what it read.
+ * restored from their rows, with what the rows replaced put back from the
+ * cursor, so `{{steps.<earlier>.…}}` reads what it read.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   changedWhileWaitingError,
   matchResumeFrames,
+  type KeptForResume,
   type ResumeCursor,
 } from '@/domain/models/app/automations/run-resume-cursor-service'
 import { resumedWaitOutput, type ContainerResume } from '../action-handlers/run-park'
 import {
+  heldOutputOf,
   outputsOfStored,
   readStoredNested,
   toleratedInStored,
   type StoredNestedStep,
 } from './nested-step-record'
+import { hiddenOf, readHidden, withStoredReplaced } from './replaced-in-record'
 import type {
   CreateStepInput,
   PersistedStep,
@@ -74,23 +79,65 @@ export type ResumePlan =
   | { readonly kind: 'resume'; readonly segment: ResumeSegmentPlan }
   | { readonly kind: 'cancel'; readonly error: string }
 
-/** A step row as the stored-step readers take it. */
-const asStored = (row: PersistedStep): StoredNestedStep => ({
-  name: row.actionName,
-  type: '',
-  status: row.status === 'failed' ? 'failed' : 'completed',
-  output: row.output,
-  ...readStoredNested(row.nested),
-})
+const asObject = (value: unknown): Readonly<Record<string, unknown>> | undefined =>
+  isRecord(value) ? value : undefined
+
+/**
+ * A step row as the stored-step readers take it, with what its record replaced:
+ * the values a waiting run `kept`, or a mark where none was.
+ */
+const asStored = (row: PersistedStep, kept: KeptForResume['kept'] = []): StoredNestedStep => {
+  const own = kept.filter((value) => value.row === row.stepIndex)
+  return withStoredReplaced<StoredNestedStep>(
+    {
+      name: row.actionName,
+      type: '',
+      status: row.status === 'failed' ? 'failed' : 'completed',
+      output: row.output,
+      ...readHidden(asObject(row.nested)),
+      ...readStoredNested(row.nested),
+    },
+    new Map(own.map(({ at, value }) => [at, value] as const))
+  )
+}
+
+/** The outputs a step a replay passed over still holds for the next one, by step name. */
+const passedOverIn = (row: PersistedStep) => {
+  const held = asObject(asObject(row.nested)?.['passedOver'])
+  return held === undefined
+    ? {}
+    : (asObject(
+        heldOutputOf(withStoredReplaced({ output: held['output'], ...readHidden(held) }, new Map()))
+      ) as ResumeSegmentPlan['seedOutputs'])
+}
 
 /**
  * What the steps before the paused one leave the resumed run: their outputs,
- * and the failures among them — each was followed by another step, so each
- * was tolerated.
+ * as the run held them, and the failures among them — each was followed by
+ * another step, so each was tolerated.
  */
-const beforeThePark = (rows: readonly PersistedStep[]) => {
-  const before = rows.map(asStored)
-  return { seed: outputsOfStored(before), priorTolerated: toleratedInStored(before, false) }
+const beforeThePark = (rows: readonly PersistedStep[], kept?: KeptForResume['kept']) => {
+  const before = rows.map((row) => asStored(row, kept))
+  const passedOver = rows.reduce<ResumeSegmentPlan['seedOutputs']>(
+    (outputs, row) => ({ ...outputs, ...passedOverIn(row) }),
+    {}
+  )
+  return {
+    seed: { ...passedOver, ...outputsOfStored(before) },
+    priorTolerated: toleratedInStored(before, false),
+  }
+}
+
+/** What a container the run re-enters held: its output and the steps inside it. */
+const priorOf = (row: PersistedStep, kept: KeptForResume['kept']): ContainerResume['prior'] => {
+  const { paths, iterations, ...own } = asStored(row, kept)
+  return {
+    output: heldOutputOf(own),
+    nested: {
+      ...(paths === undefined ? {} : { paths }),
+      ...(iterations === undefined ? {} : { iterations }),
+    },
+  }
 }
 
 /**
@@ -109,11 +156,15 @@ export const outputsOfRows = (
   rows: readonly PersistedStep[]
 ): Readonly<Record<string, Record<string, unknown>>> => beforeThePark(rows).seed
 
-/** The row a resumed wait step is rewritten to. */
+/**
+ * The row a resumed wait step is rewritten to. The places its park replaced
+ * stay named beside it, so that `***` in an answer reads as it was written.
+ */
 const waitRowOf = (
   row: PersistedStep,
   output: Readonly<Record<string, unknown>>
 ): CreateStepInput => ({
+  ...waitPlacesOf(row, output),
   actionName: row.actionName,
   stepIndex: row.stepIndex,
   status: row.status,
@@ -124,6 +175,11 @@ const waitRowOf = (
   ...(row.reads === null ? {} : { reads: row.reads }),
   ...(row.clientError === null ? {} : { clientError: row.clientError }),
 })
+
+const waitPlacesOf = (row: PersistedStep, output: Readonly<Record<string, unknown>>) => {
+  const places = hiddenOf({ ...asStored(row), output })
+  return places.hidden === undefined ? {} : { nested: places }
+}
 
 /** Plan the resume of a parked run against `actions`, its current configuration. */
 export const planResume = (input: {
@@ -145,21 +201,24 @@ export const planResume = (input: {
   if (frame === undefined || paused === undefined || action === undefined) {
     return { kind: 'cancel', error: 'The run could not find where it paused.' }
   }
-  const { seed, priorTolerated } = beforeThePark(steps.slice(0, pausedIndex))
+  const { seed, priorTolerated } = beforeThePark(steps.slice(0, pausedIndex), cursor.kept)
   if (inner.length === 0) {
-    const output = answer ?? resumedWaitOutput(action, paused.output, resumedAt)
+    const waited = (left: unknown) => answer ?? resumedWaitOutput(action, left, resumedAt)
     const segment: ResumeSegmentPlan = {
       actions: actions.slice(position + 1),
       sequence: actions,
       base: position + 1,
       pausedRow: paused.stepIndex,
-      seedOutputs: { ...seed, [frame.step]: output },
-      waitRow: waitRowOf(paused, output),
+      seedOutputs: {
+        ...seed,
+        [frame.step]: waited(heldOutputOf(asStored(paused, cursor.kept))),
+      },
+      waitRow: waitRowOf(paused, waited(paused.output)),
       priorTolerated,
     }
     return { kind: 'resume', segment }
   }
-  const prior = { output: paused.output, nested: readStoredNested(paused.nested) }
+  const prior = priorOf(paused, cursor.kept)
   const answered = answer === undefined ? {} : { answer }
   const container: ContainerResume = { frame, inner, prior, resumedAt, ...answered }
   const segment: ResumeSegmentPlan = {
@@ -184,6 +243,8 @@ export const planConfirmationResume = (input: {
   readonly steps: readonly PersistedStep[]
   readonly stepIndex: number
   readonly resumedAt: string
+  /** What the run kept to go on with, from its cursor. */
+  readonly kept?: KeptForResume['kept']
 }): ResumePlan => {
   const { actions, steps, stepIndex, resumedAt } = input
   const action = actions[stepIndex]
@@ -195,9 +256,9 @@ export const planConfirmationResume = (input: {
       error: 'The automation changed while the run waited for its confirmation.',
     }
   }
-  const { seed, priorTolerated } = beforeThePark(steps.slice(0, pausedIndex))
+  const { seed, priorTolerated } = beforeThePark(steps.slice(0, pausedIndex), input.kept)
   const frame = { step: paused.actionName, index: stepIndex }
-  const prior = { output: paused.output, nested: readStoredNested(paused.nested) }
+  const prior = priorOf(paused, input.kept)
   const segment: ResumeSegmentPlan = {
     actions: actions.slice(stepIndex),
     sequence: actions,

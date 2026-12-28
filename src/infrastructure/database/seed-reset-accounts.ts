@@ -184,7 +184,7 @@ export const readUserRoles = async (
  * delete of its user row: a demo visitor's account is personal data, and the
  * user row's cascades leave some of it behind. The erasure's last-admin rail
  * also holds here: an account that is the last one able to administer the app
- * is kept. Answers whether it was erased.
+ * is kept. Answers whether it is gone.
  */
 export const eraseAccount = async (
   database: DatabaseService,
@@ -194,12 +194,15 @@ export const eraseAccount = async (
   const appTables = (app.tables ?? []).map((table) =>
     resolvePurgeTableAuthorship(app.tables, table.name)
   )
-  const outcome = await purgeAccount(userId, appTables, app, liveErasureSeams(database)).catch(
-    (error: unknown) => {
-      throw new Error(`reset could not remove the account ${userId}: ${describeFailure(error)}`)
-    }
-  )
-  return outcome._tag === 'Erased'
+  const outcome = await purgeAccount(
+    userId,
+    appTables,
+    { ...app, runs: app },
+    liveErasureSeams(database)
+  ).catch((error: unknown) => {
+    throw new Error(`reset could not remove the account ${userId}: ${describeFailure(error)}`)
+  })
+  return outcome._tag !== 'Refused'
 }
 
 /** How many rows an app table holds. */

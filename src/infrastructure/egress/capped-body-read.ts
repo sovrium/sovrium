@@ -33,14 +33,15 @@ export const readCapped = async (
     // Cancelling settles the pending read; the flag turns it into a rejection below.
     void reader.cancel().catch(() => undefined)
   }, timeoutMs)
-  let chunks: readonly Uint8Array[] = []
+  const chunks: Uint8Array[] = []
   let total = 0
   try {
     while (total <= maxBytes) {
       const { done, value } = await reader.read()
       if (timedOut) throw new DOMException('The response body timed out', 'TimeoutError')
       if (done) return { body: concat(chunks, total, total), truncated: false }
-      chunks = [...chunks, value]
+      // eslint-disable-next-line no-restricted-syntax -- a sender chooses how many pieces a body comes in: copying the list for each would cost their square
+      chunks.push(value)
       total += value.byteLength
     }
     await reader.cancel().catch(() => undefined)

@@ -5,13 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Clock, Effect } from 'effect'
+import { Clock, Effect, Schema } from 'effect'
 import {
   BrowserDriver,
   type BrowserSend,
   type BrowserSession,
 } from '@/application/ports/services/browser-driver'
-import { insertApprovalRequest } from '../approval'
+import { insertApprovalRequest, messageAsRead } from '../approval'
 import { describeSend } from './agent-actions'
 import { abandon } from './confirm'
 import type { StepRequirements } from '../../run/types'
@@ -69,7 +69,10 @@ export const parkSubmission = (input: {
     const holdMs = driver.limits.holdMaxMs
     const now = yield* Clock.currentTimeMillis
     yield* insertApprovalRequest({
-      message: `The browser agent is about to send ${input.held.map(describeSend).join(', ')}, for the goal: ${input.goal}`,
+      message: messageAsRead(
+        input.runContext,
+        `The browser agent is about to send ${input.held.map(describeSend).join(', ')}, for the goal: ${input.goal}`
+      ),
       timeoutSeconds: Math.ceil(holdMs / 1000),
       expiresAt: new Date(now + holdMs),
       runId: input.runId,
@@ -93,13 +96,28 @@ const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
     ? (value as Readonly<Record<string, unknown>>)
     : {}
 
+const isJsonObject = Schema.is(Schema.JsonObject)
+
+/** The stored gesture's call, or `undefined` when none was stored. */
+const pendingCallOf = (stored: unknown): ChatToolCall | undefined => {
+  const pending = recordOf(stored)
+  if (typeof pending['name'] !== 'string') return undefined
+  return {
+    id: typeof pending['id'] === 'string' ? pending['id'] : 'pending',
+    name: pending['name'],
+    arguments: { ...recordOf(pending['arguments']) },
+    // What the provider attached to the call goes back with it, or the provider refuses the turn.
+    ...(isJsonObject(pending['attached']) && { attached: pending['attached'] }),
+  }
+}
+
 /** What a resumed agent starts from, or `undefined` when the step is not resuming. */
 export const parkedAgentOf = (
   runContext: ActionRunContext | undefined
 ): ParkedAgent | undefined => {
   const prior = recordOf(runContext?.resume?.prior.output)
-  const pending = recordOf(prior['pendingCall'])
-  if (typeof pending['name'] !== 'string') return undefined
+  const pendingCall = pendingCallOf(prior['pendingCall'])
+  if (pendingCall === undefined) return undefined
   // Kept as `METHOD address` lines: a stored object would not keep its keys in order.
   const held = Array.isArray(prior['held'])
     ? (prior['held'] as readonly unknown[]).flatMap((line) => {
@@ -109,11 +127,7 @@ export const parkedAgentOf = (
     : []
   const trace = Array.isArray(prior['trace']) ? (prior['trace'] as readonly AgentTraceEntry[]) : []
   return {
-    pendingCall: {
-      id: typeof pending['id'] === 'string' ? pending['id'] : 'pending',
-      name: pending['name'],
-      arguments: { ...recordOf(pending['arguments']) },
-    },
+    pendingCall,
     held,
     progress: {
       steps: typeof prior['steps'] === 'number' ? prior['steps'] : trace.length,

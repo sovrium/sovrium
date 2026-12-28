@@ -43,6 +43,7 @@ import {
   type RunAutomationResult,
 } from '@/application/use-cases/automations/run-automation'
 import { runManualAutomation } from '@/application/use-cases/automations/run-manual-automation'
+import { organizationRolesHeldBy } from '@/application/use-cases/tables/caller-reach'
 import {
   parseAutomationIntent,
   type AutomationCandidate,
@@ -260,7 +261,11 @@ const runMatchedAutomation = (input: RunMatchedInput) =>
 /** A trigger turn settled before any run. */
 const settled = (result: TriggerTurnResult) => Effect.succeed(result)
 
-export const evaluateTriggerTurn = (input: TriggerTurnInput) => {
+export const evaluateTriggerTurn = (input: TriggerTurnInput) =>
+  Effect.flatMap(organizationRolesHeldBy(input.userId), (held) => answerTriggerTurn(input, held))
+
+/** The turn's answer, for a caller holding `held` inside the organisation she works in. */
+const answerTriggerTurn = (input: TriggerTurnInput, held: readonly string[]) => {
   const candidates = toAutomationCandidates(input.app)
   if (candidates.length === 0 || input.app === undefined) return settled({ kind: 'none' })
 
@@ -282,7 +287,7 @@ export const evaluateTriggerTurn = (input: TriggerTurnInput) => {
   // Both gates on the CALLER's role, before any run starts: a declared
   // `permissions.trigger` narrows who may ask, and the manual trigger's
   // `requiredRole` (admin when undeclared) still holds.
-  const admission = admitChatTrigger(declared, input.app, input.userRole)
+  const admission = admitChatTrigger(declared, input.app, input.userRole, held)
   if (admission === 'forbidden') {
     return settled({
       kind: 'forbidden',

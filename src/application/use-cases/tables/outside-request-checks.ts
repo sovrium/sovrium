@@ -13,6 +13,7 @@
 import { Effect } from 'effect'
 import { TableSource } from '@/application/ports/repositories/tables/table-source'
 import { ValidationError } from '@/domain/errors/validation-error'
+import { findLeftOutNumbersViolation } from '@/domain/models/app/tables/left-out-numbers-write-validation'
 import {
   keyCanHold,
   MAX_OUTSIDE_OFFSET,
@@ -37,6 +38,20 @@ export const requestRefusal = (
   const keyType = table.fields.find((field) => field.name === table.source.primaryKey)?.type
   const refusal = outsideFilterRefusal(table.fields, keyType ?? 'single-line-text', request.filter)
   return refusal === undefined ? undefined : new ValidationError(refusal)
+}
+
+/**
+ * The refusal (`400`) of a write whose JSON passes the bound every record write
+ * is held to, wherever the row lives, naming its field.
+ */
+export const valuesRefusal = (
+  table: OutsideTable,
+  values: Readonly<Record<string, unknown>>
+): Readonly<ValidationError> | undefined => {
+  const over = findLeftOutNumbersViolation(table.fields, [values])
+  return over === undefined
+    ? undefined
+    : new ValidationError(over.message, [{ record: 0, field: over.field, error: over.message }])
 }
 
 /**

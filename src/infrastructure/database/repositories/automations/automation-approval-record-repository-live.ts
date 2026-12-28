@@ -31,8 +31,14 @@ import {
 } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
 import { automationApprovalRequests as approvalsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation-approval-requests'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
-import type { PortableDb, PortableTx } from '@/infrastructure/database/drizzle/db'
+import { ownedWithinReach } from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  belongsToTenantTable,
+  withinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { MembersOverDatabase } from '@/infrastructure/database/drizzle/layer'
+import type { PortableQueries } from '@/infrastructure/database/drizzle/portable-db'
 
 const requests = resolveDialectSchema(approvalsPg, approvalsSqlite)
 const runs = resolveDialectSchema(runsPg, runsSqlite)
@@ -64,7 +70,7 @@ export const RECORD_LOCKED = Symbol('record-locked')
  * request whose run is still raising it ({@link HOLDING_RUN_STATUSES}) is kept.
  */
 export const closeAbandonedLocks = async (
-  db: Readonly<PortableDb> | Readonly<PortableTx>,
+  db: PortableQueries,
   record: { readonly table: string; readonly recordId: string }
 ): Promise<void> => {
   await db
@@ -133,6 +139,8 @@ const closedAtDeadline = (row: {
  */
 const listedAsItStands = (row: {
   readonly id: string
+  readonly runId: string | null
+  readonly runStartedAt: Date | null
   readonly automationName: string
   readonly status: string
   readonly recordLock: boolean
@@ -156,33 +164,53 @@ const listedAsItStands = (row: {
   }
 }
 
+/**
+ * Whose requests a reader of the record is told of. On a record every
+ * organisation shares, those a run of her own raised, and every one for staff;
+ * on a record of her organisation, every one raised on it, whoever's run asked.
+ */
+const askedOfReader = (dialect: TenantDialect, table: string) =>
+  belongsToTenantTable(dialect, table)
+    ? undefined
+    : ownedWithinReach(dialect, requests.organizationId)
+
 /** The members of the repository this module implements. */
 export const approvalRecordMembers: Pick<Members, 'listRecordRequests' | 'hasLockingRequest'> = {
-  listRecordRequests: (db) => (record) =>
-    wrap(async (): Promise<readonly RecordApprovalListRow[]> => {
-      const rows = await db
-        .select({
-          id: requests.id,
-          automationName: definitions.name,
-          status: requests.status,
-          recordLock: requests.recordLock,
-          message: requests.message,
-          runStatus: runs.status,
-          confidential: runs.confidential,
-          approvedById: requests.approvedById,
-          createdAt: requests.createdAt,
-          respondedAt: requests.respondedAt,
-          expiresAt: requests.expiresAt,
-          decidedBy: users.name,
-        })
-        .from(requests)
-        .innerJoin(runs, eq(runs.id, requests.runId))
-        .innerJoin(definitions, eq(definitions.id, runs.automationId))
-        .leftJoin(users, eq(users.id, requests.approvedById))
-        .where(and(eq(requests.recordTable, record.table), eq(requests.recordId, record.recordId)))
-        .orderBy(desc(requests.createdAt), desc(requests.id))
-      return rows.map(listedAsItStands)
-    }),
+  listRecordRequests: (db, dialect) => (record) =>
+    withinBoundary(dialect, (limited) =>
+      wrap(async (): Promise<readonly RecordApprovalListRow[]> => {
+        const rows = await db
+          .select({
+            id: requests.id,
+            runId: requests.runId,
+            runStartedAt: runs.startedAt,
+            automationName: definitions.name,
+            status: requests.status,
+            recordLock: requests.recordLock,
+            message: requests.message,
+            runStatus: runs.status,
+            confidential: runs.confidential,
+            approvedById: requests.approvedById,
+            createdAt: requests.createdAt,
+            respondedAt: requests.respondedAt,
+            expiresAt: requests.expiresAt,
+            decidedBy: users.name,
+          })
+          .from(requests)
+          .innerJoin(runs, eq(runs.id, requests.runId))
+          .innerJoin(definitions, eq(definitions.id, runs.automationId))
+          .leftJoin(users, eq(users.id, requests.approvedById))
+          .where(
+            and(
+              eq(requests.recordTable, record.table),
+              eq(requests.recordId, record.recordId),
+              askedOfReader(limited, record.table)
+            )
+          )
+          .orderBy(desc(requests.createdAt), desc(requests.id))
+        return rows.map(listedAsItStands)
+      })
+    ),
 
   // A pending request whose run no longer waits on it (cancelled, failed) locks nothing.
   hasLockingRequest: (db) => (record) =>

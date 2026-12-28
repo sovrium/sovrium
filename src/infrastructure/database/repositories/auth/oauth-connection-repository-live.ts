@@ -10,6 +10,7 @@ import {
   OAuthConnectionError,
   OAuthConnectionRepository,
   type OAuthClientRecord,
+  type OAuthConnectionKey,
   type OAuthConnectionRecord,
 } from '@/application/ports/repositories/auth/oauth-connection-repository'
 import { parseJsonText } from '@/domain/kernel/format/json-text'
@@ -17,6 +18,7 @@ import {
   storedConnectionAccess,
   type ConnectionAccess,
 } from '@/domain/models/app/auth/oauth-connection-access-service'
+import { PASSKEY_SIGN_IN_METHOD } from '@/domain/models/app/auth/passkeys-service'
 import { oauthStoredTokenKey } from '@/infrastructure/auth/better-auth/oauth-stored-token-key'
 import {
   layerOverDatabase,
@@ -42,40 +44,54 @@ const redirectUrisOf = (dialect: Dialect, column: SQL): SQL =>
   dialect.sql.byEngine({ sqlite: column, postgres: sql`array_to_json(${column})::text` })
 
 /**
- * Whether `userId` consented to `clientId` no later than `issuedAt`. The
+ * The consent `k` is given for the organisation `organizationId`, to which its
+ * person still belongs; for one naming none, a consent given for none.
+ */
+const consentedFor = (dialect: Dialect, organizationId: string | undefined): SQL =>
+  organizationId === undefined
+    ? sql`(k.reference_id IS NULL OR k.reference_id = '')`
+    : sql`k.reference_id = ${organizationId} AND ${belongsTo(dialect, sql`k.user_id`, sql`${organizationId}`)}`
+
+/** Whether the person has a membership of the organisation now. */
+const belongsTo = (dialect: Dialect, userId: SQL, organizationId: SQL): SQL =>
+  sql`EXISTS (SELECT 1 FROM ${dialect.sql.authTableRef('member')} m WHERE m.user_id = ${userId} AND m.organization_id = ${organizationId})`
+
+/**
+ * Whether the connection's person consented to its client no later than `issuedAt`. The
  * library stores a consent's `created_at` on a whole second, the same
  * precision as a token's `iat`, so a token minted in the second its consent
  * was given compares equal and stands.
  */
 export const connectionStandsQuery = (
   dialect: Dialect,
-  userId: string,
-  clientId: string,
+  { userId, clientId, organizationId }: OAuthConnectionKey,
   issuedAt: Readonly<Date>
 ): SQL =>
-  sql`SELECT 1 AS stands FROM ${dialect.sql.authTableRef('oauth_consent')} WHERE user_id = ${userId} AND client_id = ${clientId} AND created_at <= ${instantOn(dialect, issuedAt)} LIMIT 1`
+  sql`SELECT 1 AS stands FROM ${dialect.sql.authTableRef('oauth_consent')} k WHERE k.user_id = ${userId} AND k.client_id = ${clientId} AND k.created_at <= ${instantOn(dialect, issuedAt)} AND ${consentedFor(dialect, organizationId)} LIMIT 1`
 
 /**
- * The access recorded on `userId`'s newest consent to `clientId` given no
- * later than `issuedAt`: no row when none stands, `access` null when the
+ * The access recorded on the newest consent {@link connectionStandsQuery} finds: no row when none stands, `access` null when the
  * consent recorded no choice.
  */
 export const connectionAccessQuery = (
   dialect: Dialect,
-  userId: string,
-  clientId: string,
+  { userId, clientId, organizationId }: OAuthConnectionKey,
   issuedAt: Readonly<Date>
 ): SQL =>
-  sql`SELECT access FROM ${dialect.sql.authTableRef('oauth_consent')} WHERE user_id = ${userId} AND client_id = ${clientId} AND created_at <= ${instantOn(dialect, issuedAt)} ORDER BY created_at DESC LIMIT 1`
+  sql`SELECT k.access AS access FROM ${dialect.sql.authTableRef('oauth_consent')} k WHERE k.user_id = ${userId} AND k.client_id = ${clientId} AND k.created_at <= ${instantOn(dialect, issuedAt)} AND ${consentedFor(dialect, organizationId)} ORDER BY k.created_at DESC LIMIT 1`
 
-/** Record `access` on every consent `userId` holds for `clientId`; answers the changed rows' ids. */
+/**
+ * Record `access` on every consent `userId` holds for `clientId`, or on the one
+ * given for `organizationId`; answers the changed rows' ids.
+ */
 export const setConnectionAccessQuery = (
   dialect: Dialect,
-  userId: string,
-  clientId: string,
+  { userId, clientId, organizationId }: OAuthConnectionKey,
   access: ConnectionAccess
-): SQL =>
-  sql`UPDATE ${dialect.sql.authTableRef('oauth_consent')} SET access = ${access} WHERE user_id = ${userId} AND client_id = ${clientId} RETURNING id`
+): SQL => {
+  const only = organizationId === undefined ? sql`` : sql` AND reference_id = ${organizationId}`
+  return sql`UPDATE ${dialect.sql.authTableRef('oauth_consent')} SET access = ${access} WHERE user_id = ${userId} AND client_id = ${clientId}${only} RETURNING id`
+}
 
 /**
  * Record `access` only on the consents `userId` holds for `clientId` whose
@@ -97,7 +113,8 @@ export type StoredTokenTable = 'oauth_access_token' | 'oauth_refresh_token'
  * The stored row of a token whose stored key is `key`, judged against its
  * connection in one read: the person it names (`user_id`), whether its client
  * skips consent (`skip_consent`), and whether the person holds a consent for
- * that client given no later than the token was created (`covered`). Both
+ * that client, for the organisation the token names and still belongs to, given
+ * no later than the token was created (`covered`). Both
  * instants are compared in the engine's own storage of the two columns.
  */
 export const storedTokenStandingQuery = (
@@ -105,7 +122,7 @@ export const storedTokenStandingQuery = (
   table: StoredTokenTable,
   key: string
 ): SQL =>
-  sql`SELECT t.user_id AS user_id, c.skip_consent AS skip_consent, (SELECT 1 FROM ${dialect.sql.authTableRef('oauth_consent')} k WHERE k.user_id = t.user_id AND k.client_id = t.client_id AND k.created_at <= t.created_at LIMIT 1) AS covered FROM ${dialect.sql.authTableRef(table)} t LEFT JOIN ${dialect.sql.authTableRef('oauth_client')} c ON c.client_id = t.client_id WHERE t.token = ${key} LIMIT 1`
+  sql`SELECT t.user_id AS user_id, c.skip_consent AS skip_consent, (SELECT 1 FROM ${dialect.sql.authTableRef('oauth_consent')} k WHERE k.user_id = t.user_id AND k.client_id = t.client_id AND k.created_at <= t.created_at AND COALESCE(k.reference_id, '') = COALESCE(t.reference_id, '') AND (COALESCE(t.reference_id, '') = '' OR ${belongsTo(dialect, sql`t.user_id`, sql`t.reference_id`)}) LIMIT 1) AS covered FROM ${dialect.sql.authTableRef(table)} t LEFT JOIN ${dialect.sql.authTableRef('oauth_client')} c ON c.client_id = t.client_id WHERE t.token = ${key} LIMIT 1`
 
 /**
  * Whether one row of {@link storedTokenStandingQuery} stands: a row naming no
@@ -180,7 +197,7 @@ export const endConnectionsOn = async (
   clientId?: string
 ): Promise<ReadonlyArray<OAuthConnectionRecord>> => {
   const standing = distinctConnections(
-    await executeRawOn(dialect.kind, db, listConnectionsQuery(dialect, userId))
+    await executeRawOn(dialect.kind, db, listConnectionsQuery(dialect, userId, false))
   ).filter((record) => clientId === undefined || record.clientId === clientId)
   const [consents, refresh, access] = endConnectionStatements(dialect, userId, clientId)
   const removed = new Set(
@@ -217,15 +234,21 @@ export const clientRecordOf = (
  * Every consent beside the client it names, newest first, with the newest
  * token stored for the pair. The redirect addresses are read as JSON text on
  * PostgreSQL (`text[]` otherwise reaches a raw query as an array literal).
+ * Ending a connection asks no `signIn`: it must not depend on the sessions being readable.
  */
-export const listConnectionsQuery = (dialect: Dialect, userId: string | undefined): SQL => {
+export const listConnectionsQuery = (dialect: Dialect, userId?: string, signIn = true): SQL => {
   const consent = dialect.sql.authTableRef('oauth_consent')
   const client = dialect.sql.authTableRef('oauth_client')
   const newest = (table: string) =>
     sql`(SELECT MAX(t.created_at) FROM ${dialect.sql.authTableRef(table)} t WHERE t.user_id = k.user_id AND t.client_id = k.client_id)`
+  const byPasskey = (table: string) =>
+    sql`EXISTS (SELECT 1 FROM ${dialect.sql.authTableRef(table)} t JOIN ${dialect.sql.authTableRef('session')} s ON s.id = t.session_id WHERE t.user_id = k.user_id AND t.client_id = k.client_id AND t.reference_id IS NULL AND t.revoked IS NULL AND s.sign_in_method = ${PASSKEY_SIGN_IN_METHOD})`
+  const fromPasskey = signIn
+    ? sql`, (${byPasskey('oauth_refresh_token')} OR ${byPasskey('oauth_access_token')}) AS from_passkey`
+    : sql``
   const redirectUris = redirectUrisOf(dialect, sql`c.redirect_uris`)
   const ofUser = userId === undefined ? sql`` : sql` WHERE k.user_id = ${userId}`
-  return sql`SELECT c.id AS client_row_id, c.client_id AS client_id, c.name AS name, c.client_discovery_id AS client_discovery_id, ${redirectUris} AS redirect_uris, k.user_id AS user_id, k.created_at AS connected_at, k.access AS access, ${newest('oauth_refresh_token')} AS last_refresh, ${newest('oauth_access_token')} AS last_access FROM ${consent} k JOIN ${client} c ON c.client_id = k.client_id${ofUser} ORDER BY k.created_at DESC, c.id`
+  return sql`SELECT c.id AS client_row_id, c.client_id AS client_id, c.name AS name, c.client_discovery_id AS client_discovery_id, ${redirectUris} AS redirect_uris, k.user_id AS user_id, k.created_at AS connected_at, k.access AS access, k.reference_id AS organization_id, o.name AS organization, ${newest('oauth_refresh_token')} AS last_refresh, ${newest('oauth_access_token')} AS last_access${fromPasskey} FROM ${consent} k JOIN ${client} c ON c.client_id = k.client_id LEFT JOIN ${dialect.sql.authTableRef('organization')} o ON o.id = k.reference_id${ofUser} ORDER BY k.created_at DESC, c.id`
 }
 
 /** A stored list value, decoded as often as it was encoded (SQLite stores the library's JSON text as JSON). */
@@ -276,56 +299,70 @@ export const connectionRecordOf = (
     connectedAt,
     lastActiveAt: newer(instantOf(row['last_refresh']), instantOf(row['last_access'])),
     access: storedConnectionAccess(row['access']),
+    ...(Number(row['from_passkey']) === 1 ? { fromPasskey: true } : {}),
   }
 }
 
 /**
  * The records of a listing, one per person and client: a person may hold more
  * than one consent for a client (one per reference), which is one connection,
- * kept at its newest consent.
+ * kept at its newest consent, with the widest access of them, the name of every
+ * organisation it works in, and each consent once one names an organisation.
  */
 export const distinctConnections = (
   rows: ReadonlyArray<Readonly<Record<string, unknown>>>
-): ReadonlyArray<OAuthConnectionRecord> =>
-  rows
-    .map(connectionRecordOf)
-    .filter((record): record is OAuthConnectionRecord => record !== undefined)
-    .filter(
-      (record, index, all) =>
-        all.findIndex(
-          (other) => other.userId === record.userId && other.clientRowId === record.clientRowId
-        ) === index
-    )
+): ReadonlyArray<OAuthConnectionRecord> => {
+  const records = rows.flatMap((row) => {
+    const record = connectionRecordOf(row)
+    if (record === undefined) return []
+    const organizationId = textOf(row['organization_id'])
+    return [{ record, organization: textOf(row['organization']), organizationId }]
+  })
+  const byConnection = Map.groupBy(records, ({ record }) =>
+    JSON.stringify([record.userId, record.clientRowId])
+  )
+  return [...byConnection.values()].map((consents) => {
+    const [newest] = consents
+    const organizations = consents.flatMap(({ organization }) => organization ?? [])
+    const given = consents.map(({ record: { access, fromPasskey }, organizationId }) => {
+      return { organizationId, access, ...(fromPasskey === true ? { fromPasskey } : {}) }
+    })
+    const widest = consents.some(({ record }) => record.access === 'full') ? 'full' : 'read'
+    return {
+      ...newest!.record,
+      access: widest,
+      ...(organizations.length === 0 ? {} : { organizations }),
+      ...(given.some(({ organizationId }) => organizationId !== undefined)
+        ? { consents: given }
+        : {}),
+    }
+  })
+}
 
 const members: MembersOverDatabase<typeof OAuthConnectionRepository> = {
-  connectionStands: (db, dialect) => (userId, clientId, issuedAt) =>
+  connectionStands: (db, dialect) => (connection, issuedAt) =>
     wrap(
       async () =>
-        (
-          await executeRawOn(
-            dialect.kind,
-            db,
-            connectionStandsQuery(dialect, userId, clientId, issuedAt)
-          )
-        ).length > 0
+        (await executeRawOn(dialect.kind, db, connectionStandsQuery(dialect, connection, issuedAt)))
+          .length > 0
     ),
-  connectionAccess: (db, dialect) => (userId, clientId, issuedAt) =>
+  connectionAccess: (db, dialect) => (connection, issuedAt) =>
     wrap(async () => {
       const [row] = await executeRawOn(
         dialect.kind,
         db,
-        connectionAccessQuery(dialect, userId, clientId, issuedAt)
+        connectionAccessQuery(dialect, connection, issuedAt)
       )
       return row === undefined ? undefined : storedConnectionAccess(row['access'])
     }),
-  setConnectionAccess: (db, dialect) => (userId, clientId, access) =>
+  setConnectionAccess: (db, dialect) => (userId, clientId, access, organizationId) =>
     wrap(
       async () =>
         (
           await executeRawOn(
             dialect.kind,
             db,
-            setConnectionAccessQuery(dialect, userId, clientId, access)
+            setConnectionAccessQuery(dialect, { userId, clientId, organizationId }, access)
           )
         ).length
     ),

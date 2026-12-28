@@ -29,16 +29,8 @@ import { runDomainPromise, servedRequest } from '@/infrastructure/logging/reques
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { joinedReadBusy, joiningOf } from '@/presentation/api/runtime/joined-read-busy'
 import { holdOnceNotedLate, unwaitedUntil } from '@/presentation/api/runtime/late-page-reads'
-import {
-  answerTextOf,
-  isLasting,
-  keepAnswerCopy,
-  keptRead,
-  needsOf,
-  readsAsWritten,
-  requestFactsOf,
-  responseOf,
-} from './kept-read'
+import { answerTextOf, isLasting, keepAnswerCopy, responseOf } from './handler-answer-text'
+import { keptRead, needsOf, readsAsWritten, requestFactsOf } from './kept-read'
 import { holdsShareGrantOn } from './record-share-grant'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'

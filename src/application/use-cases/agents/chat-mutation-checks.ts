@@ -67,8 +67,6 @@ export interface ApplyMutationInput {
    * only on a table with row-level rules, exactly as on the records API.
    */
   readonly userAccessRoles: readonly string[]
-  /** The acting user's email — written to the activity log. */
-  readonly userEmail: string
   /** The full set of app tables (carries permissions + field metadata). */
   readonly tables: ReadonlyArray<MutationTable & { readonly permissions?: unknown }>
   /** The app the tables come from — the field write rule reads its declarations. */
@@ -175,16 +173,18 @@ export const engineKeptChatRefusal = (
 // ---------------------------------------------------------------------------
 
 /**
- * Record one mutation in `system.ai_activity_logs` with user attribution.
+ * Record one mutation in `system.ai_activity_logs`, for the account that made
+ * it: the entry carries the address that account has now.
  * Best-effort — a logging failure must never break the chat turn.
  */
-export const logMutation = (tableName: string, userEmail: string) =>
+export const logMutation = (tableName: string, userId: string) =>
   recordAiActivity({
     actorType: 'user',
-    actorName: userEmail,
+    actorName: userId,
     action: 'ai.chat.mutation',
     targetTable: tableName,
-    userEmail,
+    userEmail: userId,
+    account: userId,
   }).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => {

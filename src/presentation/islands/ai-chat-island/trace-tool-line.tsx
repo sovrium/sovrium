@@ -73,25 +73,32 @@ const TOOL_GLYPH =
 /** The card an open line shows, loaded the first time a reader opens one. */
 const ToolCard = lazy(() => import('./tool-card'))
 
-/** Approve and Deny, inside the line of a call held for the reader (shadcn's Confirmation). */
+/**
+ * Approve and Deny, inside the line of a call held for the reader (shadcn's
+ * Confirmation); Deny alone when somebody else has to approve it.
+ */
 const HeldDecision = ({
   approvalId,
+  rejectOnly,
   labels,
   busy,
   onDecide,
-}: DecisionProps & { readonly approvalId: string }): ReactElement => (
+}: DecisionProps &
+  Pick<ChatToolLine, 'rejectOnly'> & { readonly approvalId: string }): ReactElement => (
   <span className="flex gap-1.5">
-    <button
-      data-slot="button"
-      data-size="sm"
-      type="button"
-      data-testid="chat-approve"
-      disabled={busy}
-      onClick={() => onDecide(approvalId, 'approve')}
-      className={computeAiChatToolDecisionClasses('default')}
-    >
-      {labels.approve}
-    </button>
+    {rejectOnly !== true && (
+      <button
+        data-slot="button"
+        data-size="sm"
+        type="button"
+        data-testid="chat-approve"
+        disabled={busy}
+        onClick={() => onDecide(approvalId, 'approve')}
+        className={computeAiChatToolDecisionClasses('default')}
+      >
+        {labels.approve}
+      </button>
+    )}
     <button
       data-slot="button"
       data-size="sm"
@@ -114,8 +121,7 @@ export const ToolLine = ({
   onDecide,
 }: DecisionProps & { readonly tool: ChatToolLine }): ReactElement => {
   const [open, setOpen] = useState(false)
-  const { approvalId } = tool
-  const held = tool.state === 'pending-approval' && approvalId !== undefined
+  const { approvalId, rejectOnly } = tool
   const words = stateWords(tool, labels)
   return (
     <div
@@ -143,9 +149,10 @@ export const ToolLine = ({
           </span>
         )}
       </TraceTrigger>
-      {held && (
+      {tool.state === 'pending-approval' && approvalId !== undefined && (
         <HeldDecision
           approvalId={approvalId}
+          rejectOnly={rejectOnly}
           labels={labels}
           busy={busy}
           onDecide={onDecide}

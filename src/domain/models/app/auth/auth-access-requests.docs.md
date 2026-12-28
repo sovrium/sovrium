@@ -31,6 +31,7 @@ An `invite` request asks for an address to be invited with one of `roles`; a `ro
 - A refused invitation (an address outside the allowed domains, say) or role change (`409` for the last admin, `503`) leaves the request pending, and the approver is told why.
 - A request interrupted by a server stop is pending again ten minutes later.
 - A request expires after 30 days. A person holds at most 20 pending requests. The note is at most 500 characters, and requests naming one address are limited per hour.
+- With `auth.passkeys.requireForAdmin` on, an approver sees and decides other people's requests in a session opened with a passkey. A password session and an API key list her own only, and deciding answers `404`. The emailed links work as before.
 - Asking, withdrawing and deciding need a signed-in session. An API key may only list, and an admin acting as someone may neither ask nor decide.
 
 ## Constraints on records

@@ -19,7 +19,8 @@ curl -fsS -X POST 'https://<app>/api/automations/runs/7f3c9a/approvals/a12/appro
 
 ## Constraints on replay
 
-- A replay creates a new run starting at the first failed step, then every step after it. Completed steps are recorded `skipped` and never run again, so it cannot send the same email twice; later steps read what they recorded the first time.
+- A replay creates a new run starting at the first failed step, then every step after it. Completed steps are recorded `skipped` and never run again, so it cannot send the same email twice; later steps read what they recorded the first time. A run Sovrium stopped on an internal error resumes at the step it was in, which may already have acted: check before you replay a step that sends or pays.
+- Refused: a replayed step that reads a value the history shows as `***`, such as a password a step made up. The step fails and the run ends `failed`; the steps before it ran. Trigger the automation again.
 - To run every step again, trigger the automation again.
 - A run a person started by hand replays as that person; any other as the system.
 - Runs no step: a run a filter stopped, a run waiting on or refused by an approval, a run an early return ended. A timed-out run resumes at the step the timeout interrupted.

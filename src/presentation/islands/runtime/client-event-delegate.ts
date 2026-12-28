@@ -83,6 +83,9 @@ export function delegate<E extends Element>(
  * toggled by `read-state.ts`) is skipped here too, so a press before any data
  * script has loaded sends nothing.
  *
+ * So is one whose request is open (`data-pending`, `pending-state.ts`): it keeps
+ * the keyboard focus, so a press still arrives, and would open its confirm again.
+ *
  * Delegated, so a button that arrives with a refreshed region works on its first
  * click. Each caller's body opens by reading the button's own configuration
  * attribute and returning without it — see {@link delegate} for why that guard
@@ -94,7 +97,7 @@ export function bindActionButtons(
 ): void {
   delegate<HTMLButtonElement>(
     'click',
-    `button[data-action-type="${actionType}"]:not([data-read-disabled])`,
+    `button[data-action-type="${actionType}"]:not([data-read-disabled],[data-pending])`,
     onClick
   )
 }
@@ -102,12 +105,19 @@ export function bindActionButtons(
 // ─── Automation button handling ──────────────────────────────────────────────
 
 export function parseActionInput(raw: string | null): Record<string, unknown> {
-  if (!raw) return {}
   try {
-    const parsed = JSON.parse(raw) as unknown
+    const parsed = JSON.parse(raw ?? '') as unknown
     if (parsed && typeof parsed === 'object') return parsed as Record<string, unknown>
-    return {}
   } catch {
-    return {}
+    // Absent or unreadable: an action with no input.
   }
+  return {}
 }
+
+/**
+ * The action a button carries in `data-action-config`, whole as the server
+ * wrote it, or nothing when unreadable. Read loosely: each caller checks what
+ * it uses.
+ */
+export const readActionConfig = <T>(button: HTMLButtonElement): Partial<T> =>
+  parseActionInput(button.getAttribute('data-action-config')) as Partial<T>

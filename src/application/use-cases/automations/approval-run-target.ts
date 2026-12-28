@@ -56,6 +56,7 @@ export interface ApprovalRunTarget {
   readonly automation: NonNullable<App['automations']>[number]
   readonly trigger: Trigger
   readonly triggerData: TriggerData
+  readonly follows?: boolean | undefined // what the paused run says of its passwords
   readonly startedBy: StartedBy
   /** The paused run's relay, which the resumed run keeps. */
   readonly relay: RunRelay | undefined
@@ -91,6 +92,7 @@ export const loadApprovalRunTarget = (input: {
       automation,
       trigger: triggerNamedOrFirst(automation, run.triggerName),
       triggerData: coerceTriggerData(run.triggerData),
+      follows: run.follows,
       startedBy: startedByOf(run),
       relay: parseRelay(run.relay),
       filesLedger: run.filesLedger,

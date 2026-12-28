@@ -19,8 +19,12 @@ sovrium storage moved <old store>       # after renaming an endpoint or copying 
 ## Constraints on what erasure cannot reach
 
 - Files that name no uploader: a file stored by an anonymous form, an automation, `sovrium seed`, or before uploaders were recorded survives. Find it by key in the console and delete it. An anonymous form's files are listed under the submission's file field.
-- Webhook delivery payloads copy the record and name no person. Set a delivery retention window to bound them.
+- Webhook deliveries: erasure deletes those about the user or their records. One naming them only in typed text stays until seven days after it settles. What a receiver was already sent is the receiver's to delete.
 - Values from outside the app: a webhook body, an anonymous form's answers, or a name typed into a text or JSON field. Erasure cannot match them, in records or in runs.
+- The name of a deleted file stays in the file field of another person's record; the file itself is gone.
+- The account id an automation wrote in a text or JSON field stays, read by whoever may read that record. It leads to no account.
+- What runs at the moment of the erasure, an automation run or a chat turn, goes on to its end. A second server closes the person's live connections within 30 seconds by default.
+- A resized or converted copy of an image, when another server or a command run beside the server deleted the file: the server that made the copy still answers it, to whoever may download from that bucket, until it expires, 10 minutes by default (`STORAGE_TRANSFORM_CACHE_TTL_SECONDS`). A signed link never does. In an app serving organisations, the file answers `404` at once.
 - Backups: a restored backup brings back files whose delete was still owed. Delete them from the old store yourself, and treat the archive as holding them until it expires.
 - Incomplete multipart uploads in an object store: add a bucket lifecycle rule that aborts them.
 - An empty file left by a crash on local disk, with no record: delete one the console does not list.

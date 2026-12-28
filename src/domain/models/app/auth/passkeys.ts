@@ -27,7 +27,7 @@ import { Schema } from 'effect'
  *   (defaults to the app name).
  * - `requireForAdmin`: an admin-tier account may reach the admin plane only
  *   from a session it opened with a passkey. A password session of an admin
- *   can still register a passkey; everything behind the admin plane answers
+ *   registers only its first passkey; everything behind the admin plane answers
  *   404 to it until it signs in again with the passkey. Over MCP, only an
  *   OAuth access token authorised from a passkey session reaches the
  *   admin-only tools; an API key never does.
@@ -59,7 +59,7 @@ export const PasskeysConfigSchema = Schema.Union([
       Schema.Boolean.pipe(
         Schema.annotate({
           description:
-            'Admit an admin-tier account to the admin plane only from a session it opened with a passkey. Its password session can still register one. Over MCP, the admin-only tools need an OAuth token authorised from a passkey session; an API key never qualifies.',
+            'Admit an admin-tier account to what only an administrator may do (the console, the admin API and every admin-only route) only from a session it opened with a passkey; an API key never qualifies. Its password session registers only its first one; adding another or removing one needs a passkey session. Over MCP, the admin-only tools need an OAuth token authorised from a passkey session.',
           defaultNote: 'false',
         })
       )

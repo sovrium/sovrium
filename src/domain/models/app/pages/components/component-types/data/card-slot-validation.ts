@@ -170,7 +170,7 @@ export function validateCardSlotComponents(config: unknown): readonly string[] {
 }
 
 /** Release from which a template carrying a data component into a card is refused. */
-const REFUSED_FROM = '0.52.0'
+const REFUSED_FROM = '0.53.0'
 
 /**
  * The card lists the renderer leaves data components out of, by component type

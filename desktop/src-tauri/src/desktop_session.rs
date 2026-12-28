@@ -390,6 +390,13 @@ pub fn read_line(line: &str, key: &ChannelKey) -> SessionLine {
 /// `SameSite=Lax`, `Path=/`, no `Max-Age` and no expiry, so it dies with its
 /// store, and not `Secure`, since the pane is plain HTTP on loopback.
 ///
+/// `secure` is left unsaid, never set to `false`. macOS keeps a cookie as
+/// `Secure` once its `Secure` property is present, whatever its value, and wry
+/// (0.58.2, as pinned) writes the property as soon as `secure` is said. Left
+/// unsaid, no such property is written, and the cookie is not `Secure`.
+/// WebView2 and libsoup make a cookie not `Secure` until told otherwise, so on
+/// Windows and Linux saying nothing and saying `false` are the same.
+///
 /// The native cookie stores need the host a cookie belongs to, so the host
 /// field is the literal [`PANE_HOST`] with no leading dot: every native store
 /// (WebKit's `NSHTTPCookie`, WebView2, libsoup) reads that as host-only, which
@@ -403,7 +410,6 @@ pub fn pane_cookie(name: &str, value: &str) -> tauri::webview::Cookie<'static> {
         .domain(PANE_HOST)
         .path("/")
         .http_only(true)
-        .secure(false)
         .same_site(tauri::webview::cookie::SameSite::Lax)
         .build()
 }
@@ -693,7 +699,9 @@ mod tests {
                 SessionAnswer::FirstAccountRefused(code) => {
                     assert!(FIRST_ACCOUNT_REFUSAL_CODES.contains(&code.as_str()))
                 }
-                other => panic!("{}: {other:?}", row["why"]),
+                SessionAnswer::Granted { .. } | SessionAnswer::Refused(_) => {
+                    panic!("{}: read as an answer about a session", row["why"])
+                }
             }
         }
         assert_eq!(granted, 1, "the vectors hold one granted address");
@@ -792,8 +800,12 @@ mod tests {
     #[test]
     fn the_cookie_has_the_attributes_of_condition_five() {
         let cookie = pane_cookie("better-auth.session_token", "abc.def");
+        assert_eq!(cookie.name(), "better-auth.session_token");
+        assert_eq!(cookie.value(), "abc.def");
         assert_eq!(cookie.http_only(), Some(true));
-        assert_eq!(cookie.secure(), Some(false));
+        // Unsaid, never `Some(false)`: macOS keeps a cookie told "not Secure"
+        // as a `Secure` one.
+        assert_eq!(cookie.secure(), None);
         assert_eq!(
             cookie.same_site(),
             Some(tauri::webview::cookie::SameSite::Lax)
@@ -808,17 +820,18 @@ mod tests {
         cookies.iter().map(|c| c.name().to_string()).collect()
     }
 
+    /// A cookie as a webview's store hands it over, `Secure` or not.
     fn stored(
         name: &str,
         domain: &str,
         path: &str,
         secure: bool,
     ) -> tauri::webview::Cookie<'static> {
-        tauri::webview::Cookie::build((name.to_string(), "v".to_string()))
-            .domain(domain.to_string())
-            .path(path.to_string())
-            .secure(secure)
-            .build()
+        let mut cookie = tauri::webview::Cookie::new(name.to_string(), "v");
+        cookie.set_domain(domain.to_string());
+        cookie.set_path(path.to_string());
+        cookie.set_secure(secure);
+        cookie
     }
 
     #[test]

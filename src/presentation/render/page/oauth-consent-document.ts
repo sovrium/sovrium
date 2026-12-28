@@ -56,6 +56,18 @@ import {
   renderAccess,
   type OAuthConsentAccessQuestion,
 } from './oauth-consent-access'
+import {
+  choosesOrganization,
+  hasOrganizationToAllow,
+  renderOrganization,
+  type OAuthConsentOrganizations,
+} from './oauth-consent-organization'
+import {
+  renderAccount,
+  renderGrant,
+  renderReach,
+  type OAuthConsentReach,
+} from './oauth-consent-reach'
 import { CONSENT_SCRIPT } from './oauth-consent-script'
 
 /** What the screen needs to know about the client asking for authorization. */
@@ -72,16 +84,9 @@ export interface OAuthConsentClient {
   readonly identifiedBy?: string | undefined
 }
 
-/** Who is connecting: the signed-in account. */
-export interface OAuthConsentAccount {
-  readonly email?: string | undefined
-  readonly role: string
-  /** Whether the account is offered the operator console's tools (an admin-tier role). */
-  readonly adminTier?: boolean | undefined
-}
-
 /** The scopes the client is asking for, plus the query to hand back. */
-export interface OAuthConsentRequest extends OAuthConsentAccessQuestion {
+export interface OAuthConsentRequest
+  extends OAuthConsentAccessQuestion, OAuthConsentOrganizations, OAuthConsentReach {
   readonly scopes: ReadonlyArray<string>
   /**
    * The verbatim query string this page was landed with. Better Auth signs it
@@ -94,15 +99,6 @@ export interface OAuthConsentRequest extends OAuthConsentAccessQuestion {
    * whose session ended before Allow or Deny. Defaults to `/login`.
    */
   readonly loginPage?: string
-  /** The signed-in account the client will act as. */
-  readonly account?: OAuthConsentAccount
-  /**
-   * The tables this account can use through the AI tools, by name. Absent when
-   * the app serves no AI tools (MCP off): the screen then claims no reach at all.
-   */
-  readonly aiTables?: ReadonlyArray<string>
-  /** The manual automations this account may start through the AI tools, by name. */
-  readonly aiAutomations?: ReadonlyArray<string>
 }
 
 /**
@@ -263,45 +259,6 @@ ${local}
 </div>`
 }
 
-/**
- * Who is connecting and what the client will reach: the account and its role,
- * then the tables this account can use and the manual automations it may
- * start, named. The client acts as the account through the app's AI tools, so
- * this, not the scope list, is what the person is granting.
- */
-const renderReach = (request: OAuthConsentRequest, word: OAuthConsentWords): string => {
-  const { account } = request
-  const tables = request.aiTables
-  const who =
-    account === undefined
-      ? ''
-      : `<p data-testid="oauth-consent-account">${escapeHtmlAttribute(
-          word('oauthConsent.account', { email: account.email ?? '', role: account.role })
-        )}</p>`
-  const what =
-    tables === undefined
-      ? ''
-      : tables.length === 0
-        ? `<p>${escapeHtmlAttribute(word('oauthConsent.reachNone'))}</p>`
-        : `<p>${escapeHtmlAttribute(word('oauthConsent.reach'))}</p>
-<ul data-testid="oauth-consent-tables">${tables
-            .map((table) => `<li>${escapeHtmlAttribute(table)}</li>`)
-            .join('')}</ul>`
-  const automations = request.aiAutomations ?? []
-  const starts =
-    tables === undefined || automations.length === 0
-      ? ''
-      : `<p>${escapeHtmlAttribute(word('oauthConsent.reachAutomations'))}</p>
-<ul data-testid="oauth-consent-automations">${automations
-          .map((automation) => `<li>${escapeHtmlAttribute(automation)}</li>`)
-          .join('')}</ul>`
-  return `<div class="reach">
-${who}
-${what}
-${starts}
-</div>`
-}
-
 /** The client's own name, or the words for an application that gives itself none. */
 const clientName = (client: OAuthConsentClient, word: OAuthConsentWords): string =>
   client.name === undefined || client.name.length === 0
@@ -317,11 +274,34 @@ const renderScopes = (request: OAuthConsentRequest, word: OAuthConsentWords): st
         .map((scope) => scopeLine(scope, word, request.account?.adminTier === true))
         .join('')}</ul>`
 
+/**
+ * What the person grants: who she is, what the client reaches, the organisation
+ * it works in and what it may do. A person of several organisations chooses one
+ * first, and the rest is said of that one, under the choice.
+ */
+const renderWhatIsGranted = (
+  request: OAuthConsentRequest,
+  name: string,
+  word: OAuthConsentWords
+): string => {
+  const organization = renderOrganization(request, name, word)
+  if (choosesOrganization(request)) {
+    const choice = { made: request.shownOrganization !== undefined, clientName: name }
+    return `${renderAccount(request, word)}
+${organization}
+${renderGrant(request, choice, word)}`
+  }
+  return `${renderReach(request, word)}
+${organization}
+${hasOrganizationToAllow(request) ? renderAccess(request, name, word) : ''}`
+}
+
 /** The values the page's script reads: the signed query, the sign-in page, the failure sentence. */
 const renderScriptData = (request: OAuthConsentRequest, word: OAuthConsentWords): string =>
   `<script type="application/json" id="oauth-consent-query">${serializeJsonForScript(request.oauthQuery)}</script>
 <script type="application/json" id="oauth-consent-sign-in">${serializeJsonForScript(request.loginPage ?? '/login')}</script>
-<script type="application/json" id="oauth-consent-failed">${serializeJsonForScript(word('oauthConsent.failed'))}</script>`
+<script type="application/json" id="oauth-consent-failed">${serializeJsonForScript(word('oauthConsent.failed'))}</script>
+<script type="application/json" id="oauth-consent-organization-missing">${serializeJsonForScript(word('oauthConsent.organizationMissing'))}</script>`
 
 /** The page's look and language. */
 export interface OAuthConsentPage {
@@ -346,6 +326,7 @@ export const renderOAuthConsentDocument = (
   page: OAuthConsentPage
 ): string => {
   const { word } = page
+  const mayAllow = hasOrganizationToAllow(request)
   const text = (key: string, values?: Readonly<Record<string, string>>) =>
     escapeHtmlAttribute(word(key, values))
   return `<!DOCTYPE html>
@@ -361,12 +342,11 @@ export const renderOAuthConsentDocument = (
 <main>
 <h1>${text('oauthConsent.title')}</h1>
 ${renderIdentity(client, word)}
-${renderReach(request, word)}
-${renderAccess(request, clientName(client, word), word)}
+${renderWhatIsGranted(request, clientName(client, word), word)}
 ${renderScopes(request, word)}
 <div class="actions">
 <button type="button" id="oauth-consent-deny">${text('oauthConsent.deny')}</button>
-<button type="button" id="oauth-consent-allow" class="primary">${text('oauthConsent.allow')}</button>
+${mayAllow ? `<button type="button" id="oauth-consent-allow" class="primary">${text('oauthConsent.allow')}</button>` : ''}
 </div>
 <p class="error" id="oauth-consent-error" role="alert"></p>
 <p class="manage"><a href="/oauth/connected-apps">${text('oauthConsent.manageLater')}</a></p>

@@ -45,9 +45,9 @@ const handOverOf = (
  * Drop what a run of a `history: 'minimal'` or `'none'` trigger keeps no longer
  * once `status` says it ended — the steps an earlier paused segment wrote
  * included, and, called by the approval road, the paused parent a run resumed
- * from: its whole row when a `none` run succeeded, its trigger data and step
- * rows otherwise. A run of a `confidential` automation that ended keeps its
- * outline and none of its values (`confidential-run-service.ts`), the steps an
+ * from: its whole row when a `none` run succeeded, unless one of its agents
+ * holds a call for approval, its trigger data and step rows otherwise. A run of
+ * a `confidential` automation that ended keeps its outline and none of its values (`confidential-run-service.ts`), the steps an
  * earlier segment wrote and the paused parent included. Logged and swallowed:
  * the run itself is finalised either way.
  *
@@ -72,14 +72,15 @@ export const dropEndedRunHistory = (
     const dropsHistory = !dropsRow && dropsRunHistory(trigger, status)
     if (dropsRow || dropsHistory) {
       const repo = yield* AutomationRunRepository
+      const deleted = dropsRow ? repo.deleteRun(runId, handOver) : Effect.succeed(false)
       const dropped = yield* Effect.result(
-        dropsRow ? repo.deleteRun(runId, handOver) : repo.clearRunHistory(runId, handOver)
+        Effect.tap(deleted, (gone) => (gone ? Effect.void : repo.clearRunHistory(runId, handOver)))
       )
       if (dropped._tag === 'Failure') {
         logError('[automation] failed to drop the history of an ended run', dropped.failure)
-      }
+      } else if (dropped.success) return
     }
-    if (!dropsRow && confidential !== false && hasRunEnded(status)) {
+    if (confidential !== false && hasRunEnded(status)) {
       yield* withholdEndedRunValues(runId, confidential === 'if-marked')
     }
   }).pipe(Effect.withSpan('automations.drop-ended-run-history'))

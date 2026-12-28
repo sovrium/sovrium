@@ -22,10 +22,12 @@
  * on the DEFAULT engine while Postgres looked fine.
  *
  * These helpers exist so those paths share ONE parser instead of each carrying a
- * private copy that can drift apart again.
+ * private copy that can drift apart again. They count the text before parsing it,
+ * as any text somebody sent (`format/sent-json-text.ts`): one past the bound
+ * reads as no JSON. Server only, therefore, like that module.
  */
 
-import { parseJsonRecord, parseJsonText } from '../format/json-text'
+import { parseSentJson } from '../format/sent-json-text'
 
 /**
  * Parse a cell that should hold a JSON OBJECT.
@@ -40,7 +42,10 @@ export const parseJsonObjectCell = (
   value: unknown
 ): Readonly<Record<string, unknown>> | undefined => {
   if (typeof value !== 'string' || !value.startsWith('{')) return undefined
-  return parseJsonRecord(value)
+  const parsed = parseSentJson(value)
+  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Readonly<Record<string, unknown>>)
+    : undefined
 }
 
 /**
@@ -51,6 +56,6 @@ export const parseJsonObjectCell = (
  */
 export const parseJsonArrayCell = (value: unknown): readonly unknown[] | undefined => {
   if (typeof value !== 'string' || !value.startsWith('[')) return undefined
-  const parsed = parseJsonText(value)
+  const parsed = parseSentJson(value)
   return Array.isArray(parsed) ? parsed : undefined
 }

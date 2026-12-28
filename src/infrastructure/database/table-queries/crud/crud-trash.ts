@@ -24,10 +24,10 @@ import {
   transformRowWithAuthorship,
 } from './crud-authorship'
 import { tracedRead } from './crud-read'
+import type { TenantDialect } from '../statement/tenant-relation'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * The trash read's select list: the table's own columns but the omitted ones
@@ -35,7 +35,7 @@ import type { Dialect } from '@/infrastructure/database/drizzle/layer'
  */
 const trashSelectClause = (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   tableName: string,
   omitColumns: readonly string[] | undefined
 ) =>
@@ -68,7 +68,7 @@ const trashSelectClause = (
  */
 export function listTrash(
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   config: {
     readonly session: Readonly<Session>
     readonly tableName: string
@@ -102,7 +102,7 @@ export function listTrash(
       const queryWithJoins = buildAuthorshipJoins(dialect, initialQuery, authorship)
       const queryWithWhere = sql`${queryWithJoins} WHERE t.deleted_at IS NOT NULL`
       const queryWithFilters = yield* Effect.try({
-        try: () => buildTrashFilters(dialect.kind, queryWithWhere, filter?.and),
+        try: () => buildTrashFilters(dialect, queryWithWhere, filter?.and),
         catch: passingFilterRefusal(onFailure),
       })
       const query = addTrashSorting(queryWithFilters, sort)

@@ -15,6 +15,8 @@ export interface RetryEnvelope {
   readonly event: string
   readonly table: string
   readonly timestamp: string
+  /** The customer organisation of the record, when the message named one. */
+  readonly organization?: string
   readonly data: { readonly record: Readonly<Record<string, unknown>> }
 }
 
@@ -43,12 +45,13 @@ export const rebuildRetryPayload = (input: {
   readonly stored: unknown
   readonly timestamp: string
 }): RetryEnvelope => {
-  const { data, event, table } = storedEnvelopeOf(input.stored)
+  const { data, event, table, organization } = storedEnvelopeOf(input.stored)
   const record = isRecord(data) && isRecord(data['record']) ? data['record'] : {}
   return {
     event: typeof event === 'string' ? event : input.event,
     table: typeof table === 'string' ? table : input.tableName,
     timestamp: input.timestamp,
+    ...(typeof organization === 'string' ? { organization } : {}),
     data: { record: withoutFieldsReadByNoOne(input.app, input.tableName, record) },
   }
 }

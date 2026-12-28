@@ -30,7 +30,7 @@ import {
   type TableToolOperation,
 } from '@/domain/models/app/auth/mcp-tool-name-service'
 import { isOutsideTable } from '@/domain/models/app/tables/source-service'
-import { runOnDomain, type DomainContext } from '@/infrastructure/logging/request-effect'
+import { runOnDomain, type RequestContext } from '@/infrastructure/logging/request-effect'
 import {
   lookUpAuthority,
   readerListsTable,
@@ -95,7 +95,7 @@ export const resolveAuthority = (
   app: App,
   caller: McpCaller,
   tables: readonly Table[],
-  domainContext: DomainContext
+  domainContext: RequestContext
 ): Promise<CallerAuthority> =>
   runOnDomain(
     domainContext,
@@ -123,7 +123,7 @@ export const listedTableFor = async (
   app: App,
   table: Table,
   caller: McpCaller,
-  options: { readonly domainContext: DomainContext; readonly authority?: CallerAuthority }
+  options: { readonly domainContext: RequestContext; readonly authority?: CallerAuthority }
 ): Promise<ListedTable | undefined> => {
   const authority =
     options.authority ?? (await resolveAuthority(app, caller, [table], options.domainContext))
@@ -145,5 +145,5 @@ export const callerListsTable = async (
   app: App,
   table: Table,
   caller: McpCaller,
-  options: { readonly domainContext: DomainContext; readonly authority?: CallerAuthority }
+  options: { readonly domainContext: RequestContext; readonly authority?: CallerAuthority }
 ): Promise<boolean> => (await listedTableFor(app, table, caller, options)) !== undefined

@@ -43,6 +43,7 @@ import type {
 } from '@/application/ports/services/ai-service'
 import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { ChatMessagePart } from '@/domain/models/api/ai/chat'
+import type { WithheldConversations } from '@/domain/models/app/agents/withheld-conversation-service'
 import type { Context } from 'hono'
 
 /** A message's parts once admitted: as the model reads them, and as they are kept. */
@@ -235,11 +236,16 @@ export const readFilesOf = (userId: string, messages: ReadonlyArray<StoredMessag
 
 /**
  * The files sent earlier in a conversation, for a turn that replays none of its
- * text (an agent-bound turn, a stream).
+ * text (an agent-bound turn, a stream): none of a conversation her session is
+ * not shown.
  */
-export const readCarriedFiles = (userId: string, sessionId: string) => {
+export const readCarriedFiles = (
+  userId: string,
+  sessionId: string,
+  withheld: WithheldConversations | undefined
+) => {
   if (userId === 'anonymous') return Effect.succeed<ReadonlyArray<MessagePart>>([])
-  return loadChatHistory({ userId, sessionId }).pipe(
+  return loadChatHistory({ userId, sessionId, withheld }).pipe(
     Effect.map((messages) =>
       messages.flatMap((message): StoredMessage[] =>
         message.role === 'user'

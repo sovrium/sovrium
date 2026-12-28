@@ -17,19 +17,23 @@ import { recordComments as recordCommentsPg } from '@/infrastructure/database/dr
 import { recordComments as recordCommentsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/record-comments'
 import { insertCommentRow } from '../mutation-helpers/comment-insert'
 import { wrapDatabaseError } from '../statement/error-handling'
-import { activeCommentById, visibleCommentsByRecordId } from './comment-query-predicates'
+import { organizationBesideRecord } from '../statement/owned-rows'
+import {
+  activeCommentById,
+  visibleCommentsByRecordId,
+  writableCommentById,
+} from './comment-query-predicates'
 import {
   buildCommentSelectFields,
   transformCommentRow,
   type CommentQueryRow,
 } from './comment-row-transform'
 import { paginate } from './pagination-bounds'
+import type { TenantDatabase, UnboundedMember } from '../statement/tenant-relation'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
 import type { NewCommentAttachment } from '@/application/ports/repositories/comment-attachment-repository'
 import type { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
-import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 const recordComments = resolveDialectSchema(recordCommentsPg, recordCommentsSqlite)
 
@@ -90,10 +94,17 @@ function buildCommentInsertValues(config: {
  * Create a comment on a record
  */
 export function createComment(
-  db: PortableDb,
-  config: Parameters<typeof buildCommentInsertValues>[0]
-): ReturnType<(typeof CommentRepository.Service)['create']> {
-  return insertCommentRow(db, buildCommentInsertValues(config), config.attachments ?? []).pipe(
+  database: TenantDatabase,
+  config: Parameters<typeof buildCommentInsertValues>[0] & { readonly tableName: string }
+): ReturnType<UnboundedMember<(typeof CommentRepository.Service)['create']>> {
+  return insertCommentRow(
+    database,
+    {
+      ...buildCommentInsertValues(config),
+      ...organizationBesideRecord(database.dialect, config.tableName),
+    },
+    config.attachments ?? []
+  ).pipe(
     Effect.flatMap((result) => {
       const comment = result[0]
       if (comment === undefined) return Effect.fail(new DatabaseError('Failed to create comment'))
@@ -117,13 +128,13 @@ export function createComment(
 /**
  * Execute comment query with user join
  */
-function executeCommentQuery(db: PortableDb, commentId: string) {
+function executeCommentQuery({ client: db, dialect }: TenantDatabase, commentId: string) {
   const users = authUsersTable()
   return db
     .select(buildCommentSelectFields())
     .from(recordComments)
     .leftJoin(users, eq(recordComments.userId, users.id))
-    .where(activeCommentById(commentId))
+    .where(activeCommentById(dialect, commentId))
     .limit(1)
 }
 
@@ -131,7 +142,7 @@ function executeCommentQuery(db: PortableDb, commentId: string) {
  * Get comment with user metadata
  */
 export function getCommentWithUser(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   config: {
     readonly session: Readonly<Session>
     readonly commentId: string
@@ -158,7 +169,7 @@ export function getCommentWithUser(
   const { commentId } = config
   return Effect.gen(function* () {
     const result = yield* Effect.tryPromise<Array<CommentQueryRow>, DatabaseError>({
-      try: () => executeCommentQuery(db, commentId),
+      try: () => executeCommentQuery({ client: db, dialect }, commentId),
       catch: (error) => new DatabaseError('Failed to get comment', error),
     })
 
@@ -180,7 +191,7 @@ export function getCommentWithUser(
  * Delete (soft delete) a comment
  */
 export function deleteComment(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   config: {
     readonly session: Readonly<Session>
     readonly commentId: string
@@ -194,7 +205,7 @@ export function deleteComment(
       const result = await db
         .update(recordComments)
         .set({ deletedAt: now, updatedAt: now })
-        .where(activeCommentById(commentId))
+        .where(writableCommentById(dialect, commentId))
         .returning()
 
       if (result.length === 0) {
@@ -213,7 +224,7 @@ export function deleteComment(
  * admins see every status. See {@link visibleCommentsByRecordId}.
  */
 function buildCommentsQuery(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   tableKeys: readonly string[],
   recordId: string,
   visibility: { readonly all: boolean; readonly viewerId?: string }
@@ -223,14 +234,14 @@ function buildCommentsQuery(
     .select(buildCommentSelectFields())
     .from(recordComments)
     .leftJoin(users, eq(recordComments.userId, users.id))
-    .where(visibleCommentsByRecordId(tableKeys, recordId, visibility.all, visibility.viewerId))
+    .where(visibleCommentsByRecordId(dialect, tableKeys, recordId, visibility))
 }
 
 /**
  * Execute list comments query with sorting and pagination
  */
 function executeListCommentsQuery(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   tableKeys: readonly string[],
   recordId: string,
   options?: {
@@ -241,7 +252,7 @@ function executeListCommentsQuery(
     readonly viewerId?: string
   }
 ) {
-  const query = buildCommentsQuery(db, tableKeys, recordId, {
+  const query = buildCommentsQuery({ client: db, dialect }, tableKeys, recordId, {
     all: options?.includeAllStatuses ?? false,
     viewerId: options?.viewerId,
   })
@@ -267,7 +278,7 @@ function executeListCommentsQuery(
  * {@link visibleCommentsByRecordId}.
  */
 export function listComments(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   config: {
     readonly session: Readonly<Session>
     readonly tableKeys: readonly string[]
@@ -284,12 +295,12 @@ export function listComments(
     readonly includeAllStatuses?: boolean
     readonly ownPending?: boolean
   }
-): ReturnType<(typeof CommentRepository.Service)['list']> {
+): ReturnType<UnboundedMember<(typeof CommentRepository.Service)['list']>> {
   const { tableKeys, recordId, limit, offset, sortOrder, includeAllStatuses } = config
   return Effect.gen(function* () {
     const result = yield* Effect.tryPromise<Array<CommentQueryRow>, DatabaseError>({
       try: () =>
-        executeListCommentsQuery(db, tableKeys, recordId, {
+        executeListCommentsQuery({ client: db, dialect }, tableKeys, recordId, {
           limit,
           offset,
           sortOrder,
@@ -314,8 +325,7 @@ export function listComments(
  * Get total count of comments for a record
  */
 export function getCommentsCount(
-  db: PortableDb,
-  dialect: Dialect,
+  { client: db, dialect }: TenantDatabase,
   config: {
     readonly session: Readonly<Session>
     readonly tableKeys: readonly string[]
@@ -338,12 +348,10 @@ export function getCommentsCount(
           .select({ count: dialect.sql.castToInt(sql`COUNT(*)`) })
           .from(recordComments)
           .where(
-            visibleCommentsByRecordId(
-              tableKeys,
-              recordId,
-              includeAllStatuses ?? false,
-              viewerOf(config)
-            )
+            visibleCommentsByRecordId(dialect, tableKeys, recordId, {
+              all: includeAllStatuses ?? false,
+              viewerId: viewerOf(config),
+            })
           ),
       catch: (error) => new DatabaseError('Failed to count comments', error),
     })
@@ -356,7 +364,7 @@ export function getCommentsCount(
  * Update a comment's content
  */
 export function updateComment(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   config: {
     readonly session: Readonly<Session>
     readonly commentId: string
@@ -382,7 +390,7 @@ export function updateComment(
       const result = await db
         .update(recordComments)
         .set({ content, updatedAt: now })
-        .where(activeCommentById(commentId))
+        .where(writableCommentById(dialect, commentId))
         .returning()
 
       if (result.length === 0) {
@@ -414,13 +422,13 @@ export function updateComment(
  * fixtures need to project an envelope without a real backing row).
  */
 export function updateCommentStatus(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   config: {
     readonly session: Readonly<Session>
     readonly commentId: string
     readonly status: 'approved' | 'rejected' | 'pending'
   }
-): ReturnType<(typeof CommentRepository.Service)['updateStatus']> {
+): ReturnType<UnboundedMember<(typeof CommentRepository.Service)['updateStatus']>> {
   const { session, commentId, status } = config
   return Effect.tryPromise({
     try: async () => {
@@ -435,7 +443,7 @@ export function updateCommentStatus(
           moderatedBy: session.userId === SYSTEM_USER_ID ? null : session.userId,
           updatedAt: now,
         })
-        .where(activeCommentById(commentId))
+        .where(writableCommentById(dialect, commentId))
         .returning()
 
       if (result.length === 0) return undefined

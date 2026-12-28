@@ -53,8 +53,9 @@ type Engine = typeof EngineModule
 const openingRegion = document.getElementById('main-content')
 
 /**
- * The paths of the auth API requests this document has sent through `fetch`
- * since the engine last read them (`spa-nav-account.ts` empties it). Recorded here, as
+ * The paths of the requests to the auth API and the organisations this document
+ * has sent through `fetch` since the engine last read them (`spa-nav-account.ts`
+ * empties it, and says which of them count). Recorded here, as
  * each request LEAVES: the browser's own record of a request arrives only once
  * its whole answer has, and the cookie an answer changes is already set by its
  * headers. Bounded: past 64 addresses (`SENT_CAP` of `spa-nav-account.ts`, not
@@ -76,7 +77,7 @@ window.fetch = function (this: unknown, input: RequestInfo | URL, init?: Request
   try {
     // The path alone: a query may carry a one-time token, never announced.
     const url = String((input as Request).url ?? input).split('?')[0] as string
-    if (url.includes('/api/auth/')) {
+    if (/api\/(auth|org)/.test(url)) {
       if (authRequests.size < 64) authRequests.add(url)
       new BroadcastChannel('sovrium-auth').postMessage(url)
     }

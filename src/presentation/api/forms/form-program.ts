@@ -16,12 +16,12 @@
 
 import { Effect } from 'effect'
 import { runHandlerEffect } from '@/presentation/api/runtime/run-effect'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
 
 export const runFormProgram = <E>(
   c: Context,
-  program: Effect.Effect<Response, E, DomainServices>
+  program: Effect.Effect<Response, E, RequestServices>
 ): Promise<Response> => runHandlerEffect(c, Effect.orDie(program))
 
 /** A step of a form route the server's own code answers: its rejection is a fault. */

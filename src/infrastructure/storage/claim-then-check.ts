@@ -39,6 +39,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { bucketBindingPermitsWrite, type CatalogWrite } from './bytea-adapter'
 import { claimProviderOf, releaseClaim, type CatalogClaim } from './catalog-claim'
 import { assertNoOtherSpelling, insertFileMetadataOnly, type SpellingStore } from './catalog-guards'
+import { filedWrite } from './filed-write'
 import { findLiveHold } from './replace-hold'
 import { attemptStorage, logThenSwallow, toStorageError } from './storage-attempt'
 import type { StorageError } from '@/application/ports/services/storage-service'
@@ -87,9 +88,10 @@ export const claimThenCheck = (
       key: catalog.key,
       provider: catalog.storageProvider,
       marker: claimProviderOf(catalog.storageProvider, token),
+      organizationId: catalog.organizationId ?? null,
     }
-    const inserted = yield* attemptStorage(() =>
-      insertFileMetadataOnly(client, { ...catalog, storageProvider: claim.marker })
+    const inserted = yield* filedWrite(client, claim.organizationId, (db) =>
+      insertFileMetadataOnly(db, { ...catalog, storageProvider: claim.marker })
     )
     if (inserted === 'taken') return undefined
     const now = yield* Clock.currentTimeMillis

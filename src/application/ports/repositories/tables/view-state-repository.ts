@@ -6,6 +6,7 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** Database error for a reader's kept grid arrangements. */
 export class ViewStateDatabaseError extends Data.TaggedError('ViewStateDatabaseError')<{
@@ -55,7 +56,7 @@ export class ViewStateRepository extends Context.Service<
     readonly readManyWithAccessRoles: (
       userId: string,
       keys: readonly string[]
-    ) => Effect.Effect<ReaderPageFacts, ViewStateDatabaseError>
+    ) => Effect.Effect<ReaderPageFacts, ViewStateDatabaseError, OrganizationBoundary>
 
     /** Store `state` under `key`, replacing the arrangement kept before; what is now kept. */
     readonly store: (

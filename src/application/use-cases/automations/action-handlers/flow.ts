@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { describeUnjudged, judgeGroup } from '@/domain/models/app/automations/condition-eval'
+import { removingReplacedFiles } from '../run/run-replaced-files'
 import { stopAnswer } from './response-precedence'
 import { authoredActionProps, resolveOwnProp } from './run-context-resolution'
 import type { ActionHandler, ActionOutcome } from './shared'
@@ -161,10 +162,17 @@ export const jumpTargetOf = (
  * `flow/commit` handler — keep every record write the run made before it: the
  * entries of the run's write journal are forgotten, so a later failure undoes
  * only the writes made after this step. Validate allows the step only with
- * `onFailure: rollback`; without a journal it does nothing.
+ * `onFailure: rollback`; without a journal it does nothing. The files those
+ * writes replaced can no longer be given back, so they go now.
  */
-export const handleFlowCommit: ActionHandler = (_action, _app, _automation, runContext) =>
-  (runContext?.writeJournal?.forget() ?? Effect.void).pipe(
+export const handleFlowCommit: ActionHandler = (_action, app, _automation, runContext) => {
+  const journal = runContext?.writeJournal
+  return (
+    journal === undefined
+      ? Effect.void
+      : removingReplacedFiles({ ...journal, app }, journal.forget())
+  ).pipe(
     Effect.as({ status: 'success', output: {} } as const),
     Effect.withSpan('automations.handle-flow-commit')
   )
+}

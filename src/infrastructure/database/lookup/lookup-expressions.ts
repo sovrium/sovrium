@@ -8,6 +8,7 @@
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { stringAggExpression } from '../sql/dialect-ddl'
 import { generateJunctionTableName, junctionKeyColumns } from '../sql/sql-generators'
+import { ofSameOrganization } from './lookup-organization'
 import {
   compileRelationalFilter,
   relatedAliasOf,
@@ -86,6 +87,7 @@ export type ForwardLookupConfig = RelatedRead &
     readonly relatedField: string
     readonly filters: ViewFilterNode | undefined
     readonly tableAlias: string
+    readonly actualTableName: string
   }
 
 /**
@@ -98,6 +100,21 @@ export type ForwardLookupConfig = RelatedRead &
  * masked or not — reads the same value and a filter finds what the value shows.
  */
 const notTrashed = (alias: string): string => `${alias}.deleted_at IS NULL`
+
+/** The condition that a linked row is of the organisation of the row the lookup is on. */
+const ownOrganization = (
+  config: Pick<RelatedFilterScope, 'allTables'> & {
+    readonly relatedTable: string
+    readonly actualTableName: string
+    readonly tableAlias: string
+  },
+  alias: string
+): readonly string[] =>
+  ofSameOrganization(
+    config.allTables,
+    { table: config.relatedTable, alias },
+    { table: config.actualTableName, alias: config.tableAlias }
+  )
 
 /** The lookup's own `filters` as a WHERE list entry, or nothing when it restricts nothing. */
 const filterConditionsOf = (
@@ -120,7 +137,12 @@ export const reverseLookupValue = (config: LookupExpressionConfig): string => {
   const value = relatedValueOf(config, alias, relatedField)
   const baseCondition = `${alias}.${quoteSqlIdentifier(relationshipField)} = ${tableAlias}.id`
   const filterConditions = filterConditionsOf(config.dialect, filters, alias, config)
-  const whereConditions = [baseCondition, notTrashed(alias), ...filterConditions]
+  const whereConditions = [
+    baseCondition,
+    notTrashed(alias),
+    ...ownOrganization(config, alias),
+    ...filterConditions,
+  ]
   const whereClause = whereConditions.join(' AND ')
 
   return `(
@@ -152,7 +174,12 @@ export const manyToManyLookupValue = (config: ManyToManyLookupConfig): string =>
   const baseCondition = `${junctionAlias}.${quoteSqlIdentifier(foreignKeyInJunction)} = ${tableAlias}.id`
   const joinCondition = `${alias}.id = ${junctionAlias}.${quoteSqlIdentifier(relatedForeignKeyInJunction)}`
   const filterConditions = filterConditionsOf(config.dialect, filters, alias, config)
-  const whereConditions = [baseCondition, notTrashed(alias), ...filterConditions]
+  const whereConditions = [
+    baseCondition,
+    notTrashed(alias),
+    ...ownOrganization(config, alias),
+    ...filterConditions,
+  ]
   const whereClause = whereConditions.join(' AND ')
 
   return `(
@@ -177,7 +204,11 @@ export const filteredForwardLookupValue = (
   return `(
       SELECT ${relatedValueOf(config, alias, relatedField)}
       FROM ${config.relatedRelation ?? relationNameOf(relatedTable)} AS ${alias}
-      WHERE ${alias}.id = ${tableAlias}.${quoteSqlIdentifier(relationshipField)} AND ${whereClause}
+      WHERE ${[
+        `${alias}.id = ${tableAlias}.${quoteSqlIdentifier(relationshipField)}`,
+        ...ownOrganization(config, alias),
+        whereClause,
+      ].join(' AND ')}
     )`
 }
 

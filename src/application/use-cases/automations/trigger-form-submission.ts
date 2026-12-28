@@ -27,6 +27,7 @@ import { isTerminalFailureStatus } from './run/types'
 import type { TriggerData } from './resolve-trigger-data'
 import type { ExecuteAutomationRunRequirements, RunAutomationResult } from './run-automation'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 
@@ -183,7 +184,7 @@ const advanceLedgerStatus = (
   submissionId: string | null,
   status: 'processing' | 'done' | 'failed',
   reason?: string
-): Effect.Effect<void, never, FormSubmissionRepository> => {
+): Effect.Effect<void, never, FormSubmissionRepository | OrganizationBoundary> => {
   if (submissionId === null) return Effect.void
   return Effect.gen(function* () {
     const repo = yield* FormSubmissionRepository

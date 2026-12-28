@@ -7,7 +7,6 @@
 
 import { Data, Effect } from 'effect'
 import { CronScheduler } from '@/application/ports/services/cron-scheduler'
-import { heldElsewhereErasure } from '@/application/use-cases/tables/outside-personal-data-programs'
 import { withOwnTablesOnly } from '@/domain/models/app/tables/source-service'
 import { resolvePurgeTableAuthorship } from '@/infrastructure/database/account-purge-authorship'
 import { purgeDueAccounts } from '@/infrastructure/database/account-purge-sweep'
@@ -15,8 +14,7 @@ import { Database } from '@/infrastructure/database/drizzle/layer'
 import { logError } from '@/infrastructure/logging/logger'
 import { retryOwedObjectDeletes } from '@/infrastructure/storage/owed-deletes-retry'
 import { armHourlySweep } from './arm-sweep-schedule'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import type { TableSource } from '@/application/ports/repositories/tables/table-source'
+import type { ElsewhereStep } from '@/application/ports/services/retention-sweeps'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -57,13 +55,11 @@ const PURGE_JOB_ID = 'account-purge-due'
 /** The once-at-boot retry of the owed byte deletes. */
 const OWED_DELETES_BOOT_JOB_ID = 'owed-object-deletes-boot'
 
-/** The sweep's step erasing an account's rows in outside tables first, when the app reads any. */
-const rowsElsewhereFirst = (app: App) =>
-  Effect.map(heldElsewhereErasure(app), (erase) =>
-    erase === undefined
-      ? undefined
-      : { eraseElsewhere: (userId: string) => Effect.runPromise(erase(userId)) }
-  )
+/** The sweep's outside step, as the promise its loop awaits; none for an app that reads no outside table. */
+const sweepDeps = (rowsElsewhere: ElsewhereStep | undefined) =>
+  rowsElsewhere === undefined
+    ? undefined
+    : { eraseElsewhere: (userId: string) => Effect.runPromise(rowsElsewhere(userId)) }
 
 /**
  * Arm the recurring account-erasure purge on the live cron scheduler.
@@ -81,16 +77,15 @@ const rowsElsewhereFirst = (app: App) =>
  * @param app - Validated application configuration (its `tables[]` names are
  *   scanned for authored records during a purge; its roles say who can
  *   administer it, so the sweep never erases the last admin).
+ * @param rowsElsewhere - The step erasing an account's rows in outside tables,
+ *   once the account was found free to go; `undefined` when the app reads none.
  * @returns Effect yielding the scheduled job id, or `undefined` when the
  *   scheduler could not be armed (logged, non-fatal).
  */
 export const registerAccountPurgeScheduler = (
-  app: App
-): Effect.Effect<
-  string | undefined,
-  never,
-  CronScheduler | Database | TableSource | AuthRepository
-> =>
+  app: App,
+  rowsElsewhere: ElsewhereStep | undefined
+): Effect.Effect<string | undefined, never, CronScheduler | Database> =>
   Effect.gen(function* () {
     // Authorship columns resolved from the DECLARED FIELD TYPES, matching the
     // `/api/account/purge-due` trigger. Passing bare names let the sweep assume
@@ -99,7 +94,6 @@ export const registerAccountPurgeScheduler = (
     const appTables = (withOwnTablesOnly(app).tables ?? []).map((table) =>
       resolvePurgeTableAuthorship(app.tables, table.name)
     )
-    const deps = yield* rowsElsewhereFirst(app)
 
     const database = yield* Database
     const scheduler = yield* CronScheduler
@@ -129,7 +123,8 @@ export const registerAccountPurgeScheduler = (
       jobId: PURGE_JOB_ID,
       armFailure: '[account-purge] failed to arm erasure scheduler',
       sweep: Effect.tryPromise({
-        try: () => purgeDueAccounts(database, appTables, app, deps),
+        try: () =>
+          purgeDueAccounts(database, appTables, { ...app, runs: app }, sweepDeps(rowsElsewhere)),
         catch: (cause) => new AccountPurgeSweepError({ cause }),
       }).pipe(
         Effect.tapError((error) =>

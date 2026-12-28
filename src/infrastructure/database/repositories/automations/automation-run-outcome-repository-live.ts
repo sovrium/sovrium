@@ -251,7 +251,7 @@ export const runOutcomeMembers: MembersOverDatabaseWith<
     ({ automationName, from, to }) =>
       wrap(async () => {
         const rows = await db
-          .select({ error: automationRuns.error })
+          .select({ id: automationRuns.id, error: automationRuns.error })
           .from(automationRuns)
           .innerJoin(
             automationDefinitions,
@@ -266,8 +266,10 @@ export const runOutcomeMembers: MembersOverDatabaseWith<
           )
           .orderBy(desc(automationRuns.createdAt))
           .limit(1)
-        const error = rows[0]?.error
-        return typeof error === 'string' && error !== '' ? error : undefined
+        const [last] = rows
+        return typeof last?.error === 'string' && last.error !== ''
+          ? { id: last.id, error: last.error }
+          : undefined
       }),
 }
 

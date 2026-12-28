@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import automationOrganizationRunsBody from '@/domain/models/app/automations/automation-organization-runs.docs.md' with { type: 'file' }
+import automationOrganizationsBody from '@/domain/models/app/automations/automation-organizations.docs.md' with { type: 'file' }
 import automationPausingBody from '@/domain/models/app/automations/automation-pausing.docs.md' with { type: 'file' }
 import failureAlertEmailsBody from '@/domain/models/app/automations/failure-alert-emails.docs.md' with { type: 'file' }
 import formOpeningConfigBody from '@/domain/models/app/automations/form-opening-config-triggers.docs.md' with { type: 'file' }
@@ -130,6 +132,37 @@ export const automationDetailArticles: readonly DocArticle[] = [
     order: 5020.6,
     sidebarLabel: 'Run Access',
     body: runAccessBody,
+    documents: [],
+    stories: [],
+  }),
+  defineArticle({
+    slug: 'automation-organizations',
+    title: 'Automations and Organizations',
+    description:
+      'Whose records an automation works on in an app serving several customer companies: the one that started it, or every one of them.',
+    keywords: [
+      'sovrium',
+      'organizations: all',
+      'trigger.organization',
+      'multi-tenant',
+      'onFailure',
+      '404',
+    ],
+    order: 5020.8,
+    sidebarLabel: 'Organizations',
+    body: automationOrganizationsBody,
+    documents: [],
+    stories: ['US-AUTOMATIONS-INSTANCE-AUTOMATIONS'],
+  }),
+  defineArticle({
+    slug: 'automation-organization-runs',
+    title: 'Runs and Approvals per Organization',
+    description:
+      'Who reads the runs of an automation, and who answers the approvals they ask, in an app serving several customer companies.',
+    keywords: ['sovrium', 'organizations', 'approvals', 'runs', 'multi-tenant', '404'],
+    order: 5020.9,
+    sidebarLabel: 'Runs per Organization',
+    body: automationOrganizationRunsBody,
     documents: [],
     stories: [],
   }),

@@ -24,6 +24,7 @@ import {
   type ShareHolder,
   type StoredRecordShare,
 } from '@/application/ports/repositories/tables/record-share-repository'
+import { asColleague } from '@/application/use-cases/tables/caller-reach'
 import { synthesizeCallerSession } from '@/application/use-cases/tables/list-records-as-caller'
 import { resolveAuthorizationCaller } from '@/application/use-cases/tables/permissions/authorization-caller'
 import {
@@ -46,13 +47,20 @@ import {
   type SharerOperations,
 } from '@/domain/models/app/tables/record-share-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
+import type { OrganizationRepository } from '@/application/ports/repositories/auth/organization-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 /** The services judging a share needs. */
 type AccessRequirements =
-  AuthRepository | RecordShareRepository | TableRepository | DataSourceRepository
+  | AuthRepository
+  | OrganizationRepository
+  | RecordShareRepository
+  | TableRepository
+  | DataSourceRepository
+  | OrganizationBoundary
 
 /** A sharer as a request judges her: who she is now, and what she holds on the record. */
 export interface LiveSharer extends HeldOnRecord {
@@ -149,7 +157,7 @@ const ownOperations = (app: App, table: Table, userId: string, recordId: string)
       ...(hasSharePermission(table, reader) ? ['share' as const] : []),
     ]
     return { active: true, held: new Set(operations) as SharerOperations, reader }
-  })
+  }).pipe(asColleague(app, userId))
 
 /** What `userId` holds on the record by her own account alone, no share counted. */
 export const ownHeldOnRecord = (app: App, table: Table, userId: string, recordId: string) =>
@@ -220,7 +228,7 @@ const holderKeepsChange = (
       readStoredValues(table, { ...row, ...change })
     )
     return after._tag === 'Allowed'
-  })
+  }).pipe(asColleague(app, target.userId))
 
 const isSubset = (inner: ReadonlySet<ShareOperation>, outer: ReadonlySet<ShareOperation>) =>
   [...inner].every((operation) => outer.has(operation))

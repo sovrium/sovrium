@@ -8,8 +8,9 @@
 /**
  * The routes that write their body to storage or a spool as it arrives, and
  * refuse it there: a bucket upload (its size limits, the quota, its stall
- * limit), and a form post or a comment carrying files (each file's cap, the
- * quota, the uploads in progress, `streamed-multipart-body.ts`).
+ * limit), a form post or a comment carrying files (each file's cap, the
+ * quota, the uploads in progress, `streamed-multipart-body.ts`), a profile
+ * picture and a file sent to a chat (its cap, `multipart-file.ts`).
  *
  * A body sent in chunks is otherwise read up to `API_BODY_LIMIT_BYTES` before
  * its request takes its turn (`request-body-arrival.ts`), so a file under that
@@ -22,10 +23,12 @@
 import { isBucketUploadRoute } from '@/presentation/api/middleware/upload-deadline'
 import { multipartBoundaryOf } from '@/presentation/api/runtime/multipart-stream'
 
-/** The routes that read a post with its files as it arrives, by method: a form's answers, a comment. */
+/** The routes that read a post with its files as it arrives, by method: a form's answers, a comment, a profile picture, a file for a chat. */
 const FORM_FILE_ROUTES: readonly (readonly [string, RegExp])[] = [
   ['POST', /^\/api\/tables\/[^/]+\/records\/[^/]+\/comments$/],
   ['POST', /^\/api\/forms\/[^/]+\/submissions$/],
+  ['POST', /^\/api\/account\/avatar$/],
+  ['POST', /^\/api\/ai\/chat\/attachments$/],
   ['PUT', /^\/api\/forms\/[^/]+\/submissions\/edit\/[^/]+$/],
   ['POST', /^\/api\/forms\/[^/]+\/submissions\/edit\/[^/]+$/],
   ['POST', /^\/api\/forms\/[^/]+\/drafts$/],
@@ -36,7 +39,8 @@ const FORM_FILE_ROUTES: readonly (readonly [string, RegExp])[] = [
 /**
  * Whether a request of `method` to `path`, its body of `contentType`, reaches
  * a route that streams its body as it arrives: a bucket upload whatever its
- * body, a form or comment route only when it posts multipart (a JSON post carries no file).
+ * body, a form, comment, profile picture or chat file route only when it posts
+ * multipart (a JSON post carries no file).
  */
 export const routeStreamsItsBody = (
   method: string,

@@ -6,6 +6,7 @@
  */
 
 import { Effect, type Schema } from 'effect'
+import { administersWholeApp } from '@/application/use-cases/admin/whole-app-read'
 import { collectPageView } from '@/application/use-cases/analytics/collect-page-view'
 import { queryCampaigns } from '@/application/use-cases/analytics/query-campaigns'
 import { queryDevices } from '@/application/use-cases/analytics/query-devices'
@@ -28,7 +29,6 @@ import { listEventsResponseSchema } from '@/domain/models/api/analytics/analytic
 import { analyticsRangeEnd } from '@/domain/models/app/analytics/analytics-range-service'
 import { isPathExcludedFromAnalytics } from '@/domain/models/app/analytics/excluded-paths-service'
 import { requestDeclinesTracking } from '@/domain/models/app/analytics/privacy-signals-service'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { logError } from '@/infrastructure/logging/logger'
 import { provideDomain } from '@/infrastructure/logging/request-effect'
 import { createBeaconLimits, type BeaconLimits } from '@/presentation/api/analytics/beacon-limits'
@@ -53,7 +53,7 @@ import { effectValidator, type ValidatedContext } from '@/presentation/api/runti
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import type { AnalyticsProfile } from '@/domain/models/app/analytics/analytics-profile-service'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context, Hono } from 'hono'
 
 /**
@@ -224,10 +224,9 @@ function requireAdminSession(c: Context, app: Roles) {
     // Admin-equivalent: the built-in `admin` and the app's top role. The route
     // middleware in front of these handlers admits the whole console tier; this
     // is the data door, so it asks the narrower question every data door asks.
-    if (!isAdminEquivalent(role, app)) {
-      return analyticsAccessDenied(c)
-    }
-    return undefined
+    // A visit names no organisation, so a key naming one is told of none.
+    const admitted = yield* administersWholeApp(role, app)
+    return admitted ? undefined : analyticsAccessDenied(c)
   })
 }
 
@@ -246,7 +245,7 @@ const invalidRange = (c: Context): Response =>
 const adminOnly = <E>(
   c: Context,
   app: Roles,
-  answer: Effect.Effect<Response, E, DomainServices>
+  answer: Effect.Effect<Response, E, RequestServices>
 ): Promise<Response> =>
   runHandlerEffect(
     c,
@@ -268,7 +267,7 @@ const reportHandler =
   <A, E, S extends Schema.Top>(
     read: (
       params: NonNullable<ReturnType<typeof parseAnalyticsQuery>>
-    ) => Effect.Effect<A, E, DomainServices>,
+    ) => Effect.Effect<A, E, RequestServices>,
     report: {
       readonly name: string
       readonly noun: string

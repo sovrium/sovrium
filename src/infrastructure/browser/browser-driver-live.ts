@@ -82,7 +82,7 @@ const openState = (
   if (target.kind === 'webkit') {
     return openWebkitSession({
       allowedHosts: options.allowedHosts,
-      sessionName: options.sessionName,
+      named: options.named,
       dataDir: parseDataDir(process.env),
     })
   }

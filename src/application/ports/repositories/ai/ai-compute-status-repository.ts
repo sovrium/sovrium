@@ -17,6 +17,7 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /**
  * `proposed` is a reviewed field's (`review: true`): the model's answer waits
@@ -144,12 +145,13 @@ export class AiComputeStatusRepository extends Context.Service<
     ) => Effect.Effect<unknown, AiComputeStoreError>
     /**
      * The live rows among `recordIds` (none in the trash), each as its own id:
-     * two spellings of one row's key resolve to it once.
+     * two spellings of one row's key resolve to it once. A row outside the
+     * caller's reach is no row, so naming one answers as a missing record.
      */
     readonly readLiveRecordIds: (
       tableName: string,
       recordIds: readonly string[]
-    ) => Effect.Effect<readonly string[], AiComputeStoreError>
+    ) => Effect.Effect<readonly string[], AiComputeStoreError, OrganizationBoundary>
     /** Whether a record is live, in the trash (soft-deleted), or gone. */
     readonly readRecordPresence: (
       tableName: string,

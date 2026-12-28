@@ -52,3 +52,23 @@ export const parseBucketFileUrl = (url: string): BucketFileLocation | undefined 
   const key = new URLSearchParams(signed[2]).get('path')
   return key === null || key === '' ? undefined : { bucket: decodeSegment(signed[1]!), key }
 }
+
+/** What ends an address written in a text: a quote, a tag, a space, or the end of a JSON string. */
+const ADDRESS_END = /["<>\\\s]+/
+
+/**
+ * The keys of the stored files a text shows, a rich text's HTML above all: one
+ * per download URL in it, read by {@link parseBucketFileUrl}. An apostrophe or
+ * a closing bracket may end an address or belong to its key, so both readings
+ * are answered: compare them with keys that exist, never act on one alone.
+ */
+export const bucketFileKeysIn = (text: string): readonly string[] => [
+  ...new Set(
+    text
+      .split(ADDRESS_END)
+      .filter((part) => part.includes('/api/buckets/'))
+      .map((part) => part.slice(part.indexOf('/api/buckets/')).replaceAll('&amp;', '&'))
+      .flatMap((address) => [address, address.split(/[')]/)[0] ?? address])
+      .flatMap((address) => parseBucketFileUrl(address)?.key ?? [])
+  ),
+]

@@ -32,6 +32,7 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import { getViewComputedFormulaFields } from '../formula/formula-utils'
 import { aggregateSourceOf } from './lookup-aggregate-source'
 import {
@@ -49,6 +50,7 @@ import {
   shouldUseView,
 } from './lookup-field-kinds'
 import { hasRelatedTable, lookupLinkOf } from './lookup-link-expression'
+import { ofSameOrganization } from './lookup-organization'
 import { getDefaultValueForAggregation, mapAggregationToSql } from './lookup-view-helpers'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
@@ -96,12 +98,19 @@ const groupedAggregate = (
   const aggregate = aggregateOf(field, related, { rows, path, allTables, dialect })
   if (aggregate === undefined) return undefined
   const { key } = source
+  // Grouped by the organisation too, so a base row meets only the rows of its own.
+  const [own] = ofSameOrganization(
+    allTables,
+    { table: related.name, alias: group },
+    { table: table.name, alias: 'base' }
+  )
+  const byOrganization = own === undefined ? '' : `, ${rows}.${ORGANIZATION_COLUMN}`
   return {
     expr: `COALESCE(${group}.${GROUP_VALUE}, ${aggregate.empty})`,
     joins: [
       {
         key: path,
-        sql: `LEFT JOIN (SELECT ${key.inner} AS ${GROUP_KEY}, ${aggregate.value} AS ${GROUP_VALUE} FROM ${source.from} WHERE ${rows}.deleted_at IS NULL GROUP BY ${key.inner}) AS ${group} ON ${group}.${GROUP_KEY} = ${key.outer}`,
+        sql: `LEFT JOIN (SELECT ${key.inner} AS ${GROUP_KEY}, ${aggregate.value} AS ${GROUP_VALUE}${byOrganization} FROM ${source.from} WHERE ${rows}.deleted_at IS NULL GROUP BY ${key.inner}${byOrganization}) AS ${group} ON ${group}.${GROUP_KEY} = ${key.outer}${own === undefined ? '' : ` AND ${own}`}`,
       },
     ],
   }

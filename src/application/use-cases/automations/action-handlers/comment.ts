@@ -37,8 +37,9 @@ import {
   type CommentActor,
   type CommentTarget,
 } from './comment-actor'
+import { inThreadOrganization } from './comment-organization'
 import { actionAttributes, stringProp } from './shared'
-import type { ActionHandler, ActionOutcome, ActionRunContext } from './shared'
+import type { ActionOutcome, ActionRunContext } from './shared'
 import type {
   CommentAuthor,
   PostedCommentEvent,
@@ -102,31 +103,38 @@ const preflight = (
   return loop === undefined ? target : { status: 'failure', error: loop, retryable: false }
 }
 
-export const handleCommentCreate: ActionHandler = (action, app, automation, runContext) =>
-  Effect.gen(function* () {
-    const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-    const target = preflight(app, props, runContext)
-    if ('status' in target) return target
-    const actor = commentActorOf(props, automation)
-    const author = actor === undefined ? undefined : yield* authorOf(app, target, actor)
-    if (author === undefined) return COMMENT_REFUSAL
-    const parent = stringProp(props, 'parentCommentId').trim()
-    const posted = yield* Effect.result(
-      postCommentProgram({
-        ...{ app, table: target.table, tableId: target.table.name, recordId: target.recordId },
-        content: stringProp(props, 'content'),
-        parentCommentId: parent === '' ? undefined : parent,
-        mentions: mentionsOf(props),
-        author,
-        announce: announceThrough(runContext),
-      })
+export const handleCommentCreate = inThreadOrganization(
+  'create',
+  (action, app, automation, runContext) =>
+    Effect.gen(function* () {
+      const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
+      const target = preflight(app, props, runContext)
+      if ('status' in target) return target
+      const actor = commentActorOf(props, automation)
+      const author = actor === undefined ? undefined : yield* authorOf(app, target, actor)
+      if (author === undefined) return COMMENT_REFUSAL
+      const parent = stringProp(props, 'parentCommentId').trim()
+      const posted = yield* Effect.result(
+        postCommentProgram({
+          ...{ app, table: target.table, tableId: target.table.name, recordId: target.recordId },
+          content: stringProp(props, 'content'),
+          parentCommentId: parent === '' ? undefined : parent,
+          mentions: mentionsOf(props),
+          author,
+          announce: announceThrough(runContext),
+        })
+      )
+      if (posted._tag === 'Failure') return postFailure(posted.failure)
+      const { comment } = posted.success
+      return {
+        status: 'success',
+        output: {
+          id: comment.id,
+          status: comment.status,
+          parentCommentId: comment.parentCommentId,
+        },
+      } as const
+    }).pipe(
+      Effect.withSpan('automations.handle-comment-create', { attributes: actionAttributes(action) })
     )
-    if (posted._tag === 'Failure') return postFailure(posted.failure)
-    const { comment } = posted.success
-    return {
-      status: 'success',
-      output: { id: comment.id, status: comment.status, parentCommentId: comment.parentCommentId },
-    } as const
-  }).pipe(
-    Effect.withSpan('automations.handle-comment-create', { attributes: actionAttributes(action) })
-  )
+)

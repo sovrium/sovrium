@@ -11,6 +11,8 @@ import {
   IdentityStamp,
   type CallerFacts,
 } from '@/application/ports/services/identity-stamp'
+import { withinReach } from '@/application/ports/services/organization-boundary'
+import { resolveOrganizationStanding } from '@/application/use-cases/auth/organization-standing'
 import {
   provesStamped,
   readStampedCookieSession,
@@ -22,14 +24,23 @@ import { isAdminEquivalent } from '@/domain/models/app'
 import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { sessionAdmitsSurface } from '@/domain/models/app/auth/api-key-scope-service'
 import { isBanInForce } from '@/domain/models/app/auth/ban-standing-service'
+import { isGuestAccount } from '@/domain/models/app/auth/guest-session'
+import {
+  callerOfSession,
+  isHeldByCredential,
+  reachOfCaller,
+  type OrganizationStanding,
+} from '@/domain/models/app/auth/organization-reach-service'
+import { standsAsStaff } from '@/domain/models/app/auth/organizations-service'
 import { toGrantingRole } from '@/domain/models/app/auth/roles/granting-role-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { notePageReaderFacts } from '@/infrastructure/server/cache/page-reader-memory'
-import { runOnDomain, type DomainContext } from '@/infrastructure/server/domain-runtime'
+import { runOnDomain } from '@/infrastructure/server/request-services'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
+import type { DomainContext } from '@/infrastructure/server/domain-runtime'
 
 /**
  * Who a page is drawn for, resolved through the identity stamp as an API
@@ -67,6 +78,7 @@ export interface SessionUser {
   readonly notifyAutomationAlerts?: boolean
   readonly notifyWeeklyDigest?: boolean
   readonly twoFactorEnabled?: boolean | null
+  readonly isAnonymous?: boolean | null
 }
 
 /** A session with its account's stored role beside it, as the page's reads adopt it. */
@@ -79,23 +91,67 @@ const signInMethodOf = (session: object): string | undefined => {
   return typeof value === 'string' && value !== '' ? value : undefined
 }
 
+/** Whether the session stands for a key; one naming an organisation holds the page to it. */
+const keyFactsOf = (
+  userId: string,
+  session: object
+): Pick<SessionInfo, 'byKey' | 'heldToOrganization'> => {
+  const caller = callerOfSession(userId, session)
+  return {
+    ...(caller.byKey === true ? { byKey: true } : {}),
+    ...(isHeldByCredential(caller) ? { heldToOrganization: true } : {}),
+  }
+}
+
+/** The mark of a guest account, read with the session: nothing more is read for it. */
+const guestMarkOf = (user: SessionUser): Pick<SessionInfo, 'guestAccount'> =>
+  isGuestAccount(user) ? { guestAccount: true } : {}
+
+/** What a page's reader belongs to: her groups, and her standing in the app's organisations. */
+export interface ReaderMembership {
+  readonly groups: readonly string[]
+  readonly standing: OrganizationStanding | undefined
+}
+
+/**
+ * Read what the page's reader belongs to. Her standing comes first: her groups
+ * carry the roles she holds inside the organisation she works in.
+ */
+export const readerMembershipOf = async (
+  app: Readonly<App>,
+  reading: DomainContext,
+  { user, session }: { readonly user: SessionUser; readonly session: object }
+): Promise<ReaderMembership> => {
+  const caller = callerOfSession(user.id, session)
+  const role = toGrantingRole(user.role ?? undefined, app)
+  const isAdministrator = standsAsStaff(app, role, caller.signInMethod)
+  const standing = await runOnDomain(
+    reading,
+    resolveOrganizationStanding(app, { ...caller, isAdministrator })
+  )
+  const reach = reachOfCaller(app, { userId: user.id, isAdministrator, standing }, 'app')
+  const groups = await runOnDomain(reading, getUserGroups(user.id).pipe(withinReach(reach)))
+  return { groups, standing }
+}
+
 /** What a page's reader is drawn from: her account, her session, her groups, her attributes. */
 interface ReaderParts {
   readonly user: SessionUser
   readonly session: object
-  readonly groups: readonly string[]
+  readonly membership: ReaderMembership
   readonly attributes: Pick<SessionInfo, 'attributes'>
 }
 
 /** The reader a page is drawn for, as every page gate and read judges her. */
 export const sessionInfoOf = (
   app: Readonly<App>,
-  { user, session, groups, attributes }: ReaderParts
+  { user, session, membership, attributes }: ReaderParts
 ): SessionInfo => {
   // An absent, empty or undeclared stored role grants nothing — never the
   // `member` default (the records API judges it the same way).
   const role = toGrantingRole(user.role ?? undefined, app)
   const signInMethod = signInMethodOf(session)
+  const { groups, standing } = membership
   return {
     userId: user.id,
     ...attributes,
@@ -119,6 +175,9 @@ export const sessionInfoOf = (
     // The app's admin-equivalent role is unrestricted, as the auth library's admin plugin grants it.
     isUnrestricted: isAdminEquivalent(role, app),
     groups,
+    ...(standing === undefined ? {} : { standing }),
+    ...keyFactsOf(user.id, session),
+    ...guestMarkOf(user),
     // Her role and a `group:<name>` per group: the set every page gate and table gate reads.
     effectiveRoles: buildEffectiveRoles(role, groups),
     ...(signInMethod === undefined ? {} : { signInMethod }),
@@ -188,12 +247,12 @@ const vouchedReader = async (
   const { app, domainContext, headers } = input
   const { userId } = read.session
   const remembered = rememberedIn(domainContext, facts)
-  const groups = await runOnDomain(remembered, getUserGroups(userId))
-  const attributes = await input.attributesOf(app, remembered, userId)
   const user: SessionUser = { id: userId, ...read.account, role: read.role }
+  const membership = await readerMembershipOf(app, remembered, { user, session: read.session })
+  const attributes = await input.attributesOf(app, remembered, userId)
   input.resolved.set(headers, withStoredRole(read.session, user))
   notePageReaderFacts(headers, facts)
-  return sessionInfoOf(app, { user, session: read.session, groups, attributes })
+  return sessionInfoOf(app, { user, session: read.session, membership, attributes })
 }
 
 /**

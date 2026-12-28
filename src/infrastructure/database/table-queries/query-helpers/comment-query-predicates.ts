@@ -9,12 +9,27 @@ import { eq, and, inArray, isNull, or } from 'drizzle-orm'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import { recordComments as recordCommentsPg } from '@/infrastructure/database/drizzle/schema/record-comments'
 import { recordComments as recordCommentsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/record-comments'
+import { ownedOrNobodys, ownedOrNobodysToWrite } from '../statement/owned-rows'
+import type { TenantDialect } from '../statement/tenant-relation'
 
 const recordComments = resolveDialectSchema(recordCommentsPg, recordCommentsSqlite)
 
-/** Active (non-deleted) comment by ID */
-export function activeCommentById(commentId: string) {
-  return and(eq(recordComments.id, commentId), isNull(recordComments.deletedAt))
+/** Active (non-deleted) comment by ID, of the reader's organisation */
+export function activeCommentById(dialect: TenantDialect, commentId: string) {
+  return and(
+    eq(recordComments.id, commentId),
+    isNull(recordComments.deletedAt),
+    ownedOrNobodys(dialect, recordComments.organizationId)
+  )
+}
+
+/** {@link activeCommentById} for a change of it */
+export function writableCommentById(dialect: TenantDialect, commentId: string) {
+  return and(
+    eq(recordComments.id, commentId),
+    isNull(recordComments.deletedAt),
+    ownedOrNobodysToWrite(dialect, recordComments.organizationId)
+  )
 }
 
 /**
@@ -36,11 +51,16 @@ export function activeCommentById(commentId: string) {
  * table (`commentTableKeysOf`): read by one spelling alone, it would miss the
  * comments posted through the other.
  */
-export function activeCommentsByRecordId(tableKeys: readonly string[], recordId: string) {
+export function activeCommentsByRecordId(
+  dialect: TenantDialect,
+  tableKeys: readonly string[],
+  recordId: string
+) {
   return and(
     inArray(recordComments.tableId, [...tableKeys]),
     eq(recordComments.recordId, recordId),
-    isNull(recordComments.deletedAt)
+    isNull(recordComments.deletedAt),
+    ownedOrNobodys(dialect, recordComments.organizationId)
   )
 }
 
@@ -63,12 +83,17 @@ export function activeCommentsByRecordId(tableKeys: readonly string[], recordId:
  * (`table_id, guest_email, status`); without it this probe degrades to a
  * sequential scan over every comment in the app.
  */
-export function approvedGuestCommentByEmail(tableKeys: readonly string[], guestEmail: string) {
+export function approvedGuestCommentByEmail(
+  dialect: TenantDialect,
+  tableKeys: readonly string[],
+  guestEmail: string
+) {
   return and(
     inArray(recordComments.tableId, [...tableKeys]),
     eq(recordComments.guestEmail, guestEmail),
     eq(recordComments.status, 'approved'),
-    isNull(recordComments.deletedAt)
+    isNull(recordComments.deletedAt),
+    ownedOrNobodys(dialect, recordComments.organizationId)
   )
 }
 
@@ -79,10 +104,10 @@ export function approvedGuestCommentByEmail(tableKeys: readonly string[], guestE
  * Non-admin viewers (guests, members, viewers — anyone who is not an admin)
  * see `'approved'` comments, and their own `'pending'` ones when `viewerId`
  * names them; other `'pending'` and every `'rejected'` row is hidden. Admins
- * (`includeAllStatuses: true`) see every status.
+ * (`all: true`) see every status.
  *
  * Fail-closed: callers that cannot establish admin-ness must pass
- * `includeAllStatuses: false` so the safe default (approved-only) applies.
+ * `all: false` so the safe default (approved-only) applies.
  * The portable `eq(status, 'approved')` clause works on both Postgres and
  * SQLite.
  *
@@ -92,12 +117,13 @@ export function approvedGuestCommentByEmail(tableKeys: readonly string[], guestE
  * included.
  */
 export function visibleCommentsByRecordId(
+  dialect: TenantDialect,
   tableKeys: readonly string[],
   recordId: string,
-  includeAllStatuses: boolean,
-  viewerId?: string
+  visibility: { readonly all: boolean; readonly viewerId?: string | undefined }
 ) {
-  if (includeAllStatuses) return activeCommentsByRecordId(tableKeys, recordId)
+  const { all, viewerId } = visibility
+  if (all) return activeCommentsByRecordId(dialect, tableKeys, recordId)
   const approved = eq(recordComments.status, 'approved')
   // Her own comment waiting for moderation is hers to see, as a moderator sees it.
   const ownPending =
@@ -105,7 +131,7 @@ export function visibleCommentsByRecordId(
       ? undefined
       : and(eq(recordComments.status, 'pending'), eq(recordComments.userId, viewerId))
   return and(
-    activeCommentsByRecordId(tableKeys, recordId),
+    activeCommentsByRecordId(dialect, tableKeys, recordId),
     ownPending === undefined ? approved : or(approved, ownPending)
   )
 }

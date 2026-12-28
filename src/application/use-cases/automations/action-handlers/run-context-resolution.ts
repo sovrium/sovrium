@@ -12,6 +12,8 @@ import {
   renderActionProps,
   type RenderedActionProps,
 } from '../run/render-action-props'
+import { unkeptRefusal } from '../run/unkept-values'
+import { showPrograms } from '../step-program'
 import { loopScopeRoots } from './loop-scope'
 import type { ActionRunContext } from './shared'
 import type { TemplateRenderer } from '@/application/ports/services/template-engine'
@@ -170,6 +172,17 @@ export const fillNestedActionProps = (
   runContext: ActionRunContext,
   context: Readonly<Record<string, unknown>>
 ): RenderedActionProps => {
+  const unkept = unkeptRefusal(runContext, action, context)
+  const filled = fillNestedProps(action, runContext, context)
+  return unkept === undefined ? filled : { ...filled, refusal: unkept }
+}
+
+/** {@link fillNestedActionProps}, whatever the props read. */
+const fillNestedProps = (
+  action: Readonly<Record<string, unknown>>,
+  runContext: ActionRunContext,
+  context: Readonly<Record<string, unknown>>
+): RenderedActionProps => {
   if (!isContainer(action)) {
     const rendered = renderNestedActionProps(action, context, runContext.templates)
     // What its record keeps: the same props, rendered from listed values already `***`.
@@ -184,7 +197,10 @@ export const fillNestedActionProps = (
   const inherited =
     runContext.templateVars === undefined ? {} : { templateVars: runContext.templateVars }
   const props = (action['props'] ?? {}) as Record<string, unknown>
-  return { props, authored: true, ...(own.templateVars === undefined ? inherited : own) }
+  // Its record shows the programs its steps hold as the configuration wrote them.
+  const { props: shown } = showPrograms({ ...action, props })
+  const vars = own.templateVars === undefined ? inherited : own
+  return { props, authored: true, recordedProps: shown, ...vars }
 }
 
 /** The props of a nested action a step handed over, final: run as given, `$vars` included. */

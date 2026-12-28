@@ -64,6 +64,14 @@ export interface BootLedgerEntryWithSnapshot extends BootLedgerEntry {
   readonly snapshot: Readonly<Record<string, unknown>>
 }
 
+/** One start of the app whose configuration was kept, whatever the app was called then. */
+export interface KeptStart {
+  readonly id: string
+  readonly appName: string
+  readonly configHash: string
+  readonly bootedAt: Date
+}
+
 /** Everything the capture writes. Already redacted by the time it gets here. */
 export interface NewBootLedgerEntry {
   readonly appName: string
@@ -88,7 +96,7 @@ export interface NewBootLedgerEntry {
 }
 
 /**
- * `system.boot_ledger` port — one write, on the boot path, and three reads.
+ * `system.boot_ledger` port — one write, on the boot path, and its reads.
  *
  * There is no update and no delete beyond {@link BootLedgerRepository.prune},
  * and that is the surface's whole shape: A6 authorises two `GET`s, the row is
@@ -142,6 +150,21 @@ export class BootLedgerRepository extends Context.Service<
       appName: string,
       bootedAt: Date
     ) => Effect.Effect<BootLedgerEntryWithSnapshot | undefined, BootLedgerDatabaseError>
+
+    /**
+     * Every start kept in this database, newest first, under every name the app
+     * had: what the runs in its history are judged by (`kept-readings.ts`).
+     */
+    readonly listStarts: Effect.Effect<readonly KeptStart[], BootLedgerDatabaseError>
+
+    /**
+     * The snapshots of `ids` as the text the database holds, by row id. Text, not
+     * a value: one that no longer parses is its reader's to judge, and does not
+     * fail the read of the others.
+     */
+    readonly readSnapshotTexts: (
+      ids: readonly string[]
+    ) => Effect.Effect<ReadonlyMap<string, string>, BootLedgerDatabaseError>
 
     /** Append one row. The only write this surface has. */
     readonly insert: (entry: NewBootLedgerEntry) => Effect.Effect<void, BootLedgerDatabaseError>

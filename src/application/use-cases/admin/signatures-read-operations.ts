@@ -63,13 +63,15 @@ import type { SignatureRequestWithSigners } from '@/application/ports/repositori
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { DynamicRecordRepository } from '@/application/ports/repositories/tables/dynamic-record-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { AdminReadOperation } from '@/application/use-cases/admin/admin-read-operation'
 import type { App } from '@/domain/models/app'
 
 /**
  * How many requests the list reads, newest first. The console pages the list
  * itself, so the read is bounded rather than cursored; an instance past it
- * still sees its newest requests, and the search narrows within them.
+ * still sees its newest requests, and the search narrows within them. A key
+ * naming one organisation has the whole of it for that one's.
  */
 const SIGNATURE_LIST_LIMIT = 500
 
@@ -100,7 +102,11 @@ export const requestsTheReaderMayOpen = (
 ): Effect.Effect<
   readonly SignatureRequestWithSigners[],
   AuthDatabaseError,
-  AuthRepository | TableRepository | DataSourceRepository | DynamicRecordRepository
+  | AuthRepository
+  | TableRepository
+  | DataSourceRepository
+  | DynamicRecordRepository
+  | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const role = yield* getUserRole(actorUserId, app)

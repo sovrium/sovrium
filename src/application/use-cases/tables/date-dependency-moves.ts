@@ -34,6 +34,7 @@ import { insideWriteUnit } from '@/application/ports/contracts/after-commit'
 import { RecordWriteUnit } from '@/application/ports/repositories/tables/record-write-unit'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { buildSystemSession } from '@/application/use-cases/automations/build-guest-session'
+import { NAMES_NO_FILE } from '@/application/use-cases/buckets/files-named-by'
 import { DateDependencyLimitError } from '@/domain/errors'
 import {
   asMoveRefusal,
@@ -207,7 +208,8 @@ const moveDependents = <RA>(
               [config.start]: storedValueOf(move.start, rule.kind),
               [config.end]: storedValueOf(move.end, rule.kind),
             },
-            // A move changes two dates: no stored file is replaced.
+            // A move changes two dates: no stored file is named or replaced.
+            ...{ filesNamedBy: NAMES_NO_FILE, replacedFiles: 'keep' },
             isSqlite,
             ...(writer.requester === undefined ? {} : { requester: writer.requester }),
             ...(writer.deliveryMode === undefined ? {} : { deliveryMode: writer.deliveryMode }),
@@ -219,10 +221,10 @@ const moveDependents = <RA>(
   })
 
 /** `body` as one transaction, joining the enclosing one when there is one. */
-const asOneWrite = <A, E, R>(body: Effect.Effect<A, E, R>) =>
+const asOneWrite = <A, E, R>(author: string, body: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     if (yield* insideWriteUnit) return yield* body
-    return yield* Effect.flatMap(RecordWriteUnit, (unit) => unit.inOneTransaction(body))
+    return yield* Effect.flatMap(RecordWriteUnit, (unit) => unit.inOneTransaction(author, body))
   })
 
 /**
@@ -238,6 +240,7 @@ export const updateRecordWithDependencies = <RA>(
   if (dependency === undefined) return updateRecordVia(input, dispatchAutomations)
   const ids = [String(input.recordId)]
   return asOneWrite(
+    input.session.userId,
     Effect.gen(function* () {
       const before = yield* endsOf(tableName, ids, dependency)
       const updated = yield* updateRecordVia(input, dispatchAutomations)
@@ -270,6 +273,7 @@ export const withBatchDependencyMoves = <A, E, R, RA>(
   if (dependency === undefined) return write
   const ids = changed.map((record) => String(record.id))
   return asOneWrite(
+    input.session.userId,
     Effect.gen(function* () {
       const before = yield* endsOf(tableName, ids, dependency)
       const written = yield* write

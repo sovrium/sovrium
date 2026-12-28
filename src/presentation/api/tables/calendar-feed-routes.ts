@@ -48,7 +48,7 @@ import {
   toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
 import type { App } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context, Hono, Next } from 'hono'
 
 /** The feed address, as registered — the template every trace and log names. */
@@ -78,7 +78,7 @@ const whenCallerMayHold = (
   respond: (caller: {
     readonly userId: string
     readonly tableName: string
-  }) => Effect.Effect<Response, never, DomainServices>
+  }) => Effect.Effect<Response, never, RequestServices>
 ): Promise<Response> => {
   const caller = tokenCaller(c)
   return runHandlerEffect(

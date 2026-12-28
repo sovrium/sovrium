@@ -20,6 +20,7 @@ import {
   type AuthoredTableColumn,
 } from '@/application/ports/repositories/auth/account-repository'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import { DESKTOP_SIGN_IN_METHOD } from '@/domain/models/app/auth/passkeys-service'
 import { auditLog } from '@/infrastructure/audit-log/audit-log-table'
 import { readAiFootprint } from '@/infrastructure/database/account-export-ai-reads'
@@ -40,6 +41,7 @@ import { aiChatAttachments as chatAttachmentsSqlite } from '@/infrastructure/dat
 import { makeDbWrap, SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn, executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
 import { getExistingColumnNames } from '@/infrastructure/database/sql/dialect-introspection'
+import { inList } from '@/infrastructure/database/sql/statement-slices'
 import { tableIdentifier } from '@/infrastructure/database/table-queries/statement/validation'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { closeUserConnections, SESSION_ENDED } from '@/infrastructure/realtime/connection-counter'
@@ -101,7 +103,10 @@ const probeCreatedByColumn = async (
   // EVERY existing candidate, in the caller's order: a row is hers when any of
   // them names her, so keeping only the first left out the rows the others name.
   const columns = candidate.columns.filter((name) => existing.has(name))
-  return columns.length === 0 ? undefined : { tableName: candidate.tableName, columns }
+  const { tableName, organizations } = candidate
+  return columns.length === 0
+    ? undefined
+    : { tableName, columns, ...(organizations === undefined ? {} : { organizations }) }
 }
 
 /**
@@ -280,8 +285,8 @@ const members: MembersOverDatabase<typeof AccountRepository> = {
   loadAiFootprint: (db) => (userId, email) => wrap(() => readAiFootprint(db, userId, email)),
 
   loadEntityLists: (db) => (userId) => wrap(() => readEntityLists(db, userId)),
-  loadEngineRows: (db, dialect) => (userId, address) =>
-    wrap(() => readEngineRows(db, dialect.kind, userId, address)),
+  loadEngineRows: (client, dialect) => (userId, address, leftBehind) =>
+    wrap(() => readEngineRows({ client, dialect }, userId, address, leftBehind)),
 
   loadEmailSuppressions: (db) => (email) => wrap(() => readEmailSuppressions(db, email)),
 
@@ -299,17 +304,24 @@ const members: MembersOverDatabase<typeof AccountRepository> = {
   tablesWithCreatedBy: (client, dialect) => (candidates) =>
     tablesWithCreatedByEffect({ client, dialect }, candidates),
 
-  readAuthoredRecords: (db, dialect) => (tableName, columns, userId) =>
-    wrap(async () =>
-      executeRawTypedOn<Record<string, unknown>>(
+  readAuthoredRecords: (db, dialect) => (table, userId) =>
+    wrap(async () => {
+      const { tableName, columns, organizations } = table
+      if (organizations?.length === 0) return []
+      const hers = sql.join(
+        columns.map((column) => sql`${sql.identifier(column)} = ${userId}`),
+        sql` OR `
+      )
+      const within =
+        organizations === undefined
+          ? hers
+          : sql`(${hers}) AND ${sql.identifier(ORGANIZATION_COLUMN)} IN (${inList(organizations)})`
+      return executeRawTypedOn<Record<string, unknown>>(
         dialect.kind,
         db,
-        sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE ${sql.join(
-          columns.map((column) => sql`${sql.identifier(column)} = ${userId}`),
-          sql` OR `
-        )}`
+        sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE ${within}`
       )
-    ),
+    }),
 
   cancelErasure: (db, dialect) => (userId) =>
     wrap(async () => {

@@ -29,10 +29,16 @@ import {
   recordConsentAnswer,
   recordRefreshRefused,
 } from '@/application/use-cases/auth/ai-client-trail'
+import { judgeKeyLimits, keyLimitsStand } from '@/application/use-cases/auth/api-key-limits'
 import { countActiveAdmins } from '@/application/use-cases/auth/count-admins'
+import { eraseRowsElsewhereAtOnce } from '@/application/use-cases/auth/erase-rows-elsewhere'
 import { readUserRoleById } from '@/application/use-cases/auth/get-user-role'
 import { accountRemovalRefusal } from '@/application/use-cases/auth/last-admin-rail'
 import { endOAuthConnections } from '@/application/use-cases/auth/oauth-connections'
+import {
+  approvableOrganizations,
+  judgeProgramApproval,
+} from '@/application/use-cases/auth/program-approval'
 import { readUserBannedById } from '@/application/use-cases/auth/read-user-ban-state'
 import {
   recordAccountDeletionRequest,
@@ -46,27 +52,38 @@ import {
   recordUnban,
 } from '@/application/use-cases/auth/record-user-acts'
 import { triggerAuthEventAutomations } from '@/application/use-cases/automations/trigger-auth-event'
+import { erasesRowsElsewhere } from '@/application/use-cases/tables/outside-personal-data-programs'
 import { updateUserRole } from '@/application/use-cases/tables/user-role'
+import { hasReachLimits } from '@/domain/models/app/auth/api-key-limits-service'
+import { ErasureNotCommitted } from '@/infrastructure/database/account-purge-transaction'
 import { Database, type DatabaseService } from '@/infrastructure/database/drizzle/layer'
 import { AuditLogRepositoryLive } from '@/infrastructure/database/repositories/admin/audit-log-repository-live'
 import { AuthRepositoryLive } from '@/infrastructure/database/repositories/auth/auth-repository-live'
 import { OAuthConnectionRepositoryLive } from '@/infrastructure/database/repositories/auth/oauth-connection-repository-live'
+import { OrganizationMemberRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-member-repository-live'
 import { logError } from '@/infrastructure/logging/logger'
-import { runOnDomain, type DomainContext } from './domain-runtime'
+import { runOnDomain, servicesOfNobody } from './request-services'
 import { selfRequestMarkInScope } from './self-request-handler'
+import type { DomainContext } from './domain-runtime'
 import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-policies'
 import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { OAuthConnectionRepository } from '@/application/ports/repositories/auth/oauth-connection-repository'
+import type { OrganizationMemberRepository } from '@/application/ports/repositories/auth/organization-member-repository'
+import type { App } from '@/domain/models/app'
 
 /** The repositories a hook's reads, records and role write need. */
-type HookServices = AuthRepository | AuditLogRepository | OAuthConnectionRepository
+type HookServices =
+  AuthRepository | AuditLogRepository | OAuthConnectionRepository | OrganizationMemberRepository
 
-/** The three repositories over the database the instance was built with. */
+/** The repositories over the database the instance was built with. */
 const hookServicesOver = (database: DatabaseService) =>
-  Layer.mergeAll(AuthRepositoryLive, AuditLogRepositoryLive, OAuthConnectionRepositoryLive).pipe(
-    Layer.provide(Layer.succeed(Database, database))
-  )
+  Layer.mergeAll(
+    AuthRepositoryLive,
+    AuditLogRepositoryLive,
+    OAuthConnectionRepositoryLive,
+    OrganizationMemberRepositoryLive
+  ).pipe(Layer.provide(Layer.succeed(Database, database)))
 
 /** Run a hook program on the domain services, or on the repositories it needs. */
 const hookRunner = (database: DatabaseService, domainContext: DomainContext | undefined) => {
@@ -103,16 +120,86 @@ const oauthConnectionPolicies = (
 })
 
 /**
+ * The policies about an API key's limits and the sign-ins that carry them, over
+ * the app and the services of the server the key is presented to. An instance
+ * built outside one serves no key: it mints none with limits, none stands
+ * there, and it approves no sign-in.
+ */
+const keyLimitPolicies = (
+  app: App | undefined,
+  domainContext: DomainContext | undefined
+): Pick<
+  AuthHookPolicies,
+  'judgeKeyLimits' | 'keyLimitsStand' | 'approvableOrganizations' | 'judgeProgramApproval'
+> =>
+  app === undefined || domainContext === undefined
+    ? {
+        judgeKeyLimits: ({ scope }) =>
+          Promise.resolve(
+            hasReachLimits(scope) || scope.organization !== undefined
+              ? { ok: false, reason: 'unknown-name' }
+              : { ok: true, scope }
+          ),
+        keyLimitsStand: () => Promise.resolve(false),
+        approvableOrganizations: () => Promise.resolve(undefined),
+        judgeProgramApproval: () => Promise.resolve({ ok: false, reason: 'unknown-name' }),
+      }
+    : {
+        judgeKeyLimits: ({ ownerId, activeOrganizationId, scope }) =>
+          runOnDomain(
+            domainContext,
+            judgeKeyLimits(app, { userId: ownerId, activeOrganizationId }, scope)
+          ),
+        keyLimitsStand: ({ ownerId, scope }) =>
+          runOnDomain(domainContext, keyLimitsStand(app, ownerId, scope)),
+        approvableOrganizations: (userId) =>
+          runOnDomain(domainContext, approvableOrganizations(app, userId)),
+        judgeProgramApproval: (decision) =>
+          runOnDomain(domainContext, judgeProgramApproval(app, decision)),
+      }
+
+/**
+ * The outside step of an erasure at once. It needs the connections of the
+ * instance serving HTTP: without them no source was tried and none can be named,
+ * so the erasure fails, with nothing erased, rather than run without its rows.
+ */
+const rowsElsewhereEraser =
+  (domainContext: DomainContext | undefined): AuthHookPolicies['eraseRowsElsewhere'] =>
+  (userId, app) => {
+    if (!erasesRowsElsewhere(app)) return Promise.resolve(undefined)
+    return domainContext === undefined
+      ? Promise.reject(
+          new ErasureNotCommitted(
+            new Error('this instance has no connection to an outside database')
+          )
+        )
+      : runOnDomain(domainContext, eraseRowsElsewhereAtOnce(userId, app))
+  }
+
+/** The policies about what else holds a person: her connected clients, her API keys and her rows outside. */
+const programPolicies = (
+  run: Parameters<typeof oauthConnectionPolicies>[0],
+  app: App | undefined,
+  domainContext: DomainContext | undefined
+) => ({
+  ...oauthConnectionPolicies(run),
+  ...keyLimitPolicies(app, domainContext),
+  eraseRowsElsewhere: rowsElsewhereEraser(domainContext),
+})
+
+/**
  * The policies for one auth instance.
  *
  * @param database - The `Database` the instance is built with: a hook with no
  *   domain services reads through the same one the instance's adapter writes to.
  * @param domainContext - The server's resolved services, when the instance is
  *   the one serving HTTP; absent for the instances built outside a request.
+ * @param app - The app that instance serves, which an API key's limits name.
  */
 export const makeAuthHookPolicies = (
   database: DatabaseService,
-  domainContext?: DomainContext
+  domainContext?: DomainContext,
+  app?: App
 ): AuthHookPolicies => {
   const run = hookRunner(database, domainContext)
   return {
@@ -147,12 +234,12 @@ export const makeAuthHookPolicies = (
     recordGuestAccountUpgrade: (userId) => run(recordGuestAccountUpgrade(userId)),
     recordPhoneNumberConfirmed: (userId, replaced) =>
       run(recordPhoneNumberConfirmed(userId, replaced)),
-    ...oauthConnectionPolicies(run),
+    ...programPolicies(run, app, domainContext),
     dispatchAuthEvent: (input) =>
       domainContext === undefined
         ? Promise.resolve()
         : runOnDomain(
-            domainContext,
+            servicesOfNobody(domainContext, input.app),
             // Read while the hook runs inside the in-process call that fired it:
             // the run starts at that request's depths, as a webhook's run does.
             // Nothing on the user row or the request sets them.

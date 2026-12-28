@@ -13,6 +13,8 @@ import * as authPasskeySqlite from '@/infrastructure/database/drizzle/schema-sql
 import * as authSchemaSqlite from '@/infrastructure/database/drizzle/schema-sqlite/auth-tables'
 import { walletAddresses as walletAddressesSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/auth-wallet-tables'
 import { withDriverErrorMessages } from './adapter-errors'
+import { withFollowedAddresses, type AuthStore } from './followed-address-adapter'
+import { givingAccessToOpenOrganizations } from './open-organization-adapter'
 import {
   users,
   sessions,
@@ -135,8 +137,8 @@ const drizzleSchemaSqlite = {
  * `Record<string, any>`, so both the pg-core and sqlite-core table maps satisfy
  * it without a cast — the existing pg call relied on the same loose typing.
  */
-export function buildAuthDatabaseAdapter({ client, dialect }: DatabaseService) {
-  return withDriverErrorMessages(
+const drizzleAdapterOver = ({ client, dialect }: AuthStore) =>
+  withDriverErrorMessages(
     dialect.kind === 'postgres'
       ? drizzleAdapter(client, {
           provider: 'pg',
@@ -149,7 +151,17 @@ export function buildAuthDatabaseAdapter({ client, dialect }: DatabaseService) {
           schema: drizzleSchemaSqlite,
         })
   )
-}
+
+/** An account's change of address, followed where it is written. */
+const adapterFollowingAddresses = (database: DatabaseService) =>
+  withFollowedAddresses(drizzleAdapterOver, database)
+
+/**
+ * The adapter of the auth tables: a change of address is followed, and what gives access to a
+ * customer organisation is written while that organisation is still open.
+ */
+export const buildAuthDatabaseAdapter = (database: DatabaseService) =>
+  givingAccessToOpenOrganizations(adapterFollowingAddresses, database)
 
 /**
  * Build Better Auth plugins array with custom table names

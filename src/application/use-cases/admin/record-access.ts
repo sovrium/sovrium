@@ -34,6 +34,7 @@ import { isOutsideTable } from '@/domain/models/app/tables/source-service'
 import { logError } from '@/infrastructure/logging/logger'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ReadableGrant } from '@/application/use-cases/tables/list-readable-grants'
 import type {
   RecordAccessGrant,
@@ -58,7 +59,7 @@ const storedRecord = (
   app: App,
   table: Table,
   recordId: string
-): Effect.Effect<Row | undefined, never, TableRepository> =>
+): Effect.Effect<Row | undefined, never, TableRepository | OrganizationBoundary> =>
   rawGetRecordProgram(session as UserSession, table.name, recordId, app).pipe(
     Effect.map((row) => row ?? undefined),
     Effect.tapCause((cause) =>

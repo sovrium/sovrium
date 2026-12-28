@@ -195,14 +195,17 @@ export class AutomationRunOutcomeRepository extends Context.Service<
     }) => Effect.Effect<readonly AutomationRunTally[], AutomationRunOutcomeDatabaseError>
 
     /**
-     * The error of the latest final failure of `automationName` among the runs
-     * created in `[from, to)`, or `undefined` when none failed or it recorded
-     * no error. Already redacted by the run store.
+     * The latest final failure of `automationName` among the runs created in
+     * `[from, to)`, with the error as it is stored, or `undefined` when none
+     * failed or it recorded no error. Who tells it masks it (`shownRunError`).
      */
     readonly findLastFailureError: (input: {
       readonly automationName: string
       readonly from: Readonly<Date>
       readonly to: Readonly<Date>
-    }) => Effect.Effect<string | undefined, AutomationRunOutcomeDatabaseError>
+    }) => Effect.Effect<
+      { readonly id: string; readonly error: string } | undefined,
+      AutomationRunOutcomeDatabaseError
+    >
   }
 >()('AutomationRunOutcomeRepository') {}

@@ -102,6 +102,7 @@ import {
   walkComponentSlots,
   type ComponentListEntry,
 } from './component-slot-walk'
+import { filledDetailOf } from './description-field-stamps'
 import { withLinkedRows } from './linked-rows'
 import { addressInScope, propsInScope, typedKeysInScope } from './record-repeat-copy-keys'
 import {
@@ -258,7 +259,7 @@ function itemInScope(item: unknown, scope: RecordScope): unknown {
   return {
     ...item,
     term: fill(term, text),
-    ...(detail !== undefined && { detail: fill(detail, text) }),
+    ...(typeof detail === 'string' && filledDetailOf(detail, substituteScopedVars(detail, text))),
     ...(formatValue !== undefined && { _formatValue: formatValue }),
     ...(isFields(action) && {
       action: {

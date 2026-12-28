@@ -22,6 +22,7 @@ import {
 import { applyCellRange, parseCellRange, readXlsx, type XlsxCell } from './xlsx-parse'
 import { buildXlsx, type XlsxSheetInput } from './xlsx-write'
 import type { ActionOutcome, ActionRunContext } from '../shared'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { OutboundHttp } from '@/application/ports/services/outbound-http'
 import type { StorageService } from '@/application/ports/services/storage-service'
 
@@ -67,7 +68,7 @@ type LoadedBytes =
  */
 const loadWorkbookBytes = (
   ref: string
-): Effect.Effect<LoadedBytes, never, StorageService | OutboundHttp> =>
+): Effect.Effect<LoadedBytes, never, StorageService | OrganizationBoundary | OutboundHttp> =>
   Effect.gen(function* () {
     if (isSelfContainedSource(ref)) {
       const resolved = yield* Effect.result(resolveSource(ref))

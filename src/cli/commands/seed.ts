@@ -73,6 +73,7 @@ import {
 } from '@/domain/models/seed'
 import { applyDatabaseMigrations, discoverConfigFile, refuse, requireApp } from './app-prelude'
 import { resolveProjectRoot } from './option-parsing'
+import { requireSeedOrganization } from './seed/require-organization'
 import type { SeedPlan } from '@/application/use-cases/seed/seed-plan'
 import type { AccountPlan } from '@/cli/commands/seed/accounts'
 import type { App } from '@/domain/models/app'
@@ -88,6 +89,8 @@ export interface SeedCommandOptions {
   readonly dryRun: boolean
   /** `--as <email>` — the account every row is written as. */
   readonly as?: string | undefined
+  /** `--organization <id>` — the customer organisation the rows are written in. */
+  readonly organization?: string | undefined
   /** `--today <YYYY-MM-DD>` — wins over `SOVRIUM_SEED_TODAY`. */
   readonly today?: string | undefined
   /** The flags only `sovrium seed` reads: `--app`, `--remote`, `--baseline`, `--request`, `--report`. */
@@ -219,14 +222,14 @@ export const writeRun = async (input: {
   const { writeSeedGrants } = await import('@/cli/commands/seed/grants')
   const { dryRunCommentLines, writeSeedComments } = await import('@/cli/commands/seed/comments')
 
-  const { database, accounts, invitations } = await runAccounts(app, input)
+  const { scope, accounts, invitations } = await runAccounts(app, input)
   const actingId = options.as === undefined ? undefined : accounts.get(options.as.toLowerCase())
   const session = actingId === undefined ? buildSystemSession() : buildSyntheticSession(actingId)
   const { plan, seedDir, stop } = input
-  const context = { ...database, plan, tables: seedTablesOf(app), seedDir, accounts }
-  const grantsInput = { ...input, accountIds: accounts, context, createdBy: session.userId }
+  const context = { ...scope.database, plan, tables: seedTablesOf(app), seedDir, accounts }
+  const grantsInput = { ...input, app, accountIds: accounts, context, createdBy: session.userId }
   const rows = await executeSeedPlan({
-    ...{ database, app, plan, tables: context.tables, mode: input.mode, seedDir },
+    ...{ ...scope, app, plan, tables: context.tables, mode: input.mode, seedDir },
     ...{ dryRun: options.dryRun, session, accounts, stop },
   })
     // Grants and comment threads name rows by their keys, so they go in once every key has an id.
@@ -235,7 +238,7 @@ export const writeRun = async (input: {
       ...(options.dryRun ? [] : await writeSeedGrants({ ...grantsInput, index: written.index })),
       ...(options.dryRun
         ? dryRunCommentLines(context)
-        : await writeSeedComments(app, context, written.index)),
+        : await writeSeedComments({ app, context, reach: scope.reach }, written.index)),
     ])
     .catch((error: unknown) => {
       // The invitations exist and a replay will not mint them again: hand their
@@ -336,6 +339,7 @@ const seedHere = async (
   )
   if (!planned.ok) return refuse(`Error: seed data was refused:\n${indent(planned.errors)}`)
 
+  await requireSeedOrganization(app, { tables: planned.plan.order, mode }, options.organization)
   const accountPlan = await requireAccountPlan(app, loaded, planned.plan, options.as)
   const run = { app, plan: planned.plan, accountPlan, accounts: loaded.accounts, mode, seedDir }
   // A dry run writes nothing; any other tells a server running on the database what it wrote.
@@ -372,6 +376,7 @@ export const handleSeedCommand = withFlags(seedFlags, (args) => {
     tables: args.flags.tables,
     dryRun: args.dryRun ?? false,
     as: args.flags.as,
+    organization: args.flags.organization,
     today: args.flags.today,
     flags: args.flags,
   }

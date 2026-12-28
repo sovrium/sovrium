@@ -15,15 +15,22 @@ export {
   provideValidationContext,
 } from '../middleware/validation'
 
-export { validateAttachmentReferences } from './field-rules'
+export {
+  judgeAttachmentReferencesOfRows,
+  validateAttachmentCounts,
+} from '@/application/use-cases/tables/field-rules'
 
 export {
   validateMultiSelectOptions,
   validateMultiSelectSelectionLimits,
-} from './multi-select-rules'
+} from '@/application/use-cases/tables/multi-select-rules'
 
-export { validateRelationshipLinkLimits } from './relationship-rules'
+export { validateRelationshipLinkLimits } from '@/application/use-cases/tables/relationship-rules'
 
-export { validateSingleSelectOptions } from './single-select-rules'
+export { validateSingleSelectOptions } from '@/application/use-cases/tables/single-select-rules'
 
-export { undeclaredFieldMessage, validateRecordCreation } from './record-rules'
+export {
+  checkRecordUpdateValues,
+  undeclaredFieldMessage,
+  validateRecordCreation,
+} from '@/application/use-cases/tables/record-rules'

@@ -87,6 +87,7 @@ interface SessionEnvelope {
   readonly user?: { readonly id?: string; readonly isAnonymous?: boolean | null }
   readonly session?: {
     readonly impersonatedBy?: string | null
+    readonly signInMethod?: string | null
     readonly apiKeyScope?: ApiKeyScopeAnswer
   }
 }
@@ -122,6 +123,7 @@ const resolveCaller = async (
   return {
     id,
     role: undefined,
+    signInMethod: found.session?.signInMethod,
     credential: resolvesKeyThroughLibrary(c) ? 'api-key' : 'session',
     impersonated: typeof impersonatedBy === 'string' && impersonatedBy !== '',
   }

@@ -7,15 +7,17 @@
 
 import { type ReactElement } from 'react'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
-import {
-  resolveInterpreterString,
-  resolveInterpreterStringOverrides,
-  resolveTranslationPattern,
-} from '@/domain/models/app/languages/translation-resolver'
 import { tableLabel } from '@/domain/models/app/tables/table-display-name-service'
-import { computeFormLayoutClasses } from '../../../design/forms-default-classes'
-import { resolveClasses } from '../../../design/resolve-classes'
 import { omitInternalMarkers } from '../../props/internal-marker-props'
+import {
+  applyCrudFieldOverrides,
+  authorClass,
+  formNames,
+  formString,
+  formUiStrings,
+  hostProps,
+  localize,
+} from './crud-form-chrome'
 import { controlFieldDefs } from './crud-form-control-fields'
 import { buildResolvedFieldDefs, updateFieldDefsForReader } from './crud-form-field-resolver'
 import {
@@ -26,13 +28,13 @@ import {
 } from './crud-form-island-props'
 import { applyRecordLocks, withHeldLabels } from './crud-form-record-locks'
 import { readFormSections, renderSectionedFields } from './crud-form-sections'
-import { renderSkeletonField, renderUpdateSkeletonField } from './crud-form-skeleton'
+import { renderUpdateSkeletonField } from './crud-form-skeleton'
 import { withWriteOnlyControls, writeOnlyNamesOf } from './crud-form-write-only'
 import { crudFormParts } from './island-form-parts'
+import { renderJsonForm } from './json-form-shell'
 import type { ElementProps } from '../html-element-renderer'
 import type {
   AutomationFormAction,
-  CrudFieldOverride,
   CrudFormAction,
   CrudFormRenderContext,
   ResolvedFieldDef,
@@ -40,118 +42,6 @@ import type {
 import type { Buckets } from '@/domain/models/app/buckets'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { Tables } from '@/domain/models/app/tables'
-
-/**
- * Localize a label/placeholder string through the page language + app
- * translations. Resolves `$t:key` references server-side and passes plain
- * strings through unchanged. Mirrors the auth-form `localize` helper.
- */
-function localize(text: string, context: CrudFormRenderContext): string {
-  const { lang, languages } = context
-  return resolveTranslationPattern(text, lang ?? languages?.default ?? '', languages)
-}
-
-/**
- * The form's own interface strings in the page language: one default label
- * for the server-rendered button, and the `form.*` strings that differ from
- * English for the island (absent on an English page).
- */
-function formString(key: string, context: CrudFormRenderContext): string {
-  return resolveInterpreterString(
-    key,
-    context.lang ?? context.languages?.default,
-    context.languages
-  )
-}
-
-/**
- * The island's own strings, where they differ from English: the form's words,
- * its actions', the rate-limited notice's, the rich-text field's and the
- * pickers', the shared coercion rule's refusal words (`datatable.takes*`) and
- * a select's empty row (`select.placeholder`).
- */
-function formUiStrings(
-  context: CrudFormRenderContext
-): Readonly<Record<string, string>> | undefined {
-  const { lang, languages } = context
-  return resolveInterpreterStringOverrides(
-    [
-      'form.',
-      'action.',
-      'rateLimit.',
-      'richText.',
-      'picker.',
-      'datePicker.',
-      'datatable.takes',
-      'select.placeholder',
-    ],
-    lang ?? languages?.default,
-    languages
-  )
-}
-
-/**
- * The author's `id`, `data-testid` and `className` belong to the `<form>` a
- * reader fills in, not the island host around it: the island draws them on its
- * own form, so a host carrying them too would give one page two elements per
- * name. The `className` is merged over the form's layout classes, or is
- * already inside the form's finished `body` part when the app declares one.
- */
-function formNames(
-  props: ElementProps,
-  body?: string
-): {
-  readonly id?: string
-  readonly 'data-testid'?: string
-  readonly className: string
-} {
-  const { id, 'data-testid': testId, className } = props
-  return {
-    className:
-      body ?? resolveClasses(computeFormLayoutClasses(), undefined, authorClass(className)),
-    ...(typeof id === 'string' && { id }),
-    ...(typeof testId === 'string' && { 'data-testid': testId }),
-  }
-}
-
-const authorClass = (value: unknown): string | undefined =>
-  typeof value === 'string' ? value : undefined
-
-/** The island host's attributes: the element props minus the names the form carries. */
-function hostProps(props: ElementProps): ElementProps {
-  const {
-    id: _id,
-    'data-testid': _testId,
-    className: _className,
-    ...rest
-  } = omitInternalMarkers(props)
-  return rest
-}
-
-/**
- * Apply action-level `fields[]` label/placeholder overrides onto the resolved
- * field set, then localize every label + placeholder (and the override values,
- * which may themselves be `$t:key` references) through the page language.
- *
- * Overrides target a field by `name` (the table column name); fields not listed
- * keep their localized table-derived label, and a choice field's option labels
- * are localized too. Always runs so a built-in `$t:key` label is localized.
- */
-function applyCrudFieldOverrides(
-  fields: readonly ResolvedFieldDef[],
-  overrides: readonly CrudFieldOverride[] | undefined,
-  context: CrudFormRenderContext
-): readonly ResolvedFieldDef[] {
-  const overrideByName = new Map((overrides ?? []).map((o) => [o.name, o] as const))
-  return fields.map((field) => {
-    const override = overrideByName.get(field.name)
-    const displayLabel = localize(override?.label ?? field.displayLabel, context)
-    const rawPlaceholder = override?.placeholder ?? field.placeholder
-    const placeholder = rawPlaceholder !== undefined ? localize(rawPlaceholder, context) : undefined
-    const options = field.options?.map((o) => ({ ...o, label: localize(o.label, context) }))
-    return { ...field, displayLabel, options, ...(placeholder !== undefined && { placeholder }) }
-  })
-}
 
 // ---------------------------------------------------------------------------
 // Update form
@@ -334,38 +224,18 @@ export function renderAutomationForm(
     uiStrings,
   })
 
-  return (
-    <div
-      {...hostProps(props)}
-      data-island="crud-form"
-      data-island-props={islandProps}
-    >
-      {/* SSR skeleton, replaced by the island: an automation is triggered over
-          JSON only, so the submit waits disabled for
-          the island and the form posts, never GETs. */}
-      <form
-        aria-label={`Submit ${action.name}`}
-        {...formNames(props)}
-        method="post"
-        data-action-type="automation"
-        data-action-automation={action.name}
-        noValidate
-      >
-        {fields.map((field) => renderSkeletonField(field, uiStrings))}
-        <div
-          data-error-summary
-          hidden
-        />
-        <button
-          type="submit"
-          disabled
-          {...(submitBtn.variant && { 'data-variant': submitBtn.variant })}
-        >
-          {submitBtn.label ?? formString('form.submit', context)}
-        </button>
-      </form>
-    </div>
-  )
+  return renderJsonForm({
+    props,
+    islandProps,
+    name: `Submit ${action.name}`,
+    marks: { 'data-action-type': 'automation', 'data-action-automation': action.name },
+    fields,
+    submit: {
+      label: submitBtn.label ?? formString('form.submit', context),
+      variant: submitBtn.variant,
+    },
+    uiStrings,
+  })
 }
 
 /**

@@ -23,6 +23,7 @@
  */
 
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { logError } from '@/infrastructure/logging/logger'
 import {
   triggerCommentEventAutomations,
@@ -32,6 +33,7 @@ import { buildRecordEventChannel, type RecordEventChannel } from './record-event
 import { commentLoopRefusal, hasCommentAutomations } from './record-event-depth'
 import { buildSignatureEventChannel } from './signature-event-channel'
 import type { StepContext } from './types'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 
 /** A comment a step wrote, as the comment triggers read it. */
 export type StepCommentEvent = Omit<TriggerCommentEventInput, 'app' | 'depth'>
@@ -42,15 +44,17 @@ export interface CommentEventChannel {
   readonly refusal: (tableName: string) => string | undefined
   /** Start the comment automations a written comment matches, in the background. */
   readonly dispatch: (comment: StepCommentEvent) => void
+  /** `dispatch` for a step working inside one organisation: what its comments start works there too. */
+  readonly dispatchWithin?: (reach: OrganizationReach) => (comment: StepCommentEvent) => void
 }
 
 /** What the channel reads from the run it belongs to. */
 type ChannelContext = Pick<StepContext, 'app' | 'recordEventDepth' | 'runProgram'>
 
-/** Build the comment channel for one run. */
-export const buildCommentEventChannel = (ctx: ChannelContext): CommentEventChannel => ({
-  refusal: (tableName) => commentLoopRefusal(ctx.app, ctx.recordEventDepth, tableName),
-  dispatch: (comment) => {
+/** Start a comment's automations in the background, in the reach of the run or in `reach`. */
+const dispatchIn =
+  (ctx: ChannelContext, reach?: OrganizationReach) =>
+  (comment: StepCommentEvent): void => {
     if (!hasCommentAutomations(ctx.app, comment.tableName)) return
     const program = triggerCommentEventAutomations({
       ...comment,
@@ -60,7 +64,12 @@ export const buildCommentEventChannel = (ctx: ChannelContext): CommentEventChann
     // eslint-disable-next-line functional/no-expression-statements -- background dispatch; see the module doc for why the step does not wait
     ctx
       .runProgram(
-        AutomationFiberBridge.use((bridge) => bridge.trackBackground('comment-event', program))
+        AutomationFiberBridge.use((bridge) =>
+          bridge.trackBackground(
+            'comment-event',
+            reach === undefined ? program : program.pipe(withinReach(reach))
+          )
+        )
       )
       .then(
         () => undefined,
@@ -68,7 +77,13 @@ export const buildCommentEventChannel = (ctx: ChannelContext): CommentEventChann
           logError('[automation:comment-posted] background dispatch from a step rejected', error)
         }
       )
-  },
+  }
+
+/** Build the comment channel for one run. */
+export const buildCommentEventChannel = (ctx: ChannelContext): CommentEventChannel => ({
+  refusal: (tableName) => commentLoopRefusal(ctx.app, ctx.recordEventDepth, tableName),
+  dispatch: dispatchIn(ctx),
+  dispatchWithin: (reach) => dispatchIn(ctx, reach),
 })
 
 /** A run's event channel: its record events, and the comments its steps write, on one depth. */

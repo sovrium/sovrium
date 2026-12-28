@@ -54,7 +54,9 @@ curl -X POST -H "x-api-key: $SOVRIUM_API_KEY" -H 'Content-Type: application/json
 
 ## Constraints on erasing
 
+- In an app serving several customer organisations (**Organizations**), an administrator working in one, or her key naming it, erases a signer of that one's requests and reads their evidence and export; another's answer `404`. Staff working in none do so for any request.
 - An erasure deletes her contact details, decline reason, codes and the values tying her to the log, and the log still verifies.
+- The automation run her signature or refusal started is emptied: its steps and timings stay, her decline reason and every other value go. The other signers' runs stay.
 - Pages open on the record's table read it again and are sent nothing naming her or the record.
 - The signed document and the proof file still carry the name she drew or typed until `keep` ends.
 - A signer whose address an account holds is linked to it at send. The account's data export lists each signature, with what was signed, how, and the contact details kept. Deleting the account erases her from every request.

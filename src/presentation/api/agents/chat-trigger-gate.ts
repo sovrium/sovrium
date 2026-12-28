@@ -32,17 +32,18 @@ type Automation = NonNullable<App['automations']>[number]
 export type ChatTriggerAdmission = 'admitted' | 'forbidden' | 'not-triggerable'
 
 /**
- * Judge a chat request to start `automation` for a caller holding `userRole`,
- * through the one by-name gate the trigger route and the MCP tool share
+ * Judge a chat request to start `automation` for a caller holding `userRole`
+ * in the app and `held` inside the organisation she works in, through the one by-name gate the trigger route and the MCP tool share
  * ({@link mayStartAutomationByName}). The chat alone tells a refusal apart
  * from an automation that is not manual.
  */
 export const admitChatTrigger = (
   automation: Automation,
   app: App,
-  userRole: string
+  userRole: string,
+  held: readonly string[] = []
 ): ChatTriggerAdmission => {
-  if (!triggerPermissionAdmits(automation, app, userRole)) return 'forbidden'
+  if (!triggerPermissionAdmits(automation, app, userRole, held)) return 'forbidden'
   if (!hasTriggerOfType(automation, 'manual')) return 'not-triggerable'
-  return mayStartAutomationByName(automation, app, userRole) ? 'admitted' : 'forbidden'
+  return mayStartAutomationByName(automation, app, userRole, held) ? 'admitted' : 'forbidden'
 }

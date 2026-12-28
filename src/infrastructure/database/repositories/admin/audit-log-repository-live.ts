@@ -21,9 +21,8 @@ import {
   countAuditEntriesByAction,
   listAuditEntriesFromDb,
 } from '@/infrastructure/audit-log/drizzle-store'
+import { streamedEntry } from '@/infrastructure/audit-log/streamed-entry'
 import { layerOverDatabase } from '@/infrastructure/database/drizzle/layer'
-import { SecurityEventPublisher } from '@/infrastructure/telemetry/security-events/security-event-stream'
-import type { AuditLogEntry } from '@/domain/models/api/admin/audit-log/entry'
 
 /**
  * Live `AuditLogRepository` over the Drizzle `audit_log` store, built over the
@@ -34,37 +33,19 @@ import type { AuditLogEntry } from '@/domain/models/api/admin/audit-log/entry'
  * except `appendOrFail`, whose insert rejects by design and is caught as an
  * {@link AuditLogWriteError}.
  */
-/**
- * Every audit-log entry also reaches the operator's SIEM, under its action
- * name, as its actor and outcome only, through the publisher of the runtime
- * the write runs in (`security-event-stream.ts`; a no-op when no destination
- * is set). Its metadata never leaves the instance.
- */
-const streamed = (entry: Readonly<AuditLogEntry>): Effect.Effect<void> =>
-  Effect.map(SecurityEventPublisher, (publisher) =>
-    publisher.publish({
-      name: entry.action,
-      outcome: entry.result === 'success' ? 'success' : 'failure',
-      userId: entry.actor.id ?? undefined,
-      email: entry.actor.email,
-      role: entry.actor.role,
-      surface: entry.transport,
-    })
-  )
-
 export const AuditLogRepositoryLive = layerOverDatabase(AuditLogRepository, {
   append: (db, dialect) => (entry) =>
     // effect-promise: total -- appendAuditEntryToDb catches and logs every driver failure
     Effect.promise(() => appendAuditEntryToDb({ client: db, dialect }, entry)).pipe(
       // Streamed only once stored: the SIEM mirrors the audit log, never an entry it refused.
-      Effect.tap((stored) => (stored ? streamed(entry) : Effect.void)),
+      Effect.tap((stored) => (stored ? streamedEntry(entry) : Effect.void)),
       Effect.asVoid
     ),
   appendOrFail: (db, dialect) => (entry) =>
     Effect.tryPromise({
       try: () => appendAuditEntryOrFail({ tx: db, dialect }, entry),
       catch: (cause) => new AuditLogWriteError({ cause }),
-    }).pipe(Effect.tap(() => Effect.sync(() => streamed(entry)))),
+    }).pipe(Effect.tap(() => Effect.sync(() => streamedEntry(entry)))),
   // effect-promise: total -- listAuditEntriesFromDb resolves [] on any read failure
   list: (db) => (filter) => Effect.promise(() => listAuditEntriesFromDb(db, filter)),
   listPage: (db, dialect) => (query) =>

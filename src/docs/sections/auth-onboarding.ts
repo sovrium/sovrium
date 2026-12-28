@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import apiKeyLimitsBody from '@/domain/models/app/auth/api-key-limits.docs.md' with { type: 'file' }
+import apiKeyOrganizationBody from '@/domain/models/app/auth/api-key-organization.docs.md' with { type: 'file' }
 import apiKeyScopeBody from '@/domain/models/app/auth/api-key-scope.docs.md' with { type: 'file' }
 import authActiveScopeBody from '@/domain/models/app/auth/auth-active-scope.docs.md' with { type: 'file' }
 import authBuiltInSignInPageBody from '@/domain/models/app/auth/auth-built-in-sign-in-page.docs.md' with { type: 'file' }
@@ -116,6 +118,30 @@ export const onboardingArticles: readonly DocArticle[] = [
     body: apiKeyScopeBody,
     documents: [],
     stories: ['US-AUTH-SCOPED-API-KEYS'],
+  }),
+  defineArticle({
+    slug: 'api-key-limits',
+    title: 'API Key Limits',
+    description:
+      'Mint a key for one job: only some records, or only some automations, and what stops it.',
+    keywords: ['sovrium', 'limited API key', 'key records', 'key automations', 'trigger.key'],
+    order: 7404.6,
+    sidebarLabel: 'API Key Limits',
+    body: apiKeyLimitsBody,
+    documents: [],
+    stories: [],
+  }),
+  defineArticle({
+    slug: 'api-key-organization',
+    title: 'API Key of an Organization',
+    description:
+      'What a key works in when the app serves several customer organisations, and what an administrator’s reads and is refused.',
+    keywords: ['sovrium', 'organization API key', 'key organization', 'scope.organization'],
+    order: 7404.7,
+    sidebarLabel: 'Organization API Key',
+    body: apiKeyOrganizationBody,
+    documents: [],
+    stories: ['US-TABLES-PERMISSIONS-ORGANIZATION-KEY'],
   }),
   defineArticle({
     slug: 'device-authorization-loopback',

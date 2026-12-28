@@ -16,6 +16,7 @@ import { groupListMemberRefusal } from '@/domain/models/app/automations/conditio
 import { withStepMetadata } from '../run/step-metadata'
 import {
   EMPTY_SEQUENCE,
+  failureFactsOf,
   haltedOutcome,
   runNestedSequence,
   type SequenceResume,
@@ -233,8 +234,8 @@ const branchOutcome = (run: BranchRun, selected: readonly string[]): ActionOutco
     haltedOutcome(halt, carried) ?? {
       status: 'failure',
       error: halt.error ?? 'path.branch: an action of the path failed',
-      // The failed step's facts ride up, so the starter reads what it tells her.
-      ...(halt.refusedWrite === undefined ? {} : { refusedWrite: halt.refusedWrite }),
+      // The failed step's facts ride up: the starter reads what it tells her, a script its code.
+      ...failureFactsOf(halt),
       nestedOutputs: outputs,
       nestedSteps: { paths: run.paths },
       ...toleratedFailures,

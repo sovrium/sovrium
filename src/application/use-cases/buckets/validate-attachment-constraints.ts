@@ -23,7 +23,7 @@
  */
 
 import { Effect } from 'effect'
-import { probeStoredFile, recordedSizeOf } from '@/application/use-cases/buckets/recorded-file-read'
+import { probeStoredFile } from '@/application/use-cases/buckets/recorded-file-read'
 import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
 import {
   attachmentFieldsOf,
@@ -34,7 +34,9 @@ import {
   type AttachmentScope,
 } from './attachment-fields'
 import { AttachmentRuleViolation, storageUnavailable } from './errors'
+import { storedFileFactsOf } from './stored-file-facts'
 import type { AttachmentStorageUnavailable } from './errors'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { StorageService } from '@/application/ports/services/storage-service'
 
 /** `maxFiles` — decidable from the key count alone, so no storage is touched. */
@@ -71,30 +73,39 @@ const ensureAllowedTypes = (
 
 /**
  * Reject when any storage key's file exceeds `maxFileSize`, judged by the size
- * its catalogue row records; the file is probed, never read whole.
+ * its catalogue row records, read for every key at once. Each file is then
+ * probed, once however often it is named and never read whole: a file whose
+ * bytes cannot be reached is refused as unverified.
  */
 const checkMaxFileSize = (
   field: Readonly<AttachmentField>,
   keys: readonly string[],
   bucket: string
-): Effect.Effect<void, AttachmentRuleViolation | AttachmentStorageUnavailable, StorageService> => {
+): Effect.Effect<
+  void,
+  AttachmentRuleViolation | AttachmentStorageUnavailable,
+  StorageService | OrganizationBoundary
+> => {
   if (field.maxFileSize === undefined) return Effect.void
   const max = field.maxFileSize
   const unreadable = storageUnavailable(field.name, 'the referenced file could not be read')
-  return Effect.forEach(
-    keys,
-    (key) =>
-      Effect.gen(function* () {
-        yield* probeStoredFile(key, bucket).pipe(Effect.mapError(unreadable))
-        const size = yield* recordedSizeOf(key, bucket).pipe(Effect.mapError(unreadable))
-        if (size > max) {
-          return yield* new AttachmentRuleViolation({
-            message: `File size ${size} bytes exceeds maximum file size for field '${field.name}'. Maximum file size: ${max} bytes`,
-            field: field.name,
-          })
-        }
-      }),
-    { discard: true }
+  return Effect.gen(function* () {
+    const facts = yield* storedFileFactsOf(bucket, keys)
+    const tooLarge = keys
+      .map((key) => facts.get(key))
+      .find((file) => file !== undefined && file.size > max)
+    if (tooLarge !== undefined) {
+      return yield* new AttachmentRuleViolation({
+        message: `File size ${tooLarge.size} bytes exceeds maximum file size for field '${field.name}'. Maximum file size: ${max} bytes`,
+        field: field.name,
+      })
+    }
+    // A key the catalogue does not hold in this bucket fails its probe as a missing file does.
+    yield* Effect.forEach(new Set(keys), (key) => probeStoredFile(key, bucket), { discard: true })
+  }).pipe(
+    Effect.mapError((error) =>
+      error instanceof AttachmentRuleViolation ? error : unreadable(error)
+    )
   )
 }
 
@@ -110,7 +121,11 @@ const checkOneField = (
   field: Readonly<AttachmentField>,
   fields: Readonly<Record<string, unknown>>,
   bucket: string
-): Effect.Effect<void, AttachmentRuleViolation | AttachmentStorageUnavailable, StorageService> => {
+): Effect.Effect<
+  void,
+  AttachmentRuleViolation | AttachmentStorageUnavailable,
+  StorageService | OrganizationBoundary
+> => {
   if (!(field.name in fields)) return Effect.void
   const keys = extractAttachmentKeys(field, fields[field.name])
   return Effect.gen(function* () {
@@ -119,6 +134,21 @@ const checkOneField = (
     yield* checkMaxFileSize(field, keys, bucket)
   })
 }
+
+/**
+ * Hold every attachment column of the scoped table to its `maxFiles`, from the
+ * values alone. Asked before anything about the files a write names is: a
+ * write past the number never costs a read of the storage.
+ */
+export const validateAttachmentCounts = (input: {
+  readonly scope: AttachmentScope
+  readonly fields: Readonly<Record<string, unknown>>
+}): Effect.Effect<void, AttachmentRuleViolation> =>
+  Effect.forEach(
+    attachmentFieldsOf(input.scope),
+    (field) => ensureMaxFiles(field, extractAttachmentKeys(field, input.fields[field.name])),
+    { discard: true }
+  ).pipe(Effect.withSpan('attachments.validate-counts'))
 
 /**
  * Validate every attachment column of the scoped table against the record the
@@ -131,7 +161,11 @@ const checkOneField = (
 export const validateAttachmentConstraints = (input: {
   readonly scope: AttachmentScope
   readonly fields: Record<string, unknown>
-}): Effect.Effect<void, AttachmentRuleViolation | AttachmentStorageUnavailable, StorageService> =>
+}): Effect.Effect<
+  void,
+  AttachmentRuleViolation | AttachmentStorageUnavailable,
+  StorageService | OrganizationBoundary
+> =>
   Effect.forEach(
     attachmentFieldsOf(input.scope),
     (field) => checkOneField(field, input.fields, bucketForField(input.scope, field.name)),

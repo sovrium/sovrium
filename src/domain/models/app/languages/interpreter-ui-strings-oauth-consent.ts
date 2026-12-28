@@ -73,6 +73,26 @@ export const OAUTH_CONSENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<s
       en: 'If you allow it, this application can act as your account. Your account cannot reach any table yet.',
       fr: 'Si vous l’autorisez, cette application pourra agir comme votre compte. Votre compte n’a encore accès à aucune table.',
     },
+    /** The one organisation it will work in, for a person of one; `{organization}` is its name. */
+    'oauthConsent.organization': {
+      en: 'It will work in {organization} only.',
+      fr: 'Elle travaillera uniquement dans {organization}.',
+    },
+    /** The question over the organisations of a person of several; `{client}` is the application's name. */
+    'oauthConsent.organizationQuestion': {
+      en: 'Which organisation will {client} work in?',
+      fr: 'Dans quelle organisation {client} travaillera-t-elle ?',
+    },
+    /** She pressed Allow without choosing one. */
+    'oauthConsent.organizationMissing': {
+      en: 'Choose the organisation it will work in.',
+      fr: 'Choisissez l’organisation dans laquelle elle travaillera.',
+    },
+    /** In place of the choice and of Allow, for a person of no organisation. */
+    'oauthConsent.noOrganization': {
+      en: 'You do not belong to any organisation yet, so there is nothing for {client} to work in.',
+      fr: 'Vous n’appartenez encore à aucune organisation : {client} n’a rien où travailler.',
+    },
     /** The question over the two choices; `{client}` is the application's name. */
     'oauthConsent.accessQuestion': {
       en: 'What can {client} do?',

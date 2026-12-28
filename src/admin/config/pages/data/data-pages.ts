@@ -29,6 +29,7 @@ import footprint from './footprint'
 import forms from './forms'
 import links from './links'
 import organisation from './organisation'
+import organizations from './organizations'
 import pages from './pages'
 import signatures from './signatures'
 import tables from './tables'
@@ -51,6 +52,7 @@ export const dataPages: readonly PageConfig[] = [
   // question an operator arrives with.
   organisation,
   ...users,
+  ...organizations,
   // Analytics, then Footprint, its own page since it describes the instance.
   ...pages,
   footprint,

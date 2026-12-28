@@ -18,6 +18,7 @@
  */
 
 import { UNATTRIBUTED_BUCKET } from '@/application/ports/services/storage-service'
+import { createOrganizationsRead } from '../action-handlers/organizations-read'
 import { createParkedStepCell } from '../action-handlers/parked-step-files'
 import {
   createRunWrittenFiles,
@@ -43,6 +44,7 @@ export const calledRunLedgers = (caller: RunWrittenFiles | undefined): CalledRun
     ledgers: {
       writtenFiles: createRunWrittenFiles(inherited),
       readFiles: createRunWrittenFiles(),
+      readOrganizations: createOrganizationsRead(),
       parkedStep: createParkedStepCell(),
     },
   }

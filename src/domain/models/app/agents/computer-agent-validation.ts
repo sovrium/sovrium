@@ -78,8 +78,11 @@ export const sendsOut = (action: string): boolean =>
 /** The tools that hand the model what a folder holds: a file's text, or the names it holds. */
 const READING_ACTIONS: ReadonlySet<string> = new Set(['computer.read', 'computer.search'])
 
+/** What the name of every `computer.*` tool begins with. */
+export const COMPUTER_TOOL_PREFIX = 'computer.'
+
 /** Is this a `computer.*` tool? */
-export const isComputerAction = (action: string): boolean => action.startsWith('computer.')
+export const isComputerAction = (action: string): boolean => action.startsWith(COMPUTER_TOOL_PREFIX)
 
 /** The part of an agent these rules read. */
 interface LooseComputerAgent {

@@ -8,24 +8,22 @@
 import { sql } from 'drizzle-orm'
 import { DatabaseError } from '@/domain/errors'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
-import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
-import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
 import { markUpkeep } from '@/infrastructure/database/engine-write'
-import {
-  forgetCascadedActivityValues,
-  forgetRecordActivityValues,
-} from '@/infrastructure/database/record-activity-values-sql'
-import {
-  forgetRecordComments,
-  type CommentedTables,
-} from '@/infrastructure/database/record-comments-memory-sql'
-import { forgetRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
+import { forgetCascadedActivityValues } from '@/infrastructure/database/record-activity-values-sql'
+import { forgetRemovedRecords } from '@/infrastructure/database/removed-records-memory'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { columnExists } from '@/infrastructure/database/sql/dialect-introspection'
-import { validateColumnName, tableIdentifier, databaseTableName } from '../statement/validation'
+import {
+  andWritableWithinReach,
+  belongsToTenantTable,
+  tenantRelation,
+  tenantTarget,
+  type TenantTransactionOn,
+} from '../statement/tenant-relation'
+import { validateColumnName, databaseTableName } from '../statement/validation'
 import { hasDeletedByColumn, getDeletedByValue } from './authorship-helpers'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
-import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
+import type { CommentedTables } from '@/infrastructure/database/record-comments-memory-sql'
 
 /**
  * Cascade soft delete to related records
@@ -36,7 +34,7 @@ import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
  * on their own table's change stream once it commits.
  */
 export async function cascadeSoftDelete(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   recordId: string,
   app: {
@@ -96,12 +94,12 @@ export async function cascadeSoftDelete(
         ? await executeRawOn(
             dialect.kind,
             tx,
-            sql`UPDATE ${tableIdentifier(childTable)} SET deleted_at = ${dialect.sql.nowExpr()}, deleted_by = ${deletedByValue} WHERE ${sql.identifier(childColumn)} = ${recordId} AND deleted_at IS NULL RETURNING *`
+            sql`UPDATE ${tenantTarget(dialect, childTable)} SET deleted_at = ${dialect.sql.nowExpr()}, deleted_by = ${deletedByValue} WHERE ${sql.identifier(childColumn)} = ${recordId} AND deleted_at IS NULL${andWritableWithinReach(dialect, childTable)} RETURNING *`
           )
         : await executeRawOn(
             dialect.kind,
             tx,
-            sql`UPDATE ${tableIdentifier(childTable)} SET deleted_at = ${dialect.sql.nowExpr()} WHERE ${sql.identifier(childColumn)} = ${recordId} AND deleted_at IS NULL RETURNING *`
+            sql`UPDATE ${tenantTarget(dialect, childTable)} SET deleted_at = ${dialect.sql.nowExpr()} WHERE ${sql.identifier(childColumn)} = ${recordId} AND deleted_at IS NULL${andWritableWithinReach(dialect, childTable)} RETURNING *`
           )
       return rows.map((row): CommittedRowChange => ({
         tableName: childTable,
@@ -123,7 +121,7 @@ export async function cascadeSoftDelete(
  * stood, so the delete can announce them as updates on their own table.
  */
 export async function cascadeSetNull(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   recordId: string,
   app: {
@@ -168,7 +166,7 @@ export async function cascadeSetNull(
       const rows = await executeRawOn(
         dialect.kind,
         tx,
-        sql`UPDATE ${tableIdentifier(childTable)} SET ${sql.identifier(childColumn)} = NULL WHERE ${sql.identifier(childColumn)} = ${recordId} RETURNING *`
+        sql`UPDATE ${tenantTarget(dialect, childTable)} SET ${sql.identifier(childColumn)} = NULL WHERE ${sql.identifier(childColumn)} = ${recordId}${andWritableWithinReach(dialect, childTable)} RETURNING *`
       )
       // A child already in the trash is not on anyone's live view.
       return rows
@@ -195,7 +193,7 @@ export async function cascadeSetNull(
  * HTTP 400 instead of attempting the delete.
  */
 export async function checkRestrictConstraint(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   recordId: string,
   app: {
@@ -232,7 +230,7 @@ export async function checkRestrictConstraint(
       const result = await executeRawOn(
         dialect.kind,
         tx,
-        sql`SELECT COUNT(*) as count FROM ${tableIdentifier(relatedInfo.tableName)} WHERE ${sql.identifier(relatedInfo.fieldName)} = ${recordId}`
+        sql`SELECT COUNT(*) as count FROM ${tenantRelation(dialect, relatedInfo.tableName)} WHERE ${sql.identifier(relatedInfo.fieldName)} = ${recordId}`
       )
 
       return toFiniteCount(result[0]?.count) > 0
@@ -247,7 +245,7 @@ export async function checkRestrictConstraint(
  * Promise-based for transaction use
  */
 export async function executeSoftDelete(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   recordId: string,
   userId?: string
@@ -257,19 +255,20 @@ export async function executeSoftDelete(
     const hasDeletedByCol = await hasDeletedByColumn({ tx, dialect }, tableName)
     const deletedByValue = getDeletedByValue(userId)
 
-    const tableIdent = tableIdentifier(tableName)
+    const target = tenantTarget(dialect, tableName)
+    const within = andWritableWithinReach(dialect, tableName)
 
     // Build UPDATE query with or without deleted_by
     const result = hasDeletedByCol
       ? await executeRawOn(
           dialect.kind,
           tx,
-          sql`UPDATE ${tableIdent} SET deleted_at = ${dialect.sql.nowExpr()}, deleted_by = ${deletedByValue} WHERE id = ${recordId} AND deleted_at IS NULL RETURNING id`
+          sql`UPDATE ${target} SET deleted_at = ${dialect.sql.nowExpr()}, deleted_by = ${deletedByValue} WHERE id = ${recordId} AND deleted_at IS NULL${within} RETURNING id`
         )
       : await executeRawOn(
           dialect.kind,
           tx,
-          sql`UPDATE ${tableIdent} SET deleted_at = ${dialect.sql.nowExpr()} WHERE id = ${recordId} AND deleted_at IS NULL RETURNING id`
+          sql`UPDATE ${target} SET deleted_at = ${dialect.sql.nowExpr()} WHERE id = ${recordId} AND deleted_at IS NULL${within} RETURNING id`
         )
 
     return result.length > 0
@@ -285,14 +284,35 @@ export interface HardDeleteOutcome {
 }
 
 /**
+ * Whether the caller may remove the record, judged before anything kept about
+ * it, or about what goes with it, is forgotten. It is read only where each
+ * record of the table belongs to one organisation; elsewhere the `DELETE` says
+ * whether there was one.
+ */
+const mayBeRemoved = async (
+  { tx, dialect }: TenantTransactionOn,
+  tableName: string,
+  recordId: string
+): Promise<boolean> => {
+  if (!belongsToTenantTable(dialect, tableName)) return true
+  const found = await executeRawOn(
+    dialect.kind,
+    tx,
+    sql`SELECT id FROM ${tenantTarget(dialect, tableName)} WHERE id = ${recordId}${andWritableWithinReach(dialect, tableName)}`
+  )
+  return found.length > 0
+}
+
+/**
  * Execute hard delete operation
  * Promise-based for transaction use. `appId`: the app the record belongs to,
  * which keys the delete of its AI-field statuses on the status table's index;
  * `tables`: the app's, which say how the record's comments name its table. The
  * caller settles `commentFiles` once the transaction committed.
+ * A record out of the caller's reach is refused with nothing changed.
  */
 export async function executeHardDelete(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   recordId: string,
   scope: {
@@ -301,9 +321,12 @@ export async function executeHardDelete(
     readonly erasedForms?: readonly string[] | undefined
   }
 ): Promise<HardDeleteOutcome> {
-  const { appId, tables, erasedForms } = scope
   try {
-    const tableIdent = tableIdentifier(tableName)
+    if (!(await mayBeRemoved({ tx, dialect }, tableName, recordId))) {
+      return { success: false, commentFiles: [] }
+    }
+    const target = tenantTarget(dialect, tableName)
+    const within = andWritableWithinReach(dialect, tableName)
     // An erasure no declared trigger may stop: not on this table, nor on one
     // whose link to the record the database empties.
     await markUpkeep(dialect.kind, tx)
@@ -312,16 +335,14 @@ export async function executeHardDelete(
     const result = await executeRawOn(
       dialect.kind,
       tx,
-      sql`DELETE FROM ${tableIdent} WHERE id = ${recordId} RETURNING id`
+      sql`DELETE FROM ${target} WHERE id = ${recordId}${within} RETURNING id`
     )
-    // The record is gone for good: its AI-field statuses go with it.
-    const removed = result.length > 0 ? [recordId] : []
-    await forgetAiComputeStatuses(tx, dialect, { appId, tableName }, removed)
-    await forgetRecordTranslations(tx, dialect, { tableName }, removed)
-    await forgetRecordActivityValues(tx, dialect, { tableName }, removed)
-    await forgetBookingLinks(tx, dialect, { tableName, erasedForms }, removed)
-    const comments = { tables, tableName, cascaded }
-    const commentFiles = await forgetRecordComments({ tx, dialect }, comments, removed)
+    // The record is gone for good: what the engine keeps beside it goes with it.
+    const commentFiles = await forgetRemovedRecords(
+      { tx, dialect },
+      { ...scope, tableName, cascaded },
+      result.length > 0 ? [recordId] : []
+    )
     return { success: result.length > 0, commentFiles }
   } catch (error) {
     throw new DatabaseError(`Failed to delete record ${recordId} from ${tableName}`, error)
@@ -333,7 +354,7 @@ export async function executeHardDelete(
  * Promise-based for transaction use
  */
 export async function checkDeletedAtColumn(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string
 ): Promise<boolean> {
   try {

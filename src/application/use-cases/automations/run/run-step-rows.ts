@@ -9,16 +9,23 @@
 
 import { onDevTimeline } from '@/infrastructure/process/server-boot-instant'
 import { storedAttemptErrorsOf, storedNestedOf } from './nested-step-record'
+import { hiddenOf, passedOverColumn } from './replaced-in-record'
 import { toApiStepStatus } from './run-status'
 import { stepWindowColumns } from './step-window'
 import type { ExecutedStep } from './types'
 
 /**
  * What a step's row keeps of what ran inside it (`nested-step-record.ts`): the
- * steps a path or a loop ran, and what its attempts show its run's starter.
+ * steps a path or a loop ran, what its attempts show its run's starter, and
+ * where its output stands masked (`replaced-in-record.ts`).
  */
 const nestedColumn = (step: ExecutedStep): { readonly nested?: unknown } => {
-  const nested = { ...storedNestedOf(step), ...storedAttemptErrorsOf(step) }
+  const nested = {
+    ...storedNestedOf(step),
+    ...storedAttemptErrorsOf(step),
+    ...hiddenOf(step),
+    ...passedOverColumn(step),
+  }
   return Object.keys(nested).length === 0 ? {} : { nested }
 }
 

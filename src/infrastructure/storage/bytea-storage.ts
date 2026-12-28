@@ -7,11 +7,7 @@
 
 import { Effect } from 'effect'
 import { ProcessEnv } from '@/application/ports/services/process-env'
-import {
-  StorageService,
-  StorageError,
-  uploadTargetParts,
-} from '@/application/ports/services/storage-service'
+import { StorageError, uploadTargetParts } from '@/application/ports/services/storage-service'
 import { parseDatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
 import { getPgDb } from '@/infrastructure/database/drizzle/portable-db'
 import { boundedDownload } from './bounded-read'
@@ -43,7 +39,7 @@ import {
 } from './stored-object-identity'
 import { storedObjectSize } from './stored-object-size'
 import { contentBytes } from './upload-content'
-import type { BucketBinding } from '@/application/ports/services/storage-service'
+import type { BucketBinding, StorageMembers } from '@/application/ports/services/storage-service'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
@@ -52,7 +48,7 @@ const BYTEA_STORE: SpellingStore = { caseInsensitive: false, provider: 'bytea' }
 
 /** The database provider's `upload`: the catalog row and its payload. */
 const byteaStorageUpload =
-  (client: PortableDb): StorageService['Service']['upload'] =>
+  (client: PortableDb): StorageMembers['upload'] =>
   (key, upload, mimeType, target) => {
     const { bucket, mode } = uploadTargetParts(target)
     // The database keeps a file as one value: held here once, never copied again.
@@ -88,7 +84,7 @@ const byteaStorageUpload =
  */
 export const makeByteaStorage = (
   database: DatabaseService
-): Effect.Effect<StorageService['Service'], StorageError> =>
+): Effect.Effect<StorageMembers, StorageError> =>
   Effect.gen(function* () {
     const client = getPgDb(database)
     const config = parseDatabaseDialectConfig(yield* ProcessEnv)
@@ -101,7 +97,7 @@ export const makeByteaStorage = (
           cause: e,
         }),
     })
-    return StorageService.of({
+    const storage: StorageMembers = {
       upload: byteaStorageUpload(client),
       downloadBounded: (key: string, bucket: BucketBinding, maxBytes: number) =>
         boundedDownload(key, maxBytes, () => byteaDownloadWithin(client, key, bucket, maxBytes)),
@@ -127,5 +123,6 @@ export const makeByteaStorage = (
       catalogBuckets: catalogBucketsOf(client),
       catalogFacts: catalogFactsOf(client),
       getTotalBytes: attemptStorage(() => catalogueStoredBytes(client)),
-    })
+    }
+    return storage
   }).pipe(Effect.withSpan('storage.make-bytea-storage'))

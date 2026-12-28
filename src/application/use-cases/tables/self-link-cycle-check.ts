@@ -31,6 +31,7 @@ import { TableRepository } from '@/application/ports/repositories/tables/table-r
 import { ValidationError } from '@/domain/errors'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 import type { App } from '@/domain/models/app'
 
@@ -126,7 +127,7 @@ export const refuseSelfLinkCycles = (input: {
   readonly session: Readonly<UserSession>
   readonly tableName: string
   readonly records: readonly { readonly id: string; readonly fields?: Record<string, unknown> }[]
-}): Effect.Effect<void, ValidationError | DatabaseError, TableRepository> =>
+}): Effect.Effect<void, ValidationError | DatabaseError, TableRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { app, session, tableName } = input
     const writes = input.records.map((r) => ({ id: String(r.id), fields: r.fields ?? {} }))
@@ -160,7 +161,7 @@ export const refuseSelfLinkCycle = (input: {
   readonly tableName: string
   readonly recordId: string
   readonly fields: Readonly<Record<string, unknown>>
-}): Effect.Effect<void, ValidationError | DatabaseError, TableRepository> =>
+}): Effect.Effect<void, ValidationError | DatabaseError, TableRepository | OrganizationBoundary> =>
   refuseSelfLinkCycles({
     ...input,
     records: [{ id: input.recordId, fields: { ...input.fields } }],

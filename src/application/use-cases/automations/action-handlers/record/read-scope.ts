@@ -42,6 +42,7 @@ import type {
   TableReadError,
   QueryFilter,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** The failure a read the run's caller may not make reports — the records API's own answer. */
@@ -100,7 +101,7 @@ export const filterForRun = (input: {
   | { readonly resolved: true; readonly filter: QueryFilter | undefined | 'nothing' }
   | { readonly resolved: false; readonly outcome: ActionOutcome },
   never,
-  AuthRepository | TableRepository | DataSourceRepository
+  AuthRepository | TableRepository | DataSourceRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { operator, app, automation, tableName, queryFilter, access } = input
@@ -165,7 +166,7 @@ export const listForRun = (input: {
 }): Effect.Effect<
   readonly Readonly<Record<string, unknown>>[],
   TableReadError,
-  AuthRepository | TableRepository | DataSourceRepository
+  AuthRepository | TableRepository | DataSourceRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, tableName, access, filter, sort } = input
@@ -234,7 +235,7 @@ export const readableRows = (input: {
 }): Effect.Effect<
   readonly Readonly<Record<string, unknown>>[],
   TableReadError,
-  AuthRepository | TableRepository | DataSourceRepository
+  AuthRepository | TableRepository | DataSourceRepository | OrganizationBoundary
 > => {
   const { app, tableName, rows, access, automation } = input
   if (access.kind !== 'scoped') return Effect.succeed(rows)

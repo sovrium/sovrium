@@ -21,9 +21,14 @@
 
 import { Effect } from 'effect'
 import { createListRecordsProgram } from '@/application/use-cases/tables/list-records-program'
+import {
+  organizationConditionOf,
+  organizationNamesOf,
+} from '@/application/use-cases/tables/record-organizations'
 import { viewReadAdmits } from '@/application/use-cases/tables/table-operations'
 import { buildEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
+import { ORGANIZATION_RECORD_KEY } from '@/domain/models/app/auth/organizations-service'
 import { judgeTableExportGrant } from '@/domain/models/app/auth/table-read-grant-service'
 import {
   mergeViewFilter,
@@ -44,7 +49,7 @@ import {
   resolveAccessRolesFor,
   type RowLevelGuardContext,
 } from './row-level-guard'
-import { buildListFilter, type FilterStructure } from './row-level-read-helpers'
+import { buildListFilter, mergeFilters, type FilterStructure } from './row-level-read-helpers'
 import type { ExportRecord } from './export-cells'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App, Table } from '@/domain/models/app'
@@ -80,6 +85,8 @@ export interface ExportAsk {
   readonly filter?: { readonly and: readonly ExportFilterClause[] } | undefined
   readonly visibleFields?: readonly string[] | undefined
   readonly view?: TableView | undefined
+  /** The organisation staff keep the file to (`organizationConditionOf`); read for nobody else. */
+  readonly organization?: string | undefined
   /** At most this many rows; one more is read so a cut can be told apart from an exact fit. */
   readonly maxRows?: number | undefined
   /** Why the caller's own parameters are over their bounds: refused once the gates admit her. */
@@ -196,6 +203,25 @@ const listExportRecords = (ask: ExportAsk, filter: FilterStructure) => {
   )
 }
 
+/**
+ * The records as staff's file names their organisation: its name in the column
+ * that otherwise holds its id, and nothing once it is erased. The records as
+ * they are for anyone else.
+ */
+const namedByOrganization = (tableName: string, records: readonly ExportRecord[]) =>
+  Effect.map(organizationNamesOf(tableName, records), (names) =>
+    names === undefined
+      ? records
+      : records.map((record) => {
+          const id = record.fields[ORGANIZATION_RECORD_KEY]
+          if (typeof id !== 'string') return record
+          return {
+            ...record,
+            fields: { ...record.fields, [ORGANIZATION_RECORD_KEY]: names[id] ?? '' },
+          }
+        })
+  )
+
 /** The row guard an export was admitted with, handed from its gate to its read. */
 export interface AdmittedExport {
   readonly guard: RowLevelGuardContext | undefined
@@ -228,7 +254,9 @@ export const readAdmittedExportRows = Effect.fn('tables.read-admitted-export-row
   const languages = languageColumnsOf(app, table.name)
   const shape = { table, tableFieldNames, withheld, languages, visibleFields: viewColumns(ask) }
 
-  const finalFilter = buildListFilter(table, guard, undefined, conditionsOf(ask))
+  const whose = yield* organizationConditionOf(table.name, ask.organization)
+  const asked = mergeFilters(conditionsOf(ask), whose && { and: [whose] })
+  const finalFilter = buildListFilter(table, guard, undefined, asked)
   if (finalFilter === 'empty' || finalFilter === 'reject') {
     return {
       ...shape,
@@ -244,7 +272,8 @@ export const readAdmittedExportRows = Effect.fn('tables.read-admitted-export-row
   if (either._tag === 'Failure') return toErrorResponse(c, either.failure)
   const all = either.success.records as readonly ExportRecord[]
   const truncated = ask.maxRows !== undefined && all.length > ask.maxRows
-  const records = truncated ? all.slice(0, ask.maxRows) : all
+  const kept = truncated ? all.slice(0, ask.maxRows) : all
+  const records = yield* namedByOrganization(table.name, kept)
   const matched = Math.max(either.success.pagination?.total ?? all.length, all.length)
   return { ...shape, records, truncated, admitsNoRow: false, matched } satisfies ExportRows
 })

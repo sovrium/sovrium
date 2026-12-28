@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
+import { strictKeysAnnotation } from '@/domain/kernel/config-parsing/strict-keys'
 
 /**
  * Wire contracts of record shares: one record of a table whose
@@ -134,7 +135,7 @@ export const createRecordShareRequestSchema = Schema.Struct({
         'The page the share was made from, linked in the mail with the record opened. Ignored unless it is a declared page path without parameters.',
     }).pipe(Schema.check(Schema.isPattern(/^\//)))
   ),
-})
+}).annotate(strictKeysAnnotation('CreateRecordShareRequest'))
 
 export type CreateRecordShareRequest = Schema.Schema.Type<typeof createRecordShareRequestSchema>
 

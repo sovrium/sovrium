@@ -46,7 +46,7 @@ The function gets `NEW` (and `OLD` on an update). A `before` trigger returns the
 ## Constraints on a declaration
 
 - Refused: `delete` or `truncate` events, an undeclared table or one in another database, a name starting with `sovrium`; a function that is undeclared, does not return `trigger`, is in `sql`, takes arguments or has a `call`. Leave `volatility` out or write `volatile`.
-- At start, a trigger role that can write a table or create objects stops it. On PostgreSQL 14, or a database upgraded from it, run `REVOKE CREATE ON SCHEMA public FROM PUBLIC` first.
+- At start, a trigger role that can write a table or create objects stops it. In a database first created before PostgreSQL 15, run `REVOKE CREATE ON SCHEMA public FROM PUBLIC` first.
 - A field a trigger names that a later start removes is not caught: each write fails until you change the body.
 - A trigger dropped, disabled or changed by hand is put back at the next start.
 

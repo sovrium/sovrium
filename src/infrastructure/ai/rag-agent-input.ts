@@ -26,6 +26,8 @@ export interface RagKnowledgeTable {
    * chunk sequence. Absent means one group holding every field.
    */
   readonly fieldGroups?: ReadonlyArray<ReadonlyArray<string>>
+  /** Whether each record of the table belongs to one customer organisation. */
+  readonly perOrganization?: boolean
 }
 
 /** The slice of an `app.agents[]` entry the RAG infrastructure consumes. */

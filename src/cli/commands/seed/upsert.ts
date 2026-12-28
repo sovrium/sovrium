@@ -23,16 +23,16 @@ import { insertOnlyColumnsOf } from '@/domain/models/app/tables/insert-only-fiel
 import { storedValuesIn } from '@/domain/models/app/tables/user-list-field-service'
 import { isUnchangedSeedRow, matchesMergeKey } from '@/domain/models/seed/seed-replay-service'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { tableIdentifier } from '@/infrastructure/database/table-queries/statement/validation'
+import { tenantRelation } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { emptyKeyIndex, resolveSeedFields, withKey } from './resolve'
 import type { SeedKeyIndex, SeedResolveContext } from './resolve'
 import type { PlannedSeedTable } from '@/application/use-cases/seed/seed-plan'
 import type { App } from '@/domain/models/app'
-import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { TenantDatabase } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /** The rows a replay of `table` would change, those it would insert, and how many it leaves. */
 export const partitionReplay = async (
-  { client, dialect }: DatabaseService,
+  { client, dialect }: TenantDatabase,
   table: Pick<PlannedSeedTable, 'name' | 'mergeOn'>,
   rows: readonly Readonly<Record<string, unknown>>[],
   app: Readonly<App>
@@ -45,7 +45,7 @@ export const partitionReplay = async (
   const held = await executeRawOn(
     dialect.kind,
     client,
-    sql`SELECT * FROM ${tableIdentifier(table.name)}`
+    sql`SELECT * FROM ${tenantRelation(dialect, table.name)}`
   )
   const insertOnly = insertOnlyColumnsOf(app.tables, table.name)
   const changed = rows.filter((fields) => {
@@ -86,7 +86,7 @@ export const storeChangedAssets = async (
 
 /** Match every seeded key back to the row `upsert` merged it onto. */
 export const indexUpsertedKeys = (
-  { client, dialect }: DatabaseService,
+  { client, dialect }: TenantDatabase,
   index: SeedKeyIndex,
   table: PlannedSeedTable,
   resolved: readonly Record<string, unknown>[]
@@ -95,15 +95,18 @@ export const indexUpsertedKeys = (
     row: Readonly<Record<string, unknown>>,
     fields: Readonly<Record<string, unknown>>
   ): boolean => matchesMergeKey(row, table.mergeOn, fields)
-  return executeRawOn(dialect.kind, client, sql`SELECT * FROM ${tableIdentifier(table.name)}`).then(
-    (rows) =>
-      table.records.reduce<SeedKeyIndex>((carried, record, position) => {
-        const fields = resolved[position]
-        const row = fields === undefined ? undefined : rows.find((one) => matches(one, fields))
-        const id = row?.id
-        return typeof id === 'string' || typeof id === 'number'
-          ? withKey(carried, table.name, record.key, id)
-          : carried
-      }, index)
+  return executeRawOn(
+    dialect.kind,
+    client,
+    sql`SELECT * FROM ${tenantRelation(dialect, table.name)}`
+  ).then((rows) =>
+    table.records.reduce<SeedKeyIndex>((carried, record, position) => {
+      const fields = resolved[position]
+      const row = fields === undefined ? undefined : rows.find((one) => matches(one, fields))
+      const id = row?.id
+      return typeof id === 'string' || typeof id === 'number'
+        ? withKey(carried, table.name, record.key, id)
+        : carried
+    }, index)
   )
 }

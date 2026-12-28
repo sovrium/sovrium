@@ -7,7 +7,7 @@
 
 import { sql } from 'drizzle-orm'
 import { buildUserFilterConditions, type FilterNode } from './aggregation-helpers'
-import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
+import type { TenantDialect } from '../statement/tenant-relation'
 import type { SQL } from 'drizzle-orm'
 
 /**
@@ -20,7 +20,7 @@ import type { SQL } from 'drizzle-orm'
  * trash too, never silently skipped.
  */
 export function buildTrashFilters(
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   baseQuery: Readonly<SQL>,
   filters?: readonly FilterNode[]
 ): Readonly<SQL> {

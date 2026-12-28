@@ -12,7 +12,7 @@
  * (`automation-run-write-undo.ts`), in one transaction.
  */
 
-import { and, desc, eq, gt, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, like, lt, notInArray, or, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import {
   AutomationRunDatabaseError,
@@ -44,6 +44,7 @@ import { settleCommentFiles } from '@/infrastructure/database/record-comments-me
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { isUniqueConstraintViolation } from '@/infrastructure/database/table-queries/mutation-helpers/create-record-helpers'
+import { organizationReadIn } from '@/infrastructure/database/table-queries/statement/owned-rows'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { logDebug } from '@/infrastructure/logging/logger'
 import type {
@@ -60,6 +61,9 @@ const definitions = resolveDialectSchema(definitionsPg, definitionsSqlite)
 const wrap = makeDbWrap((cause) => new AutomationRunDatabaseError({ cause }))
 
 type Members = MembersOverDatabase<typeof AutomationRunRepository>
+
+/** An entry listing files its write replaced; a value spelling the same text is sorted out by its reader. */
+const REPLACING_FILES = '%"filesLetGo":[%'
 
 /** The entries of one run past a position (all of them when absent). */
 const ofRun = (runId: string, afterSeq: number | undefined) =>
@@ -231,7 +235,12 @@ export const runWriteJournalMembers: Pick<
           previous: writes.previous,
         })
         .from(writes)
-        .where(ofRun(input.runId, input.afterSeq))
+        .where(
+          and(
+            ofRun(input.runId, input.afterSeq),
+            input.replacingFiles === true ? like(writes.previous, REPLACING_FILES) : undefined
+          )
+        )
         .orderBy(desc(writes.seq))
       return rows.map((row) => ({
         ...row,
@@ -265,9 +274,13 @@ export const runWriteJournalMembers: Pick<
   readStoredRecord: (db, dialect) => (input) =>
     wrap(async () => {
       const relation = resolveRunWriteRelation(input.tables, input.tableName)
-      return relation === undefined
-        ? undefined
-        : readFaithfulRecord(db, dialect, relation, input.recordId)
+      if (relation === undefined) return undefined
+      const row = await readFaithfulRecord(db, dialect, relation, input.recordId)
+      if (row === undefined || input.organizationId === undefined) return row
+      const { organizationId } = organizationReadIn(row)
+      return organizationId === undefined || organizationId === input.organizationId
+        ? row
+        : undefined
     }),
 
   readCascadeChildren: (db, dialect) => (input) =>

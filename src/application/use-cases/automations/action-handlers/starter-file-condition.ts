@@ -6,14 +6,21 @@
  */
 
 /**
- * A bucket's file condition, judged for the person who started a run by hand:
- * the narrowing the read, removal and listing gates of `starter-file-gate.ts`
- * apply on top of their own rules.
+ * A stored file judged for the person who started a run by hand: the feature of
+ * the engine keeping it, when one does, then its bucket's file condition. The
+ * narrowing the read, removal and listing gates of `starter-file-gate.ts` apply
+ * on top of their own rules.
  */
 
 import { Effect } from 'effect'
-import { judgeStoredBucketFile } from '@/application/use-cases/buckets/file-rule-judgement'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import {
+  bucketAdmitsStoredFiles,
+  judgeStoredBucketFiles,
+} from '@/application/use-cases/buckets/file-rule-judgement'
 import { resolveDownloadBucket } from '@/application/use-cases/buckets/resolve-bucket'
+import { engineFolderOf } from '@/domain/kernel/identity/storage-key'
+import { isHeldToOrganization } from '@/domain/models/app/auth/organization-reach-service'
 import { declaresBucketFileRule } from '@/domain/models/app/buckets/bucket-file-rule-service'
 import { logError } from '@/infrastructure/logging/logger'
 import type { AutomationContext } from './shared'
@@ -21,34 +28,63 @@ import type { StarterGateRequirements, StarterStanding } from './starter-file-ga
 import type { App } from '@/domain/models/app'
 import type { Bucket } from '@/domain/models/app/buckets'
 
+/** A stored file as the starter is judged on it: its key, and its bucket when it has one. */
+interface StoredEntry {
+  readonly key: string
+  readonly bucket: string | undefined
+}
+
 /**
- * The bucket whose condition on `action` narrows the run's starter on the
- * stored file `entry`, or `undefined` when none does: a file in no bucket, a
- * file this very run wrote, a bucket the app does not declare and a bucket
- * that states no such condition are not narrowed.
+ * Whether a feature of the engine keeps `entry` and is to be asked about it for
+ * the run's starter. It is not for a file this very run wrote, nor for one the
+ * run read from a record she may read: naming a file in a record shares it with
+ * that record's readers.
+ */
+export const isAskedOfItsFeature = (
+  automation: AutomationContext,
+  { key, bucket }: StoredEntry
+): boolean =>
+  bucket !== undefined &&
+  engineFolderOf(key) !== undefined &&
+  automation.writtenFiles?.has(bucket, key) !== true &&
+  automation.readFiles?.has(bucket, key) !== true
+
+/**
+ * The bucket the run's starter is judged in for `action` on the stored file
+ * `entry`, or `undefined` when nothing narrows her there: a file in no bucket, a
+ * file this very run wrote, a bucket the app does not declare, and a bucket
+ * that states no such condition, for a file no feature of the engine keeps. In
+ * an app serving several organisations every bucket is judged
+ * (`ofOrganizations`): whose the file is narrows her before any condition does.
  */
 export const ruledBucketOf = (
   app: App,
   automation: AutomationContext,
-  entry: { readonly key: string; readonly bucket: string | undefined },
-  action: 'download' | 'delete'
+  entry: StoredEntry,
+  scope: { readonly action: 'download' | 'delete'; readonly ofOrganizations: boolean }
 ): Bucket | undefined => {
   if (entry.bucket === undefined) return undefined
   if (automation.writtenFiles?.has(entry.bucket, entry.key) === true) return undefined
   const bucket = resolveDownloadBucket(app, entry.bucket)
-  return bucket !== undefined && declaresBucketFileRule(bucket, action) ? bucket : undefined
+  if (bucket === undefined) return undefined
+  const narrowed =
+    scope.ofOrganizations ||
+    declaresBucketFileRule(bucket, scope.action) ||
+    isAskedOfItsFeature(automation, entry)
+  return narrowed ? bucket : undefined
 }
 
 /**
- * Whether the bucket's condition on `action` admits the run's starter to the
- * stored file `entry`, judged on its catalogue row as the files API judges her.
- * A file this very run wrote, a file in no bucket and a bucket with no
- * condition pass; a verdict that cannot be reached refuses.
+ * Whether the feature keeping the stored file `entry` and its bucket's
+ * condition on `action` admit the run's starter to it, judged on its catalogue
+ * row as the files API judges her. A file this very run wrote, a file in no
+ * bucket, and one no feature keeps in a bucket with no condition pass; a
+ * verdict that cannot be reached refuses.
  */
 export const starterPassesCondition = (
   app: App,
   automation: AutomationContext,
-  entry: { readonly key: string; readonly bucket: string | undefined },
+  entry: StoredEntry,
   scope: {
     readonly standing: Extract<StarterStanding, { readonly kind: 'judged' }>
     readonly action: 'download' | 'delete'
@@ -56,13 +92,18 @@ export const starterPassesCondition = (
 ): Effect.Effect<boolean, never, StarterGateRequirements> =>
   Effect.gen(function* () {
     const { key } = entry
-    const bucket = ruledBucketOf(app, automation, entry, scope.action)
+    const ofOrganizations = isHeldToOrganization(yield* OrganizationBoundary)
+    const bucket = ruledBucketOf(app, automation, entry, { action: scope.action, ofOrganizations })
     if (bucket === undefined) return true
     const caller = { app, bucket, userId: automation.userId, role: scope.standing.caller?.role }
-    return yield* judgeStoredBucketFile(caller, scope.action, key).pipe(
+    const judge = isAskedOfItsFeature(automation, entry)
+      ? judgeStoredBucketFiles
+      : bucketAdmitsStoredFiles
+    return yield* judge(caller, scope.action, [key]).pipe(
+      Effect.map((verdicts) => verdicts.get(key) === true),
       Effect.tapCause((cause) =>
         Effect.sync(() =>
-          logError('[automations] a file condition could not be judged for its starter', cause, {
+          logError('[automations] a stored file could not be judged for its starter', cause, {
             'sovrium.storage.key': key,
           })
         )

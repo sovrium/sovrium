@@ -79,6 +79,10 @@ const toPromptMessage = (
             id: call.id,
             name: call.name,
             params: call.arguments,
+            // Read by the OpenAI-compatible provider alone, and sent back as it came.
+            ...(call.attached !== undefined && {
+              options: { 'openai-compat': { extraContent: call.attached } },
+            }),
           })),
         ],
       })

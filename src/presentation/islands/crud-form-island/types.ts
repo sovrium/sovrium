@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { type useUpdateRecord, type useDeleteRecord } from '../hooks/use-table-mutations'
+import { type useUpdateRecord } from '../hooks/use-table-mutations'
 import { type FieldDef } from '../parts/crud-form/fields'
 import { type FormBodyState } from '../parts/crud-form/layout'
 import { type SuccessToast } from '../parts/crud-form/toast'
@@ -16,7 +16,16 @@ import type { FormSectionLayout } from '@/domain/models/app/pages/components/com
 import type { ConfirmObject } from '@/domain/models/app/pages/components/confirm-gate'
 import type { FormParts } from '@/presentation/design/form-part-classes'
 
-export type CrudOperation = 'update' | 'delete' | 'automation'
+/** `endpoint`: the form posts to an address (`endpoint-submit.ts`), not to a table. */
+export type CrudOperation = 'update' | 'delete' | 'automation' | 'endpoint' | 'open'
+
+/** Where an `endpoint` form posts, and what it does with the answer. */
+export interface EndpointTarget {
+  readonly url: string
+  readonly method: string
+  readonly onSuccess?: SuccessToast & { readonly close?: boolean; readonly reset?: boolean }
+  readonly onError?: SuccessToast
+}
 
 /**
  * A success-page action button. `reset` returns the form to its empty state;
@@ -71,6 +80,8 @@ export interface CrudFormIslandProps {
   readonly confirm?: boolean
   readonly confirmMessage?: string
   readonly buttonLabel?: string
+  /** The button's words around the value of the form's first field, once it is filled. */
+  readonly namedLabel?: readonly string[]
   /** A delete button's own `confirm` (object form), the gate drawn before it deletes. */
   readonly confirmGate?: ConfirmObject
   /** That gate's Cancel word in the page language, when the confirm names none. */
@@ -91,6 +102,7 @@ export interface CrudFormIslandProps {
   readonly stickyActions?: boolean
   readonly automationName?: string
   readonly inputData?: Record<string, unknown>
+  readonly endpoint?: EndpointTarget
   /**
    * The form's interface strings (`form.*`: default submit labels, the
    * required-field message, the pending caption), resolved server-side and
@@ -162,9 +174,9 @@ export interface SubmitContext {
   /** Resets the form field values, retaining `preserveFields`. */
   readonly resetValues: () => void
   readonly updateRecord: ReturnType<typeof useUpdateRecord>
-  readonly deleteRecord: ReturnType<typeof useDeleteRecord>
   readonly automationName?: string
   readonly inputData?: Record<string, unknown>
+  readonly endpoint?: EndpointTarget
   /** The form's interface strings — see `CrudFormIslandProps.uiStrings`. */
   readonly uiStrings?: FormStrings
 }

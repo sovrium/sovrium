@@ -25,7 +25,7 @@ import { queryBoundsRefusal } from '@/presentation/api/runtime/text-parameter-re
 import { resolvePageReader, type PageReaderResolver } from '@/presentation/api/search/page-reader'
 import type { RecordSearchScope } from '@/application/use-cases/search/record-search-scope'
 import type { App } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context, Hono } from 'hono'
 
 /**
@@ -114,7 +114,7 @@ export const resolveRecordScope = (
   Effect.gen(function* (): Effect.fn.Return<
     RecordSearchScope,
     Effect.Error<ReturnType<typeof getUserRole>>,
-    DomainServices
+    RequestServices
   > {
     // A table password she typed on a page opens that table's records to her search.
     const visitor = { kind: 'visitor', unlockedReadPasswords: unlockedReadPasswordsOf(c, app) }

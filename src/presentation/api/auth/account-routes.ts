@@ -15,6 +15,7 @@ import {
   loadPendingErasure,
   scheduleAccountDeletion,
 } from '@/application/use-cases/auth/account'
+import { exportWithoutWithheld } from '@/application/use-cases/auth/account-export-withheld'
 import { accountRemovalRefusal } from '@/application/use-cases/auth/last-admin-rail'
 import { purgeDueAccounts } from '@/application/use-cases/auth/purge-due-accounts'
 import { getUserGroups } from '@/application/use-cases/tables/user-groups'
@@ -28,6 +29,7 @@ import {
   accountExportResponseSchema,
   accountPendingErasureResponseSchema,
 } from '@/domain/models/api/auth/account/account'
+import { conversationsWithheldFrom } from '@/domain/models/app/agents/withheld-conversation-service'
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
 import { relatedValuesRefusedTo } from '@/domain/models/app/tables/lookup-link-service'
 import { toManyLinksRefusedTo } from '@/domain/models/app/tables/related-field-read-service'
@@ -48,6 +50,8 @@ import {
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
+import { aboutHerself } from './organization-caller'
+import { refuseAccountRemoval } from './organization-refusal'
 import type { AvatarProfileStore } from '@/application/ports/contracts/avatar-profile-store'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
@@ -133,7 +137,9 @@ const withheldFieldNames = (
  * only from the session — there is no `:userId` path param, so a
  * cross-account export is impossible by construction. The repository read +
  * payload shaping + contract validation live in the {@link exportAccount} use
- * case; the route resolves the session and serializes the result.
+ * case; the route resolves the session and serializes the result. The copy
+ * holds what she did in every organisation, so a key naming one is answered 404
+ * (`aboutHerself`).
  */
 function handleExport(c: Context, app: App): Promise<Response> | Response {
   const session = getSessionContext(c)
@@ -145,11 +151,16 @@ function handleExport(c: Context, app: App): Promise<Response> | Response {
       c,
       Effect.gen(function* () {
         const [role, groups] = yield* Effect.all([getUserRole(userId, app), getUserGroups(userId)])
-        const outcome = yield* exportPersonData(app, userId, (tableName) =>
-          withheldFieldNames(app, tableName, { role, groups })
-        )
+        const outcome = yield* exportPersonData(app, userId, {
+          reader: 'person',
+          withheldOf: (tableName) => withheldFieldNames(app, tableName, { role, groups }),
+        })
         if (outcome._tag === 'Unauthorized') return unauthorized(c)
-        return yield* respondWith(c, Effect.succeed(outcome.body), accountExportResponseSchema)
+        // An administrator the app asks for a passkey is told which sections wait for it.
+        const { signInMethod } = session
+        const withheld = conversationsWithheldFrom({ role, signInMethod }, app)
+        const body = exportWithoutWithheld(outcome.body, withheld)
+        return yield* respondWith(c, Effect.succeed(body), accountExportResponseSchema)
       })
     )
   )
@@ -227,9 +238,7 @@ async function handleDelete(c: Context, app: App): Promise<Response> {
       c,
       Effect.gen(function* () {
         const refusal = yield* accountRemovalRefusal(userId, app)
-        if (refusal !== undefined) {
-          return c.json({ success: false, message: refusal, code: 'CONFLICT' }, 409)
-        }
+        if (refusal !== undefined) return refuseAccountRemoval(c, refusal)
 
         // { confirm: true } — schedule the erasure (transactional write inside the use case).
         const result = yield* scheduleAccountDeletion(userId)
@@ -367,7 +376,10 @@ export function chainAccountRoutes<T extends Hono>(
     chainAccountAvatarRoutes(withConnectedApps, app, avatarStore),
     app
   )
-    .get('/api/account/export', async (c) => handleExport(c, app))
+    .get(
+      '/api/account/export',
+      aboutHerself((c) => handleExport(c, app))
+    )
     .get('/api/account/pending-erasure', async (c) => handlePendingErasure(c))
     .post('/api/account/delete', async (c) => handleDelete(c, app))
     .post('/api/account/purge-due', async (c) => handlePurgeDue(c, app))

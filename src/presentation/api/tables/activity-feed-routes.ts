@@ -6,12 +6,13 @@
  */
 
 import { Effect } from 'effect'
-import { AgentApprovalStore } from '@/application/ports/services/agent-approval-store'
 import {
   type ActivityLogOutput,
   listActivityLogs,
 } from '@/application/use-cases/activity/list-activity-logs'
 import { getActivityById } from '@/application/use-cases/activity/programs'
+import { withDecisionAuthors } from '@/application/use-cases/agents/decision-authors'
+import { listKeptFeedLines } from '@/application/use-cases/agents/kept-approvals'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import {
   getActivityLogResponseSchema,
@@ -21,8 +22,8 @@ import {
   EXACT_MATCH_MAX_LENGTH,
   textParametersRefusal,
 } from '@/domain/models/api/text-parameter-bounds'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import { enrichUserRole } from '@/presentation/api/middleware/table'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
   answerFailures,
@@ -138,18 +139,19 @@ function parseActionFilter(action: string | undefined): ActivityAction | undefin
 /**
  * Check if a user is authorized to filter by the given userId
  *
- * An admin-equivalent caller (the built-in `admin` or the app's top role)
- * can filter by any userId; any other caller only by her own.
+ * A caller who administers the app (`callerAdministers`) can filter by any
+ * userId; any other caller only by her own.
  * Returns true if authorized, false if forbidden.
  */
 const isAuthorizedForUserIdFilter = (
+  c: Context,
   app: App,
   sessionUserId: string,
   userIdFilter: string | undefined
 ) => {
   if (userIdFilter === undefined) return Effect.succeed(true)
   if (userIdFilter === sessionUserId) return Effect.succeed(true)
-  return Effect.map(getUserRole(sessionUserId, app), (role) => isAdminEquivalent(role, app))
+  return Effect.map(getUserRole(sessionUserId, app), (role) => callerAdministers(c, role, app))
 }
 
 /**
@@ -222,7 +224,7 @@ const validateListActivityRequest = (c: Context, app: App, sessionUserId: string
     }
 
     const userIdFilter = c.req.query('userId')
-    const authorized = yield* isAuthorizedForUserIdFilter(app, sessionUserId, userIdFilter)
+    const authorized = yield* isAuthorizedForUserIdFilter(c, app, sessionUserId, userIdFilter)
     if (!authorized) {
       const refused: ListActivityValidationError = {
         status: 404,
@@ -292,12 +294,11 @@ const listActivityResponse = (c: Context, app: App, sessionUserId: string) =>
     // existing `{ activities, pagination }` contract is preserved for the
     // activity-monitoring specs while approval specs read `entries`. A
     // non-admin reads only the entries the audience rule admits, and another
-    // user's email in them stays on admin surfaces.
-    const feed = yield* Effect.flatMap(
-      Effect.service(AgentApprovalStore),
-      (store) => store.activity
+    // user's email in them stays on admin surfaces. Who decided is read from the
+    // accounts, once for the entries she reads: `null` for an account that is gone.
+    const audience = yield* withDecisionAuthors(
+      yield* filterAudienceEntries(c, app, yield* listKeptFeedLines())
     )
-    const audience = yield* filterAudienceEntries(c, app, feed)
     return yield* respondWith(
       c,
       Effect.succeed({

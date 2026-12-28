@@ -17,11 +17,13 @@
 // user id. `user_id` cascades, so an erased account takes its codes with it (S5).
 // `polling_interval` is milliseconds (the plugin stores `ms('5s')`).
 //
-// The last four columns are the loopback return, all nullable: where the
-// browser goes back to (`redirect_uri`), the machine that asked
-// (`device_name`), when it asked (`requested_at`), and — once the claimant
+// Four nullable columns are the loopback return: where the browser goes back to
+// (`redirect_uri`), the machine that asked (`device_name`), when it asked (`requested_at`), and — once the claimant
 // approves in one click — the sha256 of the single-use code the browser
 // carries back (`return_code_hash`, never the code itself).
+//
+// `key_name` is the name the program asked for its key, null when it asked for
+// none. It goes with the row: the key it named carries it from then on.
 
 import { index, integer, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import { authSchema, users } from './schema-tables'
@@ -43,6 +45,8 @@ export const deviceCodes = authSchema.table(
     deviceName: text('device_name'),
     returnCodeHash: text('return_code_hash'),
     requestedAt: timestamp('requested_at', { withTimezone: true }),
+    organizationId: text('organization_id'),
+    keyName: text('key_name'),
   },
   (table) => [
     uniqueIndex('deviceCode_deviceCode_uidx').on(table.deviceCode),

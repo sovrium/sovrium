@@ -25,7 +25,7 @@
  * on.
  */
 
-import { bindActionButtons } from './client-event-delegate'
+import { bindActionButtons, readActionConfig } from './client-event-delegate'
 import type { FillDetail } from './event-bus'
 
 type FillControl = HTMLInputElement | HTMLTextAreaElement
@@ -67,18 +67,6 @@ function applyFill(fill: Partial<FillDetail> | undefined): void {
   if (control.selectionStart !== null) control.setSelectionRange(next.length, next.length)
   control.dispatchEvent(new Event('input', { bubbles: true }))
   control.dispatchEvent(new Event('change', { bubbles: true }))
-}
-
-/**
- * The action a button carries in `data-action-config` (a fill, a seek), or
- * `undefined` when unreadable. Read loosely: each caller checks what it uses.
- */
-export function readActionConfig<T>(button: HTMLButtonElement): Partial<T> | undefined {
-  try {
-    return JSON.parse(button.getAttribute('data-action-config') ?? '') as Partial<T>
-  } catch {
-    return undefined
-  }
 }
 
 /** Bind the two doors: fill buttons, and the islands' `sovrium:fill` event. */

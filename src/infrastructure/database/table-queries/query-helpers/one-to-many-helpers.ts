@@ -9,9 +9,9 @@ import { sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { wrapDatabaseError } from '../statement/error-handling'
-import { tableIdentifier, validateColumnName } from '../statement/validation'
+import { tenantRelation, type TenantDatabase } from '../statement/tenant-relation'
+import { validateColumnName } from '../statement/validation'
 import type { DatabaseError } from '@/infrastructure/database'
-import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 /** One `one-to-many` field to resolve: the related table and its key back here. */
 export interface OneToManyFieldRequest {
@@ -42,7 +42,7 @@ const READ_FIELD_FANOUT_CONCURRENCY = 2
  * row is not a link any more and is left out.
  */
 const readFieldRows = (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   sourceIds: readonly (string | number)[],
   field: OneToManyFieldRequest
 ): Promise<ReadonlyArray<Record<string, unknown>>> => {
@@ -55,7 +55,7 @@ const readFieldRows = (
   return executeRawOn(
     dialect.kind,
     db,
-    sql`SELECT id AS related_id, CAST(${key} AS TEXT) AS source_id FROM ${tableIdentifier(field.relatedTable)} WHERE CAST(${key} AS TEXT) IN (${ids}) AND ${sql.identifier('deleted_at')} IS NULL ORDER BY id`
+    sql`SELECT id AS related_id, CAST(${key} AS TEXT) AS source_id FROM ${tenantRelation(dialect, field.relatedTable)} WHERE CAST(${key} AS TEXT) IN (${ids}) AND ${sql.identifier('deleted_at')} IS NULL ORDER BY id`
   )
 }
 
@@ -82,7 +82,7 @@ const foldFieldRows = (
  * "none" rather than "unknown".
  */
 export const readOneToMany = (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   input: ReadOneToManyInput
 ): Effect.Effect<OneToManyResult, DatabaseError> => {
   if (input.fields.length === 0 || input.sourceIds.length === 0) return Effect.succeed({})

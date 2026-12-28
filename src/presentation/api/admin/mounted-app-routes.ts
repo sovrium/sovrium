@@ -21,9 +21,8 @@
  * of D4.
  *
  * This module still speaks in terms of a `${base}` rather than of `/_admin`,
- * because it is handed the mount rather than reading the config: keeping the
- * base a parameter is what makes every rule below one rule instead of a literal
- * repeated eleven times.
+ * because it is handed the mount rather than reading the config: a parameter
+ * keeps every rule below one rule instead of a literal repeated eleven times.
  *
  * ─── AUTHORIZATION ─────────────────────────────────────────────────────────
  *
@@ -65,6 +64,8 @@ import {
 } from '@/application/use-cases/design/component-frame'
 import { COMPONENT_FRAME_BASE, toMountPath } from '@/domain/models/app/admin/mount-hrefs'
 import { consoleAdmits } from '@/domain/models/app/auth/passkeys-service'
+import { publishedReach } from '@/infrastructure/logging/request-effect'
+import { readPageSession } from '@/presentation/api/middleware/caller-reach'
 import { throwIfPageFaultInjected } from '@/presentation/api/runtime/page-fault-injection'
 import { markPageAnswerTiming } from '@/presentation/api/runtime/page-timing-mark'
 import { answerRenderFailure } from '@/presentation/api/runtime/render-failure-answer'
@@ -79,6 +80,7 @@ import {
   mountedRenderOptions,
   renderMountedErrorPage,
   watchedMountOptions,
+  type MountedPageDraw,
 } from './mounted-render-options'
 import { NOT_FOUND_PATH, respondWithSurface, statusOf } from './mounted-surface-answer'
 import type { HonoAppConfig } from '../../../application/ports/contracts/hono-app-config'
@@ -103,6 +105,7 @@ export interface MountedAppRoutesDeps {
   readonly resolveScopedMountApp: (mount: EmbeddedAppMount, operatorApp: App) => App
   readonly synthesiseMountSurface: (input: MountSurfaceInput) => Promise<MountSurfaceOutcome>
   readonly callerReaders: MountCallerReaders // the records API's readers, for the record page
+  readonly drawPage: MountedPageDraw
 }
 
 /**
@@ -131,12 +134,11 @@ interface CallerPosture {
  * custom top role (e.g. partner's `engineer`) reaches the console implicitly.
  * Returns `false` for any role resolving to no access — and for any anonymous
  * caller — which the handler treats as denied (404). Config is code-only, so
- * reachability is binary: any admin gets full access.
+ * reachability is binary: any admin gets full access, past a passkey under `requireForAdmin`.
  */
 const resolveCallerPosture = async (config: HonoAppConfig, c: Context): Promise<CallerPosture> => {
-  const session = config.getSession ? await config.getSession(c.req.raw.headers) : undefined
+  const session = await readPageSession(config, c, 'console')
   if (!session) return { hasAccess: false }
-  // `consoleAdmits` requires a passkey too, under `requireForAdmin`.
   return { session, hasAccess: consoleAdmits(session, config.app) }
 }
 
@@ -153,9 +155,8 @@ interface GrantedAccess {
  * Resolve the access decision: either a terminal `Response` (404 deny / signed-in
  * redirect) or the granted posture.
  *
- * S1 anti-enumeration: anonymous / non-admin → 404 (never 401/403) on every
- * route outside this mount's exact-match public carve-out — one document for
- * every such address, carrying the way back to the sign-in page.
+ * S1 anti-enumeration: anonymous / non-admin → 404 (never 401/403) outside this mount's
+ * exact-match public carve-out — one document, carrying the way back to the sign-in page.
  */
 const resolveAccess = async (
   mount: EmbeddedAppMount,
@@ -215,13 +216,9 @@ const renderMountedSurface = async (input: MountedRenderInput): Promise<Response
     mountPath,
     ...(posture.session ? { session: posture.session } : {}),
     language: preferredLanguage,
+    reach: publishedReach(c), // whose records it reaches
   })
-  // No `?scheme` / `?viewport` / `?expand` / `?category` channel here: every
-  // console page declares its own `page.query`, so each arrives through the
-  // interpreter clamped to a declared `enum` — a second route for the same
-  // parameter is a way for the two to disagree about what the URL said.
-  // `none`: no synthesized surface (the sign-in card) — the mount's config as authored.
-  const surfaceApp = surface.kind === 'app' ? surface.app : scopedApp
+  const surfaceApp = surface.kind === 'app' ? surface.app : scopedApp // the sign-in card has none
   // A records page reads its table's rows as the records API reads them for her.
   const operator = recordPageOperator(input, mountPath)
   const options = mountedRenderOptions({
@@ -235,7 +232,10 @@ const renderMountedSurface = async (input: MountedRenderInput): Promise<Response
   const result: PageRenderResult =
     mountPath === INTERNAL_ERROR_PATH
       ? undefined
-      : await config.renderPage(surfaceApp, mountPath, renderOptions)
+      : await deps.drawPage(
+          { c, config, app: surfaceApp, path: mountPath, session: posture.session },
+          renderOptions
+        )
   if (typeof result === 'string') {
     markPageAnswerTiming(c, posture.session, config.app) // its `Server-Timing` header
     return respondWithSurface(c, result, {

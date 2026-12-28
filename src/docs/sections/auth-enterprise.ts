@@ -13,6 +13,9 @@ import {
   SsoProviderSchema,
   SsoSamlConfigSchema,
 } from '@/domain/models/app/auth'
+import authPasskeysAdminsDoorsBody from '@/domain/models/app/auth/auth-passkeys-admins-doors.docs.md' with { type: 'file' }
+import authPasskeysAdminsOrganizationsBody from '@/domain/models/app/auth/auth-passkeys-admins-organizations.docs.md' with { type: 'file' }
+import authPasskeysAdminsBody from '@/domain/models/app/auth/auth-passkeys-admins.docs.md' with { type: 'file' }
 import authPasskeysBody from '@/domain/models/app/auth/auth-passkeys.docs.md' with { type: 'file' }
 import authPresenceBody from '@/domain/models/app/auth/auth-presence.docs.md' with { type: 'file' }
 import authScimBody from '@/domain/models/app/auth/auth-scim.docs.md' with { type: 'file' }
@@ -90,7 +93,7 @@ export const enterpriseArticles: readonly DocArticle[] = [
     slug: 'auth-passkeys',
     title: 'Passkeys',
     description:
-      'Enable passkey (WebAuthn) sign-in beside the other strategies: registering a passkey, the passkey sign-in button, and requiring one for administrators.',
+      'Enable passkey (WebAuthn) sign-in beside the other strategies: registering a passkey, the passkey sign-in button, and the host a passkey works on.',
     keywords: [
       'sovrium',
       'passkeys',
@@ -99,13 +102,73 @@ export const enterpriseArticles: readonly DocArticle[] = [
       'passwordless',
       'security key',
       'rpName',
-      'requireForAdmin',
     ],
     order: 7024,
     sidebarLabel: 'Passkeys',
     body: authPasskeysBody,
     documents: [PasskeysConfigSchema],
-    stories: ['US-AUTH-PASSKEYS-001', 'US-AUTH-PASSKEYS-002', 'US-AUTH-PASSKEYS-003'],
+    stories: ['US-AUTH-PASSKEYS-001', 'US-AUTH-PASSKEYS-003'],
+  }),
+  defineArticle({
+    slug: 'auth-passkeys-admins',
+    title: 'Passkeys for Administrators',
+    description:
+      'Ask every administrator for a passkey: turning it on, adding and removing passkeys, a lost device, scripts and AI clients.',
+    keywords: [
+      'sovrium',
+      'passkeys',
+      'requireForAdmin',
+      'administrators',
+      'admin plane',
+      'API key',
+      '404',
+    ],
+    order: 7024.5,
+    sidebarLabel: 'Passkeys for Admins',
+    body: authPasskeysAdminsBody,
+    documents: [],
+    stories: ['US-AUTH-PASSKEYS-002'],
+  }),
+  defineArticle({
+    slug: 'auth-passkeys-admins-doors',
+    title: "What Asks for an Admin's Passkey",
+    description:
+      'With passkeys required of admins: what answers 404 to a password session or an API key, what an agent refuses, and what an admin keeps without one.',
+    keywords: [
+      'sovrium',
+      'passkeys',
+      'requireForAdmin',
+      'administrators',
+      'API key',
+      'agents',
+      'approvals',
+      '404',
+    ],
+    order: 7024.6,
+    sidebarLabel: 'What Asks for a Passkey',
+    body: authPasskeysAdminsDoorsBody,
+    documents: [],
+    stories: [],
+  }),
+  defineArticle({
+    slug: 'auth-passkeys-admins-organizations',
+    title: 'Admin Passkeys with Customer Organizations',
+    description:
+      'With passkeys required of admins in an app serving customer organisations: what a password session, a key or an automation of an administrator still reaches.',
+    keywords: [
+      'sovrium',
+      'passkeys',
+      'requireForAdmin',
+      'organizations',
+      'customers',
+      'staff',
+      'API key',
+    ],
+    order: 7024.7,
+    sidebarLabel: 'Admin Passkeys and Customers',
+    body: authPasskeysAdminsOrganizationsBody,
+    documents: [],
+    stories: ['US-AUTH-PASSKEYS-004'],
   }),
   defineArticle({
     slug: 'auth-presence',

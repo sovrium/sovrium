@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { parseJsonOr } from '@/domain/kernel/format/json-text'
+import { parseSentJsonOr } from '@/domain/kernel/format/sent-json-text'
 import { sanitizeRecordRichText } from '@/domain/kernel/sanitize/html-sanitization'
 import {
   ALL_LANGUAGES,
@@ -15,6 +15,7 @@ import { serializeDriverValue } from '@/domain/models/app/tables/driver-value-se
 import { isSingleAttachmentFieldType } from '@/domain/models/app/tables/field-type-classifier-service'
 import { servedSheetDocument } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-read-service'
 import { signatureForRead } from '@/domain/models/app/tables/fields/field-types/media/signature-value-validation'
+import { withoutOrganization } from '@/domain/models/app/tables/hidden-engine-column-service'
 import { toStringRelationshipValue } from '@/domain/models/app/tables/record-id-service'
 import { TEXT_STORED_JSON_FIELD_TYPES } from '@/domain/models/app/tables/stored-json-service'
 import { fieldTypeOf, findTableByName } from '@/domain/models/app/tables/table-lookup-service'
@@ -296,7 +297,7 @@ const coerceBooleanField = (
  * Only applies to the {@link JSON_DESERIALIZED_FIELD_TYPES} field types and only
  * when the value is a string (the SQLite case). On PostgreSQL the value is
  * already a native array/object, so this is a no-op — which also makes
- * double-application idempotent. A string that fails to parse is left unchanged.
+ * double-application idempotent. A string that is no JSON, or is past its bound, is left unchanged.
  */
 const deserializeJsonField = (
   fieldName: string,
@@ -306,7 +307,7 @@ const deserializeJsonField = (
 ): RecordFieldValue => {
   if (typeof value !== 'string') return value
   if (!isJsonDeserializedField(app, tableName, fieldName)) return value
-  return parseJsonOr(value, value) as RecordFieldValue
+  return parseSentJsonOr(value, value) as RecordFieldValue
 }
 
 /**
@@ -627,7 +628,7 @@ export const transformRecord = (
     // The sheet summaries are no field: a list serves each in place of its document.
     _sheet_summaries: _sheetSummaries,
     ...liveFields
-  } = record
+  } = withoutOrganization(record, options)
 
   // A live record carries no deletion timestamp: the key rides in `fields` only
   // when it holds a value, i.e. on a record read from the trash or through

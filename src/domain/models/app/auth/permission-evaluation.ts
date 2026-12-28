@@ -134,6 +134,9 @@ const GROUP_REFERENCE_PREFIX = 'group:'
 /** True when `entry` names a group membership rather than a role. */
 const isGroupReference = (entry: string): boolean => entry.startsWith(GROUP_REFERENCE_PREFIX)
 
+/** Prefix marking a role inside the caller's organisation, spelled here for the same reason. */
+const ORGANIZATION_REFERENCE_PREFIX = 'organization:'
+
 /** Strip the `group:` prefix, yielding the bare group name. */
 const stripGroupPrefix = (entry: string): string => entry.slice(GROUP_REFERENCE_PREFIX.length)
 
@@ -159,7 +162,11 @@ export interface PermissionCaller {
    * satisfies no role-shaped undeclared policy.
    */
   readonly role?: string
-  /** Group names the caller belongs to, matched by `group:<name>` entries. */
+  /**
+   * What the caller belongs to: group names, matched by `group:<name>` entries,
+   * and her roles inside the organisation she works in, carried as the
+   * `organization:<role>` entries they satisfy (an owner holds both).
+   */
   readonly groups?: readonly string[]
   /**
    * The caller is admin-equivalent for the app — the built-in `admin` or the
@@ -398,11 +405,11 @@ export const classifyPermissionRung = (permission: PermissionValue | undefined):
  */
 export const matchesRoleList = (roles: readonly string[], caller: PermissionCaller): boolean => {
   const groups = caller.groups ?? []
-  return roles.some((entry) =>
-    isGroupReference(entry)
-      ? groups.includes(stripGroupPrefix(entry))
-      : caller.role !== undefined && (entry === caller.role || matchesAdminEntry(entry, caller))
-  )
+  return roles.some((entry) => {
+    if (isGroupReference(entry)) return groups.includes(stripGroupPrefix(entry))
+    if (entry.startsWith(ORGANIZATION_REFERENCE_PREFIX)) return groups.includes(entry)
+    return caller.role !== undefined && (entry === caller.role || matchesAdminEntry(entry, caller))
+  })
 }
 
 /** An `admin` entry admits an admin-equivalent caller. */

@@ -46,7 +46,10 @@
  * page, only at the address of a record she may read (`admitsPresenceRecord`).
  * Any other path answers the same 404 and names nobody, so presence can neither
  * be read nor written for a page or record the caller may not open.
- * {@link admitPresence} is the one place every such check is made.
+ * {@link admitPresence} is the one place every such check is made. In an app
+ * serving several customer organisations a reader is told of the people of hers
+ * alone, whether or not the page shows a record, and staff of everybody
+ * (`hearsPresenceOf`).
  *
  * Cap: a presence stream counts against its own per-user cap — ten streams,
  * as a record subscription counts against its — and the eleventh is answered
@@ -63,8 +66,14 @@ import {
   presenceProfileOfProgram,
   type PresenceProfile,
 } from '@/application/use-cases/auth/user-presence-programs'
+import {
+  hearsPresenceOf,
+  presenceOrganizationOf,
+  type OrganizationPresence,
+} from '@/domain/models/app/auth/organization-presence-service'
 import { resolvePresencePage } from '@/domain/models/app/pages/page-presence-access-service'
 import { logError } from '@/infrastructure/logging/logger'
+import { publishedReach } from '@/infrastructure/logging/request-effect'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { runEffectSse } from '@/presentation/api/runtime/effect-sse'
@@ -73,8 +82,10 @@ import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import { admitsPresenceRecord, type WatchedRecord } from './presence-record-gate'
 import { tooManyConnectionsResponse } from './subscribe-handlers'
 import type { AcceptedRegistration } from '@/application/ports/services/live-connections'
-import type { PresenceMembership } from '@/application/ports/services/realtime-channels'
-import type { RealtimePresenceEntry } from '@/domain/models/api/realtime/realtime'
+import type {
+  PagePresence,
+  PresenceMembership,
+} from '@/application/ports/services/realtime-channels'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { DeclaredPageMatch } from '@/domain/models/app/pages/page-path-resolvability'
@@ -193,12 +204,13 @@ export async function handlePresence(
   if (admitted === undefined) return notFound(c)
 
   const userMeta = await presenceProfileOf(c, session.userId)
-  const entry: RealtimePresenceEntry = {
+  const entry: PagePresence = {
     id: session.userId,
     name: userMeta.name,
     pagePath,
     joinedAt: new Date().toISOString(),
     ...(userMeta.avatarUrl !== undefined ? { avatarUrl: userMeta.avatarUrl } : {}),
+    ...presenceOrganizationOf(publishedReach(c)),
   }
 
   // The stream counts against her presence cap: past it, the request is
@@ -272,9 +284,10 @@ function openPresenceStream(input: {
   // handled, and ending it is how the stream is ended from outside — by a
   // revocation door — without waiting for its lifetime.
   const queue = Effect.runSync(Queue.unbounded<Record<string, unknown>, Cause.Done>())
+  const hears = (said: OrganizationPresence): boolean => hearsPresenceOf(publishedReach(c), said)
   const page = { kind: 'page-presence', appId, pagePath } as const
   const unsubscribePresence = channels.listen(page, (event) => {
-    Queue.offerUnsafe(queue, event)
+    if (hears(event)) Queue.offerUnsafe(queue, event)
   })
   const end = (): void => {
     Queue.endUnsafe(queue)
@@ -298,7 +311,7 @@ function openPresenceStream(input: {
   registration.bind({ close: end })
 
   return runEffectSse(c, Stream.fromQueue(queue), (event) => ({ kind: 'data', payload: event }), {
-    preamble: [{ type: 'presence-sync', pagePath, users: membership.snapshot }],
+    preamble: [{ type: 'presence-sync', pagePath, users: membership.snapshot.filter(hears) }],
     onHeartbeat: membership.touch,
     onTerminate: () => {
       unsubscribePresence()

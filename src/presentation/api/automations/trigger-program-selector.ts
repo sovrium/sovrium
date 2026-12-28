@@ -26,13 +26,16 @@ import type { App } from '@/domain/models/app'
  * authorized operator — it runs the action chain once immediately WITHOUT
  * touching the background schedule, reusing the existing cron runner
  * (`runCronAutomationOnDemand`) and mirroring the manual trigger's auth gate
- * (default 'admin'; anonymous → 404). An automation with a manual trigger —
+ * (default 'admin'; anonymous → 404), on a session a passkey opened where the
+ * app requires one of its administrators (`signInMethod`). An automation with a manual trigger —
  * among others or alone — routes to the manual path, under that trigger's role.
  */
 export function selectTriggerProgram(input: {
   readonly name: string
   readonly app: App
   readonly userRole: string | undefined
+  /** How the caller's session was opened: read by the "run now" of a schedule alone. */
+  readonly signInMethod?: string | null | undefined
   readonly body: unknown
   readonly userId: string | undefined
   /** Told the run's id once its row lands. */
@@ -71,6 +74,7 @@ export function selectTriggerProgram(input: {
   return runsNow
     ? runCronAutomationOnDemand({
         ...shared,
+        signInMethod: input.signInMethod,
         triggerData: { body, type: 'cron', invokedOnDemand: true },
       })
     : runManualAutomation({

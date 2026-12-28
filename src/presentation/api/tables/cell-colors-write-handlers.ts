@@ -28,12 +28,14 @@
  */
 
 import { Effect } from 'effect'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import {
   colourLockRefusalProgram,
   writeCellColorsProgram,
   writeWithCellColorsProgram,
 } from '@/application/use-cases/tables/cell-colors-programs'
 import { createGetRecordProgram } from '@/application/use-cases/tables/read-record-programs'
+import { undeclaredFieldMessage } from '@/application/use-cases/tables/record-rules'
 import {
   batchUpdateRecordsRequestSchema,
   updateRecordRequestSchema,
@@ -55,7 +57,6 @@ import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin
 import { respondWith, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { validatedBody } from '@/presentation/api/runtime/validate-request'
 import { handleRouteError } from './error-handlers'
-import { undeclaredFieldMessage } from './record-rules'
 import { validateUpdateComputedFields, validateUpdateForbiddenFields } from './record-update-guards'
 import { filterAllowedFieldsWithRole } from './record-update-permissions'
 import { updateGates } from './record-write-gates'
@@ -63,11 +64,11 @@ import { guardForTable } from './row-level-guard'
 import { checkGetReadGate, readRuleAdmits } from './row-level-read-helpers'
 import { FieldValidationError, formatValidationError } from './validation'
 import type { App, Table } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
 
 /** A records-API verb, as a program answering the request (every failure answered). */
-type Verb = (c: Context, app: App) => Effect.Effect<Response, never, DomainServices>
+type Verb = (c: Context, app: App) => Effect.Effect<Response, never, RequestServices>
 
 /** One record's colours, as a write names them: fills and text colours. */
 interface ColourWrite {
@@ -154,13 +155,13 @@ const writeWithColours = (
   app: App,
   input: {
     readonly colours: readonly ColourWrite[]
-    readonly verb: Effect.Effect<Response, never, DomainServices>
+    readonly verb: Effect.Effect<Response, never, RequestServices>
     /** The answer when every record is coloured alone, without the verb. */
     readonly colourOnly?: () => Response
   }
 ) =>
   Effect.gen(function* () {
-    const { tableName } = getTableContext(c)
+    const { tableName, session } = getTableContext(c)
     const table = app.tables?.find((candidate) => candidate.name === tableName)
     if (table === undefined) return badRequest(c, cellColorsRefusal(tableName))
     // A record she may not update answers as a field write there does, before
@@ -183,7 +184,7 @@ const writeWithColours = (
       input.colourOnly !== undefined && colourOnly.length === input.colours.length
         ? Effect.map(writeCellColorsProgram(app, table, input.colours, alone), input.colourOnly)
         : writeWithCellColorsProgram(
-            { app, table, entries: input.colours, alone },
+            { app, author: session.userId, table, entries: input.colours, alone },
             input.verb,
             (answer) => answer.status === 200
           )
@@ -247,12 +248,14 @@ export const withColourUpdate = (c: Context, app: App, verb: Verb) =>
           )
         : verb(c, app)
       return yield* writeWithColours(c, app, { colours, verb: answered })
-    })
+      // Around the colours' transaction: whether the update lasts is its commit's to say.
+    }).pipe(removingFilesOfRefusedWrite)
   )
 
 /** `PATCH /records/batch`: each entry's `cellColors` and `cellTextColors`, stored together or not at all. */
 export const withColourBatch = (c: Context, app: App, verb: Verb) =>
-  runHandlerEffect(c, colourBatch(c, app, verb))
+  // Noted around the colours' transaction, as on a single update.
+  runHandlerEffect(c, removingFilesOfRefusedWrite(colourBatch(c, app, verb)))
 
 /** {@link withColourBatch}'s program. */
 const colourBatch = (c: Context, app: App, verb: Verb) =>

@@ -28,6 +28,7 @@ import { repeatGroupsOf, rowsOf } from '@/domain/models/app/forms/form-repeat-se
 import { buildCreateAuthorshipOverrides } from '@/domain/models/app/tables/authorship-fields'
 import { coerceScalarsForArrayColumns } from './coerce-array-columns'
 import { coerceEmptySelectToNull } from './coerce-empty-select'
+import type { AttachmentWriter } from '@/application/use-cases/buckets/validate-attachment-references'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -42,6 +43,7 @@ const writeGroupRows = (input: {
   readonly mapped: Readonly<Record<string, unknown>>
   readonly parentId: string
   readonly submitterUserId: string | undefined
+  readonly sender: AttachmentWriter
 }) =>
   Effect.forEach(
     repeatGroupsOf(input.form),
@@ -64,6 +66,8 @@ const writeGroupRows = (input: {
         tableName: group.table,
         // Each row's links were judged by the form before the transaction began.
         linkReader: { session, role: '', judgedByForm: true },
+        // Whoever sends the form names the files of its rows.
+        filesNamedBy: { asks: 'writer', writer: input.sender },
         returnRecords: false,
         rows: rows.map((row) => ({
           ...coerceScalarsForArrayColumns(
@@ -90,6 +94,7 @@ export const writeRepeatRows = (input: {
   readonly mapped: Readonly<Record<string, unknown>>
   readonly parentId: string | undefined
   readonly submitterUserId: string | undefined
+  readonly sender: AttachmentWriter
 }) => {
   const { parentId } = input
   if (parentId === undefined || repeatGroupsOf(input.form).length === 0) return Effect.void

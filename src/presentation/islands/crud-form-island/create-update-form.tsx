@@ -51,13 +51,19 @@ const unsavedMark = (
     ? 'true'
     : undefined
 
-/** Default submit-button label for a given CRUD operation, in the page language. */
-function defaultSubmitLabelFor(
-  operation: string,
-  strings: CrudFormIslandProps['uiStrings']
-): string {
-  if (operation === 'automation') return formString(strings, 'form.submit', 'Submit')
-  return formString(strings, 'form.update', 'Update')
+/**
+ * The submit's words: naming what the first field holds once it holds
+ * something, for a form that has such words, else the form's own, else the
+ * operation's in the page language.
+ */
+function submitLabelOf(island: CrudFormIslandProps, values: Record<string, string>): string {
+  const { namedLabel, buttonLabel, uiStrings } = island
+  const typed = namedLabel && values[island.fields[0]!.name]!.trim()
+  if (typed) return namedLabel.join(typed)
+  if (buttonLabel !== undefined) return buttonLabel
+  return island.operation === 'automation'
+    ? formString(uiStrings, 'form.submit', 'Submit')
+    : formString(uiStrings, 'form.update', 'Update')
 }
 
 /**
@@ -136,7 +142,6 @@ function CrudFormElement(props: {
   const { island, values, state, ctx, onFieldChange, autoSave, useNativeForm } = props
   const { operation, table, fields, layout } = island
   const formAction = useNativeForm ? buildNativeFormAction(table, island.recordId!) : undefined
-  const submitLabel = island.buttonLabel ?? defaultSubmitLabelFor(operation, island.uiStrings)
   const onSubmit = buildSubmitHandler(ctx)
   const binding = useFormRecordBinding(island)
 
@@ -167,7 +172,7 @@ function CrudFormElement(props: {
           redirectUrl={island.redirectUrl}
           useNativeForm={useNativeForm}
           loaded={ctx.heldValues}
-          submitLabel={submitLabel}
+          submitLabel={submitLabelOf(island, values)}
           savingLabel={savingLabelOf(island)}
           variant={island.variant}
           layout={layout}

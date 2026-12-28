@@ -39,4 +39,6 @@ export interface UserSession {
    * session a key did not open.
    */
   readonly apiKeyScope?: ApiKeyScopeAnswer
+  /** The name of that key, as its owner gave it; `null` when she gave none. */
+  readonly apiKeyName?: string | null
 }

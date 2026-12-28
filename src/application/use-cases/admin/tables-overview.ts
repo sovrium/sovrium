@@ -36,6 +36,7 @@ import {
   type TablesOverviewError,
 } from '@/application/ports/repositories/tables/tables-overview-repository'
 import { ProcessEnv } from '@/application/ports/services/process-env'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { PeriodPreset, SeriesInterval } from '@/domain/models/api/admin/envelope/period-preset'
 import type {
   TablesOverviewResponse,
@@ -169,7 +170,11 @@ function buildBucketWindows(
  */
 export const buildTablesOverview = (
   input: BuildTablesOverviewInput
-): Effect.Effect<TablesOverviewResponse, TablesOverviewError, TablesOverviewRepository> =>
+): Effect.Effect<
+  TablesOverviewResponse,
+  TablesOverviewError,
+  TablesOverviewRepository | OrganizationBoundary
+> =>
   ProcessEnv.pipe(
     Effect.flatMap((env) =>
       tablesOverviewOf(input).pipe(tablesOverviewSemaphoreOf(env).withPermits(1))
@@ -179,7 +184,11 @@ export const buildTablesOverview = (
 
 const tablesOverviewOf = (
   input: BuildTablesOverviewInput
-): Effect.Effect<TablesOverviewResponse, TablesOverviewError, TablesOverviewRepository> =>
+): Effect.Effect<
+  TablesOverviewResponse,
+  TablesOverviewError,
+  TablesOverviewRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* TablesOverviewRepository
 

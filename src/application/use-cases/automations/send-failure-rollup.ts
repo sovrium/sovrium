@@ -40,17 +40,22 @@ import {
   FAILURE_ALERT_WINDOW_MS,
   firstRecoveryAfter,
   groupHeldBackFailures,
+  lastFailures,
   mergeRollupGroups,
   selectHeldBackFailures,
+  type FinalFailure,
   type HeldBackTally,
   type RollupGroup,
 } from '@/domain/models/app/automations/automation-run-outcome-service'
 import { summariseRunError } from '@/domain/models/app/automations/failure-summary-service'
 import { deliverAutomationNotice, type AutomationNoticeContent } from './automation-notice'
 import { keepNotifiableFailures } from './notifiable-failures'
+import { shownRunError } from './run-password-view'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { AutomationRunOutcomeDatabaseError } from '@/application/ports/repositories/automations/automation-run-outcome-repository'
+import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { EmailSender } from '@/application/ports/services/email-sender'
+import type { RunHistoryJudge } from '@/application/ports/services/run-history-judge'
 import type { App } from '@/domain/models/app'
 
 /** One automation in the roll-up email. */
@@ -112,6 +117,20 @@ const withRecovery = (
     )
   })
 
+/** The failures, the one of each automation whose error is told reading as its run shows it. */
+const withErrorsAsShown = (
+  app: App,
+  held: readonly FinalFailure[]
+): Effect.Effect<readonly FinalFailure[], never, AutomationRunRepository | RunHistoryJudge> =>
+  Effect.gen(function* () {
+    const told = new Map(
+      yield* Effect.forEach(lastFailures(held), (failure) =>
+        Effect.map(shownRunError(app, failure), (error) => [failure.id, error] as const)
+      )
+    )
+    return held.map((failure) => ({ ...failure, error: told.get(failure.id) ?? null }))
+  })
+
 /** The lines one automation contributes to the roll-up. */
 const entryLines = (entry: FailureRollupEntry): readonly string[] => [
   `Automation: ${entry.name}`,
@@ -168,7 +187,12 @@ export const sendFailureRollup = (
 ): Effect.Effect<
   FailureRollupResult,
   AutomationRunOutcomeDatabaseError,
-  AutomationRunOutcomeRepository | AuthRepository | EmailSender | FailureAlertHoldBack
+  | AutomationRunOutcomeRepository
+  | AutomationRunRepository
+  | RunHistoryJudge
+  | AuthRepository
+  | EmailSender
+  | FailureAlertHoldBack
 > =>
   Effect.gen(function* () {
     const now = at ?? new Date(yield* Clock.currentTimeMillis)
@@ -181,7 +205,8 @@ export const sendFailureRollup = (
     const heldInHistory = selectHeldBackFailures(failures, hourStart, now).filter(
       (failure) => !held.alerted.has(failure.id)
     )
-    const groups = mergeRollupGroups(groupHeldBackFailures(heldInHistory), held.groups)
+    const told = yield* withErrorsAsShown(app, heldInHistory)
+    const groups = mergeRollupGroups(groupHeldBackFailures(told), held.groups)
     if (groups.length === 0 && held.overflow === undefined) return { sent: false, automations: [] }
     const automations = yield* withRecovery(groups, held.recoveries)
     const recipients = yield* deliverAutomationNotice({

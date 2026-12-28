@@ -7,7 +7,6 @@
 
 import { Effect } from 'effect'
 import {
-  StorageService,
   StorageError,
   storageObjectNotFound,
   uploadContentSize,
@@ -53,7 +52,7 @@ import { absentWhileClaimed, localObjectIdentity } from './stored-object-identit
 import { storedObjectSize } from './stored-object-size'
 import type { SpellingStore } from './catalog-guards'
 import type { OwingStore } from './store-identity'
-import type { BucketBinding } from '@/application/ports/services/storage-service'
+import type { BucketBinding, StorageMembers } from '@/application/ports/services/storage-service'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 /**
@@ -134,7 +133,7 @@ const localStorageUpload =
     client: PortableDb,
     dir: string,
     owing: Effect.Effect<OwingStore, StorageError>
-  ): StorageService['Service']['upload'] =>
+  ): StorageMembers['upload'] =>
   (key, content, mimeType, target) =>
     Effect.flatMap(owing, (localStore) =>
       localStoreUpload(client, dir, localStore, key, content, mimeType, target)
@@ -145,17 +144,16 @@ const localStoreUpload = (
   client: PortableDb,
   dir: string,
   localStore: OwingStore,
-  ...[key, content, mimeType, target]: Parameters<StorageService['Service']['upload']>
-): ReturnType<StorageService['Service']['upload']> => {
-  const { bucket, uploadedById, generatedBy, mode, filename } = uploadTargetParts(target)
+  ...[key, content, mimeType, target]: Parameters<StorageMembers['upload']>
+): ReturnType<StorageMembers['upload']> => {
+  const { bucket, mode, filename, ...behind } = uploadTargetParts(target)
   const recorded: CatalogWrite = {
     key,
     mimeType,
     size: uploadContentSize(content),
     storageProvider: 'local',
     bucket,
-    uploadedById,
-    generatedBy,
+    ...behind,
     ...(filename === undefined ? {} : { filename }),
     store: localStore.identity,
   }
@@ -187,7 +185,7 @@ const localStorageDelete =
     client: PortableDb,
     dir: string,
     owing: Effect.Effect<OwingStore, StorageError>
-  ): StorageService['Service']['delete'] =>
+  ): StorageMembers['delete'] =>
   (key: string, bucket: BucketBinding) =>
     Effect.flatMap(owing, (localStore) =>
       removeCatalogRowOwingBytes(client, localStore, key, bucket).pipe(
@@ -221,10 +219,10 @@ const localTotalBytes = async (client: PortableDb, dir: string): Promise<number>
 export const makeLocalStorage = (
   dir: string,
   client: PortableDb
-): Effect.Effect<StorageService['Service'], StorageError> =>
+): Effect.Effect<StorageMembers, StorageError> =>
   Effect.gen(function* () {
     const { spelling, owing } = yield* prepareLocalDirectory(dir, client)
-    return StorageService.of({
+    const storage: StorageMembers = {
       upload: localStorageUpload(client, dir, owing),
       downloadBounded: (key: string, bucket: BucketBinding, maxBytes: number) =>
         assertBucketBinding(client, key, bucket).pipe(
@@ -265,5 +263,6 @@ export const makeLocalStorage = (
       catalogBuckets: catalogBucketsOf(client),
       catalogFacts: catalogFactsOf(client),
       getTotalBytes: attemptStorage(() => localTotalBytes(client, dir)),
-    })
+    }
+    return storage
   }).pipe(Effect.withSpan('storage.make-local-storage'))

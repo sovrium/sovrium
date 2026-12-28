@@ -18,6 +18,14 @@
  * malformed.
  */
 
+import { isMultipartFormData } from '@/domain/kernel/format/media-type'
+import {
+  gatheredBytes,
+  NO_BYTES,
+  withPiece,
+  type GrowingBytes,
+} from '@/domain/kernel/identity/growing-bytes'
+
 /** What one slice of the body completed. */
 export type MultipartEvent =
   | { readonly kind: 'field'; readonly name: string; readonly value: string }
@@ -58,9 +66,8 @@ const decoder = new TextDecoder()
 
 /** The boundary a `multipart/form-data` content type names, or `undefined`. */
 export const multipartBoundaryOf = (contentType: string | undefined): string | undefined => {
-  if (contentType === undefined) return undefined
-  const [type, ...params] = contentType.split(';')
-  if (type?.trim().toLowerCase() !== 'multipart/form-data') return undefined
+  if (contentType === undefined || !isMultipartFormData(contentType)) return undefined
+  const [, ...params] = contentType.split(';')
   const boundary = params
     .map((param) => param.trim())
     .find((param) => param.toLowerCase().startsWith('boundary='))
@@ -117,7 +124,12 @@ const parsePartHeaders = (
 /** The part being read: a file, or a text field gathering its value. */
 type OpenPart =
   | { readonly kind: 'file' }
-  | { readonly kind: 'field'; readonly name: string; readonly value: Uint8Array }
+  | {
+      readonly kind: 'field'
+      readonly name: string
+      /** The value's bytes so far, in one buffer however many pieces they came in. */
+      readonly value: GrowingBytes
+    }
 
 /** Where the parser is in the body. */
 interface ParserState {
@@ -180,7 +192,7 @@ const stepHeaders = (state: ParserState): Step => {
   if (headers === undefined) return malformed('a part names no form field')
   const pending = state.pending.subarray(at + HEADERS_END.length)
   if (headers.filename === undefined) {
-    const part: OpenPart = { kind: 'field', name: headers.name, value: new Uint8Array(0) }
+    const part: OpenPart = { kind: 'field', name: headers.name, value: NO_BYTES }
     return { state: { phase: 'body', pending, part }, events: [], more: true }
   }
   const start: MultipartEvent = {
@@ -199,7 +211,9 @@ const partBytes = (
 ): { readonly part: OpenPart | undefined; readonly events: readonly MultipartEvent[] } => {
   if (part === undefined || bytes.length === 0) return { part, events: [] }
   if (part.kind === 'file') return { part, events: [{ kind: 'file-data', bytes }] }
-  return { part: { ...part, value: joined(part.value, bytes.slice()) }, events: [] }
+  // The first piece is copied: it is a view of the body's own slice, kept until the part ends.
+  const piece = part.value.length === 0 ? bytes.slice() : bytes
+  return { part: { ...part, value: withPiece(part.value, piece) }, events: [] }
 }
 
 const stepBody = (state: ParserState, delimiters: Delimiters): Step => {
@@ -215,7 +229,13 @@ const stepBody = (state: ParserState, delimiters: Delimiters): Step => {
   }
   const closing: readonly MultipartEvent[] =
     added.part?.kind === 'field'
-      ? [{ kind: 'field', name: added.part.name, value: decoder.decode(added.part.value) }]
+      ? [
+          {
+            kind: 'field',
+            name: added.part.name,
+            value: decoder.decode(gatheredBytes(added.part.value)),
+          },
+        ]
       : [{ kind: 'file-end' }]
   const pending = state.pending.subarray(at + delimiters.between.length)
   return {
@@ -242,16 +262,21 @@ const step = (state: ParserState, delimiters: Delimiters): Step => {
 
 /** Run steps until the pending bytes can complete nothing more. */
 const runSteps = (
-  state: ParserState,
-  delimiters: Delimiters,
-  events: readonly MultipartEvent[]
+  from: ParserState,
+  delimiters: Delimiters
 ):
   | { readonly state: ParserState; readonly events: readonly MultipartEvent[] }
   | MultipartMalformed => {
-  const next = step(state, delimiters)
-  if ('kind' in next) return next
-  const all = [...events, ...next.events]
-  return next.more ? runSteps(next.state, delimiters, all) : { state: next.state, events: all }
+  const events: MultipartEvent[] = []
+  let state = from
+  while (true) {
+    const next = step(state, delimiters)
+    if ('kind' in next) return next
+    // eslint-disable-next-line no-restricted-syntax -- a sender chooses how many parts one slice completes: copying the list for each would cost their square
+    events.push(...next.events)
+    if (!next.more) return { state: next.state, events }
+    ;({ state } = next)
+  }
 }
 
 /** A parser for one body: feed it the slices in order, then tell it the body ended. */
@@ -281,7 +306,7 @@ export const createMultipartParser = (
   return {
     feed: (slice) => {
       const pending = joined(current.state.pending, slice)
-      const ran = runSteps({ ...current.state, pending }, delimiters, [])
+      const ran = runSteps({ ...current.state, pending }, delimiters)
       if ('kind' in ran) return ran
       current.state = ran.state
       return ran.events

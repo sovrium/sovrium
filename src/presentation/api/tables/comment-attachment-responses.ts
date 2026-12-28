@@ -6,18 +6,21 @@
  */
 
 import { Effect } from 'effect'
+import { besideRecordsOf } from '@/application/use-cases/tables/caller-reach'
 import {
   listCommentFiles,
   storeCommentFiles,
   type CommentAttachmentRefused,
   type IncomingCommentFile,
 } from '@/application/use-cases/tables/comment-attachment-programs'
+import { writeOwnerGoneIn } from '@/domain/errors/organization-erasing-error'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { MAX_COMMENT_ATTACHMENTS } from '@/domain/models/api/tables/comments'
 import { logError } from '@/infrastructure/logging/logger'
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
 import { readUploadedBytes } from '@/presentation/api/runtime/multipart-file'
-import { SpooledFormFile } from '@/presentation/api/runtime/streamed-multipart-body'
+import { toErrorResponse } from '@/presentation/api/runtime/run-effect'
+import { SpooledFormFile } from '@/presentation/api/runtime/spooled-form-file'
 import type {
   CommentAttachmentRecord,
   NewCommentAttachment,
@@ -217,16 +220,24 @@ const refusedResponse = (c: Context, refused: CommentAttachmentRefused): Respons
  * Judge and store a post's files for `userId`, answering the rows the comment
  * is written with, or the refusal. Nothing is stored for a refused file.
  */
-export const storeCommentPostFiles = (c: Context, userId: string, files: readonly File[]) =>
+export const storeCommentPostFiles = (
+  c: Context,
+  userId: string,
+  post: { readonly table: { readonly name: string }; readonly files: readonly File[] }
+) =>
   Effect.gen(function* () {
+    const { table, files } = post
     if (files.length === 0) return [] as readonly NewCommentAttachment[]
     const stored = yield* readCommentFiles(files).pipe(
       Effect.flatMap((incoming) => storeCommentFiles({ userId, files: incoming })),
+      // Filed with the organisation the comment is.
+      besideRecordsOf(table.name),
       Effect.result
     )
     if (stored._tag === 'Success') return stored.success
     const { failure } = stored
     if (failure._tag === 'CommentAttachmentRefused') return refusedResponse(c, failure)
+    if (writeOwnerGoneIn(failure)) return toErrorResponse(c, failure)
     logError('[comments] storing a comment file failed', failure)
     return c.json(
       errorBody({ error: 'The files could not be stored.', code: ApiErrorCode.STORAGE_ERROR }),

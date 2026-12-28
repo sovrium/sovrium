@@ -8,13 +8,22 @@
 import { defineSection } from './define'
 import { upgrade048Articles } from './guides-ops-detail'
 import { upgradeEarlierArticles } from './guides-ops-earlier'
+import { upgradeFrom051Articles } from './guides-ops-from-0-51'
 import type { DocSection } from './define'
 
 /**
  * The upgrade notes' rail groups. A rail group holds at most twenty
- * articles, so the notes of 0.48 and of earlier releases, split out of the
- * upgrade guide, are filed here.
+ * articles, so the notes from 0.51, of 0.48 and of earlier releases, split out
+ * of the upgrade guide, are filed here.
  */
+export const upgradeFrom051: DocSection = defineSection({
+  slug: 'upgrade-from-0-51-notes',
+  title: 'Upgrading From 0.51',
+  order: 10_605,
+  tab: 'guides',
+  articles: upgradeFrom051Articles,
+})
+
 export const upgrade048: DocSection = defineSection({
   slug: 'upgrade-0-48-notes',
   title: 'Upgrading to 0.48',

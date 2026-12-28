@@ -130,25 +130,36 @@ function holdUntilLeft(ctx: SubmitContext): void {
 }
 
 /**
+ * Whether the submit wrote a record: a form running an automation or opening
+ * an organisation names no table.
+ */
+const writesRecord = (
+  ctx: SubmitContext
+): ctx is SubmitContext & {
+  readonly operation: 'update' | 'delete'
+  readonly tableName: string
+} => !!ctx.tableName
+
+/**
  * Announce a saved update or delete as `sovrium:crud-success` on `document`:
  * an open drawer or dialog the form sits in closes on it, and the page's
  * write entry point, which already applied this write, does not apply it a
  * second time (`runtime/apply-write-refresh.ts`).
  *
- * `automation` operations are excluded: they have no record-table context.
+ * A form that wrote no record announces none: it has no record-table context. An
+ * `endpoint` form never comes here: its own module ends it (`endpoint-submit.ts`).
  * The event runs BEFORE the success page or the move on, so the drawer
  * closes before the reader is moved.
  */
 function dispatchCrudSuccess(ctx: SubmitContext, result: MutationResult): void {
-  if (typeof ctx.tableName !== 'string') return
-  if (ctx.operation === 'automation') return
+  if (!writesRecord(ctx)) return
   const recordId =
     typeof result.record?.['id'] === 'string' || typeof result.record?.['id'] === 'number'
       ? String(result.record['id'])
       : ctx.recordId
   dispatchIslandEvent('sovrium:crud-success', {
     table: ctx.tableName,
-    operation: ctx.operation,
+    operation: ctx.operation as 'update' | 'delete',
     ...(recordId !== undefined && { recordId }),
     ...(ctx.close === false && { close: false }),
   })
@@ -172,9 +183,7 @@ function successMoveAddress(ctx: SubmitContext, result: MutationResult): string 
  * unless it shows a success page, which would be closed before anyone read it.
  */
 function closesOverlay(ctx: SubmitContext): boolean {
-  if (ctx.close !== undefined) return ctx.close
-  const wroteRecord = typeof ctx.tableName === 'string' && ctx.operation !== 'automation'
-  return wroteRecord && !(ctx.successPage && ctx.operation !== 'delete')
+  return ctx.close ?? (writesRecord(ctx) && !(ctx.successPage && ctx.operation !== 'delete'))
 }
 
 export function handleMutationSuccess(ctx: SubmitContext, result: MutationResult): void {

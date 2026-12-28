@@ -16,7 +16,7 @@ import { recordPassesReadPredicate } from '@/application/use-cases/tables/permis
 import { tableEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
-import { runOnDomain, type DomainContext } from '@/infrastructure/logging/request-effect'
+import { runOnDomain, type RequestContext } from '@/infrastructure/logging/request-effect'
 import type { AuthorizationCaller } from '@/application/use-cases/tables/permissions/authorization-caller'
 import type { App, Table } from '@/domain/models/app'
 import type {
@@ -103,7 +103,7 @@ export async function resolveUserContextOrUndefined(input: {
   readonly table: Table
   readonly app: App
   /** The server runtime's services, built once at boot: nothing is rebuilt per call. */
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
 }): Promise<CurrentUserContext | undefined> {
   const { caller, authority, table, app, domainContext } = input
   const { userId } = caller

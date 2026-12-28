@@ -42,29 +42,32 @@ const laterWait = (a: Date | null | undefined, b: Date | null | undefined): Date
 
 /**
  * Carry the deletes owed on `from` to `to`. A key owed on both is owed once,
- * on `to`, under a fresh token and the later of the two waits: a clearing
- * attempt that read either entry finds its token gone, and the delete stays
- * owed until the next attempt confirms it. Answers how many entries `from` held.
+ * on `to`, under a fresh token, the later of the two waits and whichever
+ * organisation either names: a clearing attempt that read either entry finds its
+ * token gone, and the delete stays owed until the next attempt confirms it.
+ * Answers how many entries `from` held.
  */
-const rekeyOwed = async (writer: PortableDb, from: string, to: string): Promise<number> => {
+const rekeyOwed = async (writer: LedgerWriter, from: string, to: string): Promise<number> => {
   const owed = owedObjectDeletesTable()
   const moving = await writer
-    .select({ key: owed.key, notBefore: owed.notBefore })
+    .select({ key: owed.key, notBefore: owed.notBefore, organizationId: owed.organizationId })
     .from(owed)
     .where(eq(owed.store, from))
-  const movingWait = new Map(moving.map((entry) => [entry.key, entry.notBefore] as const))
+  const movingEntry = new Map(moving.map((entry) => [entry.key, entry] as const))
   for (const chunk of chunksOf(moving.map((entry) => entry.key))) {
     const both = await writer
-      .select({ key: owed.key, notBefore: owed.notBefore })
+      .select({ key: owed.key, notBefore: owed.notBefore, organizationId: owed.organizationId })
       .from(owed)
       .where(and(eq(owed.store, to), inArray(owed.key, [...chunk])))
     const twice = both.map((entry) => entry.key)
     for (const entry of both) {
+      const moved = movingEntry.get(entry.key)
       await writer
         .update(owed)
         .set({
           token: crypto.randomUUID(),
-          notBefore: laterWait(entry.notBefore, movingWait.get(entry.key)),
+          notBefore: laterWait(entry.notBefore, moved?.notBefore),
+          organizationId: entry.organizationId ?? moved?.organizationId ?? null,
         })
         .where(and(eq(owed.store, to), eq(owed.key, entry.key)))
     }
@@ -98,16 +101,15 @@ export const rekeyStoreRecords = async (
   writer: LedgerWriter,
   move: { readonly from: string; readonly to: string } & RekeyParts
 ): Promise<RekeyedRecords> => {
-  const db = writer as PortableDb
   const { from, to } = move
-  const owedMoved = move.owed === false ? 0 : await rekeyOwed(db, from, to)
+  const owedMoved = move.owed === false ? 0 : await rekeyOwed(writer, from, to)
   if (move.holds !== false) {
     const holds = replaceHoldsTable()
-    await db.update(holds).set({ store: to }).where(eq(holds.store, from))
+    await writer.update(holds).set({ store: to }).where(eq(holds.store, from))
   }
   if (!move.files) return { files: 0, owed: owedMoved }
   const catalog = fileStorageMetadataTable()
-  const filesMoved = await db
+  const filesMoved = await writer
     .update(catalog)
     .set({ store: to })
     .where(eq(catalog.store, from))

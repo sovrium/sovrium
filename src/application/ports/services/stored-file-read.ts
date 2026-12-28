@@ -23,6 +23,7 @@ import {
   storageObjectTooLarge,
   UNATTRIBUTED_BUCKET,
 } from './storage-service'
+import type { OrganizationBoundary } from './organization-boundary'
 import type { BucketBinding, StorageService } from './storage-service'
 
 /**
@@ -36,7 +37,7 @@ export const recordedSizeIn = (
   key: string,
   bucket: BucketBinding,
   ceiling: number = Number.POSITIVE_INFINITY
-): Effect.Effect<number, StorageError> =>
+): Effect.Effect<number, StorageError, OrganizationBoundary> =>
   storage.getMetadata(key, bucket).pipe(
     Effect.map((meta) => meta.size),
     Effect.catchIf(
@@ -60,7 +61,7 @@ export const readRecordedIn = (
   storage: StorageService['Service'],
   key: string,
   bucket: BucketBinding
-): Effect.Effect<Uint8Array, StorageError> =>
+): Effect.Effect<Uint8Array, StorageError, OrganizationBoundary> =>
   Effect.flatMap(recordedSizeIn(storage, key, bucket, FILE_SOURCE_MAX_BYTES), (size) =>
     storage.downloadBounded(key, bucket, size)
   )

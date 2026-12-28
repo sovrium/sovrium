@@ -90,10 +90,14 @@ import type { LinkReader } from './linked-row-visibility'
 import type { BatchScope } from './record-batch-steps'
 import type { StoredRow } from './record-update-orchestration'
 import type { UpsertRowDrafter } from '@/application/ports/repositories/tables/batch-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { FilesNamedBy } from '@/application/use-cases/buckets/files-named-by'
 import type { DataProtectionBlockedError } from '@/domain/errors/data-protection-blocked-error'
 
 /** A bulk write that echoes the records it wrote. */
 interface EchoingBatch extends BatchScope {
+  /** Who names the files the rows store, stated by every road: asked on the rows as stored. */
+  readonly filesNamedBy: FilesNamedBy
   readonly returnRecords?: boolean
   /** Whose read rules judge the rows the batch links to. */
   readonly linkReader: LinkReader
@@ -106,13 +110,13 @@ export function batchCreateWithSideEffects(
     readonly rows: readonly StoredRow[]
   }
 ) {
-  const { session, app, tableName, linkReader } = input
+  const { session, app, tableName, linkReader, filesNamedBy } = input
   const write = checkedWriteRows(app, tableName, input.rows).pipe(
     Effect.tap((rows) => authorizeBatchCreateRules(ruleScope(input), rows)),
     Effect.zip(engineMergesAiBaseline),
     Effect.flatMap(([rows, isSqlite]) =>
       batchCreateProgram({
-        ...{ session, tableName, app, linkReader },
+        ...{ session, tableName, app, linkReader, filesNamedBy },
         recordsData: rows.map((fields) => ({
           ...mergeCreateAiBaseline(input, fields, isSqlite),
         })),
@@ -145,7 +149,11 @@ export function batchCreateWithSideEffects(
  */
 const withoutBatchMaskedEchoes = <T extends { readonly id: string; readonly fields: StoredRow }>(
   input: BatchScope & { readonly records: readonly T[]; readonly linkReader: LinkReader }
-): Effect.Effect<readonly T[], DatabaseError | DataProtectionBlockedError, TableRepository> => {
+): Effect.Effect<
+  readonly T[],
+  DatabaseError | DataProtectionBlockedError,
+  TableRepository | OrganizationBoundary
+> => {
   const callers = [{ role: input.linkReader.role, groups: input.userGroups ?? [] }]
   const masked = maskedFieldNamesFor(input.app, input.tableName, callers)
   const touches = input.records.some((record) =>
@@ -203,7 +211,7 @@ function batchUpdateAccepting(
   input: BatchUpdateInput,
   acceptedProposals: Readonly<Record<string, readonly string[]>>
 ) {
-  const { session, app, tableName, linkReader } = input
+  const { session, app, tableName, linkReader, filesNamedBy } = input
   const acceptedOf = (recordId: string): ReadonlySet<string> =>
     new Set(acceptedProposals[recordId] ?? [])
   const write = checkedUpdateRows(input).pipe(
@@ -216,6 +224,7 @@ function batchUpdateAccepting(
     Effect.flatMap(({ recordsData, judge }) =>
       batchUpdateProgram({
         ...{ session, tableName, app, linkReader, recordsData, judge, acceptedProposals },
+        ...{ filesNamedBy },
         ...(input.returnRecords === undefined ? {} : { returnRecords: input.returnRecords }),
       })
     ),
@@ -342,6 +351,7 @@ export function upsertWithSideEffects(
     readonly hiddenIds?: readonly string[]
     readonly returnRecords: boolean
     readonly linkReader?: LinkReader
+    readonly filesNamedBy: FilesNamedBy // as on a batch create
   }
 ) {
   const { session, app, tableName } = input
@@ -356,7 +366,7 @@ export function upsertWithSideEffects(
       Effect.flatMap(authorizeUpsertRules(ruleScope(input), merge), (rules) =>
         upsertProgram(session, tableName, {
           ...{ ...merge, judge: bothJudges(rules, maskJudge), app, drafted },
-          returnRecords: input.returnRecords,
+          ...{ returnRecords: input.returnRecords, filesNamedBy: input.filesNamedBy },
           ...(input.linkReader === undefined ? {} : { linkReader: input.linkReader }),
         })
       )

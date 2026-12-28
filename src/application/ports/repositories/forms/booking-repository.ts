@@ -6,6 +6,7 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 
 /** Database error for the bookings of appointment questions. */
 export class BookingDatabaseError extends Data.TaggedError('BookingDatabaseError')<{
@@ -60,7 +61,7 @@ export interface BookingLink {
  */
 export class BookingRepository extends Context.Service<
   BookingRepository,
-  {
+  WithinOrganization<{
     /**
      * The live rows holding a place that overlap `[from, to)`: a seat set,
      * whatever the status, not in the trash. One read of the table.
@@ -106,5 +107,5 @@ export class BookingRepository extends Context.Service<
 
     /** Delete every link whose booking started before `before`; the count deleted. */
     readonly sweepStartedLinks: (before: Date) => Effect.Effect<number, BookingDatabaseError>
-  }
+  }>
 >()('BookingRepository') {}

@@ -16,6 +16,7 @@ import type { UserMetadataWithImage } from '@/application/ports/contracts/user-m
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { ActivityHistoryEntry } from '@/application/ports/repositories/analytics/activity-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 import type { App } from '@/domain/models/app'
 import type { PermissionCaller } from '@/domain/models/app/auth/permission-evaluation'
@@ -82,7 +83,7 @@ type ChangesReader = (changes: unknown) => unknown
  */
 const changesReaderOf = (
   config: GetRecordHistoryConfig
-): Effect.Effect<ChangesReader, never, DataSourceRepository> => {
+): Effect.Effect<ChangesReader, never, DataSourceRepository | OrganizationBoundary> => {
   const { app, tableName } = config
   return recordHistoryCallersProgram(config).pipe(
     Effect.map(
@@ -106,7 +107,11 @@ export const recordHistoryCallersProgram = (
   > & {
     readonly userGroups?: readonly string[]
   }
-): Effect.Effect<readonly PermissionCaller[], never, DataSourceRepository> => {
+): Effect.Effect<
+  readonly PermissionCaller[],
+  never,
+  DataSourceRepository | OrganizationBoundary
+> => {
   const { app, tableName, session, recordId } = config
   const caller = { role: config.userRole, groups: config.userGroups ?? [] }
   return readerRowsOf(app, tableName, { ...caller, session }).pipe(
@@ -166,7 +171,7 @@ export function getRecordHistoryProgram(config: GetRecordHistoryConfig): Effect.
     }
   },
   DatabaseError | NotFoundError,
-  ActivityRepository | DataSourceRepository
+  ActivityRepository | OrganizationBoundary | DataSourceRepository | OrganizationBoundary
 > {
   return Effect.gen(function* () {
     const activityRepo = yield* ActivityRepository
@@ -227,7 +232,11 @@ export const readRecordVersionEntriesProgram = (config: {
   readonly session: Readonly<UserSession>
   readonly tableName: string
   readonly recordId: string
-}): Effect.Effect<readonly ActivityHistoryEntry[], DatabaseError, ActivityRepository> =>
+}): Effect.Effect<
+  readonly ActivityHistoryEntry[],
+  DatabaseError,
+  ActivityRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const activityRepo = yield* ActivityRepository
     const { entries } = yield* activityRepo.getRecordHistory({ ...config, sortOrder: 'asc' })
@@ -244,7 +253,7 @@ export const labelRecordVersionProgram = (
 ): Effect.Effect<
   ServedHistoryEntry | undefined,
   DatabaseError,
-  ActivityRepository | DataSourceRepository
+  ActivityRepository | OrganizationBoundary | DataSourceRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const activityRepo = yield* ActivityRepository

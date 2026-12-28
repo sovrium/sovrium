@@ -102,13 +102,22 @@ export function buildErrorReportUrl(
 /** The most rows one import call carries; a file is sent in chunks of this size. */
 const IMPORT_CHUNK = 100
 
-/** What the route's answer to one chunk means to the import, read from the write's answer. */
-const sendAnswerOf = (answer: WriteAnswer): SendAnswer => {
-  const { status, body } = answer
-  if (status !== undefined && status >= 200 && status < 300) return body as SendAnswer
-  if (status !== 400 && status !== 409) return undefined
-  const message = (body as { readonly message?: string } | undefined)?.message
-  return { refused: message ?? (status === 409 ? 'Conflict' : 'Bad Request') }
+/** The answers refusing rows, for what they hold or for being too much at once, unless one says more. */
+const REFUSALS: Readonly<Record<number, string>> = {
+  400: 'Bad Request',
+  409: 'Conflict',
+  413: 'Too large',
+}
+
+/**
+ * What the route's answer to one chunk means to the import, read from the write's
+ * answer: any failure but a refusal of its rows stops the import.
+ */
+const sendAnswerOf = ({ status = 0, body }: WriteAnswer): SendAnswer => {
+  if (status >= 200 && status < 300) return body as SendAnswer
+  const refused = REFUSALS[status]
+  if (refused === undefined) return undefined
+  return { refused: (body as { readonly message?: string } | undefined)?.message ?? refused }
 }
 
 interface RunImportParams {
@@ -149,11 +158,11 @@ export async function runImport(params: RunImportParams): Promise<ImportResult> 
   let answers: readonly WriteAnswer[] = []
   const address = `/api/tables/${encodeURIComponent(tableName)}/records/import`
   // Each chunk is a part of the write: its counts when written, the route's reason
-  // when it refuses the rows (400 or 409), nothing when the import must stop.
+  // when it refuses the rows (400, 409 or 413), nothing when the import must stop.
   const settled = await settleChunks(chunks, async (sent) => {
     const records = sent.map(({ record }) => record)
-    const mergeOn = uniqueField === undefined ? {} : { mergeOn: uniqueField }
-    const answer = await sendPart(address, { records, strategy, ...mergeOn }, write)
+    // No unique field: `mergeOn` is undefined, which the JSON body leaves out.
+    const answer = await sendPart(address, { records, strategy, mergeOn: uniqueField }, write)
     answers = [...answers, answer]
     return sendAnswerOf(answer)
   })

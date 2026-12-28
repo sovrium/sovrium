@@ -10,7 +10,8 @@
  *
  * The request sits on the burst's first held run, not on a step: approving it
  * releases every run the automation held since that run, in creation order,
- * with the same claim as the shell; rejecting it discards them. The answer
+ * with the same claim as the shell; rejecting it discards them. A burst is one
+ * organisation's: the runs the automation held of the others are left waiting. The answer
  * returns once the request is claimed; the runs go on in the background.
  * A request on any other run is not this module's: the caller resumes it.
  */
@@ -23,7 +24,7 @@ import { discardHeldRuns, releaseHeldRuns } from './held-runs'
 import { startInTrackedBackground } from './tracked-background'
 import type { App } from '@/domain/models/app'
 
-/** The run a request sits on, when it is a held run: its automation and when it was held. */
+/** The run a request sits on, when it is a held run: its automation, its organisation, when it was held. */
 const heldRunOf = (runId: string) =>
   Effect.gen(function* () {
     const repo = yield* AutomationRunRepository
@@ -32,7 +33,11 @@ const heldRunOf = (runId: string) =>
     const [row] = yield* repo.listHeldRuns({ automationId: run.automationId, runId, limit: 1 })
     return row === undefined
       ? undefined
-      : { automationName: run.automationName, since: row.createdAt }
+      : {
+          automationName: run.automationName,
+          since: row.createdAt,
+          burst: { organizationId: run.organizationId },
+        }
   }).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => logError('[automations] the run of an approval could not be read', cause))
@@ -67,7 +72,7 @@ export const resolveHeldBurst = Effect.fn('automations.resolve-held-burst')(func
       status: input.decision,
     })
   }
-  const target = { app: input.app, automationName: held.automationName, since: held.since }
+  const target = { app: input.app, ...held }
   const actor = { id: userId ?? null, type: 'user' as const, role: 'operator' as const }
   yield* startInTrackedBackground(
     'approval',

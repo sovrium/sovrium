@@ -30,6 +30,7 @@ import type {
   AuthDatabaseError,
   AuthRepository,
 } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -77,7 +78,7 @@ export const listAutomationApprovals = (input: {
 }): Effect.Effect<
   readonly ListedApproval[],
   AutomationApprovalDatabaseError,
-  AutomationApprovalRepository
+  AutomationApprovalRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AutomationApprovalRepository

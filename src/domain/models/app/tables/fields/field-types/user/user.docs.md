@@ -53,6 +53,7 @@ tables:
 - A required field, or one in the primary key: the record is deleted for good with the account, trashed ones included. Her own export lists these records first.
 - A record linking to a deleted one follows its relationship's `onDelete`: `cascade` deletes it, `set-null` clears the link. Under `restrict`, or with no `onDelete`, the erasure stops, changes nothing, and is tried again at the next sweep; other accounts due are still erased.
 - Erasing an account takes it out of every `allowMultiple` list; the others stay in order.
+- In an app serving customer organisations, a record of a table that is not shared stays when the account that filed it is erased, and its `created-by` reads empty. A row rule comparing it to the signed-in person then matches nobody.
 
 ## Prove it live
 

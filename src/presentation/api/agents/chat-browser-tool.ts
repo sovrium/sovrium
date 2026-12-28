@@ -20,6 +20,7 @@ import type {
   ChatToolDefinition,
 } from '@/application/ports/services/ai-service'
 import type { BrowserDriver } from '@/application/ports/services/browser-driver'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ChatAction } from '@/domain/models/api/ai/chat'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
@@ -63,7 +64,7 @@ export const executeOtherTool = (
 ): Effect.Effect<
   { readonly content: string; readonly action: ChatAction; readonly denied: boolean },
   never,
-  AiService | AgentGuard | BrowserDriver | BrowserSessionRepository
+  AiService | AgentGuard | BrowserDriver | BrowserSessionRepository | OrganizationBoundary
 > => {
   const agent = call.name === 'browser_use' ? browserAgentOf(input.app, input.agentName) : undefined
   if (agent === undefined) {

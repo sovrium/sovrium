@@ -123,6 +123,17 @@ const parseSqliteUrl = (raw: string): string => {
   return path.resolve(strippedPath)
 }
 
+/**
+ * The file a SQLite address names, as it is written there: a relative path
+ * stays relative. `undefined` for an address that names no file (PostgreSQL, a
+ * database in memory, or one no server starts on). Never throws.
+ */
+export const sqliteFileOf = (address: string): string | undefined => {
+  const scheme = SQLITE_SCHEME_RE.exec(address)?.[0]
+  const file = scheme === undefined ? '' : address.slice(scheme.length)
+  return file === '' ? undefined : file
+}
+
 /** A PostgreSQL address's scheme, case-insensitive (RFC 3986). */
 const POSTGRES_SCHEME = /^postgres(ql)?:\/\//i
 

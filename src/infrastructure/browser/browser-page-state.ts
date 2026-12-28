@@ -13,7 +13,6 @@ import {
   type GuardDecision,
 } from './browser-host-guard'
 import { resolvedAddressRefusal, resolvedConnectableHosts } from './browser-host-resolution'
-import { networkLockdownSource } from './browser-network-lockdown-runtime'
 import { followGestureNavigations, narrowCarry, type PendingCarry } from './browser-page-carry'
 import { answerDialogs } from './browser-page-dialogs'
 import { failRequest, gateRequest } from './browser-page-gate'
@@ -24,6 +23,7 @@ import type {
   BrowserSend,
   BrowserSendGate,
 } from '@/application/ports/services/browser-driver'
+import type { ChromeEgressSession } from '@/infrastructure/export/chrome-egress'
 
 /**
  * What a browser session knows about its page while it runs, and the CDP
@@ -118,6 +118,11 @@ export interface PageState {
   /** What the navigation the current gesture requested carries to the next document. */
   pendingCarry: PendingCarry | undefined
   closed: boolean
+  /** The top document on screen was served by the guard; `serving` until it commits. */
+  guarded: boolean
+  serving: boolean
+  /** The session's way out of the machine: its credential, and the end of its hosts. */
+  egress: ChromeEgressSession | undefined
   /** The submission gate; its policy is `undefined` when nothing is gated. */
   readonly gate: SendGateState
 }
@@ -177,6 +182,9 @@ export const newPageState = (
   inputInFlight: false,
   pendingCarry: undefined,
   closed: false,
+  guarded: false,
+  serving: false,
+  egress: undefined,
   gate: {
     policy,
     gesture: undefined,
@@ -223,6 +231,8 @@ const followLoading = (state: PageState): void => {
   state.view.addEventListener('Runtime.executionContextsCleared', () => {
     const carry = state.pendingCarry
     state.documents += 1
+    state.guarded = state.serving
+    state.serving = false
     if (state.seal === 'open') state.seal = 'left'
     forgetPageSecrets(state)
     state.carriedSecrets = carry?.secrets ?? []
@@ -354,6 +364,7 @@ const answerPaused = async (state: PageState, send: CdpSend, paused: Paused): Pr
     return
   }
   if (decision.kind === 'serve') {
+    if (topFrame) state.serving = true
     // Not a swallow: a document that cannot be served is failed like a blocked request,
     // so the page reports it instead of waiting on a request nobody answers.
     await serveDocument(state, send, paused).catch(() => failRequest(send, paused.requestId))
@@ -378,21 +389,4 @@ export const attachChromeListeners = (state: PageState, send: CdpSend): void => 
   answerDialogs(state, send)
   followLoading(state)
   guardRequests(state, send)
-}
-
-/** The CDP domains and the interception a Chrome session turns on, after its first navigation. */
-export const enableChromeGuard = async (state: PageState, send: CdpSend): Promise<void> => {
-  await send('Page.enable')
-  const tree = await send<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree')
-  state.mainFrameId = tree.frameTree.frame.id
-  await send('Page.addScriptToEvaluateOnNewDocument', {
-    source: networkLockdownSource,
-    runImmediately: true,
-  })
-  await send('Fetch.enable', {
-    patterns: [
-      { urlPattern: '*', requestStage: 'Request' },
-      { urlPattern: '*', resourceType: 'Document', requestStage: 'Response' },
-    ],
-  })
 }

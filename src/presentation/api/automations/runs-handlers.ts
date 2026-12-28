@@ -33,6 +33,7 @@ import {
   closeCancelledRun,
 } from '@/application/use-cases/automations/run/run-cancellation'
 import { startedByHandBy, type ReadableRun } from '@/application/use-cases/automations/run-access'
+import { organizationRolesHeldBy } from '@/application/use-cases/tables/caller-reach'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import {
   replayRunRequestSchema,
@@ -84,7 +85,8 @@ export const gateActionableRun = (c: Context, app: App, id: string) =>
     if (role._tag === 'Failure') {
       return { ok: false, response: toErrorResponse(c, role.failure) } as Gated<ReadableRun>
     }
-    return mayRunManualAutomation(automation, app, role.success) ? gate : refused
+    const held = yield* organizationRolesHeldBy(starter)
+    return mayRunManualAutomation(automation, app, role.success, held) ? gate : refused
   })
 
 /** The caller's id when she started `run` by hand, `undefined` otherwise. */

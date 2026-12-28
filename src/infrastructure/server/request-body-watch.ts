@@ -11,7 +11,9 @@
  *
  * The body is handed on through a pass-through stream that reads the original
  * one part at a time, only when the handler asks for the next part, so nothing
- * is buffered here and the handler's reads keep their pace. A part is reported
+ * is buffered here and the handler's reads keep their pace. What a request is
+ * judged on before its handler runs may be read ahead ({@link readAheadOf}):
+ * those parts are kept in one buffer, handed on first. A part is reported
  * as it passes; the end is reported once, whichever way it comes: every byte
  * read (`complete`), the handler cancelling its read (it has what it needs, or
  * refused the rest), or the body breaking off (the client went).
@@ -21,6 +23,12 @@
  */
 
 import { RequestBodyReleasedError } from '@/domain/errors/request-body-released-error'
+import {
+  gatheredBytes,
+  NO_BYTES,
+  withPiece,
+  type GrowingBytes,
+} from '@/domain/kernel/identity/growing-bytes'
 
 /** How a watched body ended. */
 export type BodyEnd = 'complete' | 'cancelled' | 'broken'
@@ -48,6 +56,52 @@ export interface WatchedRequest {
   readonly release: () => void
 }
 
+/** Reading a watched body before its handler does; every byte read is still the handler's. */
+export interface ReadAhead {
+  /** The body's next part, or `undefined` at its end. Fails when the body breaks off. */
+  readonly next: () => Promise<Uint8Array | undefined>
+}
+
+const readsAhead = new WeakMap<Request, ReadAhead>()
+
+/** How to read `request`'s body ahead of its handler; `undefined` for a request not watched here. */
+export const readAheadOf = (request: Request): ReadAhead | undefined => readsAhead.get(request)
+
+/** The original's parts, one at a time, telling `watcher` of each and of the end. */
+const watchedParts = (reader: ReadableStreamDefaultReader<Uint8Array>, watcher: BodyWatcher) => {
+  const state = { ended: false, released: false }
+  const end = (how: BodyEnd): void => {
+    if (state.ended) return
+    state.ended = true
+    watcher.ended(how)
+  }
+  return {
+    next: async (): Promise<Uint8Array | undefined> => {
+      const read = await reader.read().catch((cause: unknown) => {
+        end('broken')
+        throw cause
+      })
+      if (state.released) throw new RequestBodyReleasedError()
+      if (read.done) {
+        end('complete')
+        return undefined
+      }
+      watcher.part(read.value.byteLength)
+      return read.value
+    },
+    cancel: (reason: unknown): Promise<void> => {
+      end('cancelled')
+      return reader.cancel(reason)
+    },
+    release: (): void => {
+      if (state.released) return
+      state.released = true
+      // A body already ended or cancelled has nothing left to let go.
+      reader.cancel().catch(() => undefined)
+    },
+  }
+}
+
 /**
  * `request` with its body passed through `watcher`, or `request` itself when it
  * has no body to watch. Everything else of the request, its signal included,
@@ -57,47 +111,39 @@ export const watchRequestBody = (request: Request, watcher: BodyWatcher): Watche
   if (!hasWatchableBody(request) || request.body === null) {
     return { request, release: () => undefined }
   }
-  const reader = request.body.getReader()
-  const state = { ended: false, released: false }
-  const end = (how: BodyEnd): void => {
-    if (state.ended) return
-    state.ended = true
-    watcher.ended(how)
+  const parts = watchedParts(request.body.getReader(), watcher)
+  const ahead: { kept: GrowingBytes; reading: Promise<unknown> | undefined } = {
+    kept: NO_BYTES,
+    reading: undefined,
+  }
+  const readAhead = async (): Promise<Uint8Array | undefined> => {
+    const part = await parts.next()
+    if (part !== undefined) ahead.kept = withPiece(ahead.kept, part)
+    return part
   }
   const watched = new ReadableStream<Uint8Array>(
     {
       pull: async (controller) => {
-        const read = await reader.read().catch((cause: unknown) => {
-          end('broken')
-          throw cause
-        })
-        if (state.released) {
-          controller.error(new RequestBodyReleasedError())
-          return
-        }
-        if (read.done) {
-          end('complete')
-          controller.close()
-          return
-        }
-        watcher.part(read.value.byteLength)
-        controller.enqueue(read.value)
+        // A part being read ahead is the handler's too: it comes first.
+        await ahead.reading?.catch(() => undefined)
+        const { kept } = ahead
+        ahead.kept = NO_BYTES
+        const part = kept.length > 0 ? gatheredBytes(kept) : await parts.next()
+        if (part === undefined) controller.close()
+        else controller.enqueue(part)
       },
-      cancel: (reason) => {
-        end('cancelled')
-        return reader.cancel(reason)
-      },
+      cancel: parts.cancel,
     },
     // Read the original only when the handler asks: no part waits here.
     { highWaterMark: 0 }
   )
-  return {
-    request: new Request(request, { body: watched, duplex: 'half' } as RequestInit),
-    release: () => {
-      if (state.released) return
-      state.released = true
-      // A body already ended or cancelled has nothing left to let go.
-      reader.cancel().catch(() => undefined)
+  const rebuilt = new Request(request, { body: watched, duplex: 'half' } as RequestInit)
+  readsAhead.set(rebuilt, {
+    next: () => {
+      const reading = readAhead()
+      ahead.reading = reading
+      return reading
     },
-  }
+  })
+  return { request: rebuilt, release: parts.release }
 }

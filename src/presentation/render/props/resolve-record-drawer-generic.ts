@@ -28,7 +28,7 @@
  * draws.
  */
 
-import { isAdminRole } from '@/domain/models/app/auth/permission-evaluation'
+import { isTableOfCustomers } from '@/domain/models/app/auth/console-table-view-service'
 import {
   hasDeletePermission,
   hasDeletePermissionForRoles,
@@ -154,14 +154,18 @@ export interface GenericSheetInput {
 const isSignedIn = (input: GenericSheetInput): boolean =>
   input.session !== undefined || input.host?.console !== undefined
 
-/** Whether the reader is an admin — the one reader the grants listing answers. */
-const isAdmin = (input: GenericSheetInput): boolean =>
-  input.session?.isUnrestricted === true ||
-  isAdminRole(input.session?.role) ||
-  input.host?.console?.admin === true
+/** Whether the reader administers the app — the one reader the grants listing answers. */
+const administers = (input: GenericSheetInput): boolean =>
+  input.host?.administers === true || input.host?.console?.admin === true
 
-/** Whether the reader may delete, or edit, a record of `table` — the records API's answer. */
-function mayWrite(operation: 'delete' | 'update', table: Table, input: GenericSheetInput): boolean {
+type WriteOperation = 'delete' | 'update'
+
+/** Whether the reader may delete, or edit, a record of `table`: none of the app's customers'. */
+const mayWrite = (operation: WriteOperation, table: Table, input: GenericSheetInput): boolean =>
+  !isTableOfCustomers(input.tables, table.name) && mayWriteAs(operation, table, input)
+
+/** The records API's answer to the reader, in an app whose records are its own. */
+function mayWriteAs(operation: WriteOperation, table: Table, input: GenericSheetInput): boolean {
   const { session, tables, host } = input
   if (host?.mode === 'open') {
     const check = operation === 'delete' ? hasDeletePermission : hasUpdatePermission
@@ -205,7 +209,9 @@ function consoleReportWords(input: GenericSheetInput): Readonly<Record<string, s
  */
 function commentsTab(table: Table, input: GenericSheetInput) {
   if (table.comments === undefined || !isSignedIn(input)) return undefined
-  const rights = input.host?.comments
+  const rights = isTableOfCustomers(input.tables, table.name)
+    ? { canReadComments: true, canComment: false }
+    : input.host?.comments
   const { currentLang, languages } = input.locale
   const placeholder = resolveInterpreterString('comments.placeholder', currentLang, languages)
   const emptyText = resolveInterpreterString('comments.noComments', currentLang, languages)
@@ -333,8 +339,8 @@ export function resolveGenericSheet(input: GenericSheetInput): GenericSheet | un
     tabs: {
       activity: isSignedIn(input),
       ...(comments === undefined ? {} : { comments }),
-      access: input.host?.scoped === true && isAdmin(input),
-      permissions: isAdmin(input),
+      access: input.host?.scoped === true && administers(input),
+      permissions: administers(input),
     },
     canDelete: mayWrite('delete', table, input),
     newLabel: newRecordLabel(table, input.locale.currentLang, input.locale.languages),

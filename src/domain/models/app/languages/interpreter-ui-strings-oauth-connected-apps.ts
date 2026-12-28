@@ -57,6 +57,11 @@ export const OAUTH_CONNECTED_APPS_UI_STRINGS: Readonly<
     en: 'Acts with your role: {role}',
     fr: 'Agit avec votre rôle : {role}',
   },
+  /** The organisations it works in, in an app serving several; `{organizations}` is their names. */
+  'oauthConnectedApps.organization': {
+    en: 'Works in: {organizations}',
+    fr: 'Travaille dans : {organizations}',
+  },
   /** Over the tables it reaches. */
   'oauthConnectedApps.reach': {
     en: 'Reaches these tables:',

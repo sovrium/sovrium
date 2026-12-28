@@ -355,8 +355,8 @@ export interface BrowserSessionOptions {
   readonly allowedHosts: readonly string[]
   /** A jar `exportCookies` produced, restored before the first step (Chrome). */
   readonly cookies?: string
-  /** The stored session's name, for a backend that keeps its own jar on disk (WebKit). */
-  readonly sessionName?: string
+  /** The stored session, by name and customer organisation, for a backend keeping its own jar (WebKit). */
+  readonly named?: { readonly name: string; readonly organizationId?: string }
   /** The submission gate, for a browser agent. Refuses a backend without request interception. */
   readonly sendGate?: BrowserSendGate
 }

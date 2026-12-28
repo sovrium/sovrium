@@ -330,7 +330,7 @@ const openLiveTransport = (input: LiveTransportInput): Promise<Response> => {
       sessionId: session.id,
       release: registration.release,
       bind: registration.bind,
-      recheck: recheckGrant({ c, session, table, app, fingerprint: grant.fingerprint }),
+      recheck: recheckGrant({ c, session, table, app, grant }),
       standing: accountStandingOf(c, session, app),
     })
   }

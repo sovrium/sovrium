@@ -47,6 +47,7 @@ import type {
   QueryFilterNode,
   TableReadError,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 /** The answer: refused as naming nothing, or the conditions and default order to list by. */
@@ -148,7 +149,7 @@ const recordAsRead = (
 ): Effect.Effect<
   Readonly<Record<string, unknown>> | null,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* TableRepository
@@ -173,7 +174,7 @@ export const resolveOfferedScope = (
 ): Effect.Effect<
   OfferedScope,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const found = writableLink(request)

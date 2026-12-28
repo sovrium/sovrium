@@ -40,6 +40,7 @@ Content-Type: application/json
 - At most 12 fields, 50 choices per field and a 2,000-character question.
 - A missing required field, a value outside the choices, a wrong type or a text over 4,000 characters answers `400`, naming the field. The question stays open.
 - Anyone but the person asked gets `404`. An answered question, or one open over an hour, answers `409`. A restart loses open questions.
+- With `auth.organizations`, a question waits in the organisation it was asked in: answered from another one it is `404`, and it is still open when she comes back.
 - `ask_user` is never offered to an automation, a schedule, a visitor signed in to nothing, or the buffered `POST /api/ai/chat`.
 
 ## Prove it live

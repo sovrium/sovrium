@@ -30,6 +30,7 @@
 import { Schema } from 'effect'
 import { looseIsoDateTime } from '@/domain/kernel/config-parsing/formats'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
+import { strictKeysAnnotation } from '@/domain/kernel/config-parsing/strict-keys'
 import { fieldErrorSchema } from '@/domain/models/api/error'
 
 /**
@@ -149,7 +150,7 @@ const mutationTargetSchema = Schema.Struct({
         'Relative share of traffic. Defaults to 1; a zero would silently leave the rotation.',
     }).pipe(Schema.check(Schema.isGreaterThan(0)))
   ),
-}).annotate({ identifier: 'LinkMutationTarget' })
+}).annotate(strictKeysAnnotation('LinkMutationTarget'))
 
 /**
  * Request schema for `POST /api/admin/links`.
@@ -180,7 +181,7 @@ export const createLinkRequestSchema = Schema.Struct({
   ...organisationFields,
   ...utmFields,
 })
-  .annotate({ identifier: 'CreateLinkRequest' })
+  .annotate(strictKeysAnnotation('CreateLinkRequest'))
   .pipe(
     Schema.check(
       Schema.makeFilter((value) =>
@@ -196,11 +197,17 @@ export const createLinkRequestSchema = Schema.Struct({
 /**
  * Request schema for `PATCH /api/admin/links/:slug`.
  *
- * SPARSE by construction — every field optional, and the slug is not among them.
- * A slug rename would silently break every share of the old address and orphan
- * its click history, which is keyed on the slug. Retire and re-mint instead.
+ * SPARSE by construction — every field optional. There is no rename: it would
+ * silently break every share of the old address and orphan its click history,
+ * which is keyed on the slug. Retire and re-mint instead. A `slug` sent back
+ * with the fields of the link is taken and changes nothing.
  */
 export const updateLinkRequestSchema = Schema.Struct({
+  slug: optionalField(
+    Schema.Unknown.annotate({
+      description: 'Taken and ignored: the address names the link, and a link keeps its slug.',
+    })
+  ),
   destination: optionalField(
     Schema.String.annotate({
       description: 'New single destination. Replaces any existing target list.',
@@ -217,7 +224,7 @@ export const updateLinkRequestSchema = Schema.Struct({
   ...lifecycleFields,
   ...organisationFields,
   ...utmFields,
-}).annotate({ identifier: 'UpdateLinkRequest' })
+}).annotate(strictKeysAnnotation('UpdateLinkRequest'))
 
 /**
  * Response body for a refused mutation.

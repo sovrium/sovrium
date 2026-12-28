@@ -19,7 +19,7 @@
  * digest: that hash depends on the proof's bytes.
  *
  * The evidence file is attached to the proof PDF and kept beside it as
- * `evidence.json`. Both are stored create-only under the request's evidence:
+ * `evidence.json`. Both are stored under the request's evidence, once:
  * `proof.pdf` bound to the bucket of the flow's `output.proofFile` field,
  * where the record's file is served, and `evidence.json` bound to no bucket.
  */
@@ -30,6 +30,7 @@ import { SignatureRequestRepository } from '@/application/ports/repositories/sig
 import { SignaturePdf } from '@/application/ports/services/signature-pdf'
 import { UNATTRIBUTED_BUCKET } from '@/application/ports/services/storage-service'
 import { signatureRequestEvidenceKey } from '@/domain/models/app/signatures/signature-capture-service'
+import { PROOF_FILE_NAME } from '@/domain/models/app/signatures/signature-file-owner-service'
 import {
   completedSignersOf,
   proofLines,
@@ -51,9 +52,6 @@ import type { EvidenceFile } from '@/domain/models/api/signatures/evidence'
 import type { App } from '@/domain/models/app'
 import type { SignatureFlow } from '@/domain/models/app/signatures/signature'
 import type { SealLevel } from '@/domain/models/app/signatures/signature-seal-service'
-
-/** The name of the proof file within a request's evidence. */
-const PROOF_FILE_NAME = 'proof.pdf'
 
 /** The name of the evidence file kept beside the proof. */
 const EVIDENCE_FILE_NAME = 'evidence.json'

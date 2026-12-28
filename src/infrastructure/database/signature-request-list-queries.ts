@@ -15,23 +15,31 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { ownedByLink } from '@/infrastructure/database/table-queries/statement/owned-rows'
 import { evidenceTable } from './signature-evidence-queries'
 import { executeRawTypedOn, type RawSqlRunner } from './sql/dialect-execute'
 import type { Dialect } from './drizzle/layer'
+import type { TenantDialect } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 type Runner = Readonly<RawSqlRunner>
 type Row = Readonly<Record<string, unknown>>
 
-/** The newest `limit` requests, newest first. */
-export const recentRequestRowsOn = (runner: Runner, dialect: Dialect, limit: number) =>
-  executeRawTypedOn<Row>(
+/**
+ * The newest `limit` requests, newest first, counted for a caller held to one
+ * organisation among those it sent and those about a record every organisation
+ * shares: what another sent since never takes the place of hers.
+ */
+export const recentRequestRowsOn = (runner: Runner, dialect: TenantDialect, limit: number) => {
+  const hers = dialect.reach.kind === 'one' ? ownedByLink(dialect, sql`organization_id`) : undefined
+  return executeRawTypedOn<Row>(
     dialect.kind,
     runner,
     sql`SELECT id, flow_name, table_name, record_id, status, signing_order, seal_level,
                created_at, expires_at, completed_at, keep_until
-        FROM ${evidenceTable(dialect, 'signature_requests')}
+        FROM ${evidenceTable(dialect, 'signature_requests')}${hers === undefined ? sql.empty() : sql` WHERE ${hers}`}
         ORDER BY created_at DESC, id DESC LIMIT ${limit}`
   )
+}
 
 /**
  * The signers of `requestIds`, each request's in order, each with the name the

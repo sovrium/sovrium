@@ -34,16 +34,10 @@
 
 import { Effect } from 'effect'
 import { AgentApprovalStore } from '@/application/ports/services/agent-approval-store'
-import { AgentGuard } from '@/application/ports/services/agent-guard'
-import { mirrorApprovalCreate, mirrorRecordOf } from '@/application/use-cases/agents/approval'
 import { recordAiActivity } from '@/application/use-cases/ai/record-ai-activity'
+import { organizationOfRun } from '@/application/use-cases/automations/run/run-organization-reach'
 import {
-  agentToolRefusal,
-  isCallerDeniedAgentAction,
-  resolveAgentLimits,
   isHeldAlone,
-  ungrantedComputerFolder,
-  waitsForHuman,
   type AgentToolRefusal,
 } from '@/domain/models/app/agents/agent-gate-validation'
 import { isAgentActionName, toolCallTable } from '@/domain/models/app/agents/agent-turn-service'
@@ -55,7 +49,11 @@ import {
   computerFileFacts,
   type ComputerFileFacts,
 } from '@/domain/models/app/agents/computer-agent-service'
+import { isActRefused, judgeAgentCall, refused, unsaved } from './agent-call-gates'
+import { isAgentCode, runAgentCode, type AgentCodeRequirements } from './agent-code-run'
 import { executedContent, failedContent } from './agent-tool-call-content'
+import { askedFrom } from './approval-organization'
+import { openHeldCall } from './held-call-opening'
 import { runAdmittedAction } from './manual-tools'
 import { bestEffort, runOtherTool } from './surface-tool-call'
 import type { AiActivityLogRepository } from '@/application/ports/repositories/ai/ai-activity-log-repository'
@@ -66,10 +64,13 @@ import type {
   ApprovalContinuation,
   PendingElicitation,
 } from '@/application/ports/services/agent-approval-store'
+import type { AgentGuard } from '@/application/ports/services/agent-guard'
 import type { ChatToolCall } from '@/application/ports/services/ai-service'
 import type { EmbeddedManual } from '@/application/ports/services/embedded-manual'
 import type { McpClient } from '@/application/ports/services/mcp-client'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
+import type { PersonStanding } from '@/domain/models/app/agents/administrator-act-validation'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type { ActionFailureFacts } from '@/domain/models/app/agents/agent-action-failure-service'
 
@@ -141,6 +142,7 @@ export interface AgentToolResult {
     | 'rate-limited'
     | 'queued'
     | 'folder-not-granted'
+    | 'asker-gone'
     | undefined
 }
 
@@ -153,11 +155,21 @@ export interface AgentToolContext<R> {
   /** The account that started the turn, when a person did. */
   readonly requestedById?: string | undefined
   /** On a chat turn, the person chatting — the agent acts as her, with her standing. */
-  readonly caller?: AgentCaller | undefined
+  readonly caller: AgentCaller | undefined
+  /**
+   * Whoever let the turn go on, or started it without being answered by it: the
+   * approver of its held call, a person starting a schedule by hand. Both keys
+   * are required (`NOBODY_BEHIND` otherwise): no surface forgets who asks.
+   */
+  readonly setGoingBy: PersonStanding | undefined
   /** On a chat turn, who is chatting — the actor of the rows a non-action tool logs. */
   readonly chatActor?: string | undefined
   /** Where the turn's calls come from, kept on a request one of them opens; the surface by default. */
   readonly origin?: ApprovalOrigin | undefined
+  /** Told of each call held for a human, whole: a run hides the password one carries. */
+  readonly noteHeldCall?: ((call: ChatToolCall) => void) | undefined
+  /** How many scripts deep the call is: absent for one the model made (`agent-code-run.ts`). */
+  readonly scriptDepth?: number | undefined
   readonly tools: AgentTurnTools<R>
 }
 
@@ -167,87 +179,29 @@ export type AgentToolRequirements =
   | AgentApprovalStore
   | ApprovalRepository
   | AiActivityLogRepository
+  // the customer organisation a call works in, and its activity is filed under
+  | OrganizationBoundary
   // the external MCP tools an agent names (`mcp-agent-tools.ts`)
   | McpClient
   // the manual an agent's `manual.search` / `manual.read` read (`manual-tools.ts`)
   | EmbeddedManual
-
-/** A call on a table the agent cannot reach. */
-const TABLE_NOT_ALLOWED = 'this table is not in the agent’s allowlist'
+  // the room the code an agent wrote runs in (`agent-code-run.ts`)
+  | AgentCodeRequirements
 
 /**
- * The text a model reads for a refused call. A call the person the agent
- * answers may not make herself reads exactly like a call on a table the agent
- * cannot reach: the text, which the person reads too, never tells her that a
- * table she may not see exists (the records API's 404 rule).
+ * Hold the call for a human: open the approval, keep the turn's continuation. The
+ * agent is told when nothing waits: the person who asked is gone, or it was not saved.
  */
-const REFUSAL_TEXT: Readonly<Record<NonNullable<AgentToolResult['refusal']>, string>> = {
-  'action-not-allowed': 'this action is not in the agent’s allowlist',
-  'table-not-allowed': TABLE_NOT_ALLOWED,
-  'role-denied': 'the agent’s role may not do this on this table',
-  'caller-denied': TABLE_NOT_ALLOWED,
-  'rate-limited': 'the agent has exceeded its action rate limit; try again later',
-  queued: 'the agent has used its actions for this minute; try again later',
-  'folder-not-granted': 'this folder is not one the agent may reach',
-}
-
-const refused = (
-  call: ChatToolCall,
-  refusal: NonNullable<AgentToolResult['refusal']>,
-  table: string | undefined
-): AgentToolResult => ({
-  id: call.id,
-  name: call.name,
-  outcome: 'denied',
-  content: `Error: permission denied — ${REFUSAL_TEXT[refusal]}.`,
-  table,
-  refusal,
-})
-
-/** A computer call naming a folder outside the agent's grant: refused unread, naming the folder. */
-const folderRefused = (call: ChatToolCall, folder: string): AgentToolResult => ({
-  id: call.id,
-  name: call.name,
-  outcome: 'denied',
-  content: `Error: permission denied — the folder "${folder}" is not one this agent may reach.`,
-  refusal: 'folder-not-granted',
-})
-
-/** The gates of steps 1–3: allowlist and role (or her standing in a chat), rate limit, window. */
-const gateRefusal = (
-  agent: Agent,
-  call: ChatToolCall,
-  context: AgentToolContext<unknown>
-): Effect.Effect<AgentToolResult['refusal'], never, AgentGuard> =>
-  Effect.gen(function* () {
-    const table = toolCallTable(call.arguments)
-    const inChat = context.caller !== undefined
-    const refusal = agentToolRefusal(agent, { action: call.name, table }, context.app, inChat)
-    if (refusal !== undefined) return refusal
-    if (
-      context.caller !== undefined &&
-      isCallerDeniedAgentAction(
-        { action: call.name, table, caller: context.caller.grantOn(table) },
-        context.app
-      )
-    ) {
-      return 'caller-denied' as const
-    }
-    const guard = yield* AgentGuard
-    return yield* guard.admitAction({
-      name: agent.name,
-      role: agent.role,
-      maxActionsPerMinute: resolveAgentLimits(agent.limits).maxActionsPerMinute,
-    })
-  })
-
-/** Hold the call for a human: open the approval, keep the turn's continuation. */
 const holdForApproval = (
   agent: Agent,
   call: ChatToolCall,
   context: AgentToolContext<unknown>,
   continuation: Omit<ApprovalContinuation, 'call' | 'surface'>
-): Effect.Effect<AgentToolResult, never, AgentApprovalStore | ApprovalRepository> =>
+): Effect.Effect<
+  AgentToolResult,
+  never,
+  AgentApprovalStore | ApprovalRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const record = buildApprovalRecord({
       id: crypto.randomUUID(),
@@ -256,16 +210,17 @@ const holdForApproval = (
       action: call.name,
       payload: { action: call.name, ...call.arguments },
       requestedById: context.requestedById,
-      origin: context.origin ?? { kind: context.surface },
+      ...(yield* askedFrom(context.app, context.origin ?? { kind: context.surface })),
     })
-    const store = yield* AgentApprovalStore
-    yield* store.open(record, {
+    yield* Effect.sync(() => context.noteHeldCall?.(call))
+    const held = yield* openHeldCall(record, {
       ...continuation,
       call,
       surface: context.surface,
       caller: context.caller,
     })
-    yield* bestEffort(mirrorApprovalCreate(mirrorRecordOf(record)), 'approval mirror')
+    if (held === 'asker-gone') return refused(call, held, toolCallTable(call.arguments))
+    if (held === 'unsaved') return unsaved(call)
     return {
       id: call.id,
       name: call.name,
@@ -277,20 +232,31 @@ const holdForApproval = (
   })
 
 /** What running an admitted call needs besides the surface's own runner. */
-type ActionRunRequirements = AgentApprovalStore | AiActivityLogRepository | EmbeddedManual
+type ActionRunRequirements =
+  | AgentApprovalStore
+  | AiActivityLogRepository
+  | OrganizationBoundary
+  | EmbeddedManual
+  | AgentCodeRequirements
 
-/** Steps 5–6 for an agent action: run it uninterruptibly, then log it. */
-export const runAgentAction = <R>(
+/**
+ * Run an admitted agent action uninterruptibly, then log it: what the model's own
+ * calls and the calls of the code it wrote have in common. Code runs in its closed
+ * room, each call it makes judged again here (`agent-code-run.ts`).
+ */
+const performAgentAction = <R>(
   agent: Agent,
   call: ChatToolCall,
   context: AgentToolContext<R>
-): Effect.Effect<AgentToolResult, never, R | ActionRunRequirements> =>
+): Effect.Effect<AgentActionResult, never, R | ActionRunRequirements> =>
   Effect.gen(function* () {
     const table = toolCallTable(call.arguments)
-    const result = yield* Effect.uninterruptible(runAdmittedAction(call, context.tools.runAction))
-    const content = result.ok
-      ? yield* executedContent(call, result.output, context.tools.runAction)
-      : yield* failedContent(agent, call, table, result)
+    const program: Effect.Effect<AgentActionResult, never, R | ActionRunRequirements> = isAgentCode(
+      call.name
+    )
+      ? runAgentCode<R, ActionRunRequirements>(agent, call, context, performAgentAction)
+      : runAdmittedAction(call, context.tools.runAction)
+    const result = yield* Effect.uninterruptible(program)
     yield* bestEffort(
       recordAiActivity({
         actorType: 'agent',
@@ -310,7 +276,27 @@ export const runAgentAction = <R>(
       recordId:
         typeof recordId === 'string' || typeof recordId === 'number' ? String(recordId) : undefined,
       runStartedById: context.requestedById,
+      ...(yield* organizationOfRun),
     })
+    return result
+  })
+
+/**
+ * Steps 5–6 for an agent action. Every road ends here, an approved call's too, so
+ * an administrator's act is judged here.
+ */
+export const runAgentAction = <R>(
+  agent: Agent,
+  call: ChatToolCall,
+  context: AgentToolContext<R>
+): Effect.Effect<AgentToolResult, never, R | ActionRunRequirements> =>
+  Effect.gen(function* () {
+    const table = toolCallTable(call.arguments)
+    if (isActRefused(call, context)) return refused(call, 'caller-denied', table)
+    const result = yield* performAgentAction(agent, call, context)
+    const content = result.ok
+      ? yield* executedContent(call, result.output, context.tools.runAction)
+      : yield* failedContent(agent, call, table, result)
     const file = result.ok ? computerFileFacts(call.name, call.arguments, result.output) : undefined
     return {
       id: call.id,
@@ -357,17 +343,15 @@ export const executeAgentToolCall = <R>(
         ? yield* holdForApproval(agent, call, context, continuation)
         : yield* runOtherTool(call, context, continuation)
     }
-    const refusal = yield* gateRefusal(agent, call, context)
-    if (refusal !== undefined) return refused(call, refusal, toolCallTable(call.arguments))
-    const ungranted = ungrantedComputerFolder(agent, call.name, call.arguments)
-    if (ungranted !== undefined) return folderRefused(call, ungranted)
-    if (waitsForHuman(agent, call.name, context.caller !== undefined)) {
+    const verdict = yield* judgeAgentCall(agent, call, context)
+    if (verdict.kind === 'refused') return verdict.result
+    if (verdict.kind === 'waits') {
       if (!isHeldAlone(call.name)) return yield* holdForApproval(agent, call, context, continuation)
       const held = yield* holdForApproval(agent, call, context, {
         ...continuation,
         remainingSteps: 0,
       })
-      return { ...held, heldAlone: true as const }
+      return held.approvalId === undefined ? held : { ...held, heldAlone: true as const }
     }
     return yield* runAgentAction(agent, call, context)
   }).pipe(

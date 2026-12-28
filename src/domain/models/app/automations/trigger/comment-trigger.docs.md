@@ -48,7 +48,7 @@ automations:
 
 - `$trigger.comment.id`, `.body` (rich text), `.author.{id,email,name}`, `.parentCommentId` (`null` on a top-level comment).
 - `$trigger.record.*`: the record commented on.
-- `$trigger.threadParticipants`: addresses of the thread's earlier authors whose records list still admits the record, without the new author; on a first comment, the record owner while her list admits it.
+- `$trigger.threadParticipants`: addresses of the thread's earlier authors whose records list still admits the record, without the new author; on a first comment, the record owner while her list admits it. When a participant's account is erased, the address it had leaves the list of past runs, and a waiting run goes on without it.
 - `$trigger.mentions`: ids of mentioned users who can read the record. `$trigger.mentionedEmails`: their addresses, without the comment's author and without repeats.
 - A mention is `@[<user id>]` markup (what the composer writes when someone picks a person) or an id in the request's `mentions` array. A name typed by hand mentions nobody; a mention of someone who cannot read the record, or of an unknown id, reaches neither list.
 - A comment `comment/create` writes with `runAs: system` has no author.

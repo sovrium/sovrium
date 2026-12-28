@@ -103,10 +103,83 @@
                 {
                   "type": "text",
                   "element": "p",
+                  "visibility": {
+                    "record": {
+                      "field": "_organization",
+                      "isEmpty": true
+                    }
+                  },
                   "props": {
                     "className": "text-muted-foreground max-w-3xl text-sm"
                   },
                   "content": "$t:admin.records.pageBlurb"
+                },
+                {
+                  "type": "container",
+                  "element": "div",
+                  "key": "record-organization",
+                  "visibility": {
+                    "record": {
+                      "field": "_organization",
+                      "isNotEmpty": true
+                    }
+                  },
+                  "props": {
+                    "className": "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
+                  },
+                  "children": [
+                    {
+                      "type": "badge",
+                      "badgeVariant": "outline",
+                      "href": "/organizations/$record._organizationId",
+                      "props": {
+                        "className": "max-w-full [&>span]:truncate"
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "props": {
+                            "name": "building-2",
+                            "size": 12,
+                            "aria-hidden": "true"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "element": "span",
+                          "content": "$record._organization"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "element": "p",
+                      "props": {
+                        "className": "text-muted-foreground text-sm"
+                      },
+                      "content": "$t:admin.records.readOnly",
+                      "visibility": {
+                        "record": {
+                          "field": "_organizationErased",
+                          "isEmpty": true
+                        }
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "element": "p",
+                      "props": {
+                        "className": "text-muted-foreground text-sm"
+                      },
+                      "content": "$t:admin.records.keptByLaw",
+                      "visibility": {
+                        "record": {
+                          "field": "_organizationErased",
+                          "isNotEmpty": true
+                        }
+                      }
+                    }
+                  ]
                 }
               ]
             },

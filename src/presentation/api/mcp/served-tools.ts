@@ -65,7 +65,7 @@ const engineKindOf = (app: App, name: string): ToolKind => {
     const suffix = name.slice(`${app.name}_config_`.length)
     return { kind: 'engine', key: `mcpTool.config.${suffix}`, values: {} }
   }
-  const adminRead = resolveAdminReadOperation(app.name, name)
+  const adminRead = resolveAdminReadOperation(app, name)
   return { kind: 'console', suffix: adminRead?.tool.suffix ?? name.slice(app.name.length + 1) }
 }
 

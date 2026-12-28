@@ -45,7 +45,9 @@ import {
   bundlePublisherVerdict,
   type BundlePublisherVerdict,
 } from '@/domain/kernel/identity/bundle-publisher'
+import { leftOutPathOf } from '@/domain/kernel/identity/left-out-path'
 import { compareVersions } from '@/domain/kernel/markdown/release-notes-selection'
+import { terminalLine, terminalName, terminalPath } from '@/domain/kernel/sanitize/terminal-text'
 import { resolveBundlePublisherKeys } from '@/domain/models/process-env/bundle-publisher-keys'
 import { isSsrfRelaxed } from '@/infrastructure/process/security-posture'
 import { refuse, type BundleSource, type Step } from './from-bundle-source'
@@ -97,11 +99,13 @@ const readEntries = (bytes: Uint8Array): Step<readonly TarEntry[]> => {
 const entryRefusals = (entries: readonly TarEntry[]): Step<true> => {
   const refused = entries.flatMap((entry) => {
     const refusal = bundleEntryRefusal({ ...entry, head: entry.bytes.subarray(0, 4) })
-    return refusal === undefined ? [] : [`  ${refusal.path}: ${RULE_TEXT[refusal.rule]}`]
+    return refusal === undefined
+      ? []
+      : [`  ${terminalPath(refusal.path)}: ${RULE_TEXT[refusal.rule]}`]
   })
   const collisions = caseCollisions(entries.map((entry) => entry.path)).map(
     ([first, second]) =>
-      `  ${first} and ${second} are one file on a disk that ignores letter case or accents`
+      `  ${terminalPath(first)} and ${terminalPath(second)} are one file on a disk that ignores letter case or accents`
   )
   const lines = [...refused, ...collisions]
   return lines.length === 0
@@ -148,8 +152,11 @@ const publisherVerdict = (
   }
 }
 
-const findingLine = (finding: ConfigFinding): string =>
-  finding.path === '' ? `  ${finding.message}` : `  ${finding.message}\n    at ${finding.path}`
+/** One problem of the config, on one line whatever name it quotes, then where it is. */
+export const findingLine = (finding: ConfigFinding): string =>
+  finding.path === ''
+    ? `  ${terminalLine(finding.message)}`
+    : `  ${terminalLine(finding.message)}\n    at ${terminalPath(finding.path)}`
 
 /** Decode `project/app.json` as `validate` does, printing findings without the rejected values. */
 const decodeConfig = async (bytes: Uint8Array | undefined): Promise<Step<unknown>> => {
@@ -178,12 +185,12 @@ const checkManifest = (
   const problems = verifyBundle(manifest, contents)
   if (problems.length > 0) {
     return refuse(
-      `The bundle does not match its manifest, so nothing was written:\n${problems.map((line) => `  ${line}`).join('\n')}`
+      `The bundle does not match its manifest, so nothing was written:\n${problems.map((line) => `  ${terminalPath(line)}`).join('\n')}`
     )
   }
   return compareVersions(manifest.engine.minVersion, engineVersion) > 0
     ? refuse(
-        `The bundle needs Sovrium ${manifest.engine.minVersion} or newer, and this is ${engineVersion}. Update Sovrium, then open it again.`
+        `The bundle needs Sovrium ${terminalName(manifest.engine.minVersion)} or newer, and this is ${engineVersion}. Update Sovrium, then open it again.`
       )
     : { ok: true, value: true }
 }
@@ -233,7 +240,7 @@ export const openBundle = async (
       containsDemoData:
         typeof declared === 'boolean'
           ? declared
-          : files.some((entry) => entry.path.startsWith('seed/')),
+          : files.some(({ path }) => path.startsWith('seed/') && leftOutPathOf(path) === undefined),
     },
   }
 }

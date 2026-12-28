@@ -6,6 +6,7 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 
 /** Database error for notification-store operations. */
 export class NotificationDatabaseError extends Data.TaggedError('NotificationDatabaseError')<{
@@ -51,11 +52,12 @@ export interface ChosenChannels {
  * `system.notifications` and `system.notification_preferences` port — the
  * engine's notification store, read and written for one recipient at a time.
  * Every read and every mark names its recipient: a notification of someone
- * else is never read, listed, counted or marked.
+ * else is never read, listed, counted or marked. In an app serving several
+ * organisations each is written for one, and read while she works in it.
  */
 export class NotificationRepository extends Context.Service<
   NotificationRepository,
-  {
+  WithinOrganization<{
     /** Write notifications, in batches, so a broadcast never holds one statement too large. */
     readonly insertMany: (
       rows: readonly NewNotification[]
@@ -67,7 +69,10 @@ export class NotificationRepository extends Context.Service<
       limit: number
     ) => Effect.Effect<readonly StoredNotification[], NotificationDatabaseError>
 
-    /** Every notification she still has, listed or waiting for a digest, newest first. */
+    /**
+     * Every notification she still has, listed or waiting for a digest, newest
+     * first, whichever organisation each is of: her own export of herself.
+     */
     readonly everyFor: (
       userId: string
     ) => Effect.Effect<readonly StoredNotification[], NotificationDatabaseError>
@@ -96,5 +101,5 @@ export class NotificationRepository extends Context.Service<
     readonly savePreferences: (
       chosen: readonly ChosenChannels[]
     ) => Effect.Effect<void, NotificationDatabaseError>
-  }
+  }>
 >()('NotificationRepository') {}

@@ -13,7 +13,7 @@ No operation ships for this yet: the operator sets the environment variables bel
 ```bash
 AI_PROVIDER=anthropic
 AI_API_KEY=sk-ant-...
-AI_MODEL=claude-sonnet-4-5 # the one model every agent, AI field and AI step calls
+AI_MODEL=claude-sonnet-5-6 # the one model every agent, AI field and AI step calls
 ```
 
 A local Ollama needs no key:
@@ -38,10 +38,10 @@ AI_MODEL=my-deployed-model
 
 | Provider          | Value                    | Key | Base URL                                     | Models                               |
 | ----------------- | ------------------------ | --- | -------------------------------------------- | ------------------------------------ |
-| Anthropic         | `anthropic`              | yes | yes (no default yet)                         | Claude                               |
-| OpenAI            | `openai`                 | yes | yes (no default yet)                         | GPT and o-series                     |
+| Anthropic         | `anthropic`              | yes | no (defaults to the public API)              | Claude                               |
+| OpenAI            | `openai`                 | yes | no (defaults to the public API)              | GPT and o-series                     |
 | Mistral           | `mistral`                | yes | no (defaults to `https://api.mistral.ai/v1`) | Mistral and Codestral                |
-| Google Gemini     | `google`, alias `gemini` | yes | yes (no default yet)                         | Gemini                               |
+| Google Gemini     | `google`, alias `gemini` | yes | no (defaults to the public API)              | Gemini                               |
 | Ollama            | `ollama`                 | no  | yes                                          | local and self-hosted                |
 | OpenAI-compatible | `openai-compatible`      | yes | yes                                          | any endpoint speaking the OpenAI API |
 
@@ -49,9 +49,9 @@ AI_MODEL=my-deployed-model
 
 - `AI_PROVIDER`: the provider identifier, and the master switch.
 - `AI_API_KEY`: the key for a cloud provider; unused by Ollama.
-- `AI_BASE_URL`: the endpoint; required for Ollama, compatible endpoints, and today OpenAI, Anthropic and Google; optional for Mistral.
+- `AI_BASE_URL`: the endpoint; required for Ollama and compatible endpoints, optional for the others.
 - `AI_MODEL`: the default model, falling back to the provider's recommended one.
-- `AI_TEMPERATURE`: the default sampling temperature, 0 to 1 inclusive.
+- `AI_TEMPERATURE`: the default sampling temperature, 0 to 1 inclusive. On Anthropic it reaches Claude 4.6 and earlier only: later models refuse a temperature, so none is sent.
 - `AI_MAX_TOKENS`: the default maximum output length.
 - `AI_EMBEDDING_MODEL`: the embedding model for retrieval, defaulting per provider.
 - `AI_EMBEDDING_DIMENSIONS`: the vector width, which must match the embedding model's output.

@@ -37,7 +37,11 @@ import {
   type RecordWebhookEvent,
 } from '@/application/ports/services/record-webhook-dispatcher'
 import { incomingOne, withRefinementMarks } from '@/application/use-cases/ai/refinement-marks'
-import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { parseSentJson } from '@/domain/kernel/format/sent-json-text'
+import {
+  belongsToOrganizations,
+  ORGANIZATION_COLUMN,
+} from '@/domain/models/app/auth/organizations-service'
 import { serializeDriverRow } from '@/domain/models/app/tables/driver-value-service'
 import { withoutFieldsReadByNoOne } from '@/domain/models/app/tables/field-read-filter-service'
 import { isUserReferenceFieldType } from '@/domain/models/app/tables/field-type-classifier-service'
@@ -46,6 +50,7 @@ import {
   withSheetsAsSummaries,
 } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-read-service'
 import { sheetFieldKeysOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
+import { withoutOrganization } from '@/domain/models/app/tables/hidden-engine-column-service'
 import {
   relationshipFieldNames,
   withStringRecordId,
@@ -84,7 +89,7 @@ const userIdsIn = (value: unknown): readonly string[] => {
   if (Array.isArray(value)) return value.flatMap(userIdsIn)
   if (typeof value !== 'string' || value === '') return []
   if (!value.startsWith('[')) return [value]
-  const list = parseJsonText(value)
+  const list = parseSentJson(value)
   return list === undefined ? [value] : userIdsIn(list)
 }
 
@@ -118,10 +123,13 @@ const recordsOf = (
   const asStored = (row: Row): Readonly<Record<string, unknown>> =>
     withStringIds(
       table,
-      serializeDriverRow(cleanStoredRichTextRow(row, { app, tableName: table.name }), {
-        app,
-        tableName: table.name,
-      })
+      withoutOrganization(
+        serializeDriverRow(cleanStoredRichTextRow(row, { app, tableName: table.name }), {
+          app,
+          tableName: table.name,
+        }),
+        { app, tableName: table.name }
+      )
     )
   // A sheet leaves in a payload as its summary: never a cell, never the server's log of edits.
   const sheets = sheetFieldKeysOf(table.fields)
@@ -146,6 +154,13 @@ const recordsOf = (
 const isListening = (webhook: Webhook, event: RecordWebhookEvent): boolean =>
   webhook.enabled !== false && webhook.events.includes(event)
 
+/** The customer organisation the changed record belongs to, when each has one. */
+const organizationOf = (app: App, table: Table, change: CommittedRowChange): string | undefined => {
+  if (!belongsToOrganizations(app, table.name)) return undefined
+  const id = (change.row ?? change.previous)?.[ORGANIZATION_COLUMN]
+  return typeof id === 'string' ? id : undefined
+}
+
 /** The deliveries one row change owes the webhooks of its table. */
 const plannedFor = (
   app: App,
@@ -166,6 +181,7 @@ const plannedFor = (
       : withoutFieldsReadByNoOne(app, table.name, read.previousRecord)
   const subjects = subjectsOf(table, change)
   const timestamp = new Date().toISOString()
+  const organizationId = organizationOf(app, table, change)
   return listening.map((webhook) => ({
     id: crypto.randomUUID(),
     tableName: table.name,
@@ -176,6 +192,7 @@ const plannedFor = (
       event: `record.${event}`,
       table: table.name,
       timestamp,
+      ...(organizationId === undefined ? {} : { organization: organizationId }),
       data: customizeWebhookData({
         record: { ...record },
         payload: webhook.payload,
@@ -186,6 +203,7 @@ const plannedFor = (
       }),
     },
     subjects,
+    ...(organizationId === undefined ? {} : { organizationId }),
   }))
 }
 

@@ -28,7 +28,8 @@
 import { sql } from 'drizzle-orm'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { chunksOf, inList, inTurn, type ErasedRecords } from './account-purge-runs'
+import { chunksOf, inList, inTurn } from './sql/statement-slices'
+import type { ErasedRecords } from './account-purge-runs'
 import type { TransactionOn } from './drizzle/layer'
 
 /**

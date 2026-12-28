@@ -132,6 +132,10 @@ const NAMES_THE_READER: Readonly<Record<keyof Required<SessionInfo>, boolean>> =
   groups: true,
   attributes: true,
   isUnrestricted: true,
+  standing: true,
+  heldToOrganization: true,
+  guestAccount: true,
+  byKey: true,
   email: true,
   emailVerified: true,
   language: true,
@@ -199,7 +203,7 @@ export function pageReaderOf(
   session: SessionInfo | undefined,
   eligible: boolean
 ): PageReader | undefined {
-  const mark = notePageSessionMark(c, session !== undefined)
+  const mark = notePageSessionMark(c, session)
   return eligible
     ? { reader: readerKeyOf(session, readerSecretOf(requestEnv(c))), mark }
     : undefined

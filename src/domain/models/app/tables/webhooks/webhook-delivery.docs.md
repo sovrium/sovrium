@@ -40,7 +40,7 @@ tables:
 
 ## Constraints on managing webhooks over the API
 
-- Five routes list a table's webhooks, read a webhook's delivery log and one delivery, retry a delivery and send a test. Only admin-equivalent roles may use them (**Roles & RBAC**).
+- Five routes list a table's webhooks, read a webhook's delivery log and one delivery, retry a delivery and send a test. Only admin-equivalent roles may use them (**Roles & RBAC**), from a session opened with a passkey when `auth.passkeys.requireForAdmin` is on.
 - A retry sends the stored payload again as a new delivery. A test sends a `webhook.test` payload of sample values. Neither changes a record.
 - Any other signed-in caller gets `404`, as for a missing table, and a retry or test sends nothing. A caller without a session gets `401`. On an app without `auth`, every visitor gets `404`.
 

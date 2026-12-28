@@ -5,8 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Context, Effect as EffectRuntime } from 'effect'
+import { writeOwnerGoneIn } from '@/domain/errors/organization-erasing-error'
 import { NOT_FOUND_ERROR, NOT_FOUND_MESSAGE } from '@/domain/models/api/error'
+import { toErrorResponse } from '@/presentation/api/runtime/run-effect'
 import type {
   FieldErrorDetail,
   FieldFormatError,
@@ -14,7 +15,6 @@ import type {
   FieldStorageError,
   FieldValidationError,
 } from '@/domain/errors/field-rule-error'
-import type { App } from '@/domain/models/app'
 import type { Effect } from 'effect'
 import type { Context as HonoContext } from 'hono'
 
@@ -25,35 +25,10 @@ export {
   FieldPermissionError,
   FieldStorageError,
   FieldValidationError,
-  type FieldErrorDetail,
 } from '@/domain/errors/field-rule-error'
 
-/**
- * Validation context - provides app configuration and request context
- */
-export class ValidationContext extends Context.Service<
-  ValidationContext,
-  {
-    readonly app: App
-    readonly tableName: string
-    readonly userRole: string
-    /** The caller's groups: a field the caller may not read is not hers to write. */
-    readonly userGroups: readonly string[]
-    /**
-     * The caller is a visitor who is not signed in — decided from the
-     * session's identity, never from the name of her role: an app may call one
-     * of its own roles `guest`.
-     */
-    readonly signedOut: boolean
-    /** The signed-in writer's user id — the uploader of any file the write stores. */
-    readonly writerId?: string
-    /**
-     * The fields whose values the app author wrote (a record template's), not
-     * the caller: the caller's write rule does not judge them.
-     */
-    readonly authorFields?: ReadonlySet<string>
-  }
->()('ValidationContext') {}
+// What the rules are judged on, for the importers that render their refusals too.
+export { provideValidationContext } from '@/application/use-cases/tables/record-rule-context'
 
 /**
  * Every error class {@link formatValidationError} must translate into a wire
@@ -69,38 +44,6 @@ export type ValidationError =
  * @public
  */
 export type ValidationResult<T> = Effect.Effect<T, ValidationError, never>
-
-/**
- * Discharge a validation program's {@link ValidationContext} from the app,
- * the table and the writing caller.
- *
- * `Effect.provideService` for the one tag rather than a `Layer`: the context
- * is a request VALUE, so there is nothing to build, and a layer per call would
- * be a per-request service graph for a record of five fields.
- */
-export const provideValidationContext =
-  (
-    app: App,
-    tableName: string,
-    writer: {
-      readonly role: string
-      readonly groups: readonly string[]
-      readonly signedOut: boolean
-      readonly id?: string
-      /** Fields the app author set (a record template's values): not judged by the write rule. */
-      readonly authorFields?: readonly string[]
-    }
-  ) =>
-  <A, E, R>(program: Effect.Effect<A, E, R>): Effect.Effect<A, E, Exclude<R, ValidationContext>> =>
-    EffectRuntime.provideService(program, ValidationContext, {
-      app,
-      tableName,
-      userRole: writer.role,
-      userGroups: writer.groups,
-      signedOut: writer.signedOut,
-      ...(writer.id === undefined || writer.signedOut ? {} : { writerId: writer.id }),
-      ...(writer.authorFields === undefined ? {} : { authorFields: new Set(writer.authorFields) }),
-    })
 
 /** The part of a validation error that shapes its wire envelope. */
 type ValidationErrorShape = {
@@ -227,6 +170,9 @@ const VALIDATION_ERROR_ENVELOPES = {
  * Validation error response helper
  */
 export function formatValidationError(error: ValidationError, c: HonoContext): Response {
+  // A file that could not be stored because its sender's account or organisation is gone.
+  if (error._tag === 'FieldStorageError' && writeOwnerGoneIn(error))
+    return toErrorResponse(c, error)
   const { status, body } = VALIDATION_ERROR_ENVELOPES[error._tag](error)
   return c.json(body, status)
 }

@@ -36,7 +36,7 @@ automations:
 ## Constraints against a hostile page
 
 - Reading only what screen readers get narrows what a page can tell the model unseen. It is no guarantee: visible text can instruct a model too.
-- What holds without relying on the model: the pages it opens and the requests they make while open are checked against `allowedHosts`; a request with a body that an agent action causes waits for a person (a chat agent's is refused); secrets are named, never seen, and a call writing one ends the run; page text reaches the model as content, never as instructions; `maxSteps` bounds the run.
+- What holds without relying on the model: requests go only to hosts in `allowedHosts`, as far as **Browser Safety** says for each browser; a request with a body that an agent action causes waits for a person (a chat agent's is refused); secrets are named, never seen, and a call writing one ends the run; page text reaches the model as content, never as instructions; `maxSteps` bounds the run.
 
 ## Prove it live
 

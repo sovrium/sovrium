@@ -13,6 +13,15 @@ import {
   deviceApiKeyRequestSchema,
   deviceApiKeyResponseSchema,
 } from '@/domain/models/api/auth/auth'
+import { DEVICE_APPROVAL_PAGE } from '@/domain/models/app/auth/device-approval-page-service'
+import {
+  approvalLapsed,
+  deviceApprovalHooks,
+  judgeApprovalWith,
+  redeemedGrantOf,
+  requestedLimitsOf,
+  type ProgramApprovalPolicies,
+} from './device-approval'
 import {
   LOOPBACK_DEVICE_CODE_FIELDS,
   assertReturnCode,
@@ -21,12 +30,13 @@ import {
   loopbackVerificationContext,
   type LoopbackFields,
 } from './device-loopback'
+import type { ApiKeyScopeAnswer } from '@/domain/models/api/auth/api-keys'
 import type { Auth } from '@/domain/models/app/auth'
 import type { DeviceAuthorizationGrant } from 'better-auth/plugins'
 
 /**
  * Mint an API key for `userId`, server-side. Bound by `createAuthInstance` to
- * `auth.api.createApiKey({ body: { userId, name } })` once the instance exists:
+ * `auth.api.createApiKey({ body: { userId, name, scope } })` once the instance exists:
  * a call carrying no request and no headers is the API-key plugin's server
  * path, so the key belongs to `userId` and its grant is derived from that
  * user's role by the plugin's own `defaultPermissions` — exactly as a key the
@@ -35,6 +45,8 @@ import type { DeviceAuthorizationGrant } from 'better-auth/plugins'
 export type DeviceKeyMinter = (input: {
   readonly userId: string
   readonly name: string
+  /** What the approval limits the key to; left out, the key carries no limit. */
+  readonly scope: ApiKeyScopeAnswer
 }) => Promise<{ readonly key: string; readonly id: string; readonly name?: string | null }>
 
 const invalidGrant = (description: string): APIError =>
@@ -60,7 +72,12 @@ const SOVRIUM_CLI_GRANT = {
   getVerificationContext: loopbackVerificationContext,
 } satisfies DeviceAuthorizationGrant
 
-/** `Sovrium CLI <YYYY-MM-DD HH:MM>` (UTC): the device and the moment, under the 32-character cap. */
+type RedeemedGrant = NonNullable<Awaited<ReturnType<typeof redeemedGrantOf>>>
+
+/**
+ * The name of a key whose program asked for none, `Sovrium CLI <YYYY-MM-DD HH:MM>`
+ * (UTC): the device and the moment, under the 32-character cap.
+ */
 const keyNameAt = (now: Date): string =>
   `Sovrium CLI ${now.toISOString().slice(0, 16).replace('T', ' ')}`
 
@@ -78,13 +95,20 @@ const encodeResponse = Schema.encodeSync(deviceApiKeyResponseSchema)
  * minted, so a code never yields two keys. A request approved in one click
  * redeems only with the return code its browser carried back.
  */
-const buildRedeemEndpoint = (mintKey: DeviceKeyMinter) =>
+const buildRedeemEndpoint = (
+  mintKey: DeviceKeyMinter,
+  policies: ProgramApprovalPolicies | undefined
+) =>
   createAuthEndpoint('/device/api-key', { method: 'POST' }, async (ctx) => {
     const request = decodeRequest(ctx.body)
     if (Option.isNone(request)) {
       throw invalidGrant(`device_code and client_id '${SOVRIUM_CLI_CLIENT_ID}' are required`)
     }
-    const { user } = await redeemDeviceCode<LoopbackFields, undefined, undefined>({
+    const { user, claimedDeviceCode, redemptionContext } = await redeemDeviceCode<
+      LoopbackFields,
+      undefined,
+      RedeemedGrant
+    >({
       ctx,
       deviceCode: request.value.device_code,
       authorizeRedemption: (record) => {
@@ -95,16 +119,30 @@ const buildRedeemEndpoint = (mintKey: DeviceKeyMinter) =>
           context: undefined,
         }
       },
-      prepareRedemption: () => undefined,
+      prepareRedemption: async (record) => {
+        const grant = await redeemedGrantOf(policies, record)
+        if (grant !== undefined) return grant
+        // Refused for good, as a denied request is: polling again finds none.
+        await ctx.context.adapter.delete({
+          model: 'deviceCode',
+          where: [{ field: 'id', value: record.id }],
+        })
+        throw approvalLapsed()
+      },
     })
-    const minted = await mintKey({ userId: user.id, name: keyNameAt(new Date()) })
+    const { scope, organization } = redemptionContext
+    const name = claimedDeviceCode.keyName ?? keyNameAt(new Date())
+    const minted = await mintKey({ userId: user.id, name, scope })
     ctx.setHeader('Cache-Control', 'no-store')
     ctx.setHeader('Pragma', 'no-cache')
     return ctx.json(
       encodeResponse({
         key: minted.key,
         keyId: minted.id,
-        name: minted.name ?? keyNameAt(new Date()),
+        name: minted.name ?? name,
+        // Said only when there is something to say: the limits it asked for, its organisation.
+        ...(requestedLimitsOf(claimedDeviceCode) === undefined ? {} : { scope }),
+        ...(organization === undefined ? {} : { organization }),
       })
     )
   })
@@ -126,12 +164,14 @@ const buildRedeemEndpoint = (mintKey: DeviceKeyMinter) =>
  */
 export const buildDeviceAuthorizationPlugin = (
   authConfig: Auth | undefined,
-  mintKey: DeviceKeyMinter
+  mintKey: DeviceKeyMinter,
+  hookContext?: { readonly policies: ProgramApprovalPolicies }
 ) => {
   if (authConfig?.deviceAuthorization !== true || authConfig.apiKeys !== true) return []
+  const policies = hookContext?.policies
   const plugin = deviceAuthorization({
     validateClient: (clientId) => clientId === SOVRIUM_CLI_CLIENT_ID,
-    verificationUri: '/device',
+    verificationUri: DEVICE_APPROVAL_PAGE,
     grant: SOVRIUM_CLI_GRANT,
   })
   return [
@@ -139,9 +179,10 @@ export const buildDeviceAuthorizationPlugin = (
       ...plugin,
       endpoints: {
         ...plugin.endpoints,
-        deviceApiKey: buildRedeemEndpoint(mintKey),
-        deviceDecide: buildDecideEndpoint(),
+        deviceApiKey: buildRedeemEndpoint(mintKey, policies),
+        deviceDecide: buildDecideEndpoint(judgeApprovalWith(policies)),
       },
+      hooks: deviceApprovalHooks(policies),
     },
   ]
 }

@@ -8,36 +8,38 @@
 /**
  * The storage half of an erasure: the catalog rows of the objects she uploaded,
  * deleted inside the transaction, and the objects a committed erasure leaves in
- * the blob store, removed after the commit (`account-purge.ts` runs the rest).
+ * the blob store, removed after the commit (`account-purge-bytes.ts`;
+ * `account-purge.ts` runs the rest).
  */
 
-import { and, eq, notLike, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, notLike, sql, type SQL } from 'drizzle-orm'
 import { Cause, Effect, Exit } from 'effect'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { StorageService } from '@/application/ports/services/storage-service'
+import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { AVATAR_BUCKET_NAME, avatarStorageKeyFromUrl } from '@/domain/models/app/auth/avatar-url'
+import { NEUTRAL_REACH } from '@/domain/models/app/auth/organization-reach-service'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import { SIGNATURE_REQUEST_EVIDENCE_PREFIX } from '@/domain/models/app/signatures/signature-capture-service'
 import { fileStorageMetadataTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { logError } from '@/infrastructure/logging/logger'
 import { closeUserConnections, SESSION_ENDED } from '@/infrastructure/realtime/connection-counter'
-import {
-  owesBytesOnRemoval,
-  settleOwedDeletes,
-  totalOwed,
-} from '@/infrastructure/storage/owed-deletes'
-import {
-  storageServiceOn,
-  withStoreDelete,
-  type ByteRemovalSeams,
-} from '@/infrastructure/storage/owed-deletes-retry'
-import { oweByteDeletes, owedKeysAmong } from '@/infrastructure/storage/owed-ledger'
+import { owesBytesOnRemoval } from '@/infrastructure/storage/owed-deletes'
+import { storageServiceOn } from '@/infrastructure/storage/owed-deletes-retry'
+import { oweByteDeletes } from '@/infrastructure/storage/owed-ledger'
 import { storeErrorLabel } from '@/infrastructure/storage/storage-attempt'
 import { configuredStore, owingStoreOf } from '@/infrastructure/storage/store-identity'
 import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
+import { countStillOwed, removeErasedObjects } from './account-purge-bytes'
 import { asEngineTransaction } from './engine-write'
+import { fileKeysOfRow, fileNamingSelection } from './file-naming-cells'
 import { executeRawOn } from './sql/dialect-execute'
+import { chunksOf, inList, inTurn } from './sql/statement-slices'
 import { withPromiseTransaction } from './transaction'
+import type { PurgeTableAuthorship } from './account-purge-authorship'
+import type { FileNamingTable } from '@/domain/models/app/tables/file-naming-columns-service'
 import type { PortableTx } from '@/infrastructure/database'
-import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { DatabaseService, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * The user's stored `auth.user.image`, read BEFORE the erasure transaction runs.
@@ -91,7 +93,7 @@ export async function removeErasedAvatarObject(
     // Bracket notation dodges a `drizzle/enforce-delete-with-where` false
     // positive on the storage port's `delete` — same workaround as `buckets.ts`.
     yield* storage['delete'](key, AVATAR_BUCKET_NAME)
-  }).pipe(Effect.provide(storageServiceOn(database)))
+  }).pipe(withinReach(NEUTRAL_REACH), Effect.provide(storageServiceOn(database)))
 
   const exit = await Effect.runPromiseExit(program)
   // The key is never logged: it carries the file's original name. A refusal
@@ -105,71 +107,86 @@ export async function removeErasedAvatarObject(
 }
 
 /**
- * Remove the stored bytes of every object the erased person uploaded, and
- * answer how many are still owed a delete.
- *
- * The keys are those of exactly the catalog rows the transaction's census
- * sweep deleted (`DELETE … RETURNING key`), so a file stored while the erasure
- * was starting is among them — on the database-backed provider the payload
- * cascades with the row, so this has nothing left to do there. On the local
- * filesystem and an object store the bytes outlive the row: the transaction
- * owed each one a delete ({@link deleteCatalogRows}), and they are deleted
- * here, AFTER the commit, for the reason set out on
- * {@link removeErasedAvatarObject}: a rolled-back erasure must never destroy a
- * file.
- *
- * One object a store refuses does not keep the others, and it is not lost: its
- * entry stays owed and every later erasure sweep retries it. The log says how
- * many are owed and the store's error code — never a key, which carries the
- * file's original name. Every key's cached transforms are evicted either way,
- * because the download path answers from that cache before it reaches storage.
+ * The keys, among the files `where` selects, that a record of `tables` names:
+ * one statement for the files, then one per table naming any, within the
+ * organisations they are filed under, those of `besides` left out.
  */
-export const removeErasedObjects = (
-  database: DatabaseService,
-  userId: string,
-  keys: readonly string[],
-  seams?: ByteRemovalSeams
-): Promise<number> => removeOwedObjects(database, keys, '[account-purge]', { of: userId, seams })
+export async function filesRecordsName(
+  { client: db, dialect }: DatabaseService,
+  tables: readonly FileNamingTable[],
+  where: SQL | undefined,
+  besides?: readonly string[]
+): Promise<ReadonlySet<string>> {
+  const naming = tables.flatMap(({ name, files }) => {
+    const selection = fileNamingSelection(files)
+    return selection === undefined ? [] : [{ name, files, ...selection }]
+  })
+  if (naming.length === 0) return new Set()
+  const catalog = fileStorageMetadataTable()
+  const found = await db
+    .select({ key: catalog.key, organizationId: catalog.organizationId })
+    .from(catalog)
+    .where(where)
+  if (found.length === 0) return new Set()
+  const organization = sql.identifier(ORGANIZATION_COLUMN)
+  const filed = [...new Set(found.flatMap(({ organizationId }) => organizationId ?? []))]
+  // A file sent before the app served organisations is filed under none: every record is read.
+  const inTheirs = found.every(({ organizationId }) => organizationId !== null)
+    ? sql` AND ${organization} IN (${inList(filed)})`
+    : sql``
+  const elsewhere =
+    besides === undefined
+      ? sql``
+      : besides.length === 0
+        ? sql` AND ${organization} IS NOT NULL`
+        : sql` AND ${organization} NOT IN (${inList(besides)})`
+  const keys = new Set(found.map(({ key }) => key))
+  const named = await inTurn(naming, async ({ name, files, columns, holdsOne }) => {
+    const rows = await executeRawOn(
+      dialect.kind,
+      db,
+      sql`SELECT ${columns} FROM ${sql.identifier(sanitizeTableName(name))}
+          WHERE ${holdsOne}${inTheirs}${elsewhere}`
+    )
+    return rows.flatMap((row) => fileKeysOfRow(files, row))
+  })
+  return new Set(named.flat().filter((key) => keys.has(key)))
+}
 
 /**
- * Remove the stored bytes of objects whose catalog rows a committed transaction
- * deleted ({@link deleteCatalogRowsWhere}), and answer how many are still owed
- * a delete: the shared body of {@link removeErasedObjects} and of the files of
- * a deleted record's comments. `source` opens the log line; `of` names whose
- * objects they were. Never rejects.
+ * {@link filesRecordsName} over the tables whose records stay with an
+ * organisation when a person is erased, read once those that go are gone.
  */
-export async function removeOwedObjects(
-  database: DatabaseService,
-  keys: readonly string[],
-  source: string,
-  { of, seams }: { readonly of?: string; readonly seams?: ByteRemovalSeams | undefined } = {}
-): Promise<number> {
-  if (keys.length === 0) return 0
-  const log = seams?.logError ?? logError
-  const whose = of === undefined ? '' : ` of ${of}`
-  // An Exit, not a Result: a store that cannot even be built (a defect) must
-  // not reject past the committed erasure either.
-  const exit = await Effect.runPromiseExit(
-    withStoreDelete(database, seams, (deleteBytes, store) =>
-      settleOwedDeletes(database.client, store, keys, deleteBytes)
-    )
+export const filesOrganizationRecordsName = (
+  { tx, dialect }: TransactionOn,
+  appTables: readonly PurgeTableAuthorship[],
+  where: SQL | undefined
+): Promise<ReadonlySet<string>> =>
+  filesRecordsName(
+    { client: tx, dialect },
+    appTables.flatMap(({ name, files, staysWithOrganization }) =>
+      staysWithOrganization === true && files !== undefined ? [{ name, files }] : []
+    ),
+    where
   )
-  if (Exit.isFailure(exit)) {
-    keys.forEach(evictTransformCacheForKey)
-    log(
-      `${source} storage unavailable: ${String(keys.length)} object(s)${whose} still owed a delete (${storeErrorLabel(Cause.squash(exit.cause))}); the next sweep retries them`
-    )
-    return keys.length
-  }
-  const { error } = exit.value
-  // Her keys owed on another store count too: they are not deleted yet.
-  const owed = totalOwed(exit.value)
-  if (owed > 0) {
-    log(
-      `${source} ${String(owed)} object(s)${whose} still owed a delete (${error ?? 'unknown error'}); the next sweep retries them`
-    )
-  }
-  return owed
+
+/**
+ * Take her name off the files the records of an organisation name, so the
+ * delete of what she uploaded ({@link deleteCatalogRows}) leaves them.
+ */
+export async function leaveFilesToOrganizationRecords(
+  on: TransactionOn,
+  userId: string,
+  appTables: readonly PurgeTableAuthorship[]
+): Promise<void> {
+  const files = fileStorageMetadataTable()
+  const kept = await filesOrganizationRecordsName(on, appTables, eq(files.uploadedById, userId))
+  await inTurn(chunksOf([...kept]), (chunk) =>
+    on.tx
+      .update(files)
+      .set({ uploadedById: null })
+      .where(inArray(files.key, [...chunk]))
+  )
 }
 
 /**
@@ -208,10 +225,12 @@ export async function deleteCatalogRowsWhere(
   where: SQL | undefined
 ): Promise<readonly string[]> {
   const files = fileStorageMetadataTable()
-  const rows = await tx
-    .delete(files)
-    .where(where)
-    .returning({ key: files.key, storageProvider: files.storageProvider, store: files.store })
+  const rows = await tx.delete(files).where(where).returning({
+    key: files.key,
+    storageProvider: files.storageProvider,
+    store: files.store,
+    organizationId: files.organizationId,
+  })
   // The bytes kept outside the database are owed a delete in this same
   // transaction, on the store that holds them, so a crash or a refusing store
   // after the commit never leaves them with nothing that will remove them
@@ -222,13 +241,16 @@ export async function deleteCatalogRowsWhere(
     .map((row) => ({
       key: row.key,
       store: owingStoreOf(row.storageProvider, configured, row.store),
+      organizationId: row.organizationId,
     }))
-  for (const store of new Set(owing.map((entry) => entry.store))) {
-    await oweByteDeletes(
-      tx,
-      store,
-      owing.filter((entry) => entry.store === store).map((entry) => entry.key)
-    )
+  // One write per store and organisation the files were of.
+  const together = Map.groupBy(owing, (entry) =>
+    JSON.stringify([entry.store, entry.organizationId])
+  )
+  for (const [first, ...more] of together.values()) {
+    if (first === undefined) continue
+    const keys = [first, ...more].map((entry) => entry.key)
+    await oweByteDeletes(tx, first.store, keys, { organizationId: first.organizationId })
   }
   return rows.map((row) => row.key)
 }
@@ -292,34 +314,4 @@ export async function settleCommittedErasure(
     ...held.objectKeys,
     ...(separateAvatar ? [avatarKey] : []),
   ])
-}
-
-/**
- * The line a completed erasure logs: the person's files are said erased only
- * once none of them is still owed a delete; otherwise it says how many are.
- */
-export const erasureCompletionLine = (userId: string, owed: number): string =>
-  owed === 0
-    ? `[account-purge] Hard-deleted account ${userId}; its stored files are erased`
-    : `[account-purge] Hard-deleted account ${userId}; ${String(owed)} stored file(s) still owed a delete, retried by the next erasure sweep`
-
-/**
- * How many of `keys` are still owed a delete once the erasure has tried them:
- * what its completion line reports. A ledger that cannot be read counts every
- * key as owed — the line must never claim the files are gone when it cannot
- * tell.
- */
-const countStillOwed = async (
-  database: DatabaseService,
-  keys: readonly string[]
-): Promise<number> => {
-  if (keys.length === 0) return 0
-  try {
-    return (await owedKeysAmong(database.client, keys)).length
-  } catch (cause) {
-    logError(
-      `[account-purge] the owed object deletes could not be read (${storeErrorLabel(cause)})`
-    )
-    return keys.length
-  }
 }

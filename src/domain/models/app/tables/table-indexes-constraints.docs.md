@@ -35,6 +35,7 @@ tables:
 
 - `unique` declares uniqueness over one field or several. A one-field entry equals that field's `unique: true`.
 - `where` keeps the values unique only among the live records meeting a condition, written in the formula language. `name` names the index.
+- In an app declaring `auth.organizations`, a rule holds inside one organisation. `across: all-organizations` on the entry holds it over all of them: **Records of an Organization**.
 - Two entries of one table giving the same `name` are refused, naming it: one index could hold only one of the two rules.
 - A `name` another table's rule already gives, or one of the engine's own indexes holds (`account_userid_idx`), letter case ignored, is refused at `sovrium validate`, `start` and `build`, on every engine. Index names are shared by the whole database. Give the rule a name of its own.
 - A `where` calling a function outside the formula language is refused at `sovrium validate`, `start` and `build`.

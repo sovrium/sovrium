@@ -36,7 +36,9 @@ import {
 } from '@/domain/models/app/tables/translatable-field-service'
 import { languageUniqueIndexName } from '@/domain/models/app/tables/translatable-unique-service'
 import { executeSQL, type SQLExecutionError, type TransactionLike } from './sql-execution'
+import { stampOrganizationColumn } from './sql-organization-column'
 import { escapeSqlString } from './sql-utils'
+import type { App } from '@/domain/models/app'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -74,14 +76,21 @@ export const stampRecordLanguages = (
       }))
 
 /**
- * The app's tables with its languages stamped ({@link stampRecordLanguages}):
- * what a table rebuild outside the schema initializer reads, so a translatable
- * field keeps its map DEFAULT there too.
+ * The app's tables with its languages ({@link stampRecordLanguages}) and the
+ * organisation of a customer table stamped: what a table rebuild outside the
+ * schema initializer reads, so a translatable field keeps its map DEFAULT there
+ * too, and a customer table its organisation column.
  */
-export const tablesWithRecordLanguages = (app: {
-  readonly tables?: readonly Table[]
-  readonly languages?: RecordLanguages
-}): readonly Table[] => stampRecordLanguages(app.tables ?? [], recordLanguageOrder(app.languages))
+export const tablesWithRecordLanguages = (
+  app: Readonly<Pick<App, 'auth'>> & {
+    readonly tables?: readonly Table[]
+    readonly languages?: RecordLanguages
+  }
+): readonly Table[] =>
+  stampOrganizationColumn(
+    stampRecordLanguages(app.tables ?? [], recordLanguageOrder(app.languages)),
+    app
+  )
 
 /** A SQL string literal. */
 const literal = (text: string): string => `'${escapeSqlString(text)}'`

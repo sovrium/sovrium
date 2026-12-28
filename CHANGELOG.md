@@ -1,3 +1,146 @@
+## [0.52.0](https://github.com/sovrium/sovrium/compare/v0.51.0...v0.52.0) (2026-12-27)
+
+### BREAKING CHANGES
+
+- **ai**: an app on Anthropic, OpenAI or Google that names no AI_MODEL calls a newer model by default
+- **auth**: with requireForAdmin on, only a session opened with a passkey reaches what only administrators reach; an API key never does
+- **auth**: answer 400 to a request that signs in, makes a key or a link, or gives an access when it holds a name its route does not know
+- **automations**: refuse an ssh command that reads a variable filled from the run or from $env
+- **automations**: refuse {{…}} in the code of a step inside a loop or a branch; pass the run's data in inputData
+- **database**: Sovrium needs PostgreSQL 15 or later and refuses to start on an older one
+
+### Features
+
+- **pages**: offer a way on when a form was opened in another organisation
+- **auth**: refuse a landing on a page of organisations
+- **auth**: draw the page where a person approves a sign-in of the command line
+- **admin**: list the people of a customer organisation in the console, name an owner, close it and erase it
+- **pages**: list, make and revoke the API keys of an organisation from a page
+- **pages**: let an owner rename, download and close her organisation from a page
+- **pages**: say why the only owner of an organisation cannot delete her account
+- **pages**: draw the people of a customer organisation on a page
+- **admin**: download the records of the organisation kept in the list
+- **admin**: keep the records of the console to one customer organisation
+- **admin**: show whose each record is in the console of an app serving customers
+- **pages**: let a person change the organisation she works in
+- **auth**: choose or open an organisation when working in none
+- **admin**: list the customer organisations in the console and open one
+- **tables**: draw the first page of a list of system data with the page
+- **auth**: let a program name the key it asks for when it signs in
+- **auth**: an administrator signed in by password reads only the organisation she works in, where the app asks for a passkey
+- **cli**: say in migrate --check that a PostgreSQL older than 15 is refused
+- **cli**: test an automation in one customer organisation
+- **automations**: run a stopped run again from the step it was in
+- **auth**: keep an organisation's records when the person who filed them is erased
+- **automations**: start an automation by the role held inside a customer organization
+- **cli**: manage the customer organisations of an app from its host
+- **automations**: close and erase a customer organisation with nobody at the keyboard
+- **auth**: connect a client to one organisation
+- **auth**: let a program's sign-in carry key limits and the organisation it was approved for
+- **auth**: hold an API key to the organisation, records and automations it was limited to
+- **automations**: name the organization on the record steps of a job
+- **tables**: hold a unique value once in each organization
+- **tables**: keep the records of each customer organization apart
+- **auth**: let the owner of a customer organisation invite, promote and remove its people
+- **auth**: open, list, rename and choose customer organisations in an app that declares them
+
+### Bug Fixes
+
+- **ai**: refuse to remove a choice that records still hold in a detail that accepts several choices
+- **signatures**: a signed document and its proof are read by the people their request is for
+- **ai**: refuse to remove or rename a choice that records still hold, instead of leaving the app unable to start
+- **docs**: say that an SQLite app with many past automation runs pauses briefly once after updating to 0.52.0
+- **mcp**: show the arguments of an older call to an unknown tool as masked
+- **cli**: say which database and role run a PostgreSQL backup before restoring it
+- **tables**: keep serving when a config change interrupts an index build
+- **account**: answer 500 and keep the account when the app's own database cannot be read for an erasure
+- **account**: ask whether an account may go before erasing its outside rows
+- **automations**: hold what a script runs in a loop or a branch to the rules of its own calls
+- **automations**: judge an argument that begins with - by its origin in every call from code
+- **ai**: read the answer of a model that replies with a list of parts
+- **automations**: pass a text to a named code action as the text it is
+- **account**: an account erased at once takes its rows in an outside database with it
+- **ai**: keep an agent's call waiting when the decision on it cannot be saved
+- **account**: the AI activity of an account follows it to its new email address
+- **admin**: a run whose steps cannot be read shows less of its texts
+- **automations**: a run emptied by the erasure of an account is not replayed
+- **webhooks**: a delivery about an erased account is not tried again, nor logged
+- **account**: an erased account leaves the console search and the approval requests
+- **admin**: the console search finds a run by its automation's name and its status
+- **automations**: name a record purged just after a run wrote it among those left as they are
+- **automations**: undo a run's writes without the people erased since
+- **automations**: show no text of a run whose starting data is not kept
+- **cli**: give psql and pg_dump the database and TLS mode Sovrium itself opens, and refuse an address they cannot be given
+- **cli**: refuse a psql older than version 15 when a PostgreSQL backup is restored
+- **buckets**: check every stored file a record or a form answer names on the value it stores
+- **automations**: give back the files a run replaced when its writes are undone
+- **pages**: keep no drawing of a refused signature, and sign only from a page the signer may open
+- **automations**: tell a failed run the way its own page shows it
+- **account**: say that nothing was erased when an erasure fails, and record an erasure once
+- **cli**: start git, psql and pg_dump from the machine only, on the database Sovrium opens
+- **cli**: leave every file a server keeps out of a bundle, wherever its settings put it
+- **cli**: keep the right to run of a template's files in a new project
+- **ai**: send Anthropic, OpenAI and Google requests their current models accept
+- **account**: refuse a write still under way when its author's account is erased
+- **agents**: the activity names who decided an agent's call from the account, and nobody once it is erased
+- **automations**: a past run shows *** for what a step no configuration names answered
+- **automations**: a run shows *** for what started it until it knows which value was the password
+- **cli**: keep a restored PostgreSQL dump only when it arrived whole, and say what a stopped restore leaves
+- **cli**: judge a bundle asset by the file it leads to and by where a server keeps its files
+- **cli**: make the first commit of a new project with no git setting of the person or the machine
+- **agents**: a waiting call nobody is known to have asked for reads as rejected and never runs
+- **buckets**: remove a file a record lets go of only for a person who may delete it
+- **admin**: search the run history's failure text as the list shows it
+- **mcp**: keep three stars in the tool-call log for the password an automation's tool was sent or answered
+- **agents**: code an agent writes reaches only the actions and tables its tools list
+- **automations**: after a wait the steps read the real values, and a replayed step that needs a value the history hides says it is not kept
+- **auth**: with requireForAdmin on, what an agent that reads the server's files remembers is recalled only from a passkey session
+- **cli**: say at the backup when psql is too old to restore it
+- **cli**: name the psql a PostgreSQL restore needs before anything changes
+- **buckets**: answer for a bucket somebody may not use as for one that does not exist
+- **forms**: hold every file of a form to its size as it arrives
+- **tables**: hold a batch write to the number of files a column takes
+- **cli**: replay a PostgreSQL dump as SQL only
+- **cli**: start the programs init and restore use in a folder of their own
+- **cli**: bring back every project file but a server's own, and leave version control folders out
+- **ai**: take a file for a chat from the people the chat is for
+- **tables**: keep no file of a record create that was refused
+- **auth**: with requireForAdmin on, a past conversation with an agent that reads the server's files opens only from a passkey session
+- **automations**: show three stars in the run history for the password an account was opened with
+- **cli**: leave .sovrium folders and links out of a project made from a template, and refuse a restore that would write uploads over the project
+- **agents**: close a call that waits for approval when the account of the person who asked for it is erased
+- **agents**: show three stars for the password, the write-only field or the credential of a call an agent holds
+- **forms**: take as many files as a field says, and keep none of a refused submission
+- **agents**: an account, a role or a ban an agent waits for is approved by an administrator alone
+- **cli**: print the code of a sign-in in two halves
+- **pages**: keep a button's confirm closed while its request is on its way
+- **pages**: fill the record into the request of a button on a page bound to one record
+- **auth**: with requireForAdmin on, changing or deleting a registered application asks an administrator for a passkey session
+- **tables**: with requireForAdmin on, a record's history names who it was shared with only in an administrator's passkey session
+- **agents**: with requireForAdmin on, an agent opens accounts, gives roles, bans or reaches the server's files for an administrator only from a passkey session
+- **agents**: record the run of a call held after an earlier approval
+- **cli**: leave environment files out of a project made from a remote template, a bundle or a backup
+- **server**: read forms, uploads and answers in time with their size
+- **tables**: hold the JSON of a record write to the size a request is held to
+- **tables**: read a comment as a form post whenever its label says so
+- **account**: stop the waiting runs that name an erased person as her account goes
+- **agents**: close a held call once the automation run that raised it is gone
+- **admin**: say why an account could not be deleted, and what deleting removes
+- **auth**: with requireForAdmin on, an administrator who holds a passkey changes her passkeys from a passkey session
+- **auth**: with requireForAdmin on, a scheduled automation, an application's registration and the whole activity feed ask for a passkey session
+- **auth**: with requireForAdmin on, a password administrator is told of a run what a member is told
+- **auth**: with requireForAdmin on, deciding other people's requests asks for a passkey session
+- **account**: empty and close what the agents of an erased person's runs hold for approval
+- **agents**: answer a held call as its stored request says
+- **signatures**: empty the automation run a signer's act started once she is erased
+- **account**: empty the automation runs that name a person once her account is erased
+- **auth**: ask for the required passkey to make an invite link or decide agent requests, and offer Approve in a chat only to who may approve
+- **server**: hold every request body to its size limit on every address
+- **automations**: hold every request a browser run makes to its list of allowed hosts
+- **desktop**: give the app window's sign-in cookie the same attributes on macOS as on Windows and Linux
+- **ai**: keep comparisons and web addresses whole in the desktop chat's replies
+- **server**: start apps on the default SQLite database again on Windows, and run code steps there
+
 ## [0.51.0](https://github.com/sovrium/sovrium/compare/v0.50.0...v0.51.0) (2026-12-23)
 
 ### BREAKING CHANGES

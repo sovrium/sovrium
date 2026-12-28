@@ -18,7 +18,7 @@ export class ReadModelFailureDatabaseError extends Data.TaggedError(
 export interface ReadModelFailure {
   /** The read model's name: its runs are listed under it. */
   readonly name: string
-  /** Its kind of failure in its hour (`<kind>|<YYYY-MM-DDTHH>`): kept once per read model. */
+  /** Its kind of failure in its hour (`<kind>|<YYYY-MM-DDTHH>`): kept once per read model and organisation. */
   readonly failureKey: string
   readonly startedAt: Date
   readonly completedAt: Date
@@ -26,6 +26,8 @@ export interface ReadModelFailure {
   readonly error: string
   /** The signed-in reader whose read failed; absent for a visitor. */
   readonly readerId?: string
+  /** The customer organisation it was read for: its records are in the words kept. */
+  readonly organizationId?: string
 }
 
 /**
@@ -37,8 +39,8 @@ export class ReadModelFailureRepository extends Context.Service<
   {
     /**
      * Keep `failure`, or count it into the run its kind already kept this
-     * hour. The read model's registry row is made at most once and the kept
-     * run is one per kind and hour, under the database's uniqueness, whatever
+     * hour, for the same organisation. The read model's registry row is made at most once and the kept
+     * run is one per kind, hour and organisation, under the database's uniqueness, whatever
      * the concurrency.
      */
     readonly keep: (failure: ReadModelFailure) => Effect.Effect<void, ReadModelFailureDatabaseError>

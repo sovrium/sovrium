@@ -42,9 +42,10 @@ import type { KeyedFields } from './many-to-many-lookup-narrowing'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
-type Requirements = TableRepository | DataSourceRepository | AuthRepository
+type Requirements = TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 
 /** A count's new value per entry index: a number, or `undefined` to leave it out. */
 type Patch = ReadonlyMap<number, number | undefined>
@@ -62,7 +63,7 @@ const passingCountFilters = (
   link: LookupLink,
   keys: readonly string[],
   reader: LinkReader
-): Effect.Effect<ReadonlySet<string>, TableReadError, TableRepository> =>
+): Effect.Effect<ReadonlySet<string>, TableReadError, TableRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     if (link.filters === undefined || keys.length === 0) return new Set(keys)
     const repo = yield* TableRepository
@@ -149,7 +150,7 @@ export const countsWithheldFrom = (
   app: App,
   tableName: string,
   reader: LinkReader
-): Effect.Effect<ReadonlySet<string>, never, DataSourceRepository> =>
+): Effect.Effect<ReadonlySet<string>, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const narrowed = countsNarrowedFor(app, tableName, relatedReaderOf(reader))
     if (narrowed.size === 0) return narrowed

@@ -121,6 +121,13 @@ export const consoleShellPalette: TemplateNodeEncoded = {
           href: '/users',
         },
         {
+          label: '$t:admin.crumb.organizations',
+          description: '$t:admin.nav.group.people',
+          icon: 'building-2',
+          href: '/organizations',
+          visibility: { declares: 'auth.organizations' },
+        },
+        {
           label: '$t:admin.crumb.organisation',
           description: '$t:admin.nav.group.people',
           icon: 'network',

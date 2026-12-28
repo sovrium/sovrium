@@ -18,8 +18,11 @@
  * as every other MCP tool call does.
  */
 
-import { Effect } from 'effect'
+import { Context, Data, Effect } from 'effect'
+import { FilesStoredForWrite } from '@/application/ports/services/files-stored-for-write'
+import { namedByPerson } from '@/application/use-cases/buckets/files-named-by'
 import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import { recordPassesReadPredicate } from '@/application/use-cases/tables/permissions/row-level-read-filter'
 import { recordWriteRequester } from '@/application/use-cases/tables/record-create-orchestration'
 import {
@@ -55,14 +58,14 @@ import type { McpCaller } from './auth'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { App, Table } from '@/domain/models/app'
-import type { DomainContext, DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestContext, RequestServices } from '@/infrastructure/logging/request-effect'
 
 /** The caller and the table one MCP write addresses. */
 interface McpWriteScope {
   readonly app: App
   readonly session: UserSession
   readonly tableName: string
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
 }
 
 /** A write that echoes the record: the caller and how they may write and read it. */
@@ -83,7 +86,7 @@ export interface McpConflictScope {
   readonly caller: McpCaller
   readonly authority: CallerAuthority
   readonly table: Table
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
 }
 
 /** The caller as a unique conflict judges her: her table read, and her row-level read rule. */
@@ -105,7 +108,7 @@ async function conflictReaderOf(scope: McpConflictScope): Promise<UniqueConflict
  * her reach does — `Resource not found` — exactly as the records API answers it.
  */
 async function refusalOf(
-  write: { readonly session: UserSession; readonly domainContext: DomainContext },
+  write: { readonly session: UserSession; readonly domainContext: RequestContext },
   conflict: {
     readonly scope: McpConflictScope
     readonly fields: Readonly<Record<string, unknown>>
@@ -132,7 +135,7 @@ async function refusalOf(
 /** Run one record-echoing write on the domain services and answer it as a tool result. */
 async function answerRecordWrite<A, E>(
   write: McpRecordWrite & { readonly recordId?: string },
-  program: Effect.Effect<A, E, DomainServices>,
+  program: Effect.Effect<A, E, RequestServices>,
   format: (success: A) => unknown
 ): Promise<McpToolResult> {
   const outcome = await runOnDomain(write.domainContext, Effect.result(program))
@@ -147,11 +150,46 @@ async function answerRecordWrite<A, E>(
   return toolSuccess(formatted)
 }
 
+/** What a step of a write call threw, carried until it is thrown again as it was. */
+class CallRefusedError extends Data.TaggedError('CallRefusedError')<{
+  readonly refusal: unknown
+}> {}
+
+/**
+ * Run a create or an update call whole — its rules, its row gate, its write —
+ * on a context that notes the files it stores, and remove them unless its
+ * record was written. Each step runs on the context it is handed; the refusal one of them
+ * throws is thrown again as it was.
+ */
+export async function removingFilesOfRefusedCall<
+  Call extends { readonly domainContext: RequestContext },
+>(input: Call, run: (noting: Call) => Promise<McpToolResult>): Promise<McpToolResult> {
+  const { domainContext } = input
+  const outcome = await runOnDomain(
+    domainContext,
+    Effect.flatMap(FilesStoredForWrite, (files) =>
+      Effect.result(
+        Effect.tryPromise({
+          try: () =>
+            run({
+              ...input,
+              domainContext: Context.add(domainContext, FilesStoredForWrite, files),
+            }),
+          catch: (refusal) => new CallRefusedError({ refusal }),
+        })
+      )
+    ).pipe(removingFilesOfRefusedWrite)
+  )
+  if (outcome._tag === 'Failure') throw outcome.failure.refusal
+  return outcome.success
+}
+
 /** One MCP create, as the records API would run it, answered as a tool result. */
 export async function runMcpRecordCreate(input: McpRecordWrite): Promise<McpToolResult> {
   const program = createRecordWithSideEffects({
     ...{ session: input.session, app: input.app, tableName: input.tableName },
     ...{ fields: input.fields, userRole: input.userRole, userGroups: input.userGroups },
+    filesNamedBy: namedByPerson(input.session.userId, input.userRole),
     linkReader: input.linkReader,
   })
   return answerRecordWrite(input, program, (record) => input.formatSuccess({ ...record }))
@@ -164,6 +202,8 @@ export async function runMcpRecordUpdate(
   const program = forgettingImageVariants(updateRecordWithSideEffects)({
     ...{ session: input.session, app: input.app, tableName: input.tableName },
     ...{ recordId: input.recordId, fields: input.fields, userRole: input.userRole },
+    filesNamedBy: namedByPerson(input.session.userId, input.userRole),
+    replacedFiles: { asks: 'person', userId: input.session.userId },
     requester: recordWriteRequester(input.session.userId, input.userRole),
     userGroups: input.userGroups,
     linkReader: input.linkReader,

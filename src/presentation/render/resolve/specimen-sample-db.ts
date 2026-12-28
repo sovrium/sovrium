@@ -30,6 +30,7 @@ import {
   type SpecimenFieldShape,
 } from '@/domain/models/app/pages/specimen-sample-service'
 import type { DataSourceDb } from './data-source-contracts'
+import type { OrganizationFacts } from '@/application/ports/contracts/organization-facts'
 import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
 import type { SpecimenSeed } from '@/application/ports/services/specimen-seed'
 import type { App } from '@/domain/models/app'
@@ -52,6 +53,39 @@ const fieldsOf = (app: App, table: string): readonly SpecimenFieldShape[] =>
   (app.tables?.find((candidate) => candidate.name === table)?.fields ??
     []) as readonly SpecimenFieldShape[]
 
+/** One organisation the sample person owns, alone in it, and may open another. */
+const SPECIMEN_ORGANIZATION: OrganizationFacts = {
+  own: {
+    organizations: [{ id: 'specimen', name: 'Sample organisation', role: 'owner' }],
+    active: 'specimen',
+    canCreate: true,
+  },
+  people: {
+    organization: { id: 'specimen', name: 'Sample organisation' },
+    readerId: SPECIMEN_SESSION.userId,
+    members: [
+      {
+        id: 'specimen',
+        userId: SPECIMEN_SESSION.userId,
+        name: SPECIMEN_PERSON.name,
+        email: SPECIMEN_PERSON.email,
+        role: 'owner',
+        joinedAt: '2026-01-15T09:00:00.000Z',
+      },
+    ],
+    total: 1,
+    waitingInvitations: 0,
+  },
+  settings: { organization: { id: 'specimen', name: 'Sample organisation' }, people: 1 },
+  apiKeys: {
+    organization: { id: 'specimen', name: 'Sample organisation' },
+    owner: true,
+    reader: 'specimen@example.com',
+    apiKeys: [],
+    readAt: '2026-01-01T00:00:00.000Z',
+  },
+}
+
 /** Readers that answer a sample for every read a page makes. */
 export const specimenSampleDb = (app: App): DataSourceDb => ({
   fetchRecords: async (table) => [specimenRecord(fieldsOf(app, table))],
@@ -61,6 +95,8 @@ export const specimenSampleDb = (app: App): DataSourceDb => ({
   // The sample person is an admin: her list admits every sample row.
   readReaderRows: async () => ({ admission: { kind: 'every-row' }, grants: new Map() }),
   readInvitation: async () => specimenInvitation(),
+  // What the organisation blocks are drawn from.
+  readOrganizationFacts: async (what) => SPECIMEN_ORGANIZATION[what],
   // A sign-in is waiting for its code: the code step, not the lapsed notice.
   readTwoFactorAttempt: async () => ({ live: true }),
 })

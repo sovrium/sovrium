@@ -12,35 +12,47 @@ import {
   type CommittedRowChange,
 } from '@/application/ports/services/record-change-feed'
 import { BusinessRuleViolationError } from '@/domain/errors'
-import { signatureKeptRefusal } from '@/domain/models/app/tables/fields/field-types/media/signature-value-validation'
 import { isLanguageMerge } from '@/domain/models/app/tables/translatable-write-service'
 import { sealWrittenValue } from '@/infrastructure/crypto/field-encrypt'
 import { DatabaseError, type ValidationError, type PortableTx } from '@/infrastructure/database'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { languageMergeSql } from '@/infrastructure/database/sql/sql-translatable-writes'
 import { withOutboxTransaction } from '@/infrastructure/webhooks/webhook-outbox-queries'
-import { confirmBatchAccounts } from '../mutation-helpers/account-confirmation'
 import { injectUpdateAuthorship } from '../mutation-helpers/authorship-helpers'
 import { encodeColumnValue } from '../mutation-helpers/column-value-encoding'
 import { fetchRecordsByIds } from '../mutation-helpers/record-fetch-helpers'
+import { confirmBatchReferences } from '../mutation-helpers/reference-confirmation'
 import { judgeInTransaction, lockRecords } from '../mutation-helpers/rule-judgement'
-import { columnsAreEmpty } from '../mutation-helpers/update-helpers'
 import { activityEntriesWriter } from '../query-helpers/activity-log-helpers'
 import { entriesBeforeCommit } from '../query-helpers/row-change-entries'
 import {
   wrapDatabaseErrorWithValidation,
   wrapWriteStatementError,
 } from '../statement/error-handling'
-import { databaseTableName, tableIdentifier, validateColumnName } from '../statement/validation'
+import {
+  andWritableWithinReach,
+  keepingOrganization,
+  tenantRelation,
+  tenantTarget,
+  type TenantDialect,
+  type TenantTransactionOn,
+} from '../statement/tenant-relation'
+import { databaseTableName, validateColumnName } from '../statement/validation'
 import { writtenUpdates } from './batch-helpers'
 import { announcedOf, NO_BATCH, withBatchLinks, type BatchRecordLinks } from './batch-update-links'
+import {
+  emptyColumnsGuards,
+  excludeFilled,
+  filledRefusal,
+  type EmptyColumnsGuard,
+  type MergedUpdate,
+} from './batch-write-once'
 import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
-import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
+import type { HeldReference } from '@/application/ports/repositories/tables/record-write-references'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * A batch update as ONE set-based write.
@@ -59,9 +71,6 @@ import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/l
  */
 
 type BatchUpdate = { readonly id: string; readonly fields?: Record<string, unknown> }
-
-/** One record's update after merging: its id and every column it writes. */
-type MergedUpdate = { readonly id: string; readonly fields: Readonly<Record<string, unknown>> }
 
 /**
  * The updates that write something, one per id. An id named twice is written
@@ -87,7 +96,7 @@ const mergeUpdates = (updates: readonly BatchUpdate[]): readonly MergedUpdate[] 
  */
 const readColumnTypes = async (
   tx: Readonly<PortableTx>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   tableName: string,
   columns: readonly string[]
 ): Promise<Readonly<Record<string, string>>> => {
@@ -162,37 +171,6 @@ const buildSetClause = (
     sql.raw(', ')
   )
 
-/** An update filling columns it may fill only while they are empty (a signature's). */
-type EmptyColumnsGuard = {
-  readonly id: string
-  readonly columns: readonly string[]
-  /** The update's position in the batch, which its refusal names. */
-  readonly index: number
-}
-
-/** The updates that fill a write-once column, each with the columns it fills. */
-const emptyColumnsGuards = (
-  updates: readonly MergedUpdate[],
-  writeOnce: readonly string[]
-): readonly EmptyColumnsGuard[] =>
-  updates.flatMap((update, index) => {
-    const columns = writeOnce.filter((column) => Object.hasOwn(update.fields, column))
-    return columns.length === 0 ? [] : [{ id: update.id, columns, index }]
-  })
-
-/**
- * `AND NOT (…)`: a row whose write-once column is already filled is left out of
- * the UPDATE, so of two writes racing to fill it the second changes nothing.
- */
-const excludeFilled = (guards: readonly EmptyColumnsGuard[]): Readonly<SQL> => {
-  if (guards.length === 0) return sql``
-  const filled = guards.map(
-    ({ id, columns }) =>
-      sql`(${sql.identifier('id')} = ${id} AND NOT (${columnsAreEmpty(columns)}))`
-  )
-  return sql` AND NOT (${sql.join(filled, sql.raw(' OR '))})`
-}
-
 /** `id IN (…)` over a list of ids, each bound. */
 const idList = (ids: readonly unknown[]): Readonly<SQL> =>
   sql.join(
@@ -207,7 +185,7 @@ const idList = (ids: readonly unknown[]): Readonly<SQL> =>
  * PostgreSQL's already reflects its `BEFORE` triggers.
  */
 const updateRows = async (
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   updates: readonly MergedUpdate[],
   written: { readonly guards: readonly EmptyColumnsGuard[]; readonly encrypted: EncryptedColumns }
@@ -216,43 +194,25 @@ const updateRows = async (
   const columns = [...new Set(updates.flatMap((update) => Object.keys(update.fields)))]
   if (columns.length === 0)
     throw new DatabaseError('Cannot update records with no fields', undefined)
+  keepingOrganization(dialect, tableName, columns)
   const columnTypes = await readColumnTypes(tx, dialect, tableName, columns)
   const setClause = buildSetClause(dialect.kind, updates, columns, { columnTypes, encrypted })
   const returned = await executeRawOn(
     dialect.kind,
     tx,
-    sql`UPDATE ${tableIdentifier(tableName)} SET ${setClause} WHERE id IN (${idList(updates.map((u) => u.id))})${excludeFilled(guards)} RETURNING *`
+    sql`UPDATE ${tenantTarget(dialect, tableName)} SET ${setClause} WHERE id IN (${idList(updates.map((u) => u.id))})${excludeFilled(guards)}${andWritableWithinReach(dialect, tableName)} RETURNING *`
   )
   if (dialect.kind !== 'sqlite' || returned.length === 0) return returned
   return executeRawOn(
     dialect.kind,
     tx,
-    sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE id IN (${idList(returned.map((row) => row['id']))})`
+    sql`SELECT * FROM ${tenantRelation(dialect, tableName)} WHERE id IN (${idList(returned.map((row) => row['id']))})`
   )
-}
-
-/**
- * The refusal of a batch one of whose rows held a write-once column it would
- * fill: the row existed before the UPDATE and the UPDATE left it out.
- */
-const filledRefusal = (
-  guards: readonly EmptyColumnsGuard[],
-  before: readonly Readonly<Record<string, unknown>>[],
-  after: readonly Readonly<Record<string, unknown>>[]
-): ValidationError | undefined => {
-  const existed = new Map(before.map((row) => [String(row['id']), row] as const))
-  const written = new Set(after.map((row) => String(row['id'])))
-  const guard = guards.find(({ id }) => existed.has(id) && !written.has(id))
-  if (guard === undefined) return undefined
-  const held = existed.get(guard.id)
-  const [first = ''] = guard.columns
-  const filled = guard.columns.find((name) => held?.[name] !== null && held?.[name] !== undefined)
-  return signatureKeptRefusal(filled ?? first, guard.index)
 }
 
 /** Write every update in one statement and answer the committed changes, in request order. */
 const writeBatch = (
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   session: Readonly<Session>,
   batch: {
@@ -302,13 +262,13 @@ const writeBatch = (
 
 /**
  * The table's business rules, judged on every row of the batch as this
- * transaction reads it (`rule-judgement.ts`) — after the accounts, before any
+ * transaction reads it (`rule-judgement.ts`) — after the references, before any
  * row is written. A refusal fails the whole batch. Without rules it still takes
  * each record's lock, as a single update does: no AI write-back commits between
  * the `previous` it reads next and its UPDATE (an automation would start twice).
  */
 const judgedBatch = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   updates: readonly BatchUpdate[],
   judge: InTransactionRuleJudge | undefined
@@ -329,7 +289,7 @@ const judgedBatch = (
 
 /** What a batch update is given beside its rows; `links` is each record's many-to-many changes. */
 interface BatchUpdateWritten {
-  readonly accounts?: readonly AccountReference[] | undefined
+  readonly references?: readonly HeldReference[] | undefined
   readonly judge?: InTransactionRuleJudge | undefined
   /** Columns written only while empty: a batch finding one filled is refused whole. */
   readonly writeOnce?: readonly string[] | undefined
@@ -351,7 +311,7 @@ interface BatchUpdateWritten {
  * @returns Effect resolving to array of updated records
  */
 export const batchUpdateRecords =
-  (db: PortableDb, dialect: Dialect) =>
+  (db: PortableDb, dialect: TenantDialect) =>
   (
     session: Readonly<Session>,
     tableName: string,
@@ -361,7 +321,7 @@ export const batchUpdateRecords =
     readonly Record<string, unknown>[],
     DatabaseError | ValidationError | BusinessRuleViolationError
   > => {
-    const { accounts, judge, writeOnce = [], encrypted, links } = written
+    const { references, judge, writeOnce = [], encrypted, links } = written
     const wrap = wrapDatabaseErrorWithValidation(`Failed to batch update records in ${tableName}`)
     return Effect.gen(function* () {
       const merged = mergeUpdates(updates)
@@ -370,27 +330,24 @@ export const batchUpdateRecords =
           ? NO_BATCH
           : yield* withOutboxTransaction(
               { client: db, dialect },
+              session.userId,
               announcedOf,
               entriesBeforeCommit(
-                yield* activityEntriesWriter,
+                yield* activityEntriesWriter(dialect),
                 session,
                 (batch) => batch.written,
                 written.acceptedProposals
               )
             )(
               (tx) =>
-                Effect.andThen(confirmBatchAccounts(tx, dialect, accounts), () =>
-                  Effect.andThen(judgedBatch({ tx, dialect }, tableName, updates, judge), () =>
-                    Effect.flatMap(
-                      writeBatch({ tx, dialect }, tableName, session, {
-                        merged,
-                        writeOnce,
-                        encrypted,
-                      }),
-                      (rows) => withBatchLinks({ tx, dialect }, tableName, { updates, links }, rows)
-                    )
-                  )
-                ),
+                Effect.gen(function* () {
+                  const on = { tx, dialect }
+                  yield* confirmBatchReferences(on, tableName, references)
+                  yield* judgedBatch(on, tableName, updates, judge)
+                  const columns = { merged, writeOnce, encrypted }
+                  const rows = yield* writeBatch(on, tableName, session, columns)
+                  return yield* withBatchLinks(on, tableName, { updates, links }, rows)
+                }),
               (error) => (error instanceof BusinessRuleViolationError ? error : wrap(error))
             )
       // Reported first, once committed: its tables move before anything else runs.

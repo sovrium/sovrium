@@ -20,6 +20,7 @@ import {
 } from './starter-file-gate'
 import type { AutomationContext } from './shared'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { BucketBinding } from '@/application/ports/services/storage-service'
 import type { App } from '@/domain/models/app'
 
@@ -66,7 +67,9 @@ const probeKey = (storage: Storage, key: string) =>
  * store that cannot answer counts as holding something. Every run's
  * `ifExists: suffix` probes its numbered names with it.
  */
-export const storeHoldsKey = (key: string): Effect.Effect<boolean, never, StorageService> =>
+export const storeHoldsKey = (
+  key: string
+): Effect.Effect<boolean, never, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     return (yield* probeKey(yield* StorageService, key)) !== 'free'
   }).pipe(Effect.withSpan('automations.store-holds-key'))
@@ -118,7 +121,7 @@ export const runMayRetakeKey = (
   automation: AutomationContext,
   binding: BucketBinding,
   key: string
-): Effect.Effect<boolean, never, AuthRepository> =>
+): Effect.Effect<boolean, never, AuthRepository | OrganizationBoundary> =>
   starterStanding(app, automation).pipe(
     Effect.map(
       (standing) => standing.kind === 'open' || automation.writtenFiles?.has(binding, key) === true

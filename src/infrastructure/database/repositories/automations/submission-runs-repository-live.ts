@@ -15,7 +15,6 @@ import {
 } from '@/application/ports/repositories/automations/submission-runs-repository'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import { layerOverDatabase, type Dialect } from '@/infrastructure/database/drizzle/layer'
 import {
   automationDefinitions as automationDefinitionsPg,
   automationRuns as automationRunsPg,
@@ -25,8 +24,14 @@ import {
   automationRuns as automationRunsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { ownedWithinReach } from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { RecordTriggerSource } from '@/domain/models/app/automations/trigger-entries-service'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 const automationRuns = resolveDialectSchema(automationRunsPg, automationRunsSqlite)
 const automationDefinitions = resolveDialectSchema(
@@ -106,7 +111,7 @@ export const submissionRunsConditions = (
 /** The matched runs, newest first, each with the submission or record it carries. */
 const listRunsImpl = async (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   filter: SubmissionRunsFilter
 ): Promise<readonly SubmissionRunRow[]> =>
   (await db
@@ -120,7 +125,12 @@ const listRunsImpl = async (
     })
     .from(automationRuns)
     .innerJoin(automationDefinitions, eq(automationDefinitions.id, automationRuns.automationId))
-    .where(submissionRunsCondition(filter, dialect))
+    .where(
+      and(
+        submissionRunsCondition(filter, dialect),
+        ownedWithinReach(dialect, automationRuns.organizationId)
+      )
+    )
     .orderBy(
       desc(automationRuns.createdAt),
       desc(automationRuns.id)
@@ -129,7 +139,7 @@ const listRunsImpl = async (
 /** The matched runs counted per carried submission and record, in one grouped read. */
 const countRunsImpl = async (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   filter: SubmissionRunsFilter
 ): Promise<readonly SubmissionRunCount[]> => {
   const submissionId = submissionIdOfRun(dialect)
@@ -138,7 +148,12 @@ const countRunsImpl = async (
     .select({ submissionId, recordId, runs: count() })
     .from(automationRuns)
     .innerJoin(automationDefinitions, eq(automationDefinitions.id, automationRuns.automationId))
-    .where(submissionRunsCondition(filter, dialect))
+    .where(
+      and(
+        submissionRunsCondition(filter, dialect),
+        ownedWithinReach(dialect, automationRuns.organizationId)
+      )
+    )
     .groupBy(submissionId, recordId)
   return rows.map((row) => ({
     submissionId: row.submissionId,
@@ -148,7 +163,7 @@ const countRunsImpl = async (
 }
 
 /** Submission Runs Repository Implementation (Drizzle), over `automation_runs`. */
-export const SubmissionRunsRepositoryLive = layerOverDatabase(SubmissionRunsRepository, {
+export const SubmissionRunsRepositoryLive = layerWithinOrganization(SubmissionRunsRepository, {
   listRuns: (db, dialect) => (filter) => wrap(async () => listRunsImpl(db, dialect, filter)),
   countRuns: (db, dialect) => (filter) => wrap(async () => countRunsImpl(db, dialect, filter)),
 })

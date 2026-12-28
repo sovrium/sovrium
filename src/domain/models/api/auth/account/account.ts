@@ -640,6 +640,12 @@ export const accountExportResponseSchema = Schema.Struct({
   connectedApps: accountExportConnectedAppsField,
   // Her organisation, groups, invitations, OAuth clients, changes, comments, files and grants.
   ...accountExportEngineSectionFields,
+  availableWithPasskey: Schema.optional(
+    Schema.Array(Schema.Literals(['aiConversations', 'aiFacts'])).annotate({
+      description:
+        'The sections this export may leave something out of, which an export from a session opened with a passkey carries whole. Absent from a complete export.',
+    })
+  ),
 }).annotate({ identifier: 'AccountExportResponse' })
 
 // ============================================================================

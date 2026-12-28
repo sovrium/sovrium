@@ -60,7 +60,6 @@ const routes: readonly RouteSpec[] = [
         description: 'File contents',
       },
       400: errorResponse('Missing filename'),
-      401: errorResponse('Unauthorized (private bucket)'),
       404: errorResponse('Bucket or file not found'),
       500: errorResponse('Download failed'),
     },

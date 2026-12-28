@@ -42,17 +42,18 @@ import { stripRestrictedColumns } from '@/domain/models/app/tables/read-access-p
 import { columnReadableBy } from '@/domain/models/app/tables/route-param-lookup-service'
 import { admitsRow } from '@/domain/models/app/tables/row-read-admission-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
-import { readerListsEveryRow, readerRowsOf, rowsReaderMayNotList } from '../row-read-admission'
+import { listedRowsOf, rowsReaderMayNotList } from '../row-read-admission'
 import { loadCallerIdentity } from './caller-write-authority'
 import { loadCurrentUserContext, rowRuleScopeOf } from './row-level-enforcement'
 import type { LinkReader } from '../linked-row-visibility'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
 
-type Requirements = AuthRepository | DataSourceRepository | TableRepository
+type Requirements = AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 
 /** A reader, and the context `table`'s rules judge her by (`loadCurrentUserContext`). */
 export interface LoadedCallerReader {
@@ -93,7 +94,11 @@ export const loadCallerReader = (
 const visitorRuleContext = (
   app: App,
   table: Table
-): Effect.Effect<CurrentUserContext, never, DataSourceRepository | AuthRepository> => {
+): Effect.Effect<
+  CurrentUserContext,
+  never,
+  DataSourceRepository | AuthRepository | OrganizationBoundary
+> => {
   const guest = { userId: GUEST_USER_ID, role: GUEST_USER_ID, isUnrestricted: false }
   return loadCurrentUserContext(guest, table.rowLevelPermissions, rowRuleScopeOf(table, app.tables))
 }
@@ -115,7 +120,7 @@ const listAdmits = (
   tableName: string,
   reader: LinkReader,
   record: Readonly<Record<string, unknown>>
-): Effect.Effect<boolean, never, DataSourceRepository> =>
+): Effect.Effect<boolean, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.map(
     rowsReaderMayNotList(app, tableName, reader, [String(record['id'])]),
     (unlisted) => unlisted.length === 0
@@ -172,6 +177,8 @@ export const callerReadsRecord = (input: {
 export interface CallerRecordJudge {
   readonly admits: (record: Readonly<Record<string, unknown>>) => boolean
   readonly listsAnyRow: boolean
+  /** Whether she reads the column in clear ({@link columnReadableBy}): neither withheld nor masked. */
+  readonly readsColumn: (field: string) => boolean
   /** The record as her read serves it — her field rules and masks applied — when she may read it. */
   readonly serve: (
     record: Readonly<Record<string, unknown>>
@@ -181,6 +188,7 @@ export interface CallerRecordJudge {
 const ADMITS_NOTHING: CallerRecordJudge = {
   admits: () => false,
   listsAnyRow: false,
+  readsColumn: () => false,
   serve: () => undefined,
 }
 
@@ -192,6 +200,9 @@ const judgeOf = (
 ): CallerRecordJudge => ({
   admits,
   listsAnyRow,
+  readsColumn: (field) =>
+    gate.plan?.restrictedColumns.has(field) !== true &&
+    gate.plan?.maskedColumns?.has(field) !== true,
   serve: (record) =>
     !admits(record)
       ? undefined
@@ -210,7 +221,10 @@ export const callerRecordJudge = (
       // The mounted console reads every row; any other caller is the visitor
       // with no session, judged on the table's grant and row-level rule.
       if (servesMountedOperator(app)) {
-        return { admits: () => true, listsAnyRow: true, serve: (record) => record }
+        return {
+          ...{ admits: () => true, listsAnyRow: true, readsColumn: () => true },
+          serve: (record) => record,
+        }
       }
       const gate = callerTableGate(app, table.name, undefined)
       if (gate.kind === 'refused') return ADMITS_NOTHING
@@ -228,9 +242,7 @@ export const callerRecordJudge = (
       groups: reader.groups,
     }
     // A reader whose list admits every row lists every id, at no grant query.
-    const { admission } = readerListsEveryRow(app, table.name, linkReader)
-      ? { admission: { kind: 'every-row' } as const }
-      : yield* readerRowsOf(app, table.name, linkReader)
+    const admission = yield* listedRowsOf(app, table.name, linkReader)
     return judgeOf(
       gate,
       (record) =>
@@ -285,6 +297,38 @@ export const callerReadsColumn = (input: {
     return loaded !== undefined && columnReadableBy(app, tableName, loaded.reader)(field)
   }).pipe(
     Effect.withSpan('tables.caller-reads-column', { attributes: { 'table.name': input.tableName } })
+  )
+
+/**
+ * Whether the caller `userId` names — `undefined` for someone not signed in —
+ * reads `field` of `record` in clear: {@link callerReadsRecord} and
+ * {@link callerReadsColumn} asked together, the caller loaded once. A table or
+ * a field the app does not declare is read by no one.
+ */
+export const callerReadsRecordField = (input: {
+  readonly app: App
+  readonly tableName: string
+  readonly userId: string | undefined
+  readonly record: Readonly<Record<string, unknown>>
+  readonly field: string
+}): Effect.Effect<boolean, never, Requirements> =>
+  Effect.gen(function* () {
+    const { app, tableName, userId, record, field } = input
+    const table = findTableByName(app.tables, tableName)
+    if (table?.fields?.some(({ name }) => name === field) !== true) return false
+    if (servesMountedOperator(app)) return true
+    if (userId === undefined) {
+      return (
+        columnReadableBy(app, tableName, undefined)(field) &&
+        (yield* callerReadsRecord({ app, tableName, userId: undefined, record }))
+      )
+    }
+    const judge = yield* callerRecordJudge(app, table, userId)
+    return judge.readsColumn(field) && judge.admits(record)
+  }).pipe(
+    Effect.withSpan('tables.caller-reads-record-field', {
+      attributes: { 'table.name': input.tableName },
+    })
   )
 
 /**

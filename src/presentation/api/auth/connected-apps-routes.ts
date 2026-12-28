@@ -25,6 +25,7 @@ import {
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
 import { connectedAppRows } from './connected-app-rows'
+import { aboutHerself } from './organization-caller'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
 
@@ -43,6 +44,9 @@ import type { Context, Hono } from 'hono'
  * connections exist. A disconnect that stood removes the consent and deletes
  * the refresh and stored access tokens together, and the client's outstanding
  * access tokens are refused on their next call.
+ *
+ * The programs are hers, not one of her organisations': a key naming one is
+ * answered 404 on all three (`aboutHerself`).
  *
  * `authMiddleware` for `/api/account/*` is installed upstream, so the session
  * is on the context here.
@@ -97,14 +101,17 @@ const handleDisconnect = (c: Context): Promise<Response> | Response => {
  * `PATCH /api/account/connected-apps/{id}` with `{ access: 'read' | 'full' }`:
  * what one of the caller's connections may do from now on, answered as the
  * updated row. The session is read first (401), then the body (400 for any
- * other value), then the connection, which must be the caller's own: anyone
+ * other name or value), then the connection, which must be the caller's own: anyone
  * else's, or nobody's, is the same canonical 404. The connection is kept and
  * the client sees the change on its next call.
  */
 const handleChangeAccess = async (c: Context, app: App): Promise<Response> => {
   const session = getSessionContext(c)
   if (session === undefined) return unauthorized(c)
-  const { decoded } = await decodeJsonBody(c, connectedAppAccessRequestSchema)
+  const { decoded, unknownName } = await decodeJsonBody(c, connectedAppAccessRequestSchema)
+  if (unknownName !== undefined) {
+    return validationError(c, [{ field: unknownName.path, message: unknownName.message }])
+  }
   if (!decoded.success) {
     return validationError(c, [{ field: 'access', message: "access must be 'read' or 'full'" }])
   }
@@ -136,7 +143,13 @@ export function chainConnectedAppsRoutes<T extends Hono>(honoApp: T, app: App): 
   // DELETE registered via `.on()` to avoid a `drizzle/enforce-delete-with-where`
   // false positive on the Hono builder, as the avatar route does.
   return honoApp
-    .get('/api/account/connected-apps', (c) => handleList(c, app))
-    .patch('/api/account/connected-apps/:id', (c) => handleChangeAccess(c, app))
-    .on('DELETE', '/api/account/connected-apps/:id', (c) => handleDisconnect(c)) as T
+    .get(
+      '/api/account/connected-apps',
+      aboutHerself((c) => handleList(c, app))
+    )
+    .patch(
+      '/api/account/connected-apps/:id',
+      aboutHerself((c) => handleChangeAccess(c, app))
+    )
+    .on('DELETE', '/api/account/connected-apps/:id', aboutHerself(handleDisconnect)) as T
 }

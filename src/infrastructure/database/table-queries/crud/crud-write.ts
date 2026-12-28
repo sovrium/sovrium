@@ -20,7 +20,6 @@ import {
 import { settleCommentFiles } from '@/infrastructure/database/record-comments-memory-sql'
 import { traceDbQuery } from '@/infrastructure/telemetry/db-query-trace'
 import { tryTransactionWithOutbox } from '@/infrastructure/webhooks/webhook-outbox-queries'
-import { confirmAccountsInTransaction } from '../mutation-helpers/account-confirmation'
 import { injectCreateAuthorship } from '../mutation-helpers/authorship-helpers'
 import { resolveArrayColumnTypes } from '../mutation-helpers/column-value-encoding'
 import { buildInsertClauses, insertAndResolveRow } from '../mutation-helpers/create-record-helpers'
@@ -31,6 +30,7 @@ import {
   type ManyToManyLink,
 } from '../mutation-helpers/many-to-many-helpers'
 import { fetchRecordById } from '../mutation-helpers/record-fetch-helpers'
+import { confirmReferences } from '../mutation-helpers/reference-confirmation'
 import {
   judgeInTransaction,
   judgePermanentDeleteInTransaction,
@@ -41,20 +41,21 @@ import {
   turnedUpdateChanges,
   type UpdateRecordInput,
 } from '../mutation-helpers/update-transaction'
-import { activityEntryWriter, logActivity } from '../query-helpers/activity-log-helpers'
+import { activityEntryWriter, type ActivityEntry } from '../query-helpers/activity-log-helpers'
+import { historyOf } from '../query-helpers/write-history'
 import { wrapDatabaseError } from '../statement/error-handling'
 import { wrapCreateRecordFailure, wrapUpdateRecordFailure } from './crud-write-failure'
+import type { TenantDialect, TenantTransactionOn } from '../statement/tenant-relation'
 import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { PermanentDeleteOptions } from '@/application/ports/repositories/tables/record-delete-port'
 import type {
-  AccountReference,
+  HeldReference,
   RecordWriteExtras,
   UpdateRecordFailure,
-} from '@/application/ports/repositories/tables/record-write-accounts'
+} from '@/application/ports/repositories/tables/record-write-references'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /** One INSERT: who writes, where, the values, and the columns sealed on the way. */
 interface CreateRecordInput {
@@ -71,7 +72,7 @@ interface CreateRecordInput {
  * literal-encoding work stays close to the SQL it parameterises.
  */
 async function executeCreateRecordTx(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   { session, tableName, fields, encrypted }: CreateRecordInput
 ): Promise<Readonly<Record<string, unknown>>> {
   const authored = await injectCreateAuthorship(fields, session.userId, on, tableName)
@@ -80,7 +81,12 @@ async function executeCreateRecordTx(
   // correct literal form. Only columns with array values need the
   // lookup, so the round-trip is skipped on the common scalar-only path.
   const arrayColumnTypes = await resolveArrayColumnTypes(on, tableName, [authored])
-  const clauses = buildInsertClauses(on.dialect.kind, authored, arrayColumnTypes, encrypted)
+  const clauses = buildInsertClauses(
+    { dialect: on.dialect, tableName },
+    authored,
+    arrayColumnTypes,
+    encrypted
+  )
   // Execute the INSERT directly: this helper is already inside a promise the
   // caller's `Effect.tryPromise` owns, so there is no Effect to run here.
   // `RETURNING *` is supported by both PostgreSQL and SQLite (≥ 3.35). The view-backed-table write rule(b):
@@ -96,14 +102,14 @@ async function executeCreateRecordTx(
  */
 async function executeCreateRecordWithLinksTx(
   tx: Readonly<PortableTx>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   input: CreateRecordInput & {
     readonly links: readonly ManyToManyLink[]
-    readonly accounts?: readonly AccountReference[]
+    readonly references?: readonly HeldReference[]
   }
 ): Promise<Readonly<Record<string, unknown>>> {
   const { tableName, links } = input
-  await confirmAccountsInTransaction(tx, dialect, input.accounts)
+  await confirmReferences({ tx, dialect }, tableName, input.references)
   const row = await executeCreateRecordTx({ tx, dialect }, input)
   const sourceId = row['id'] as string | number
   return writeManyToManyLinksInTransaction(
@@ -119,11 +125,11 @@ async function executeCreateRecordWithLinksTx(
  * @param tableName - Name of the table
  * @param fields - Record fields
  * @param written - the many-to-many links to store with the record, and the accounts
- *   its lists of people name, both in the record's own transaction
+ *   and files it names, all in the record's own transaction
  * @returns Effect resolving to created record
  */
 export const createRecord =
-  (db: PortableDb, dialect: Dialect) =>
+  (db: PortableDb, dialect: TenantDialect) =>
   (
     session: Readonly<Session>,
     tableName: string,
@@ -133,12 +139,20 @@ export const createRecord =
     Record<string, unknown>,
     DatabaseError | UniqueConstraintViolationError | ForeignKeyViolationError
   > => {
+    const database = { client: db, dialect }
     return Effect.gen(function* () {
+      const history = yield* historyOf(database, (row: Record<string, unknown>) => [
+        {
+          ...({ session, tableName, action: 'create', recordId: String(row['id']) } as const),
+          changes: { after: row },
+        },
+      ])
       const record = yield* traceDbQuery(
         'insert',
         tableName,
         tryTransactionWithOutbox({
-          database: { client: db, dialect },
+          author: session.userId,
+          ...{ database, beforeCommit: history.beforeCommit },
           transaction: (tx) =>
             executeCreateRecordWithLinksTx(tx, dialect, {
               ...{ ...written, session, tableName, fields, links: written.links ?? [] },
@@ -154,13 +168,7 @@ export const createRecord =
       yield* reportCommittedRows([
         { tableName, event: 'insert', recordId: String(record.id), row: record },
       ])
-      yield* logActivity(db, {
-        session,
-        tableName,
-        action: 'create',
-        recordId: String(record.id),
-        changes: { after: record },
-      })
+      yield* history.afterCommit(record)
 
       return record
     })
@@ -203,7 +211,7 @@ type Row = Record<string, unknown>
  *   of a record that does not exist)
  */
 export const updateRecord =
-  (db: PortableDb, dialect: Dialect) =>
+  (db: PortableDb, dialect: TenantDialect) =>
   (
     session: Readonly<Session>,
     tableName: string,
@@ -212,11 +220,12 @@ export const updateRecord =
   ): Effect.Effect<Record<string, unknown>, UpdateRecordFailure> => {
     const wrap = wrapUpdateRecordFailure(tableName, Object.keys(params.fields))
     return Effect.gen(function* () {
-      const writeEntry = yield* activityEntryWriter
+      const writeEntry = yield* activityEntryWriter(dialect)
       const outcome = yield* traceDbQuery(
         'update',
         tableName,
         tryTransactionWithOutbox({
+          author: session.userId,
           database: { client: db, dialect },
           transaction: (tx) =>
             runUpdateRecordTransaction(tx, dialect, { session, tableName, recordId }, params),
@@ -248,6 +257,14 @@ export const updateRecord =
     })
   }
 
+/** The entry of a delete, naming the record it took out; none when it took out none. */
+const entryOfDelete =
+  (entry: Omit<ActivityEntry, 'changes'>) =>
+  (deleted: { readonly success: boolean; readonly recordBeforeData?: Row | undefined }) =>
+    deleted.success && deleted.recordBeforeData
+      ? [{ ...entry, changes: { before: deleted.recordBeforeData } }]
+      : []
+
 /**
  * Delete a record (soft delete if deleted_at field exists)
  *
@@ -266,7 +283,7 @@ export const updateRecord =
  * @returns Effect resolving to success boolean
  */
 export const deleteRecord =
-  (db: PortableDb, dialect: Dialect) =>
+  (db: PortableDb, dialect: TenantDialect) =>
   (
     session: Readonly<Session>,
     tableName: string,
@@ -277,12 +294,16 @@ export const deleteRecord =
     DatabaseError | BusinessRuleViolationError
   > => {
     const { app, judge } = options
+    const database = { client: db, dialect }
+    const entry = { session, tableName, action: 'delete', recordId } as const
     return Effect.gen(function* () {
+      const history = yield* historyOf(database, entryOfDelete(entry))
       const result = yield* traceDbQuery(
         'delete',
         tableName,
         tryTransactionWithOutbox({
-          database: { client: db, dialect },
+          author: session.userId,
+          ...{ database, beforeCommit: history.beforeCommit },
           // The rules first, on the row as this transaction reads it: a refusal removes nothing.
           transaction: async (tx) => {
             if (judge !== undefined) {
@@ -296,15 +317,7 @@ export const deleteRecord =
       )
 
       yield* reportCommittedRows(result.committed)
-      if (result.success && result.recordBeforeData) {
-        yield* logActivity(db, {
-          session,
-          tableName,
-          action: 'delete',
-          recordId,
-          changes: { before: result.recordBeforeData },
-        })
-      }
+      yield* history.afterCommit(result)
       yield* settleCommentFiles({ client: db, dialect }, result.commentFiles)
 
       return {
@@ -331,19 +344,23 @@ export const deleteRecord =
  * @returns Effect resolving to success boolean
  */
 export const permanentlyDeleteRecord =
-  (db: PortableDb, dialect: Dialect) =>
+  (db: PortableDb, dialect: TenantDialect) =>
   (
     session: Readonly<Session>,
     tableName: string,
     recordId: string,
     { judge, ...scope }: PermanentDeleteOptions
   ): Effect.Effect<boolean, DatabaseError | BusinessRuleViolationError> => {
+    const database = { client: db, dialect }
+    const entry = { session, tableName, action: 'permanent_delete', recordId } as const
     return Effect.gen(function* () {
+      const history = yield* historyOf(database, entryOfDelete(entry))
       const result = yield* traceDbQuery(
         'delete',
         tableName,
         tryTransactionWithOutbox({
-          database: { client: db, dialect },
+          author: session.userId,
+          ...{ database, beforeCommit: history.beforeCommit },
           transaction: async (tx) => {
             // A row in the trash is judged too: deleting it for good is a delete.
             if (judge !== undefined) {
@@ -362,19 +379,12 @@ export const permanentlyDeleteRecord =
         })
       )
 
-      // Log activity for permanent delete (outside transaction)
       if (result.success && result.recordBeforeData) {
         yield* reportCommittedRows([
           { tableName, event: 'delete', recordId, previous: result.recordBeforeData },
         ])
-        yield* logActivity(db, {
-          session,
-          tableName,
-          action: 'permanent_delete',
-          recordId,
-          changes: { before: result.recordBeforeData },
-        })
       }
+      yield* history.afterCommit(result)
       yield* settleCommentFiles({ client: db, dialect }, result.commentFiles)
 
       return result.success

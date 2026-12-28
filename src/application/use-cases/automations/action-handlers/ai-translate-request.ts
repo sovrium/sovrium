@@ -11,7 +11,7 @@
  * receives for a field and a language.
  */
 
-import { parseJsonOr } from '@/domain/kernel/format/json-text'
+import { parseSentJsonOr } from '@/domain/kernel/format/sent-json-text'
 import {
   DEFAULT_TRANSLATE_MAX_CHARACTERS,
   modelAsked,
@@ -107,7 +107,7 @@ export const translatePlanOf = (
 /** The text a stored value parses to, when it is the JSON of a language map. */
 const parsedMap = (value: unknown): unknown => {
   if (typeof value !== 'string' || !value.trimStart().startsWith('{')) return value
-  return parseJsonOr(value, value)
+  return parseSentJsonOr(value, value)
 }
 
 /**

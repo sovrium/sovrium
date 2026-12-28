@@ -15,6 +15,11 @@
  * erasure. Each removal is a hard delete of the row, the files it stored and
  * the runs it started with their steps. The records a run wrote are the app's,
  * kept or erased by the app's own rules.
+ *
+ * The two removals treat a file a record names differently. Retention keeps it,
+ * for it is that record's now, and asks before anything of the message goes: a
+ * message one of whose files could not be judged waits whole for the next hour.
+ * An erasure someone asked for removes every file, whatever names it.
  */
 
 import { DateTime, Effect, type Schema } from 'effect'
@@ -23,9 +28,12 @@ import {
   type InboundEmailRow,
   type InboundEmailRowScope,
 } from '@/application/ports/repositories/automations/inbound-email-repository'
+import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { StorageService, UNATTRIBUTED_BUCKET } from '@/application/ports/services/storage-service'
+import { removeThenSettle } from '@/application/use-cases/buckets/remove-files-let-go'
 import { DEFAULT_EMAIL_RETENTION_DAYS } from '@/domain/models/app/automations/trigger/email-skip-service'
 import { triggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { inboundEmailLedgerEntrySchema } from '@/domain/models/api/automations/ingest/inbound-email'
 import type { App } from '@/domain/models/app'
 
@@ -41,7 +49,10 @@ export interface InboundEmailErased {
   readonly runs: number
 }
 
-/** Delete the stored files of `rows`; answers how many went. A file already gone counts as gone. */
+/**
+ * Delete the stored files of `rows`, whatever names them: an erasure someone
+ * asked for. Answers how many went. A file already gone counts as gone.
+ */
 const deleteFilesOf = (rows: readonly InboundEmailRow[]) =>
   Effect.gen(function* () {
     const storage = yield* StorageService
@@ -61,7 +72,7 @@ const deleteFilesOf = (rows: readonly InboundEmailRow[]) =>
     return deleted.reduce((total, one) => total + one, 0)
   })
 
-/** Hard-delete rows, with their files and runs. */
+/** Hard-delete rows, with every file and run of theirs. */
 const deleteWithFilesAndRuns = (rows: readonly InboundEmailRow[]) =>
   Effect.gen(function* () {
     const files = yield* deleteFilesOf(rows)
@@ -69,25 +80,68 @@ const deleteWithFilesAndRuns = (rows: readonly InboundEmailRow[]) =>
     return { messages: deleted.messages, files, runs: deleted.runs } satisfies InboundEmailErased
   })
 
-/** Delete every row of `of` received before `cutoffMs`, a batch at a time. */
+/**
+ * Remove the files of an expired message that no record names, and answer
+ * whether the message itself may go. Every file is asked about before the first
+ * one goes, so an answer that cannot be read keeps the message whole: its line,
+ * its run and its files wait for the next pass.
+ */
+const filesSettled = (app: App, row: InboundEmailRow) =>
+  Effect.gen(function* () {
+    const repo = yield* TableRepository
+    const named = yield* Effect.forEach(row.files, (file) =>
+      repo.isFileNamedByAnyRecord(app, file.key)
+    )
+    yield* removeThenSettle(
+      row.files.filter((_, index) => named[index] === false),
+      ({ key, bucket }) =>
+        repo.removeFileUnlessNamed(app, { key, bucket: bucket ?? UNATTRIBUTED_BUCKET })
+    )
+    return true
+  }).pipe(
+    Effect.tapCause((cause) =>
+      Effect.logWarning(
+        `[inbound-email] whether a record names the files of a received message could not be read; the message waits (${row.id})`,
+        cause
+      )
+    ),
+    // effect-swallow: logged above; the message keeps its line, its run and its files, and the next pass asks again.
+    Effect.orElseSucceed(() => false)
+  )
+
+/** Delete the messages of `rows` whose files are settled, with their runs; answers how many went. */
+const forgetExpired = (app: App, rows: readonly InboundEmailRow[]) =>
+  Effect.gen(function* () {
+    const settled = yield* Effect.forEach(rows, (row) => filesSettled(app, row))
+    const leaving = rows.filter((_, index) => settled[index] === true)
+    if (leaving.length === 0) return 0
+    return (yield* (yield* InboundEmailRepository).deleteRows(leaving)).messages
+  })
+
+/**
+ * Delete every row of `of` received before `cutoffMs`, a batch at a time. A
+ * batch no message of which could go ends the pass: the next one would read
+ * the same messages again.
+ */
 const sweepAutomation = (
+  app: App,
   of: InboundEmailRowScope,
   cutoffMs: number,
   total: number
 ): Effect.Effect<
   number,
-  Effect.Error<ReturnType<typeof deleteWithFilesAndRuns>>,
-  InboundEmailRepository | StorageService
+  Effect.Error<ReturnType<typeof forgetExpired>>,
+  InboundEmailRepository | TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const ledger = yield* InboundEmailRepository
     const cutoff = new Date(cutoffMs)
     const rows = yield* ledger.listReceivedBefore({ of, cutoff, limit: SWEEP_BATCH })
     if (rows.length === 0) return total
-    const deleted = yield* deleteWithFilesAndRuns(rows)
-    return rows.length < SWEEP_BATCH
-      ? total + deleted.messages
-      : yield* sweepAutomation(of, cutoffMs, total + deleted.messages)
+    const deleted = yield* forgetExpired(app, rows)
+    return rows.length < SWEEP_BATCH || deleted === 0
+      ? total + deleted
+      : yield* sweepAutomation(app, of, cutoffMs, total + deleted)
   })
 
 /** The automations that declare an email trigger, each with its retention in days. */
@@ -100,8 +154,8 @@ const emailRetentionsOf = (app: App) =>
   })
 
 /**
- * Delete every received message past its trigger's retention, with the files
- * it stored and the runs it started; a message of an automation that is gone,
+ * Delete every received message past its trigger's retention, with the runs it
+ * started and the files it stored that no record names; a message of an automation that is gone,
  * or no longer declares an email trigger, goes after the default 30 days.
  * Answers how many messages went.
  */
@@ -117,7 +171,7 @@ export const sweepExpiredInboundEmail = Effect.fn('automations.sweep-expired-inb
           days: DEFAULT_EMAIL_RETENTION_DAYS,
         },
       ],
-      ({ of, days }) => sweepAutomation(of, now - days * DAY_MS, 0),
+      ({ of, days }) => sweepAutomation(app, of, now - days * DAY_MS, 0),
       { concurrency: 1 }
     )
     return counts.reduce((total, count) => total + count, 0)

@@ -21,6 +21,7 @@
  */
 
 import { anonymousStrategyOf } from '@/domain/models/app/auth/anonymous-sign-in-service'
+import { isGuestAccount } from '@/domain/models/app/auth/guest-session'
 import { logError } from '@/infrastructure/logging/logger'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import type { Auth } from '@/domain/models/app/auth'
@@ -85,6 +86,26 @@ export const GUEST_ENGINE_ROUTES: Readonly<Record<string, GuestRouteRule>> = {
   'POST /api/auth/organization/delete-team': fenced('not a member until she signs up'),
   'POST /api/auth/organization/add-team-member': fenced('not a member until she signs up'),
   'GET /api/auth/openapi.json': fenced("the API's reference, as the library's is"),
+  'GET /api/organizations': fenced('no organisation until she signs up'),
+  'POST /api/organizations': fenced('no organisation until she signs up'),
+  'POST /api/organizations/active': fenced('no organisation until she signs up'),
+  'PATCH /api/organizations/:id': fenced('no organisation until she signs up'),
+  'GET /api/organizations/:id/members': fenced('no organisation until she signs up'),
+  'PATCH /api/organizations/:id/members/:memberId': fenced('no organisation until she signs up'),
+  'DELETE /api/organizations/:id/members/:memberId': fenced('no organisation until she signs up'),
+  'POST /api/organizations/:id/leave': fenced('no organisation until she signs up'),
+  'GET /api/organizations/:id/export': fenced('no organisation until she signs up'),
+  'POST /api/organizations/:id/close': fenced('no organisation until she signs up'),
+  'GET /api/organizations/:id/api-keys': fenced('no organisation until she signs up'),
+  'DELETE /api/organizations/:id/api-keys/:keyId': fenced('no organisation until she signs up'),
+  'GET /api/organizations/:id/invitations': fenced('no organisation until she signs up'),
+  'POST /api/organizations/:id/invitations': fenced('no organisation until she signs up'),
+  'DELETE /api/organizations/:id/invitations/:invitationId': fenced(
+    'no organisation until she signs up'
+  ),
+  'POST /api/organizations/invitations/:invitationId/accept': allowed(
+    'an invitation, authorised by the token of its message alone; the guest session ends with it'
+  ),
   'GET /invite/:secret': allowed('opening an invite link writes nothing'),
   'POST /invite/:secret': allowed('asking an invitation for an address through a link'),
 }
@@ -119,12 +140,12 @@ interface GuestSessionReader {
 }
 
 /** Whether the request carries a guest session. A failed read is no guest. */
-const carriesGuestSession = async (auth: GuestSessionReader, headers: Headers) => {
+export const carriesGuestSession = async (auth: GuestSessionReader, headers: Headers) => {
   try {
     const found = (await auth.api.getSession({ headers })) as {
       readonly user?: { readonly isAnonymous?: boolean | null }
     } | null
-    return found?.user?.isAnonymous === true
+    return isGuestAccount(found?.user)
   } catch (error) {
     logError('[guest-route-fence] the session read failed', error)
     return false

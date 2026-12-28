@@ -6,8 +6,10 @@
  */
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
-import { withRecordText } from '@/domain/models/app/pages/substitute-record-vars'
-import { substituteRecordVars } from '@/presentation/render/resolve/data-source-contracts'
+import {
+  substituteRecordVars,
+  withRecordText,
+} from '@/domain/models/app/pages/substitute-record-vars'
 import { RECORD_DISPLAY_KEY, recordDisplayOf } from './record-display-labels'
 
 /**

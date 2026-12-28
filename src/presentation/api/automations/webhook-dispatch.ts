@@ -8,6 +8,7 @@
 import { Effect, type Result } from 'effect'
 import { selfDispatchMark } from '@/application/ports/services/app-self-dispatch'
 import { TemplateEngine } from '@/application/ports/services/template-engine'
+import { asOperatorsStart } from '@/application/use-cases/automations/run/run-organization-reach'
 import { writeOnlyValuesOfRun } from '@/application/use-cases/automations/run/write-only-values'
 import {
   runWebhookAutomation,
@@ -64,6 +65,8 @@ export interface DispatchInput {
   readonly userId?: string
   /** Decided once at the door, for either dispatcher (`webhookActsAsSystem`). */
   readonly actsAsSystem: boolean
+  /** The admitted call proved the webhook's secret (`webhookProvesSecret`): the operator's own start. */
+  readonly provesSecret: boolean
   /** Told the run's id once its row lands, so a caller can cancel it (`dispatchSync` only). */
   readonly onPersisted?: (runId: string) => void
   /** The operational pauses the door already read for this request (`webhook-handler.ts`). */
@@ -73,6 +76,12 @@ export interface DispatchInput {
 /** The pauses the door read, for the run to reuse rather than read again. */
 const pausedNamesOf = (input: DispatchInput) =>
   input.pausedNames === undefined ? {} : { pausedNames: input.pausedNames }
+
+/** `run`, begun by the operator when the call proved the webhook's secret. */
+const asCalled =
+  ({ provesSecret }: DispatchInput) =>
+  <A, E, R>(run: Effect.Effect<A, E, R>) =>
+    provesSecret ? asOperatorsStart(run) : run
 
 /** What admission tells an answer given at once: the run's row, or that it has none. */
 export interface QueueSignals {
@@ -140,7 +149,7 @@ export const dispatchAsync = (c: Context, input: DispatchInput): Promise<Respons
               ...selfCallOf(c),
               ...pausedNamesOf(input),
               ...signals,
-            })
+            }).pipe(asCalled(input))
           )
         )
       ),
@@ -168,7 +177,7 @@ export const dispatchSync = (
         onUnrecorded: () => {
           heard.unrecorded = true
         },
-      })
+      }).pipe(asCalled(input))
     )
     if (heard.unrecorded) return webhookRegistrySeedFailure(c)
     if (result._tag === 'Success') noteInCallerLedger(c, input.app, input.name, result.success)
@@ -200,6 +209,7 @@ export const dispatchWithinBudget = (
           onUnrecorded: progress.unrecorded,
           callerStillWaits: progress.callerStillWaits,
         }).pipe(
+          asCalled(input),
           Effect.tap((ran) => Effect.sync(() => noteInCallerLedger(c, input.app, input.name, ran)))
         )
       )

@@ -42,7 +42,8 @@ Sovrium also reads `.yml` and `.json`. For TypeScript, `sovrium types` in the pr
 
 - Tables and sign-in run on an embedded SQLite database with no setup: leave `DATABASE_URL` unset.
 - `DATABASE_URL="file:./data/app.db"` chooses where the SQLite file lives.
-- `DATABASE_URL="postgresql://user:password@localhost:5432/myapp"` switches to PostgreSQL. PostgreSQL 15 or later is optional; a few features need it, such as raw SQL and vector search.
+- `DATABASE_URL="postgresql://user:password@localhost:5432/myapp"` switches to PostgreSQL, version 15 or later. SQLite is enough for most apps; a few features need PostgreSQL, such as raw SQL and vector search.
+- Every app on PostgreSQL needs the `vector` extension (pgvector 0.5.0 or later) available on the server, whatever the app declares. Without it the start stops with `extension "vector" is not available`.
 - A static site (pages and design only) needs no database at all.
 
 ## Prove it live

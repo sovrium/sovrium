@@ -48,7 +48,9 @@ import { eventPublisherOf } from './hook-event-publisher'
 import { applyNetworkSignInGuard } from './network-sign-in-guard'
 import { applyOAuthConnectionAfterHooks } from './oauth-connection-hooks'
 import { applyOrganizationAdminGuard, settleOrganizationRole } from './organization-admin-guard'
+import { applyPasskeyChangeGuard } from './passkey-change-guard'
 import { applyRealtimeGrantAfterHooks, applyRealtimeGrantBeforeHooks } from './realtime-grant-hooks'
+import { applyRequestNamesGuard } from './request-names-guard'
 import { recordDontRememberMeUse } from './session-use-record'
 import { applySsoOwnedDomainGuard } from './sso-owned-domain-guard'
 import { applyTwoFactorRequirementGuard } from './two-factor-requirement-guard'
@@ -187,6 +189,18 @@ const refuseAddressChangeInput = async (
 }
 
 /**
+ * What the app requires to sign in cannot be undone: two-step verification stays on (403), and an
+ * administrator who holds a passkey the app requires changes them from a session it opened (403).
+ */
+const guardRequiredProofs = async (
+  ctx: AuthMiddlewareCtx,
+  app: AdminRoleResolvable & { readonly auth: Auth | undefined }
+): Promise<void> => {
+  await applyTwoFactorRequirementGuard(ctx, app.auth)
+  await applyPasskeyChangeGuard(ctx, app)
+}
+
+/**
  * Build auth hooks with request validation middleware
  *
  * Validates password length for admin createUser endpoint (Better Auth Issue #4651 workaround).
@@ -233,7 +247,7 @@ export function buildAuthHooks(
   // The languages a written preference may name: the app's own, plus the
   // mounted console's (see `writablePreferenceLanguages`).
   const languages = preferenceLanguagesOf(extras.languages, hookContext)
-  const roleApp: AdminRoleResolvable = { auth: authConfig }
+  const roleApp: AdminRoleResolvable & { readonly auth: Auth | undefined } = { auth: authConfig }
   const credentials = credentialLifecycleOf(authConfig, hookContext, policies)
   const captureMail = captureMailOf(handlers, hookContext)
   const refuseUnfitInput = refusingUnfitInput(authConfig, hookContext)
@@ -256,8 +270,7 @@ export function buildAuthHooks(
       applySsoOwnedDomainGuard(ctx, authConfig)
       // Moving the account's address asks for a recent sign-in, then a reachable address.
       await refuseAddressChangeInput(ctx, authConfig)
-      // Two-step verification stays on while the app requires it (403).
-      await applyTwoFactorRequirementGuard(ctx, authConfig)
+      await guardRequiredProofs(ctx, roleApp)
       // No password sign-in from where the account's network rules leave it
       // nothing to use, refused as a wrong password is.
       await applyNetworkSignInGuard(ctx, authConfig)
@@ -278,6 +291,8 @@ export function buildAuthHooks(
       // Organisation and group changes are administrators' only (404 to
       // anyone else), whatever the caller's organisation role says.
       await applyOrganizationAdminGuard(ctx, roleApp, hookClient)
+      // A request that gives an access is read whole: a name its endpoint does not take is refused (400).
+      await applyRequestNamesGuard(ctx, authConfig)
       await applyAdminUserActBeforeHooks(ctx, policies, mayUnban)
       await applyRealtimeGrantBeforeHooks(ctx)
       await applyAccountDeletionBeforeHooks(ctx, roleApp, policies)

@@ -32,6 +32,7 @@
 
 import { Effect } from 'effect'
 import { readHeldAttachmentRows } from '@/application/use-cases/tables/held-attachment-rows'
+import { writeOwnerGoneIn } from '@/domain/errors/organization-erasing-error'
 import {
   findComputedFieldWrites,
   readonlyFieldWriteMessage,
@@ -52,12 +53,12 @@ import {
 import {
   checkRecordUpdateValues,
   validateRecordCreation,
-} from '@/presentation/api/tables/record-rules'
-import { toolFailure } from './tool-call-helpers'
+} from '@/presentation/api/tables/validation'
+import { sanitizedToolFailure, toolFailure } from './tool-call-helpers'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App, Table } from '@/domain/models/app'
 import type { FieldWriter } from '@/domain/models/app/tables/field-write-permission-service'
-import type { DomainContext } from '@/infrastructure/logging/request-effect'
+import type { RequestContext, RequestServices } from '@/infrastructure/logging/request-effect'
 
 type WriteRuleError =
   FieldValidationError | FieldFormatError | FieldPermissionError | FieldStorageError
@@ -77,7 +78,7 @@ export interface WriteRuleInput {
    * records API records its writer. Absent only on the fail-closed fallback.
    */
   readonly writerId: string | undefined
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
 }
 
 /**
@@ -88,12 +89,13 @@ export interface WriteRuleInput {
  */
 const failWith = (error: WriteRuleError): never => {
   if (error._tag === 'FieldPermissionError') return toolFailure(-32_603, 'Resource not found')
+  if (writeOwnerGoneIn(error)) return sanitizedToolFailure(error)
   if (error._tag === 'FieldStorageError') return toolFailure(-32_603, error.message)
   return toolFailure(-32_602, error.message)
 }
 
 /** A rule program the domain runtime can run (it provides storage). */
-type RuleProgram = Parameters<typeof runOnDomain<Record<string, unknown>, WriteRuleError>>[1]
+type RuleProgram = Effect.Effect<Record<string, unknown>, WriteRuleError, RequestServices>
 
 const runRules = async (
   input: WriteRuleInput,

@@ -242,7 +242,7 @@ export const collectWeakAuthSecretWarning = (): StartupPhase | undefined => {
   const reason = weakAuthSecretReason(env['AUTH_SECRET'])
   if (reason === undefined) return undefined
   return {
-    label: `AUTH_SECRET is weak: ${reason}. Generate a strong one with \`sovrium secret generate auth\` (replacing it signs everyone out); from 0.52.0 a weak AUTH_SECRET is refused at start`,
+    label: `AUTH_SECRET is weak: ${reason}. Generate a strong one with \`sovrium secret generate auth\` (replacing it signs everyone out); from 0.53.0 a weak AUTH_SECRET is refused at start`,
     type: 'warning' as const,
   }
 }

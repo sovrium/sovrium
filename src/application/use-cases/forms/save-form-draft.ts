@@ -26,6 +26,7 @@ import {
 import { foldRepeatRows } from '@/domain/models/app/forms/form-repeat-service'
 import { validResumeStep, withResumeStep } from '@/domain/models/app/forms/form-resume-step-service'
 import { withoutWriteOnlyValues } from '@/domain/models/app/tables/write-only-field-service'
+import { draftLedgerData } from './judge-form-files'
 import { refuseBlockedAnswers } from './refuse-blocked-answers'
 import { FormFieldFormatError, FormNotFoundError, findFormByName } from './submit-form'
 import { withRichTextAnswersRead } from './submit-form-answer-checks'
@@ -167,7 +168,9 @@ export const saveFormDraftProgram = (config: {
       formName: form.name,
       formId: form.id,
       status: 'draft',
-      data: { ...withResumeStep(keptDraftAnswers(app, form, config.answers), resumeStep) },
+      data: draftLedgerData(
+        withResumeStep(keptDraftAnswers(app, form, config.answers), resumeStep)
+      ),
       guestEmail: address,
       accessTokenHash: tokenHash,
     })

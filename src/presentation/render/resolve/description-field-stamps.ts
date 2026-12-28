@@ -15,6 +15,19 @@ const textOf = (prose: Readonly<Record<string, unknown>>, field: string): string
 }
 
 /**
+ * A text entry's detail, filled. One its author wrote and the record left empty
+ * is marked: that fact is known to be empty and keeps its dash, where a detail
+ * written empty says nothing beside the entry's link.
+ */
+export const filledDetailOf = (
+  written: string,
+  filled: string
+): { readonly detail: string; readonly _detailFilled?: true } => ({
+  detail: filled,
+  ...(filled === '' && written !== '' && { _detailFilled: true }),
+})
+
+/**
  * What a `description-list` entry naming a `field` carries on to the renderer,
  * which draws it BY ITS TYPE: the record's value, its table, and the name a
  * person or a linked record reads as when the record carries one.

@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import { buildUpdateAuthorshipOverrides } from '@/domain/models/app/tables/authorship-fields'
 import { buildSyntheticSession } from '../../build-guest-session'
 import {
@@ -33,6 +34,7 @@ import { recordUpdatePrecheck } from './update-precheck'
 import { writeFailureOutcome } from './write-failure'
 import type { StepRequirements } from '../../run/types'
 import type { ActionHandler, ActionOutcome, ActionRunContext, AutomationContext } from '../shared'
+import type { FilesNamedBy } from '@/application/use-cases/buckets/files-named-by'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { App } from '@/domain/models/app'
 
@@ -99,6 +101,7 @@ export const handleRecordCreate: ActionHandler = (action, app, automation, runCo
         app,
         tableName,
         fields: automationCreateFields(app, tableName, admitted.values, actorId),
+        filesNamedBy: admitted.filesNamedBy,
         runContext,
       })
     )
@@ -107,6 +110,8 @@ export const handleRecordCreate: ActionHandler = (action, app, automation, runCo
     // A later step reads its id as `{{<step>.result.id}}`.
     return { status: 'success', output: { id: result.success.id } } as const
   }).pipe(
+    // An inline file stored for a write that was refused goes with it (here and below).
+    removingFilesOfRefusedWrite,
     Effect.withSpan('automations.handle-record-create', { attributes: actionAttributes(action) })
   )
 
@@ -161,11 +166,13 @@ export const handleRecordUpdate: ActionHandler = (action, app, automation, runCo
       tableName,
       idsToUpdate,
       data: admitted.values,
+      filesNamedBy: admitted.filesNamedBy,
       app,
       linkReader: yield* runLinkReader(app, automation),
       runContext,
     })
   }).pipe(
+    removingFilesOfRefusedWrite,
     Effect.withSpan('automations.handle-record-update', { attributes: actionAttributes(action) })
   )
 
@@ -184,12 +191,14 @@ const applyRecordUpdates = (config: {
   readonly tableName: string
   readonly idsToUpdate: readonly string[]
   readonly data: Readonly<Record<string, unknown>>
+  readonly filesNamedBy: FilesNamedBy
   readonly app: App
   readonly linkReader: LinkReader | undefined
   readonly runContext: ActionRunContext | undefined
 }): Effect.Effect<ActionOutcome, never, StepRequirements> =>
   Effect.gen(function* () {
-    const { actorId, tableName, idsToUpdate, data, app, linkReader, runContext } = config
+    const { actorId, tableName, idsToUpdate, data, filesNamedBy, app, linkReader, runContext } =
+      config
     const session = buildSyntheticSession(actorId)
     const fieldsWithAuthorship = {
       ...data,
@@ -204,6 +213,7 @@ const applyRecordUpdates = (config: {
             tableName,
             recordId,
             fields: fieldsWithAuthorship,
+            filesNamedBy,
             runContext,
             app,
             linkReader,

@@ -38,6 +38,7 @@ export const recordShares = systemSchema.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     uniqueIndex('record_shares_user_uidx').on(

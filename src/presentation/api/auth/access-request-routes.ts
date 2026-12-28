@@ -18,7 +18,8 @@
  * WHO CALLS is resolved here, from the credential the request carries:
  *
  *  - a session cookie is a person (and an impersonation is flagged as one,
- *    so it may neither make, withdraw nor decide);
+ *    so it may neither make, withdraw nor decide); how it was opened is read
+ *    with it, for an app that requires a passkey of its administrators;
  *  - an API key alone is its owner, and may only list;
  *  - an `Authorization` header (a bearer session token, an OAuth access
  *    token) is answered as no credential: no MCP tool and no OAuth scope
@@ -83,6 +84,7 @@ interface SessionEnvelope {
   }
   readonly session?: {
     readonly impersonatedBy?: string | null
+    readonly signInMethod?: string | null
     readonly apiKeyScope?: ApiKeyScopeAnswer
   }
 }
@@ -113,6 +115,7 @@ const callerOf = (c: Context, found: SessionEnvelope | null): AccessRequestCalle
     id: user.id,
     name: user.name ?? '',
     role: undefined,
+    signInMethod: found.session?.signInMethod,
     credential: resolvesKeyThroughLibrary(c) ? 'api-key' : 'session',
     impersonated: isActingAs(found),
   }

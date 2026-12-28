@@ -20,19 +20,21 @@ import {
 } from '@/infrastructure/database/record-activity-values-sql'
 import { forgetTableTranslations } from '@/infrastructure/database/record-translation-memory-sql'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { tenantRelation } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { tableIdentifier } from '@/infrastructure/database/table-queries/statement/validation'
 import type { SeedTableConfig } from '@/application/use-cases/seed/seed-config'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { TenantDatabase } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
-/** Total rows in a table, INCLUDING soft-deleted ones. */
+/** Rows of a table the run reaches, INCLUDING soft-deleted ones. */
 export const countRows = (
-  { client, dialect }: DatabaseService,
+  { client, dialect }: TenantDatabase,
   tableName: string
 ): Promise<number> => {
   return executeRawOn(
     dialect.kind,
     client,
-    sql`SELECT COUNT(*) AS n FROM ${tableIdentifier(tableName)}`
+    sql`SELECT COUNT(*) AS n FROM ${tenantRelation(dialect, tableName)}`
   ).then((rows) => Number(rows[0]?.n ?? 0))
 }
 

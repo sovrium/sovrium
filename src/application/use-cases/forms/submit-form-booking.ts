@@ -35,6 +35,7 @@ import { bookingAnswerVerdict } from '@/domain/models/app/forms/form-booking-ans
 import { seatClaimFailure } from '@/domain/models/app/forms/form-booking-seat-failure-service'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
 import { readBusyTimes } from './booking-busy-times-program'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { AppointmentField } from '@/domain/models/app/forms/fields/appointment'
@@ -179,7 +180,7 @@ export const keepBookingLink = (
     readonly recordId: string | undefined
     readonly language?: string | undefined
   }
-): Effect.Effect<void, BookingDatabaseError, BookingRepository> => {
+): Effect.Effect<void, BookingDatabaseError, BookingRepository | OrganizationBoundary> => {
   const { digest, recordId } = link
   if (booking === undefined || recordId === undefined || digest === undefined) return Effect.void
   return Effect.flatMap(BookingRepository, (bookings) =>

@@ -42,7 +42,7 @@ automations:
 
 ## Constraints on approvers
 
-- A request is resolved by a named approver, the timeout, or an admin (the `admin` role or the app's top role, never `admin-viewer`). An admin can always release a request whose approvers left. Anyone else gets `404`.
+- A request is resolved by a named approver, the timeout, or an admin (the `admin` role or the app's top role, never `admin-viewer`). An admin can always release a request whose approvers left. Anyone else gets `404`. With `auth.passkeys.requireForAdmin` on, an admin signed in without a passkey, or using an API key, answers only the requests that ask her; the emailed links work as before.
 - A listed address counts for the account that held it when the request was made. An account registered later with that address does not.
 - `require: all`, `majority` or a number from 1 to 50 counts each approver once; by default the first answer decides. An approver who can no longer answer leaves the count; once it cannot be reached, the request is rejected with `resolvedBy: quorum`.
 - A `require` above the number of approvers fails the step at once. `require` with custom `options` is refused.

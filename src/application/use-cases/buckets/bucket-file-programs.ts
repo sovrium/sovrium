@@ -30,6 +30,7 @@ import {
 } from '@/application/ports/services/storage-service'
 import { readRecordedFile } from '@/application/use-cases/buckets/recorded-file-read'
 import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type {
   StorageError,
   StoredSpelling,
@@ -65,7 +66,7 @@ export interface TransformedFile {
 export const readBucketFile = (input: {
   readonly key: string
   readonly bucket: string
-}): Effect.Effect<Uint8Array, StorageError, StorageService> =>
+}): Effect.Effect<Uint8Array, StorageError, StorageService | OrganizationBoundary> =>
   readRecordedFile(input.key, input.bucket).pipe(Effect.withSpan('buckets.read-file'))
 
 /**
@@ -88,7 +89,7 @@ export const produceTransformedFile = (input: {
 }): Effect.Effect<
   TransformedFile,
   StorageError | ImageTransformRejected,
-  StorageService | ImageTransformService
+  StorageService | OrganizationBoundary | ImageTransformService
 > =>
   Effect.gen(function* () {
     const source = yield* readBucketFile({ key: input.key, bucket: input.bucket })
@@ -120,7 +121,7 @@ export const storeBucketFile = (input: {
   readonly mimeType: string
   readonly bucket: string
   readonly uploadedById?: string
-}): Effect.Effect<void, StorageError, StorageService> =>
+}): Effect.Effect<void, StorageError, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     yield* storage.upload(input.key, input.content, input.mimeType, {
@@ -142,7 +143,7 @@ export type StoredObjectOwner =
 export const readStoredObjectOwner = (input: {
   readonly key: string
   readonly bucket: string
-}): Effect.Effect<StoredObjectOwner, StorageError, StorageService> =>
+}): Effect.Effect<StoredObjectOwner, StorageError, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     const found = yield* Effect.result(storage.getMetadata(input.key, input.bucket))
@@ -160,7 +161,11 @@ export const readStoredObjectOwner = (input: {
  */
 export const readOtherSpelling = (input: {
   readonly key: string
-}): Effect.Effect<StoredSpelling | undefined, StorageError, StorageService> =>
+}): Effect.Effect<
+  StoredSpelling | undefined,
+  StorageError,
+  StorageService | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     return Option.getOrUndefined(yield* storage.findOtherSpelling(input.key))
@@ -170,7 +175,7 @@ export const readOtherSpelling = (input: {
 export const removeBucketFile = (input: {
   readonly key: string
   readonly bucket: string
-}): Effect.Effect<void, StorageError, StorageService> =>
+}): Effect.Effect<void, StorageError, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     // Bracket notation: `storage.delete(...)` trips drizzle/enforce-delete-with-where.
@@ -200,21 +205,24 @@ export interface StorageRoom {
  * refusing every upload because the total could not be read would turn a
  * read-side outage into a write-side one.
  */
-export const readStorageRoom: Effect.Effect<StorageRoom | undefined, never, StorageService> =
-  ProcessEnv.pipe(
-    Effect.flatMap((env) => {
-      const cap = totalSizeCapOf(env)
-      if (cap === undefined) return Effect.undefined
-      return Effect.gen(function* () {
-        const used = yield* (yield* StorageService).getTotalBytes
-        return { cap, used }
-      }).pipe(
-        // effect-swallow: an unreadable total must not block a write; the store the upload goes to reports a real outage itself (see this constant's doc comment).
-        Effect.orElseSucceed(() => undefined),
-        Effect.withSpan('buckets.read-storage-room')
-      )
-    })
-  )
+export const readStorageRoom: Effect.Effect<
+  StorageRoom | undefined,
+  never,
+  StorageService | OrganizationBoundary
+> = ProcessEnv.pipe(
+  Effect.flatMap((env) => {
+    const cap = totalSizeCapOf(env)
+    if (cap === undefined) return Effect.undefined
+    return Effect.gen(function* () {
+      const used = yield* (yield* StorageService).getTotalBytes
+      return { cap, used }
+    }).pipe(
+      // effect-swallow: an unreadable total must not block a write; the store the upload goes to reports a real outage itself (see this constant's doc comment).
+      Effect.orElseSucceed(() => undefined),
+      Effect.withSpan('buckets.read-storage-room')
+    )
+  })
+)
 
 /** Whether `incomingSize` more bytes fit in `room`; no room read means no cap. */
 export const quotaVerdictOf = (
@@ -229,7 +237,7 @@ export const quotaVerdictOf = (
 /** Decide whether one more upload of `incomingSize` bytes fits under `STORAGE_MAX_TOTAL_SIZE`. */
 export const checkStorageQuota = (
   incomingSize: number
-): Effect.Effect<QuotaVerdict, never, StorageService> =>
+): Effect.Effect<QuotaVerdict, never, StorageService | OrganizationBoundary> =>
   readStorageRoom.pipe(
     Effect.map((room) => quotaVerdictOf(room, incomingSize)),
     Effect.withSpan('buckets.check-quota')

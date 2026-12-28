@@ -90,15 +90,29 @@ export function languageUniqueFieldOf(
   return target === undefined ? undefined : languageUniqueLabel(target.field, target.code)
 }
 
+/** The submitted field a unique rule refused, whatever kind of index holds the rule. */
+const refusedUniqueFieldOf = (
+  error: unknown,
+  tableName: string,
+  submittedFields: readonly string[]
+): string | undefined => {
+  if (!isUniqueConstraintViolation(error)) return undefined
+  return (
+    findConstraintFieldName(error, submittedFields) ??
+    languageUniqueFieldOf(error, tableName, submittedFields)
+  )
+}
+
 /**
- * The catch of an UPDATE: a `DatabaseError` as before, naming `slug (fr)` when
- * the per-language unique index of a submitted translatable field refused it —
- * also when the statement's own catch has wrapped the driver error already.
+ * The catch of an UPDATE: a `DatabaseError`, naming the submitted field a
+ * unique rule refused (`slug (fr)` for the per-language index of a
+ * translatable one), as a create does, also when the statement's own catch has
+ * wrapped the driver error already.
  */
 export const wrapUpdateRecordFailure =
   (tableName: string, submittedFields: readonly string[]) =>
   (error: unknown): DatabaseError => {
-    const fieldName = languageUniqueFieldOf(error, tableName, submittedFields)
+    const fieldName = refusedUniqueFieldOf(error, tableName, submittedFields)
     if (!(error instanceof DatabaseError)) {
       return new DatabaseError(`Failed to update record in ${tableName}`, error, fieldName)
     }

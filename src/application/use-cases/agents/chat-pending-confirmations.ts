@@ -69,7 +69,6 @@ export const stashConfirmation = Effect.fn('agents.stash-chat-confirmation')(fun
       userRole: input.userRole,
       userGroups: input.userGroups,
       userAccessRoles: input.userAccessRoles,
-      userEmail: input.userEmail,
       tables: input.tables,
       app: input.app,
       issuedAt: Date.now(),

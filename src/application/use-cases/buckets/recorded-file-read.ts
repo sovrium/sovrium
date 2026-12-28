@@ -23,6 +23,7 @@ import {
   StorageService,
 } from '@/application/ports/services/storage-service'
 import { readRecordedIn, recordedSizeIn } from '@/application/ports/services/stored-file-read'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { BucketBinding, StorageError } from '@/application/ports/services/storage-service'
 
 /**
@@ -34,7 +35,7 @@ import type { BucketBinding, StorageError } from '@/application/ports/services/s
 export const recordedSizeOf = (
   key: string,
   bucket: BucketBinding
-): Effect.Effect<number, StorageError, StorageService> =>
+): Effect.Effect<number, StorageError, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     return yield* recordedSizeIn(yield* StorageService, key, bucket)
   }).pipe(Effect.withSpan('storage.recorded-size-of'))
@@ -48,7 +49,7 @@ export const recordedSizeOf = (
 export const readRecordedFile = (
   key: string,
   bucket: BucketBinding
-): Effect.Effect<Uint8Array, StorageError, StorageService> =>
+): Effect.Effect<Uint8Array, StorageError, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     return yield* readRecordedIn(yield* StorageService, key, bucket)
   }).pipe(Effect.withSpan('storage.read-recorded-file'))
@@ -62,7 +63,7 @@ export const readRecordedFile = (
 export const probeStoredFile = (
   key: string,
   bucket: BucketBinding
-): Effect.Effect<void, StorageError, StorageService> =>
+): Effect.Effect<void, StorageError, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     yield* storage.downloadBounded(key, bucket, 0).pipe(

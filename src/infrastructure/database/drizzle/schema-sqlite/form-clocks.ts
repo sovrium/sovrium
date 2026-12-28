@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { sql } from 'drizzle-orm'
 import { integer, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { users } from './auth-tables'
 import { systemTable } from './table-helpers'
@@ -20,6 +21,14 @@ export const formClocks = systemTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     formName: text('form_name').notNull(),
     startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
+    organizationId: text('organization_id'),
   },
-  (table) => [uniqueIndex('form_clocks_user_form_unique').on(table.userId, table.formName)]
+  (table) => [
+    // One clock per person and form in each organisation; rows of no organisation stay unique through the `coalesce`.
+    uniqueIndex('form_clocks_user_form_organization_unique').on(
+      table.userId,
+      table.formName,
+      sql`coalesce(organization_id, '')`
+    ),
+  ]
 )

@@ -44,6 +44,7 @@ const suppliesAttachment = (
 /**
  * The rows `recordIds` name, as stored, when `fields` supplies an attachment
  * column; none otherwise, and none when any of them is missing or unreadable.
+ * `undefined` when `recordIds` is empty: the write creates its record.
  */
 export const readHeldAttachmentRows = (input: {
   readonly session: Readonly<UserSession>
@@ -56,12 +57,9 @@ export const readHeldAttachmentRows = (input: {
 }) => {
   const { session, app, tableName, recordIds, fields } = input
   const table = findTableByName(app.tables, tableName)
-  if (
-    table === undefined ||
-    recordIds.length === 0 ||
-    !suppliesAttachment(app, tableName, fields)
-  ) {
-    return Effect.succeed<readonly StoredRow[]>([])
+  if (recordIds.length === 0) return Effect.succeed<readonly StoredRow[] | undefined>(undefined)
+  if (table === undefined || !suppliesAttachment(app, tableName, fields)) {
+    return Effect.succeed<readonly StoredRow[] | undefined>([])
   }
   return Effect.forEach(recordIds, (id) => rawGetRecordProgram(session, tableName, id, app)).pipe(
     Effect.flatMap((rows) =>
@@ -72,7 +70,7 @@ export const readHeldAttachmentRows = (input: {
           })
         : Effect.succeed([undefined])
     ),
-    Effect.map((served): readonly StoredRow[] =>
+    Effect.map((served): readonly StoredRow[] | undefined =>
       served.every((row) => row !== undefined) ? (served as readonly StoredRow[]) : []
     ),
     Effect.tapCause((cause) =>
@@ -82,7 +80,7 @@ export const readHeldAttachmentRows = (input: {
     ),
     // effect-swallow: no held rows exempts nothing, so every key the update
     // names is checked as new; an unread row can only narrow what is admitted.
-    Effect.orElseSucceed((): readonly StoredRow[] => []),
+    Effect.orElseSucceed((): readonly StoredRow[] | undefined => []),
     Effect.withSpan('tables.read-held-attachment-rows')
   )
 }

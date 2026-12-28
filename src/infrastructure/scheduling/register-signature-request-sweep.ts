@@ -11,7 +11,9 @@
  * signature was given but never completed (a server stopped between the two)
  * is completed. Each move starts the flow's signature automations. Then the
  * signers due a reminder are reminded (`reminders-sweep.ts`), after the
- * expiries, so no reminder goes out for a request that just ended.
+ * expiries, so no reminder goes out for a request that just ended. Last, the
+ * records the closing of an organisation left saying their request is open are
+ * caught up (`end-organization-signings.ts`).
  *
  * Once at start-up, in the background, then every minute on the server's one
  * `CronScheduler`. Every move is a conditional transition, so a tick
@@ -26,8 +28,10 @@
 import { Effect } from 'effect'
 import { CronScheduler } from '@/application/ports/services/cron-scheduler'
 import { triggerSignatureEventAutomations } from '@/application/use-cases/automations/trigger-signature-event'
+import { catchUpEndedSignings } from '@/application/use-cases/signatures/end-organization-signings'
 import { sweepSignatureRequests } from '@/application/use-cases/signatures/end-signature-request'
 import { remindAwaitingSigners } from '@/application/use-cases/signatures/reminders-sweep'
+import { inRequestOrganization } from '@/application/use-cases/signatures/request-organization'
 import { roadRecordWriter } from '@/application/use-cases/signatures/road-record-writer'
 import { logError, logInfo } from '@/infrastructure/logging/logger'
 import { withDevTimelineClock } from '@/infrastructure/process/dev-timeline-clock'
@@ -57,6 +61,22 @@ const remindOnce = (app: App, when: 'boot' | 'scheduled') =>
     Effect.catchCause(() => Effect.void)
   )
 
+/** One pass of what closings still owe their records; its failure logged and absorbed. */
+const catchUpOnce = (app: App, when: 'boot' | 'scheduled') =>
+  catchUpEndedSignings(roadRecordWriter, app).pipe(
+    Effect.tap((owed) =>
+      Effect.sync(() => {
+        if (owed > 0)
+          logInfo(`[signature-requests] ${when} sweep caught up ${String(owed)} record(s)`)
+      })
+    ),
+    Effect.tapCause((cause) =>
+      Effect.sync(() => logError(`[signature-requests] ${when} catching up failed`, cause))
+    ),
+    // effect-swallow: logged above; a record not caught up is owed again at the next tick.
+    Effect.catchCause(() => Effect.void)
+  )
+
 /**
  * One sweep and the automations of its moves: a line when it moved a request,
  * nothing when it moved none; its failure logged and absorbed, the next tick retries.
@@ -71,7 +91,7 @@ const sweepOnce = (app: App, when: 'boot' | 'scheduled') =>
           triggerSignatureEventAutomations({
             ...{ app, flow: move.flow, recordId: move.recordId },
             signature: move.trigger,
-          }),
+          }).pipe(inRequestOrganization(app, { requestId: move.trigger.requestId })),
         { discard: true }
       )
     ),
@@ -88,6 +108,7 @@ const sweepOnce = (app: App, when: 'boot' | 'scheduled') =>
     // effect-swallow: logged above; a failed sweep never fails the boot, and the timer re-arms in a minute.
     Effect.catchCause(() => Effect.void),
     Effect.andThen(remindOnce(app, when)),
+    Effect.andThen(catchUpOnce(app, when)),
     Effect.asVoid
   )
 

@@ -46,6 +46,7 @@ import {
   type CommentOperator,
   type CommentTarget,
 } from './comment-actor'
+import { inThreadOrganization } from './comment-organization'
 import { actionAttributes, numberProp, stringProp } from './shared'
 import type { ActionHandler, ActionOutcome, AutomationContext } from './shared'
 import type { UserSession } from '@/application/ports/contracts/user-session'
@@ -159,7 +160,7 @@ const deleteAsPerson = (input: {
     })
   )
 
-export const handleCommentDelete: ActionHandler = (action, app, automation) =>
+export const handleCommentDelete = inThreadOrganization('delete', (action, app, automation) =>
   Effect.gen(function* () {
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
     const target = commentTargetOf('delete', app, props)
@@ -181,6 +182,7 @@ export const handleCommentDelete: ActionHandler = (action, app, automation) =>
     Effect.catch((cause) => Effect.succeed(unreachable('delete')(cause))),
     Effect.withSpan('automations.handle-comment-delete', { attributes: actionAttributes(action) })
   )
+)
 
 /** The comment of the step's thread a step edits or moderates, or why it may not. */
 const addressedComment = (
@@ -235,7 +237,7 @@ const editAsAuthor = (
     })
   )
 
-export const handleCommentUpdate: ActionHandler = (action, app, automation) =>
+export const handleCommentUpdate = inThreadOrganization('update', (action, app, automation) =>
   Effect.gen(function* () {
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
     const addressed = addressedComment('update', app, props)
@@ -257,6 +259,7 @@ export const handleCommentUpdate: ActionHandler = (action, app, automation) =>
     Effect.catch((cause) => Effect.succeed(unreachable('update')(cause))),
     Effect.withSpan('automations.handle-comment-update', { attributes: actionAttributes(action) })
   )
+)
 
 /** The moderation statuses a step may set. */
 const MODERATION_STATUSES = ['approved', 'pending', 'rejected'] as const
@@ -266,7 +269,7 @@ type ModerationStatus = (typeof MODERATION_STATUSES)[number]
 const isModerationStatus = (value: string): value is ModerationStatus =>
   (MODERATION_STATUSES as readonly string[]).includes(value)
 
-export const handleCommentModerate: ActionHandler = (action, app, automation) =>
+export const handleCommentModerate = inThreadOrganization('moderate', (action, app, automation) =>
   Effect.gen(function* () {
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
     const addressed = addressedComment('moderate', app, props)
@@ -290,3 +293,4 @@ export const handleCommentModerate: ActionHandler = (action, app, automation) =>
     Effect.catch((cause) => Effect.succeed(unreachable('moderate')(cause))),
     Effect.withSpan('automations.handle-comment-moderate', { attributes: actionAttributes(action) })
   )
+)

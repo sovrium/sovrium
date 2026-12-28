@@ -29,6 +29,7 @@ import { findTableByName } from '@/domain/models/app/tables/table-lookup-service
 import { ruleMessageText } from './permissions/business-rule-gate'
 import { rowRuleScopeOf, withWhenMatches } from './permissions/row-rule-chain-matches'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { ReaderFacts } from '@/domain/models/app/tables/row-level-evaluator-service'
 
@@ -43,7 +44,7 @@ export const locksReaderContext = (input: {
   readonly app?: App | undefined
   readonly tableName: string
   readonly userRole?: string | undefined
-}): Effect.Effect<ReaderFacts | undefined, never, DataSourceRepository> => {
+}): Effect.Effect<ReaderFacts | undefined, never, DataSourceRepository | OrganizationBoundary> => {
   const table = tableOf(input.app, input.tableName)
   if (table?.rules === undefined || table.rules.length === 0) return Effect.undefined
   const bare = bareRuleContext('', input.userRole)

@@ -10,7 +10,7 @@ import { BatchValidationError } from '@/application/ports/repositories/tables/ba
 import { DatabaseError } from '@/infrastructure/database'
 import { listTableColumns } from '@/infrastructure/database/sql/dialect-introspection'
 import { databaseTableName } from '../statement/validation'
-import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
+import type { TenantTransactionOn } from '../statement/tenant-relation'
 
 /** The checks an upsert passes before it writes anything. */
 
@@ -46,7 +46,7 @@ export function validateMergeFieldsPresent(
  * batch (dialect-aware) — the table's shape does not change between records.
  */
 async function requiredFieldsOf(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string
 ): Promise<readonly string[]> {
   const columns = await listTableColumns(dialect.kind, tx, databaseTableName(tableName))
@@ -75,7 +75,7 @@ const missingRequiredFieldsIn = (
  * Validate all records have required fields BEFORE processing
  */
 export function validateAllRecordsHaveRequiredFields(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   recordsData: readonly Record<string, unknown>[]
 ): Effect.Effect<void, BatchValidationError> {

@@ -11,6 +11,10 @@
  */
 
 import { Effect } from 'effect'
+import {
+  maskPasswords,
+  passwordsOfCall,
+} from '@/application/use-cases/automations/run/account-passwords'
 import { agentActionFailureText } from '@/domain/models/app/agents/agent-action-failure-service'
 import { toolCallTable } from '@/domain/models/app/agents/agent-turn-service'
 import { readAnswerForModel } from '@/domain/models/app/agents/computer-agent-service'
@@ -62,7 +66,8 @@ const computerFailureExplanation = (action: string, error: string): string | und
  * client-safe sentence naming the action, its table and at most the column
  * refused, or how a request it sent failed (`agentActionFailureText`). The action's own reason — on a record
  * write, the database's sentence, which can quote the value — is logged for
- * the operator first and goes no further: on a chat turn the person reading
+ * the operator first, without the password the call opens an account with, and
+ * goes no further: on a chat turn the person reading
  * receives exactly what the model is handed.
  */
 export const failedContent = (
@@ -80,7 +85,7 @@ export const failedContent = (
       // A computer failure's code: its folder was warned about once, at start.
       reason:
         computerFailure === undefined
-          ? result.error
+          ? maskPasswords(result.error, passwordsOfCall(call.name, call.arguments))
           : (computerFailure.split(':', 1)[0] ?? computerFailure),
     })
     return agentActionFailureText({

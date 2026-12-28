@@ -12,6 +12,7 @@ import {
   DesignSystemShareRepository,
   type DesignSystemShareRecord,
 } from '@/application/ports/repositories/design/design-system-share-repository'
+import { writeWhileAccountExists } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
   layerOverDatabase,
@@ -56,15 +57,20 @@ const decodeRow = (row: Readonly<Record<string, unknown>>): DesignSystemShareRec
 
 const members: MembersOverDatabase<typeof DesignSystemShareRepository> = {
   create:
-    (db) =>
+    (client, dialect) =>
     ({ appName, tokenHash, createdBy }) =>
-      wrap(async () => {
-        const [row] = await db
-          .insert(designSystemShares)
-          .values({ appName, tokenHash, ...(createdBy === undefined ? {} : { createdBy }) })
-          .returning()
-        return decodeRow((row ?? {}) as Record<string, unknown>)
-      }),
+      writeWhileAccountExists(
+        { client, dialect },
+        createdBy,
+        async (db) => {
+          const [row] = await db
+            .insert(designSystemShares)
+            .values({ appName, tokenHash, ...(createdBy === undefined ? {} : { createdBy }) })
+            .returning()
+          return decodeRow((row ?? {}) as Record<string, unknown>)
+        },
+        (cause) => new DesignSystemShareDatabaseError({ cause })
+      ),
 
   listActive: (db) => (appName: string) =>
     wrap(() =>

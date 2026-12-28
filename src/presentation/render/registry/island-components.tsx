@@ -10,6 +10,10 @@ import { islandFormComponents } from './island-form-components'
 import { islandKitComponents } from './island-kit-components'
 import { islandOverlayComponents } from './island-overlay-components'
 import { notificationBellComponent } from './notification-bell-component'
+import { organizationApiKeysComponent } from './organization-api-keys-component'
+import { organizationPeopleComponent } from './organization-people-component'
+import { organizationSettingsComponent } from './organization-settings-component'
+import { organizationSwitcherComponent } from './organization-switcher-component'
 import type { ComponentRegistry } from './component-dispatch-config'
 
 /**
@@ -33,4 +37,8 @@ export const islandComponents: ComponentRegistry = {
   ...islandFormComponents,
   ...islandKitComponents,
   'notification-bell': notificationBellComponent,
+  'organization-people': organizationPeopleComponent,
+  'organization-settings': organizationSettingsComponent,
+  'organization-api-keys': organizationApiKeysComponent,
+  'organization-switcher': organizationSwitcherComponent,
 }

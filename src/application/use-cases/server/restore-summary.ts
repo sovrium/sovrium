@@ -21,6 +21,7 @@ import {
   STORAGE_PREFIX,
   type BackupManifest,
 } from './backup-manifest'
+import type { LeftOutPath, ServerPlaces } from '@/domain/kernel/identity/left-out-path'
 
 /** Everything `sovrium restore` was asked, resolved to absolute paths. */
 export interface RestoreRequest {
@@ -31,6 +32,8 @@ export interface RestoreRequest {
   readonly dataDirectory: string
   /** `SOVRIUM_LOCK_DIR`, else the data directory — the lock `sovrium stop` reads. */
   readonly lockDirectory: string
+  /** The absolute places the settings give a server's files, from the environment and the folder's own files. */
+  readonly serverFiles: ServerPlaces
   /** Where local uploads go: `STORAGE_LOCAL_DIRECTORY`, else `<data dir>/storage`. */
   readonly storageDirectory: string
   /**
@@ -54,7 +57,10 @@ export interface RestoreSummary {
   readonly database: string
   /** The written key file, or `undefined` when the backup carries no key. */
   readonly keyPath: string | undefined
+  /** The config files written, what was left out not among them. */
   readonly configFiles: number
+  /** The project files the archive holds that no restore writes, by project path. */
+  readonly leftOut: readonly LeftOutPath[]
   /** The uploads restored. */
   readonly storageFiles: number
   /** The uploads left in the backup: still being uploaded, or still owed a delete. */
@@ -106,12 +112,12 @@ const storageWarnings = (request: RestoreRequest, storageFiles: number): readonl
       ]
     : []
 
-/** The report of a restore that completed. */
+/** The report of a restore that completed; `manifest` lists what it wrote or kept in the backup. */
 export const summarise = (
   request: RestoreRequest,
   manifest: BackupManifest,
   entries: ReadonlyMap<string, Uint8Array>,
-  route: RestoreRoute & { readonly verified: number }
+  route: RestoreRoute & Pick<RestoreSummary, 'verified' | 'leftOut'>
 ): RestoreSummary => {
   const archivedKey = entries.get(KEY_ENTRY)
   // The store mark names the store the uploads were kept in; it is no upload.
@@ -134,6 +140,7 @@ export const summarise = (
     database: route.crossDialect ? 'SQLite backup → PostgreSQL' : sqliteDatabase,
     keyPath: archivedKey === undefined ? undefined : join(request.dataDirectory, KEY_ENTRY),
     configFiles: count(PROJECT_PREFIX),
+    leftOut: route.leftOut,
     storageFiles,
     storageFilesLeft,
     storageFilesUndescribed,

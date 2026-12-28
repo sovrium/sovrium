@@ -11,6 +11,7 @@ import {
   bookingFormNames,
   type formsBookingInto,
 } from '@/domain/models/app/forms/form-appointment-slot-service'
+import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
 import { forgetCascadedActivityValues } from '@/infrastructure/database/record-activity-values-sql'
 import { recordIdValue } from '@/infrastructure/database/repositories/forms/booking-repository-live'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
@@ -58,7 +59,9 @@ export interface ErasedBookingScope {
  * its column's own type, so the delete uses the primary key's index. The
  * AI-field statuses, translations and comments of the deleted records go with
  * them, as for any record deleted for good. Answers the storage keys of the
- * files of those comments, whose bytes go once the erasure committed.
+ * files of those comments, whose bytes go once the erasure committed. A booking
+ * in a table held by organisations is the organisation's: it stays, with its
+ * comments, and only her private link to it goes.
  */
 export async function deleteBookingsOf(
   { tx, dialect }: TransactionOn,
@@ -69,7 +72,7 @@ export async function deleteBookingsOf(
   const ledger = dialect.sql.systemTableRef('form_submissions')
   const formNames = bookingFormNames(forms)
   if (formNames.length === 0) return commentFiles
-  for (const { name: tableName } of appTables) {
+  for (const { name: tableName, staysWithOrganization } of appTables) {
     const rows = await executeRawOn(
       dialect.kind,
       tx,
@@ -83,6 +86,10 @@ export async function deleteBookingsOf(
     )
     const ids = rows.map((row) => String(row['id']))
     if (ids.length === 0) continue
+    if (staysWithOrganization === true) {
+      await forgetBookingLinks(tx, dialect, { tableName }, ids)
+      continue
+    }
     // The records the database deletes with them are read while they still exist.
     const cascaded = await forgetCascadedActivityValues(tx, dialect, tableName, { ids })
     await executeRawOn(

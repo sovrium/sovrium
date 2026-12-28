@@ -164,6 +164,9 @@ export default {
   'admin.templates.previewOf': 'Preview of',
   'admin.agents.none': 'No agents',
   'admin.users.deleted': 'Account deleted',
+  'admin.users.refused': 'Nothing changed. $response.message',
+  // A deletion can outlast its answer or stop part way: never “Nothing changed.” here.
+  'admin.users.deleteUnconfirmed': 'The server has not confirmed the deletion. $response.message',
   'admin.users.delete': 'Delete account',
   'admin.users.deleteConfirm': 'Delete $record.name’s account?',
   'admin.users.endAll': 'End all sessions',
@@ -175,7 +178,7 @@ export default {
   'admin.users.noAccount': 'No account with this address',
   'admin.users.sessionsEnded': 'Sessions ended',
   'admin.users.deleteMessage':
-    'The account and its sessions are removed. Records they created keep their author. This can’t be undone.',
+    'The account is deleted at once and for good, with its sessions, its files and the records it created, except those an organisation holds. This can’t be undone.',
   'admin.users.endMessage': 'They are signed out on every device now. They can sign in again.',
   'admin.users.noRoles': 'This app declares no roles',
   'admin.users.canDo': 'What it can do',

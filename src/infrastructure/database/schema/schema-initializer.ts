@@ -170,6 +170,7 @@ const initializeSchemaInternal = (
       tablesWithRecordLanguages({
         tables: withScopeTableKeys(tables, app),
         languages: app.languages,
+        auth: app.auth,
       }),
       sanitizeTableName
     )

@@ -21,6 +21,7 @@ import { documentAssetResolver } from './action-handlers/document/run'
 import { fillWorkbookTemplate } from './action-handlers/document/xlsx-template'
 import type { TemplateText } from './action-handlers/document/template'
 import type { ImageTransformService } from '@/application/ports/services/image-transform-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { SvgRasterizer } from '@/application/ports/services/svg-rasterizer'
 import type {
@@ -211,6 +212,7 @@ const templateAt = (app: App, path: string) =>
 export type TemplatePreviewRequirements =
   | TemplateEngine
   | StorageService
+  | OrganizationBoundary
   | DocumentRenderer
   | EmailCssInliner
   | SvgRasterizer
@@ -253,7 +255,7 @@ export const renderTemplateTextPreview = (
 ): Effect.Effect<
   string | undefined,
   TemplatePreviewError,
-  TemplateEngine | StorageService | EmailCssInliner
+  TemplateEngine | StorageService | OrganizationBoundary | EmailCssInliner
 > =>
   Effect.gen(function* () {
     const template = yield* templateAt(input.app, input.path)

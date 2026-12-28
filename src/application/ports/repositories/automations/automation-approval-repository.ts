@@ -32,11 +32,9 @@ import type {
   ApprovalVoteOutcome,
   ApprovalVoter,
 } from './approval-quorum-rows'
-import type {
-  RecordApprovalListRow,
-  RecordReference,
-  TableApprovalListRow,
-} from './record-approval-rows'
+import type { ApprovalReaderMethods } from './approval-reader-methods'
+import type { RecordApprovalListRow, RecordReference } from './record-approval-rows'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { PinnedApprovers } from '@/domain/models/app/automations/actions/approval/approver-validation'
 import type { Effect } from 'effect'
 
@@ -74,15 +72,15 @@ export interface AutomationApprovalRow {
    * raised before `require` existed).
    */
   readonly requiredApprovals?: number | null
+  /** The customer organisation its run works in; `null` (or absent) for a run of none. */
+  readonly organizationId?: string | null
 }
 
-/**
- * An automation-step approval request as the approvals list reads it: every
- * column the wire row needs, plus the paused run's automation name.
- */
+/** An approval request as the approvals list reads it, its message judged by when its run started. */
 export interface AutomationApprovalListRow {
   readonly id: string
   readonly runId: string
+  readonly runStartedAt: Date | null
   readonly automationName: string
   /** The 0-indexed position of the request step in its run. */
   readonly stepIndex: number
@@ -143,7 +141,7 @@ export interface PendingQuorumRow extends AutomationApprovalRow {
 
 export class AutomationApprovalRepository extends Context.Service<
   AutomationApprovalRepository,
-  {
+  ApprovalReaderMethods & {
     /**
      * Insert a `pending` approval row for an automation step.
      *
@@ -186,64 +184,39 @@ export class AutomationApprovalRepository extends Context.Service<
        */
     }) => Effect.Effect<
       string | undefined,
-      AutomationApprovalDatabaseError | ApprovalRecordLockedError | ApprovalTableFrozenError
+      AutomationApprovalDatabaseError | ApprovalRecordLockedError | ApprovalTableFrozenError,
+      OrganizationBoundary // whose request it is: the organisation the run reaches
     >
-
-    /** The requests raised on one whole table, newest first, each with every table it names. */
-    readonly listTableRequests: (
-      table: string
-    ) => Effect.Effect<readonly TableApprovalListRow[], AutomationApprovalDatabaseError>
 
     /**
      * The first of `names`, in their order, that a waiting locking request on
-     * whole tables freezes now; `undefined` when none is frozen.
+     * whole tables freezes now for whom asks; `undefined` when none is frozen.
      */
     readonly frozenTableAmong: (
       names: readonly string[]
-    ) => Effect.Effect<string | undefined, AutomationApprovalDatabaseError>
+    ) => Effect.Effect<string | undefined, AutomationApprovalDatabaseError, OrganizationBoundary>
 
-    /** The requests raised on one record, newest first. */
+    /**
+     * The requests raised on one record, newest first; on a record several
+     * organisations share, those of the reader's own and none of the others'.
+     */
     readonly listRecordRequests: (
       record: RecordReference
-    ) => Effect.Effect<readonly RecordApprovalListRow[], AutomationApprovalDatabaseError>
+    ) => Effect.Effect<
+      readonly RecordApprovalListRow[],
+      AutomationApprovalDatabaseError,
+      OrganizationBoundary
+    >
 
     /** Whether a pending request of a run still waiting on it locks the record. */
     readonly hasLockingRequest: (
       record: RecordReference
     ) => Effect.Effect<boolean, AutomationApprovalDatabaseError>
 
-    /** Load an approval row by id. Returns `undefined` when no row matches. */
+    /** The engine's own lookup by id; `undefined` when no row matches. */
     readonly findById: (
       id: string
     ) => Effect.Effect<AutomationApprovalRow | undefined, AutomationApprovalDatabaseError>
-
-    /**
-     * The automation-step requests (rows linked to a run) carrying `status`,
-     * newest first. Agent approvals are not included. Filtering by who may
-     * resolve each one is the caller's job: the rule needs the app's roles.
-     */
-    readonly listAutomationStepRequests: (input: {
-      readonly status: string
-      /** At most this many rows are read, the newest kept. */
-      readonly limit: number
-    }) => Effect.Effect<readonly AutomationApprovalListRow[], AutomationApprovalDatabaseError>
-
-    /**
-     * Every request linked to a run, whatever its status — or only those of
-     * `runId` when given — with the approvers it persisted. Read to decide who
-     * may read a run: an approver a request names may read the run it pauses.
-     *
-     * `mentioning` narrows the read in the query to the requests whose
-     * persisted approvers contain one of the given strings anywhere in their
-     * text (a role name, an account id). It is a SUPERSET of the requests that
-     * name the caller — the caller still applies the exact approver rule — so
-     * a non-admin's run list reads the requests that could name them, not the
-     * whole history.
-     */
-    readonly listRunApprovers: (input: {
-      readonly runId?: string
-      readonly mentioning?: readonly string[]
-    }) => Effect.Effect<readonly RunApproversRow[], AutomationApprovalDatabaseError>
 
     /**
      * The id of the pending request a run is paused on, or `undefined` when

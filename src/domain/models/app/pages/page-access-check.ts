@@ -9,6 +9,7 @@ import {
   splitGroupReferences,
   toGroupReference,
 } from '@/domain/models/app/auth/groups/group-reference'
+import { isOrganizationReference } from '@/domain/models/app/auth/organizations-service'
 import {
   isOpenToEveryone,
   requiresOnlyASession,
@@ -22,6 +23,7 @@ import {
   toFormAccessSession,
 } from '@/domain/models/app/forms/form-access-flow'
 import { readEmbeddedFormRef } from './embedded-form-ref'
+import { isEngineOrganizationPage } from './engine-built-page-service'
 import { redirectTargetInRequestLanguage } from './redirect-target-language-service'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -94,7 +96,10 @@ function validateRoles(roles: readonly string[], app: App): AccessDecision | und
  */
 function validateGroups(groups: readonly string[], app: App): AccessDecision | undefined {
   const definedGroups = new Set(app.auth?.groups?.map((g) => g.name) ?? [])
-  const unknownGroups = groups.filter((name) => !definedGroups.has(name))
+  // A role inside an organisation is checked when the config is read.
+  const unknownGroups = groups.filter(
+    (name) => !definedGroups.has(name) && !isOrganizationReference(name)
+  )
 
   if (unknownGroups.length > 0) {
     return {
@@ -330,7 +335,7 @@ export const embeddedFormRefs = (components: unknown, app: App): readonly string
  * Whether every form a page embeds admits the reader — the router's second
  * gate. A `formRef` naming no declared form is ignored, as on a visit.
  */
-const embeddedFormsAdmit = (
+export const embeddedFormsAdmit = (
   formRefs: readonly string[],
   app: App,
   session: SessionInfo | undefined
@@ -378,8 +383,7 @@ export interface ListedPage {
  * then every form it embeds. A page behind a shared password is never listed,
  * before or after its password is typed: a list carries no unlock, and the page
  * is reached at its own address. An address with a `:param` or a `*` names a
- * pattern, not a page. Authored navigation (a sidebar, a menu, a breadcrumb) is
- * the author's text and does not read this.
+ * pattern, not a page. Authored navigation is the author's text, never read here.
  */
 export function isListablePage(
   page: ListedPage,
@@ -388,6 +392,7 @@ export function isListablePage(
 ): boolean {
   return (
     opensOnePage(page.path) &&
+    !isEngineOrganizationPage(page) &&
     !hasSharedPassword(page.access) &&
     checkPageAccess(page.access, app, session).allowed &&
     embeddedFormsAdmit(page.formRefs ?? embeddedFormRefs(page.components, app), app, session)

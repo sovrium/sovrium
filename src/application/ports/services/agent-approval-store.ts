@@ -71,20 +71,29 @@ export interface AgentActionFeedEntry {
   readonly targetTable: string | undefined
   readonly recordId: string | undefined
   readonly runStartedById: string | undefined
+  /** The customer organisation the agent worked in; absent for none. */
+  readonly organizationId?: string | undefined
 }
 
-/** One approval decision on the activity feed. */
+/**
+ * One approval decision on the activity feed. Of who decided it keeps her
+ * account id alone: this memory outlives the account, so her name and address
+ * are read from the account when the feed is (`decision-authors.ts`).
+ */
 export interface ApprovalDecisionFeedEntry {
   readonly action: 'approval.approved' | 'approval.rejected'
   readonly approvalId: string
   readonly agentName: string
-  readonly actor: { readonly id: string; readonly name: string; readonly email: string }
+  readonly decidedById: string
   readonly runStartedById: string | undefined
+  /** The customer organisation of the request; absent for none. */
+  readonly organizationId?: string | undefined
 }
 
 /**
- * An approval decision as the feed keeps it. `runStartedById` is kept for the
- * feed's audience rule and never reaches the wire.
+ * An approval decision as the feed keeps it. `runStartedById`, `decidedById`
+ * and `organizationId` are what the feed's audience rule judges; none of the
+ * three reaches the wire.
  */
 export interface ApprovalActivityEntry extends ApprovalDecisionFeedEntry {
   readonly id: string
@@ -128,6 +137,8 @@ export class AgentApprovalStore extends Context.Service<
     ) => Effect.Effect<void>
     /** The approval, as of now (expired / escalated when its instants have passed). */
     readonly get: (id: string) => Effect.Effect<Option.Option<ApprovalRecord>>
+    /** Drop an approval and the turn it paused: nothing decides or reads it any more. */
+    readonly forget: (id: string) => Effect.Effect<void>
     /** Every approval of the agent, each as of now. */
     readonly list: (agentName: string) => Effect.Effect<ReadonlyArray<ApprovalRecord>>
     /**
@@ -145,11 +156,17 @@ export class AgentApprovalStore extends Context.Service<
     readonly takeContinuation: (id: string) => Effect.Effect<Option.Option<ApprovalContinuation>>
     /**
      * Write what an approved call did once it ran (`execution`, and whether it
-     * executed): the record as it now reads, or none for an unknown id.
+     * executed), or that a request closed and what it keeps of its call: the
+     * record as it now reads, or none for an unknown id.
      */
     readonly settle: (
       id: string,
-      patch: Pick<ApprovalRecord, 'execution' | 'actionExecuted' | 'executedAs'>
+      patch: Partial<
+        Pick<
+          ApprovalRecord,
+          'status' | 'actionPayload' | 'execution' | 'actionExecuted' | 'executedAs'
+        >
+      >
     ) => Effect.Effect<Option.Option<ApprovalRecord>>
     /** Put one agent action on the activity feed. */
     readonly recordAction: (entry: AgentActionFeedEntry) => Effect.Effect<void>

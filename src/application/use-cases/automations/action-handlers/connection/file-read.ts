@@ -21,6 +21,7 @@ import {
 import { authoredActionProps, resolveOwnProp } from '../run-context-resolution'
 import type { ActionRunContext } from '../shared'
 import type { StarterFileGate, StarterGateRequirements } from '../starter-file-gate'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { OutboundHttp } from '@/application/ports/services/outbound-http'
 import type { ConnectionOperation } from '@/domain/models/app/connections'
 
@@ -77,7 +78,11 @@ const withinCap = (
 const readSelfContained = (
   source: string,
   fallbackName: string
-): Effect.Effect<OperationFile, WrittenBodyFileError, StorageService | OutboundHttp> =>
+): Effect.Effect<
+  OperationFile,
+  WrittenBodyFileError,
+  StorageService | OrganizationBoundary | OutboundHttp
+> =>
   resolveSource(source).pipe(
     Effect.mapError((blocked) =>
       blocked._tag === 'StoredSourceTooLargeError'

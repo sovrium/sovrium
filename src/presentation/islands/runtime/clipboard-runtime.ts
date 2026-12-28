@@ -21,9 +21,8 @@
  */
 
 import { runErrorOutcome, runSuccessOutcome } from './action-outcome'
-import { bindActionButtons } from './client-event-delegate'
+import { bindActionButtons, readActionConfig } from './client-event-delegate'
 import { showOutcomeToast } from './client-toast'
-import { readActionConfig } from './fill-runtime'
 
 /**
  * Write `text` to the clipboard: `true` once the browser accepted it, `false`
@@ -56,7 +55,7 @@ export function setupClipboardHandlers(): void {
     // A grid's row action names its type too, and copies its own row's value
     // (`clipboard-row-action.ts`): only a button carrying its copy is ours.
     if (!button.hasAttribute('data-action-config')) return
-    const value = readActionConfig<{ readonly value: string }>(button)?.value
+    const { value } = readActionConfig<{ readonly value: string }>(button)
     finishCopy(button, await writeClipboard(typeof value === 'string' ? value : ''))
   })
   bindActionButtons('calendarFeed', (button) => {

@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { firstOfEachKey } from '@/domain/models/app/automations/actions/data/deduplicate-service'
 import {
   collectValues,
   mergeLists,
@@ -198,17 +199,7 @@ export const handleDataDeduplicate: ActionHandler = (_action, _app, _automation,
     withRunContext(runContext, (props, resolve) => {
       const items = toArray(resolve(props['input']))
       const key = strProp(props, resolve, 'key')
-      const deduped = items.reduce<{
-        readonly seen: ReadonlyArray<unknown>
-        readonly out: ReadonlyArray<unknown>
-      }>(
-        (acc, item) => {
-          const k = fieldOf(item, key)
-          return acc.seen.includes(k) ? acc : { seen: [...acc.seen, k], out: [...acc.out, item] }
-        },
-        { seen: [], out: [] }
-      )
-      return ok({ result: deduped.out })
+      return ok({ result: firstOfEachKey(items, (item) => fieldOf(item, key)) })
     })
   ).pipe(Effect.withSpan('automations.handle-data-deduplicate'))
 

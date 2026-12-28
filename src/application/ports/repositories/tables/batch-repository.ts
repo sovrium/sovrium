@@ -12,7 +12,8 @@ import type {
   UpsertRuleJudge,
 } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { BatchRecordLinkWrites } from '@/application/ports/repositories/tables/record-links'
-import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
+import type { AdmittedReferences } from '@/application/ports/repositories/tables/record-write-references'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type {
   BusinessRuleViolationError,
   NotFoundError,
@@ -82,12 +83,12 @@ export interface UpsertResult {
  */
 export class BatchRepository extends Context.Service<
   BatchRepository,
-  {
+  WithinOrganization<{
     /**
      * Create every record, and write `links[i]` — record `i`'s many-to-many
      * links — to the junction in the SAME transaction, so a link that cannot be
-     * written leaves no record behind. `accounts` are confirmed in that
-     * transaction ({@link AccountReference}), as by every batch write below.
+     * written leaves no record behind. `references` are confirmed in that
+     * transaction ({@link AdmittedReferences}), as by every batch write below.
      */
     readonly batchCreate: (
       session: Readonly<UserSession>,
@@ -95,7 +96,7 @@ export class BatchRepository extends Context.Service<
       recordsData: readonly Record<string, unknown>[],
       written: {
         readonly links?: readonly (readonly BatchCreateLink[])[] | undefined
-        readonly accounts?: readonly AccountReference[]
+        readonly references: AdmittedReferences
         /** The write-only columns stored encrypted, sealed by the INSERT builder. */
         readonly encrypted: EncryptedColumns
       }
@@ -114,7 +115,7 @@ export class BatchRepository extends Context.Service<
         readonly fields?: Record<string, unknown>
       }[],
       written: {
-        readonly accounts?: readonly AccountReference[] | undefined
+        readonly references: AdmittedReferences
         readonly judge?: InTransactionRuleJudge | undefined
         /** Columns written only while empty (signatures): a filled one refuses the batch. */
         readonly writeOnce?: readonly string[] | undefined
@@ -179,7 +180,7 @@ export class BatchRepository extends Context.Service<
          * record matching only these is created, and they are left untouched.
          */
         readonly hiddenIds?: readonly string[]
-        readonly accounts?: readonly AccountReference[]
+        readonly references: AdmittedReferences
         /**
          * The rules, judged inside the transaction on every upsert row, as a
          * batch update's are ({@link InTransactionRuleJudge}) — except that
@@ -206,5 +207,5 @@ export class BatchRepository extends Context.Service<
       UpsertResult,
       DatabaseError | BatchValidationError | ValidationError | BusinessRuleViolationError
     >
-  }
+  }>
 >()('BatchRepository') {}

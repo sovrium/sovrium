@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 /**
@@ -37,7 +38,7 @@ export interface AutomationStateEntry {
  */
 export class AutomationStateRepository extends Context.Service<
   AutomationStateRepository,
-  {
+  WithinOrganization<{
     readonly set: (input: {
       readonly automationId: string
       readonly key: string
@@ -61,5 +62,5 @@ export class AutomationStateRepository extends Context.Service<
       readonly key: string
       readonly amount: number
     }) => Effect.Effect<number, AutomationStateDatabaseError>
-  }
+  }>
 >()('AutomationStateRepository') {}

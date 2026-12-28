@@ -17,10 +17,11 @@
  * `#ref` (branch / tag / sha). Only github.com is supported.
  *
  * The tree is fetched as a codeload tarball (no git dependency — the same
- * fetch → `Bun.Archive` extraction pattern as `update.ts`, which needs no
- * system `tar` on PATH), then copied with
- * init's additive rules: an existing file is never clobbered (`--force`
- * clobbers `app.yaml` only) and `.git/` never lands. A repository may ship its
+ * pattern as `update.ts`, which needs no system `tar` on PATH), read in memory
+ * (`template-archive.ts`), then written with init's additive rules: an existing
+ * file is never clobbered (`--force` clobbers `app.yaml` only). Regular files
+ * only: a link, an environment file, a server's own files and a version control
+ * folder are left out and named. A repository may ship its
  * own `AGENTS.md`, `CLAUDE.md`, README and deploy manifests, so nothing is
  * overwritten here; the brief, its pointer and the agent skills come from the
  * binary afterwards, add-only, as on every road (`init.ts`).
@@ -35,19 +36,30 @@
  * `SOVRIUM_TEMPLATE_HOST` overrides the origin for tests only.
  */
 
-import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import {
   codeSitesInTree,
   containsCode,
   printCodeNotice,
+  READ_IT_FIRST,
   refuseCode,
   type CodeSites,
 } from '@/cli/commands/init/code-notice'
-import { stopCommand } from '@/cli/runtime/run-command'
+import { completeGitignore } from '@/cli/commands/init/gitignore-lines'
+import {
+  readTemplateArchive,
+  type TemplateArchive,
+  type TemplateFile,
+} from '@/cli/commands/init/template-archive'
+import { leftOutNotices } from '@/cli/runtime/left-out-notice'
+import { rethrowCliStop, stopCommand } from '@/cli/runtime/run-command'
+import { serverFilesOf } from '@/cli/runtime/server-files'
+import { terminalLine, terminalPath } from '@/domain/kernel/sanitize/terminal-text'
 import { validateOutboundUrl } from '@/infrastructure/egress/validate-outbound-url'
 import { withFetchTimeout } from '@/infrastructure/egress/with-fetch-timeout'
+import { serverPlacesIn } from '@/infrastructure/filesystem/server-places'
 import { printLine, printStderr } from '@/infrastructure/logging/cli-output'
 
 const FETCH_TIMEOUT_MS = 30_000
@@ -67,6 +79,9 @@ export const isRemoteTemplateRef = (input: string): boolean =>
   input.includes('/') || input.startsWith('gh:')
 
 const fail = (message: string): never => stopCommand(1, `Error: ${message}`)
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
 
 /** Strip the accepted locator prefixes; reject non-GitHub URLs. */
 const stripLocatorPrefix = (locator: string): string => {
@@ -125,7 +140,11 @@ export const parseRemoteTemplateRef = (input: string): RemoteTemplateRef => {
 const tarballOrigin = (): string =>
   process.env['SOVRIUM_TEMPLATE_HOST'] ?? 'https://codeload.github.com'
 
-const downloadTarball = async (refSpec: RemoteTemplateRef, tempDir: string): Promise<string> => {
+/** Download the repository and read it, exiting 1 when either fails. */
+const downloadTemplate = async (
+  refSpec: RemoteTemplateRef,
+  targetDir: string
+): Promise<Extract<TemplateArchive, { readonly ok: true }>> => {
   const url = `${tarballOrigin()}/${refSpec.owner}/${refSpec.repo}/tar.gz/${refSpec.ref ?? 'HEAD'}`
   const validation = validateOutboundUrl(url)
   if (!validation.ok) {
@@ -138,7 +157,7 @@ const downloadTarball = async (refSpec: RemoteTemplateRef, tempDir: string): Pro
     FETCH_TIMEOUT_MS
   ).catch((error: unknown) =>
     fail(
-      `could not reach ${new URL(url).host} (${error instanceof Error ? error.message : String(error)}) — check your network or use a bundled template name`
+      `could not reach ${new URL(url).host} (${terminalLine(messageOf(error))}) — check your network or use a bundled template name`
     )
   )
   if (response.status === 404) {
@@ -150,48 +169,102 @@ const downloadTarball = async (refSpec: RemoteTemplateRef, tempDir: string): Pro
     return fail(`template download failed (HTTP ${response.status}) for ${url}`)
   }
 
-  // `Bun.Archive` un-gzips and untars in-process, so scaffolding no longer needs
-  // a `tar` binary on PATH, and the tarball goes straight from the response into
-  // `tempDir` without landing on disk first.
   try {
-    await new Bun.Archive(await response.arrayBuffer()).extract(tempDir)
+    const files = await serverFilesOf(targetDir)
+    const archive = await readTemplateArchive(
+      new Uint8Array(await response.arrayBuffer()),
+      (paths) => serverPlacesIn(targetDir, paths, files)
+    )
+    return archive.ok ? archive : fail(`failed to read the template: ${archive.reason}`)
   } catch (error) {
+    rethrowCliStop(error)
     return fail(
-      `failed to extract the template archive (${error instanceof Error ? error.message : String(error)}) — the download may be truncated or corrupt`
+      `failed to extract the template archive (${terminalLine(messageOf(error))}) — the download may be truncated or corrupt`
     )
   }
-
-  const entries = await readdir(tempDir, { withFileTypes: true })
-  const rootDir = entries.find((entry) => entry.isDirectory())
-  if (!rootDir) return fail('template archive contained no directory')
-  return join(tempDir, rootDir.name)
 }
 
-/** Recursively list files under `dir`, skipping any `.git/` tree. */
-const listTreeFiles = async (dir: string): Promise<readonly string[]> => {
-  const entries = await readdir(dir, { withFileTypes: true })
-  const nested = await Promise.all(
-    entries
-      .filter((entry) => entry.name !== '.git')
-      .map((entry) =>
-        entry.isDirectory()
-          ? listTreeFiles(join(dir, entry.name))
-          : Promise.resolve([join(dir, entry.name)] as const)
+/** Write the template into the private folder it is read from; nothing in it leads outside. */
+const extractInto = async (root: string, files: readonly TemplateFile[]): Promise<void> => {
+  for (const { path, bytes, mode } of files) {
+    const extracted = join(root, path)
+    try {
+      await mkdir(dirname(extracted), { recursive: true })
+      // Readable whatever the archive recorded; an execute bit is kept.
+      await writeFile(extracted, bytes, { mode: (mode & 0o777) | 0o644 })
+    } catch (error) {
+      // Two names this disk takes for one, or one it cannot hold.
+      fail(
+        `failed to read the template: ${terminalPath(path)} cannot be written on this disk (${terminalLine(messageOf(error))})`
       )
-  )
-  return nested.flat()
+    }
+  }
 }
 
-/** Additive copy (never clobber; `--force` clobbers `app.yaml` only). */
-const copyOneFile = async (
+/**
+ * Additive copy (never clobber; `--force` clobbers `app.yaml` only). A file that
+ * could run in the template can run in the project.
+ */
+export const copyOneFile = async (
   srcPath: string,
   destPath: string,
   clobber: boolean
 ): Promise<boolean> => {
   if (!clobber && (await Bun.file(destPath).exists())) return false
   await mkdir(dirname(destPath), { recursive: true })
-  await Bun.write(destPath, Bun.file(srcPath))
+  const { mode } = await stat(srcPath)
+  await writeFile(destPath, await readFile(srcPath), { mode: mode & 0o777 })
   return true
+}
+
+/**
+ * Exit 1 for a project that is only partly there: what stopped it and where,
+ * and that the files already written stay. A stop already decided passes through.
+ */
+export const stopPartlyWritten = (error: unknown, targetDir: string, path?: string): never => {
+  rethrowCliStop(error)
+  return fail(
+    `could not write ${path === undefined ? 'the files every project gets' : terminalPath(path)} into ${targetDir}: ${terminalLine(messageOf(error))}\n` +
+      'The project is not complete, and the files written before that are still there. ' +
+      'Fix the cause, then run the command again: a file already there is kept.'
+  )
+}
+
+/** Copy the extracted files into the target one by one, and count the ones created. */
+const copyTree = async (
+  extractedRoot: string,
+  paths: readonly string[],
+  targetDir: string,
+  forceFlag: boolean
+): Promise<number> => {
+  let created = 0
+  for (const path of paths) {
+    const written = await copyOneFile(
+      join(extractedRoot, path),
+      join(targetDir, path),
+      forceFlag && path === 'app.yaml'
+    ).catch((error: unknown) => stopPartlyWritten(error, targetDir, path))
+    if (written) created += 1
+  }
+  return created
+}
+
+/** Copy the template, then complete the `.gitignore` it brought; one already there is left as it is. */
+const writeProject = async (
+  extractedRoot: string,
+  paths: readonly string[],
+  targetDir: string,
+  forceFlag: boolean
+): Promise<number> => {
+  const gitignore = join(targetDir, '.gitignore')
+  const hadGitignore = await Bun.file(gitignore).exists()
+  const created = await copyTree(extractedRoot, paths, targetDir, forceFlag)
+  if (!hadGitignore && (await Bun.file(gitignore).exists())) {
+    await completeGitignore(targetDir).catch((error: unknown) =>
+      stopPartlyWritten(error, targetDir, '.gitignore')
+    )
+  }
+  return created
 }
 
 /**
@@ -211,6 +284,16 @@ const codeAllowedIn = async (
   return refuseCode(source, code)
 }
 
+const warnWithoutConfig = async (targetDir: string, repository: string): Promise<void> => {
+  const held = await Promise.all(
+    ['app.yaml', 'app.ts'].map((name) => Bun.file(join(targetDir, name)).exists())
+  )
+  if (held.includes(true)) return
+  printStderr(
+    `Warning: ${repository} has no app.yaml or app.ts at its root — is it a Sovrium template?`
+  )
+}
+
 /**
  * Scaffold `targetDir` from a remote GitHub template repository. The caller
  * (`handleInitCommand`) has already ensured the target has no conflicting
@@ -223,7 +306,6 @@ export const scaffoldFromRemoteTemplate = async (
   targetDir: string,
   flags: { readonly forceFlag: boolean; readonly allowCode: boolean }
 ): Promise<void> => {
-  const { forceFlag } = flags
   if (process.env['SOVRIUM_DISABLE_NETWORK'] === '1') {
     return fail(
       'remote templates require network access (SOVRIUM_DISABLE_NETWORK is set) — use a bundled template name instead'
@@ -233,31 +315,19 @@ export const scaffoldFromRemoteTemplate = async (
 
   const tempDir = await mkdtemp(join(tmpdir(), 'sovrium-remote-template-'))
   try {
-    const extractedRoot = await downloadTarball(refSpec, tempDir)
+    const template = await downloadTemplate(refSpec, resolve(targetDir))
+    const extractedRoot = join(tempDir, 'template')
+    await mkdir(extractedRoot)
+    await extractInto(extractedRoot, template.files)
     const source = `${refSpec.owner}/${refSpec.repo}${refSpec.ref ? `#${refSpec.ref}` : ''}`
     const code = await codeAllowedIn(extractedRoot, source, flags.allowCode, tempDir)
-    const files = await listTreeFiles(extractedRoot)
-    const written = await Promise.all(
-      files.map((srcPath) => {
-        const relPath = relative(extractedRoot, srcPath)
-        const clobber = forceFlag && relPath === 'app.yaml'
-        return copyOneFile(srcPath, join(targetDir, relPath), clobber)
-      })
-    )
-    const createdCount = written.filter(Boolean).length
+    const paths = template.files.map((file) => file.path)
+    const created = await writeProject(extractedRoot, paths, targetDir, flags.forceFlag)
 
-    const hasConfig =
-      (await Bun.file(join(targetDir, 'app.yaml')).exists()) ||
-      (await Bun.file(join(targetDir, 'app.ts')).exists())
-    if (!hasConfig) {
-      printStderr(
-        `Warning: ${refSpec.owner}/${refSpec.repo} has no app.yaml or app.ts at its root — is it a Sovrium template?`
-      )
-    }
-
-    printLine(
-      `Created ${targetDir}/ from ${source} (${createdCount} file${createdCount === 1 ? '' : 's'})`
-    )
+    await warnWithoutConfig(targetDir, `${refSpec.owner}/${refSpec.repo}`)
+    printLine(`Created ${targetDir}/ from ${source} (${created} file${created === 1 ? '' : 's'})`)
+    leftOutNotices(template.leftOut).forEach(printLine)
+    printLine(READ_IT_FIRST)
     printCodeNotice(code, `${source} contains code — created with --allow-code.`)
   } finally {
     await rm(tempDir, { recursive: true, force: true })

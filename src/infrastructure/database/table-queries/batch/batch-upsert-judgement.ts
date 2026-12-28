@@ -29,9 +29,9 @@ import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { mergeKeyEqualsSqlOn } from '@/infrastructure/database/sql/translatable-value-sql'
 import { readJudgedRows } from '../mutation-helpers/rule-judgement'
 import { excludingIds } from '../query-helpers/check-existing-records'
-import { validateColumnName, tableIdentifier } from '../statement/validation'
+import { tenantRelation, type TenantTransactionOn } from '../statement/tenant-relation'
+import { validateColumnName } from '../statement/validation'
 import type { BusinessRuleViolationError } from '@/domain/errors'
-import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * Check if a LIVE record exists based on merge fields. A row in the trash, or one
@@ -40,7 +40,7 @@ import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
  * way its per-language unique index identifies the row.
  */
 export function findExistingRecord(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   fields: Readonly<Record<string, unknown>>,
   merge: { readonly fieldsToMergeOn: readonly string[]; readonly hiddenIds: readonly string[] }
@@ -57,7 +57,7 @@ export function findExistingRecord(
       const result = await executeRawOn(
         on.dialect.kind,
         on.tx,
-        sql`SELECT * FROM ${tableIdentifier(tableName)}
+        sql`SELECT * FROM ${tenantRelation(on.dialect, tableName)}
              WHERE deleted_at IS NULL AND ${whereClause}${excludingIds(hiddenIds)} LIMIT 1`
       )
       return result[0]
@@ -75,7 +75,7 @@ export function findExistingRecord(
  * keys it, so only this row is judged.
  */
 export const judgedMatch = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   match: { readonly index: number; readonly existing: Readonly<Record<string, unknown>> },
   judge: UpsertRuleJudge | undefined
@@ -130,7 +130,7 @@ type MatchedRows = readonly (Readonly<Record<string, unknown>> | undefined)[]
  * lock is not held. After {@link MAX_MATCH_ROUNDS} it fails as a conflict.
  */
 const matchUnderLocks = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   recordsData: readonly Record<string, unknown>[],
   merge: { readonly fieldsToMergeOn: readonly string[]; readonly hiddenIds: readonly string[] }
@@ -170,7 +170,7 @@ const matchUnderLocks = (
  * {@link judgedCreate}), on what the rows before it left.
  */
 export const judgedUpsert = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   recordsData: readonly Record<string, unknown>[],
   params: {

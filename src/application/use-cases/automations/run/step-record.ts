@@ -18,14 +18,22 @@
  * `run-automation.ts` — that would form an import cycle.
  */
 
+import { UNKEPT_VALUE } from '@/domain/models/app/automations/replaced-values-service'
 import { flattenActions } from '@/domain/models/app/automations/step-read-service'
 import { type ActionOutcome } from '../action-handlers'
 import { CALLER_REFUSAL } from '../action-handlers/record/caller-gate'
 import { isShownToStarter } from '../action-handlers/starter-answer'
 import { redactSecretsForRunHistory } from '../redact-secrets'
+import {
+  maskPasswords,
+  passwordsOfRun,
+  quotedPasswords,
+  type HeldPasswords,
+} from './account-passwords'
 import { readActionIdentity } from './action-identity'
 import { redactedReads } from './read-tracker'
 import { redactString } from './redacted-text'
+import { remaskedStep, withReplacedOf } from './replaced-in-record'
 import { maskSecretOutput, maskSecretProps } from './secret-props'
 import {
   maskValues,
@@ -161,7 +169,7 @@ export const buildStep = (
   const resolvedProps = props.resolved
   // Recorded from the props rendered on masked values, then text-masked as before.
   const redactedProps = redactRecord(
-    maskSecretProps(identity, props.recorded ?? resolvedProps),
+    maskSecretProps(identity, props.recorded ?? resolvedProps, ctx.app),
     ctx
   )
   // A write-only value the step wrote or read is masked in its record, by value.
@@ -210,17 +218,31 @@ export const buildStep = (
  * A step record with how long the step took, as its dispatcher measured it —
  * a number, so it needs no redaction. Unset, the record keeps no duration.
  */
-export const withDuration = (step: ExecutedStep, durationMs: number | undefined): ExecutedStep =>
+const withDuration = (step: ExecutedStep, durationMs: number | undefined): ExecutedStep =>
   durationMs === undefined ? step : { ...step, durationMs }
+
+type MaskedRun = Pick<StepContext, 'app' | 'triggerData' | 'holdsUnkept'> &
+  Partial<Pick<StepContext, 'automation' | 'processEnv'>>
+
+/** The passwords the run carries, given what its steps answered so far. */
+export const heldPasswordsOf = (
+  ctx: MaskedRun,
+  outputs: RunAccumulator['actions']
+): HeldPasswords =>
+  passwordsOfRun(ctx.app, {
+    automationName: ctx.automation?.name ?? '',
+    triggerData: ctx.triggerData,
+    outputs,
+    ledger: ctx.automation?.writeOnly,
+  })
 
 /** The values {@link maskRunSecrets} paints over, as a list. */
 const runMaskValuesOf = (
   acc: { readonly steps: ReadonlyArray<RecordedStep>; readonly actions: RunAccumulator['actions'] },
-  ctx: Pick<StepContext, 'app' | 'triggerData'> &
-    Partial<Pick<StepContext, 'automation' | 'processEnv'>>,
+  ctx: MaskedRun,
   current: readonly string[] = []
-): readonly string[] =>
-  runValuesToMask(ctx.app, {
+): readonly string[] => [
+  ...runValuesToMask(ctx.app, {
     automationName: ctx.automation?.name ?? '',
     steps: acc.steps,
     actions: acc.actions,
@@ -228,7 +250,10 @@ const runMaskValuesOf = (
     called: calledWriteOnlyValues(ctx),
     current,
     processEnv: ctx.processEnv,
-  })
+  }),
+  // What stands for a value the history did not keep reads as that value did.
+  ...(ctx.holdsUnkept === true ? [UNKEPT_VALUE] : []),
+]
 
 /**
  * `value` with every value the run masks for a reader replaced by `***` — for
@@ -243,11 +268,14 @@ const runMaskValuesOf = (
 export const maskRunSecrets = <T>(
   value: T,
   acc: { readonly steps: ReadonlyArray<RecordedStep>; readonly actions: RunAccumulator['actions'] },
-  ctx: Pick<StepContext, 'app' | 'triggerData'> &
-    Partial<Pick<StepContext, 'automation' | 'processEnv'>>,
+  ctx: MaskedRun,
   /** Write-only values the step being recorded carries, not yet in `acc`. */
   current: readonly string[] = []
-): T => maskValues(value, runMaskValuesOf(acc, ctx, current))
+): T =>
+  maskPasswords(
+    maskValues(value, runMaskValuesOf(acc, ctx, current)),
+    heldPasswordsOf(ctx, acc.actions)
+  )
 
 /**
  * The earlier actions of a path or loop item, as the automation declares them:
@@ -282,10 +310,13 @@ export const readerMaskOf =
     previousSteps: RunAccumulator['actions'] = {}
   ) =>
   <T>(value: T): T =>
-    maskValues(value, readerMaskValuesOf(acc, ctx, previousSteps))
+    maskPasswords(
+      maskValues(value, recordMaskValuesOf(acc, ctx, previousSteps)),
+      heldPasswordsOf(ctx, { ...acc.actions, ...previousSteps })
+    )
 
-/** The values {@link readerMaskOf} paints over, as a list. */
-export const readerMaskValuesOf = (
+/** The values a run masks besides its passwords, which have a rule of their own. */
+export const recordMaskValuesOf = (
   acc: Pick<RunAccumulator, 'steps' | 'actions'>,
   ctx: StepContext,
   previousSteps: RunAccumulator['actions'] = {}
@@ -297,3 +328,36 @@ export const readerMaskValuesOf = (
     },
     ctx
   )
+
+/** Every value {@link readerMaskOf} paints over, as a list: what a run it starts is handed. */
+export const readerMaskValuesOf = (
+  acc: Pick<RunAccumulator, 'steps' | 'actions'>,
+  ctx: StepContext,
+  previousSteps: RunAccumulator['actions'] = {}
+): readonly string[] => [
+  ...recordMaskValuesOf(acc, ctx, previousSteps),
+  ...quotedPasswords(heldPasswordsOf(ctx, { ...acc.actions, ...previousSteps })),
+]
+
+/**
+ * The record of a settled step, with how long it took when it was timed, and
+ * every secret and password the run knows of masked (`maskRunSecrets`): what an
+ * earlier step answered, what this one did, and for a step inside a path or a
+ * loop what its siblings gave.
+ */
+export const settledRecordOf = (input: {
+  readonly rawAction: Readonly<Record<string, unknown>>
+  readonly props: Parameters<typeof buildStep>[1]
+  readonly outcome: ActionOutcome
+  readonly ctx: StepContext
+  readonly acc: Pick<RunAccumulator, 'steps' | 'actions'>
+  readonly previousSteps?: RunAccumulator['actions']
+  readonly durationMs?: number | undefined
+}): ExecutedStep => {
+  const { rawAction, outcome, ctx, acc } = input
+  const own = outcome.output === undefined ? {} : { [String(rawAction['name'])]: outcome.output }
+  const actions = { ...acc.actions, ...input.previousSteps, ...own }
+  const step = withReplacedOf(buildStep(rawAction, input.props, outcome, ctx), outcome.output)
+  const recorded = remaskedStep(step, maskRunSecrets(step, { steps: acc.steps, actions }, ctx))
+  return withDuration(recorded, input.durationMs)
+}

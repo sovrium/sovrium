@@ -9,11 +9,13 @@ import { AI_CHAT_UI_STRINGS } from './interpreter-ui-strings-ai-chat'
 import { BUSY_PAGE_UI_STRINGS } from './interpreter-ui-strings-busy-page'
 import { CONSOLE_UI_STRINGS } from './interpreter-ui-strings-console'
 import { CONTROL_UI_STRINGS } from './interpreter-ui-strings-controls'
+import { DEVICE_APPROVAL_UI_STRINGS } from './interpreter-ui-strings-device-approval'
 import { FORM_SETTINGS_UI_STRINGS } from './interpreter-ui-strings-form-settings'
 import { MCP_TOOL_UI_STRINGS } from './interpreter-ui-strings-mcp-tools'
 import { OAUTH_CONNECTED_APPS_UI_STRINGS } from './interpreter-ui-strings-oauth-connected-apps'
 import { OAUTH_CONSENT_UI_STRINGS } from './interpreter-ui-strings-oauth-consent'
 import { OAUTH_ERROR_UI_STRINGS } from './interpreter-ui-strings-oauth-error'
+import { ORGANIZATION_PAGES_UI_STRINGS } from './interpreter-ui-strings-organization-pages'
 import { RECORD_SHEET_UI_STRINGS } from './interpreter-ui-strings-record-sheet'
 import { SHARE_UI_STRINGS } from './interpreter-ui-strings-share'
 import { SIGN_IN_PAGE_UI_STRINGS } from './interpreter-ui-strings-sign-in-page'
@@ -289,6 +291,8 @@ export const COMPONENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<strin
   ...OAUTH_CONNECTED_APPS_UI_STRINGS,
   ...OAUTH_CONSENT_UI_STRINGS,
   ...OAUTH_ERROR_UI_STRINGS,
+  ...ORGANIZATION_PAGES_UI_STRINGS,
+  ...DEVICE_APPROVAL_UI_STRINGS,
   ...SIGN_IN_PAGE_UI_STRINGS,
   ...RECORD_SHEET_UI_STRINGS,
   ...SHARE_UI_STRINGS,

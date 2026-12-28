@@ -16,10 +16,10 @@
  * sign-in has it, whatever pages its author built, and the consent screen
  * links to it.
  *
- * A visitor with no session is sent to the app's sign-in page with this page
- * as the way back, before anything is read. The page lists the signed-in
- * person's own connections only; the disconnect is the account API's
- * (`connected-apps-routes.ts`), which ends the connection for real.
+ * A visitor with no session, or with an API key, is sent to the app's sign-in
+ * page with this page as the way back, before anything is read. The page lists
+ * the signed-in person's own connections only; the disconnect is the account
+ * API's (`connected-apps-routes.ts`), which ends the connection for real.
  */
 
 import { Data, Effect } from 'effect'
@@ -32,6 +32,7 @@ import { runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { renderConnectedAppsDocument } from '../../render/page/oauth-connected-apps-document'
 import { connectedAppRows } from './connected-app-rows'
 import { signInRedirectFor } from './oauth-consent-routes'
+import { personOnPage } from './organization-caller'
 import type { OAuthConsentWords } from '../../render/page/oauth-consent-document'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -59,10 +60,11 @@ const connectedAppsResponse = (
   loginPage: string
 ) =>
   Effect.gen(function* () {
-    const session = yield* Effect.tryPromise({
+    const read = yield* Effect.tryPromise({
       try: () => getSession(c.req.raw.headers),
       catch: (cause) => new ConnectedAppsSessionReadError({ cause }),
     })
+    const session = personOnPage(read)
     if (session === undefined) return c.redirect(signInRedirectFor(c.req.url, loginPage), 302)
 
     const rows = yield* connectedAppRows(app, session.userId)
@@ -70,7 +72,11 @@ const connectedAppsResponse = (
     const toolsServed = mcpHttpToolsMountedIn(yield* ProcessEnv)
     const lang = app.languages?.default ?? 'en'
     const html = renderConnectedAppsDocument(
-      rows.map(({ row }) => ({ ...row, tables: toolsServed ? row.tables : undefined })),
+      rows.map(({ row, organizations }) => ({
+        ...row,
+        tables: toolsServed ? row.tables : undefined,
+        organizations,
+      })),
       {
         appName: app.name,
         lang,

@@ -82,7 +82,7 @@ import { answerApproval, answerApprovals } from './approval-presenter'
 import { countedMember } from './member-allowance-gate'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context, Hono } from 'hono'
 
 /**
@@ -147,7 +147,7 @@ const readExecuteBody = (c: Context): Effect.Effect<ExecuteRequestBody> =>
 
 /** Answer a whole handler's program once, on the request's services. */
 const handled =
-  <E>(program: (c: Context) => Effect.Effect<Response, E, DomainServices>) =>
+  <E>(program: (c: Context) => Effect.Effect<Response, E, RequestServices>) =>
   (c: Context): Promise<Response> =>
     runHandlerEffect(c, answerFailures(c, program(c)))
 
@@ -341,7 +341,8 @@ const handleListApprovals = (app: App | undefined) =>
       const all = yield* keepVisibleApprovals(c, app, kept)
       const filtered =
         statusFilter === undefined ? all : all.filter((record) => record.status === statusFilter)
-      return answerApprovals(c, filtered, yield* readerMayDecide(c, app, target.agent))
+      const mayDecide = yield* readerMayDecide(c, app, target.agent)
+      return answerApprovals(c, filtered, { app, mayDecide })
     })
   )
 
@@ -352,7 +353,8 @@ const handleGetApproval = (app: App | undefined) =>
       if (target.refusal) return target.refusal
       const record = yield* readVisibleApproval(c, app, target.agent, c.req.param('id') ?? '')
       if (!record) return unknownApproval(c)
-      return answerApproval(c, record, yield* readerMayDecide(c, app, target.agent))
+      const mayDecide = yield* readerMayDecide(c, app, target.agent)
+      return answerApproval(c, record, { app, mayDecide })
     })
   )
 

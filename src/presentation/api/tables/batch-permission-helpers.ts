@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { validateReviewedAiValues } from '@/application/use-cases/tables/reviewed-ai-value-rules'
 import { buildEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import {
@@ -24,15 +25,15 @@ import { payloadTooLarge, notFound } from '@/presentation/api/runtime/auth-helpe
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { validateFieldWritePermissions } from '@/presentation/api/runtime/field-permission-validator'
 import {
+  judgeAttachmentReferencesOfRows,
   undeclaredFieldMessage,
-  validateAttachmentReferences,
+  validateAttachmentCounts,
   validateMultiSelectOptions,
   validateMultiSelectSelectionLimits,
   validateRelationshipLinkLimits,
   validateSingleSelectOptions,
 } from '@/presentation/api/tables/validation'
 import { noHeldRows, type HeldRowsOf } from './held-write-rows'
-import { validateReviewedAiValues } from './reviewed-ai-value-rules'
 import type { App } from '@/domain/models/app'
 import type {
   RecordFieldValue,
@@ -222,8 +223,8 @@ export function validateStrippedRecordsNotEmpty(config: {
  * Every per-VALUE rule the bulk write paths enforce, across every row — the
  * batch counterpart of `checkedUpdateValues`, and named to match
  * it. `multi-select` declared options, `multi-select` `maxSelections`, a
- * `relationship` column's `maxLinked` cap, and the attachment-reference
- * confinement (a bulk write naming a foreign or unreachable file is refused
+ * `relationship` column's `maxLinked` cap, an attachment column's `maxFiles`,
+ * and the attachment-reference confinement (a bulk write naming a foreign or unreachable file is refused
  * exactly as a single-record write is).
  *
  * These rules live in the application layer for a reason the SQL generator
@@ -249,7 +250,9 @@ export function validateStrippedRecordsNotEmpty(config: {
  * Every row is evaluated rather than short-circuiting at the first, so the
  * response names the first offending FIELD in table declaration order exactly
  * as the single-record path does. Every rule but the attachment one is pure and
- * in-memory; that one reads the storage catalog once per referenced key.
+ * in-memory; that one is judged for the whole write at once
+ * (`judgeAttachmentReferencesOfRows`), so the storage is asked for lists of
+ * names, never once per name or per row.
  *
  * Rule ORDER matches the create path (`record-rules.ts` steps 8b-8d) so the
  * three routes agree on which violation a row carrying two of them reports.
@@ -274,23 +277,27 @@ export const validateBulkFieldValues = <R = never>(
     id: session.userId,
   })
 
-  return Effect.forEach(
-    records,
-    (record, index) =>
-      Effect.gen(function* () {
-        yield* validateSingleSelectOptions(record.fields)
-        yield* validateMultiSelectOptions(record.fields)
-        yield* validateMultiSelectSelectionLimits(record.fields)
-        yield* validateReviewedAiValues(record.fields)
-        yield* validateRelationshipLinkLimits(record.fields)
-        yield* validateAttachmentReferences(record.fields, yield* heldOf(index))
-      }).pipe(Effect.result),
-    { concurrency: 1 }
-  ).pipe(
-    withContext,
-    Effect.map((results) => {
-      const firstFailure = results.find((result) => result._tag === 'Failure')
-      return firstFailure === undefined ? undefined : formatValidationError(firstFailure.failure, c)
-    })
-  )
+  /** Every rule of one row but the references it makes: the row to judge those on, once it passes. */
+  const checkRow = (record: { readonly fields: Record<string, unknown> }, index: number) =>
+    Effect.gen(function* () {
+      yield* validateSingleSelectOptions(record.fields)
+      yield* validateMultiSelectOptions(record.fields)
+      yield* validateMultiSelectSelectionLimits(record.fields)
+      yield* validateReviewedAiValues(record.fields)
+      yield* validateRelationshipLinkLimits(record.fields)
+      yield* validateAttachmentCounts(record.fields)
+      return { fields: record.fields, held: yield* heldOf(index) }
+    }).pipe(Effect.result)
+
+  return Effect.gen(function* () {
+    const checked = yield* Effect.forEach(records, checkRow, { concurrency: 1 })
+    const references = yield* judgeAttachmentReferencesOfRows(
+      checked.map((row) => (row._tag === 'Success' ? row.success : { fields: {}, held: [] }))
+    )
+    const failures = checked.map((row, index) =>
+      row._tag === 'Failure' ? row.failure : references[index]
+    )
+    const first = failures.find((failure) => failure !== undefined)
+    return first === undefined ? undefined : formatValidationError(first, c)
+  }).pipe(withContext)
 }

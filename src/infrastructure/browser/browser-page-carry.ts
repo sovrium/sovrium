@@ -37,7 +37,8 @@ const GESTURE_NAVIGATIONS: ReadonlySet<string> = new Set([
  * or sending a form while an input of the engine plays is that gesture's
  * navigation: the secrets typed on this page may go with it, as far as its
  * request carries them. A script's own navigation (`scriptInitiated`), a
- * refresh or a reload carries nothing.
+ * refresh or a reload carries nothing, except the reload by which a page is
+ * asked for through the guard: it opens the page the gesture led to.
  */
 export const followGestureNavigations = (state: PageState): void => {
   state.view.addEventListener('Page.frameRequestedNavigation', (event: Event) => {
@@ -45,6 +46,14 @@ export const followGestureNavigations = (state: PageState): void => {
     if (stringField(data, 'frameId') !== state.mainFrameId) return
     state.navigationRequestedAt = Date.now()
     const reason = stringField(data, 'reason') ?? ''
+    if (reason === 'reload' && !state.guarded && state.carriedSecrets.length > 0) {
+      state.pendingCarry = {
+        secrets: state.carriedSecrets,
+        from: state.carriedFrom,
+        settled: false,
+      }
+      return
+    }
     state.pendingCarry =
       state.inputInFlight && GESTURE_NAVIGATIONS.has(reason) && state.typedSecrets.length > 0
         ? { secrets: state.typedSecrets, from: state.secretsOrigin, settled: false }

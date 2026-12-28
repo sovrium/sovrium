@@ -35,6 +35,7 @@ import {
 } from '@/domain/models/app/automations/trigger-entries-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { calledRunLedgers, handBackWrittenFiles, type CalledRunLedgers } from './called-run-files'
+import { handedKey } from './key-started-run'
 import { toApiStatus } from './run-status'
 import { cryptoRandomId, isTerminalFailureStatus } from './types'
 import {
@@ -199,6 +200,17 @@ const resolveCallTarget = (
   return { ok: true, target, newDepth }
 }
 
+/**
+ * What started the chain, for the called run. Its first run is recorded with the
+ * data so a resume keeps it; a caller that lost its own hands on none, and the
+ * called run then refuses a step judged on it. The API key that started it keeps
+ * its limits.
+ */
+const startedBy = (ctx: StepContext) => ({
+  ...chainRootArg(chainRootForCallee(ctx.automation.name, ctx.triggerData, ctx.callDepth)),
+  ...handedKey(ctx.triggerData),
+})
+
 /** Build the `executeAutomationRun` Effect for a sub-automation invocation. */
 const buildSubAutomationRun = (
   input: {
@@ -238,9 +250,7 @@ const buildSubAutomationRun = (
         input: inputData,
         caller: ctx.automation.name,
         depth: newDepth,
-        // The run that started the chain, recorded with the data so a resume keeps it. A caller
-        // that lost its own hands on none: the called run then refuses a step judged on it.
-        ...chainRootArg(chainRootForCallee(ctx.automation.name, ctx.triggerData, ctx.callDepth)),
+        ...startedBy(ctx),
       },
       handlers: ctx.handlers,
       ...calleeActor(ctx),

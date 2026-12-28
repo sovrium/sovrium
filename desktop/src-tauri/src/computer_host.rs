@@ -1697,11 +1697,18 @@ mod tests {
 
     #[test]
     fn a_field_this_shell_does_not_know_survives_a_write() {
+        // A whole path on the system the test runs on: a grant whose path is
+        // not one is dropped on purpose.
+        let folder = if cfg!(windows) {
+            "C:\\Users\\a\\Invoices"
+        } else {
+            "/Users/a/Invoices"
+        };
         let raw = serde_json::json!({
             "/apps/crm": {
                 "access": false,
                 "clipboard": [{ "kept": true }],
-                "folders": { "invoices": { "path": "/Users/a/Invoices", "note": "later" } }
+                "folders": { "invoices": { "path": folder, "note": "later" } }
             }
         });
         let mut store: ComputerStore = serde_json::from_value(raw).unwrap();

@@ -6,10 +6,13 @@
  */
 
 import { join, relative, isAbsolute } from 'node:path'
-import { Console, Effect } from 'effect'
+import { Console, Effect, Ref } from 'effect'
 import { BackupWorkspace } from '@/application/ports/services/backup-workspace'
+import { RestoreProgress } from '@/application/ports/services/restore-progress'
+import { isDataConfig } from '@/domain/kernel/config-parsing/format-detection'
+import { terminalPath } from '@/domain/kernel/sanitize/terminal-text'
 import { PROJECT_PREFIX, SQLITE_ENTRY, type BackupManifest } from './backup-manifest'
-import { restoreRefusal } from './restore-refusal'
+import { restoreRefusal, restoreStopped } from './restore-refusal'
 import type {
   ArchivedUploadsInput,
   CrossDialectCopyFailure,
@@ -50,9 +53,6 @@ const refuse = (reason: string, guidance: string, detail?: readonly string[]) =>
 const CREATE_EMPTY_DATABASE =
   "Create a new, empty database, point DATABASE_URL at it, and run 'sovrium restore' again."
 
-/** Config files that are code: importing one runs it. */
-const CODE_CONFIG = /\.(ts|mts|js|mjs)$/
-
 /**
  * Refuse a backup whose config is code. Building the schema imports the config,
  * and an archive can come from anywhere: no code from it runs during a restore.
@@ -61,9 +61,9 @@ const CODE_CONFIG = /\.(ts|mts|js|mjs)$/
 export const refuseCodeConfig = Effect.fn('server.restore-refuse-code-config')(function* (
   manifest: Readonly<BackupManifest>
 ) {
-  if (!CODE_CONFIG.test(manifest.app.config)) return undefined
+  if (isDataConfig(manifest.app.config)) return undefined
   return yield* refuse(
-    `The backup's config ${manifest.app.config} is code, and a SQLite backup is restored into PostgreSQL only from a YAML or JSON config`,
+    `The backup's config ${terminalPath(manifest.app.config)} is code, and a SQLite backup is restored into PostgreSQL only from a YAML or JSON config`,
     'Restore it into SQLite first (unset DATABASE_URL; that runs no code), review the config and write it as YAML or JSON, take a new backup, and restore that one.'
   )
 })
@@ -162,31 +162,45 @@ const emptyAgain = (target: Readonly<PostgresTarget>) =>
 
 /**
  * The cleanup an interrupted restore runs: empty the database again, and say
- * so when it could not be, since the interruption message cannot.
+ * so when it could not be, since the interruption message cannot. Resolves with
+ * whether it is empty.
  */
 export const emptyAgainOnInterrupt = (target: Readonly<PostgresTarget>) =>
   emptyAgain(target).pipe(
-    Effect.flatMap((emptied) => (emptied ? Effect.void : Console.error(`Warning: ${RECREATE}`))),
+    Effect.tap((emptied) => (emptied ? Effect.void : Console.error(`Warning: ${RECREATE}`))),
     Effect.withSpan('server.restore-empty-postgres-on-interrupt')
   )
 
+const EMPTY_AGAIN = 'The PostgreSQL database is empty again.'
+
 /**
- * Empty the PostgreSQL database after a failed build, copy or file write, then
- * refuse with `reason`. When it cannot be emptied, the guidance says to
- * recreate it.
+ * Empty the PostgreSQL database after a failed build or copy, then refuse with
+ * `reason`: nothing was written anywhere else. When it cannot be emptied, the
+ * restore stopped with something kept, and the guidance says to recreate it.
  */
 export const emptyAgainThenRefuse = Effect.fn('server.restore-empty-postgres-again')(function* (
   target: Readonly<PostgresTarget>,
   reason: string,
   fix: string,
-  detail?: readonly string[]
+  detail: readonly string[] = []
 ) {
   const emptied = yield* emptyAgain(target)
-  return yield* refuse(
-    reason,
-    emptied ? `The PostgreSQL database is empty again. ${fix}` : `${RECREATE} ${fix}`,
-    detail
-  )
+  if (!emptied) return yield* restoreStopped(reason, `${RECREATE} ${fix}`, detail)
+  return yield* refuse(reason, `${EMPTY_AGAIN} ${fix}`, detail)
+})
+
+/**
+ * Empty the PostgreSQL database after a file could not be written, then stop
+ * with `headline`: `rest` says where the files are and what to do.
+ */
+export const emptyAgainThenStop = Effect.fn('server.restore-empty-postgres-after-files')(function* (
+  target: Readonly<PostgresTarget>,
+  headline: string,
+  rest: string,
+  detail: readonly string[]
+) {
+  const emptied = yield* emptyAgain(target)
+  return yield* restoreStopped(headline, `${emptied ? EMPTY_AGAIN : RECREATE} ${rest}`, detail)
 })
 
 /** Extract the config tree and the SQLite database into the scratch directory. */
@@ -204,7 +218,7 @@ const extractToScratch = (
     const configPath = scratchPathOf(scratch, manifest.app.config)
     if (escaping !== undefined || configPath === undefined) {
       return yield* refuse(
-        `The entry ${escaping?.path ?? manifest.app.config} points outside the backup, so the archive is damaged`,
+        `The entry ${terminalPath(escaping?.path ?? manifest.app.config)} points outside the backup, so the archive is damaged`,
         'Restore from another copy of the backup.'
       )
     }
@@ -222,16 +236,10 @@ interface CrossDialectInput {
   readonly uploads: ArchivedUploadsInput
 }
 
-/** Steps 3 to 5, inside an existing scratch directory. */
-const buildAndCopy = (
-  scratch: string,
-  { target, manifest, entries, uploads }: Readonly<CrossDialectInput>
-) =>
+/** Step 3: this engine's SQLite migrations and the config's tables, on the extracted copy. */
+const bringForward = (scratch: string, configPath: string, sqlitePath: string) =>
   Effect.gen(function* () {
-    const { databaseUrl } = target
     const workspace = yield* BackupWorkspace
-    const { configPath, sqlitePath } = yield* extractToScratch(scratch, manifest, entries)
-
     yield* workspace
       .buildSchema({
         dialect: 'sqlite',
@@ -248,9 +256,24 @@ const buildAndCopy = (
           )
         )
       )
+  })
+
+/** Steps 3 to 5, inside an existing scratch directory. */
+const buildAndCopy = (
+  scratch: string,
+  { target, manifest, entries, uploads }: Readonly<CrossDialectInput>
+) =>
+  Effect.gen(function* () {
+    const { databaseUrl } = target
+    const workspace = yield* BackupWorkspace
+    const { configPath, sqlitePath } = yield* extractToScratch(scratch, manifest, entries)
+
+    yield* bringForward(scratch, configPath, sqlitePath)
 
     // From here on the PostgreSQL database holds what this restore created: an
     // interruption empties it again before the scratch directory goes.
+    const { mayHoldPart } = yield* RestoreProgress
+    yield* Ref.set(mayHoldPart, true)
     return yield* Effect.gen(function* () {
       yield* workspace
         .buildSchema({ dialect: 'postgres', databaseUrl, configPath, scratchDirectory: scratch })
@@ -276,7 +299,11 @@ const buildAndCopy = (
             )
           )
         )
-    }).pipe(Effect.onInterrupt(() => emptyAgainOnInterrupt(target)))
+    }).pipe(
+      Effect.onInterrupt(() =>
+        Effect.flatMap(emptyAgainOnInterrupt(target), (emptied) => Ref.set(mayHoldPart, !emptied))
+      )
+    )
   })
 
 /**

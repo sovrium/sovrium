@@ -36,6 +36,7 @@
 export {
   provideDomain,
   publishCallerFacts,
+  publishPresentedKey,
   publishedDomainContext,
   runDomainPromise,
   // The no-request spelling. Re-exported alongside its siblings in W5b: the MCP
@@ -44,8 +45,16 @@ export {
   // boundary — so `runDomainPromise` is the wrong shape for them and reaching
   // `server/domain-runtime` directly is the edge this facade exists to avoid.
   runOnDomain,
-} from '@/infrastructure/server/domain-runtime'
-export type { DomainContext, DomainServices } from '@/infrastructure/server/domain-runtime'
+  // Whose records this request's caller reaches, said once where she is resolved.
+  publishedReach,
+  publishReach,
+  servedAppOf,
+} from '@/infrastructure/server/request-services'
+export type {
+  RequestContext,
+  RequestServices,
+  ServedApp,
+} from '@/infrastructure/server/request-services'
 // The scope a page's draw runs in, so its reads of a table reach the request's kept answers.
 export { withKeptPageRows } from '@/infrastructure/server/cache/kept-reads-scope'
 // What the identity stamp vouched for a page's reader, and the scope her draw reads it in.

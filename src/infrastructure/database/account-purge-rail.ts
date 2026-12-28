@@ -7,6 +7,10 @@
 
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import {
+  lastOwnerRemovalMessage,
+  type OrganizationsAppLike,
+} from '@/domain/models/app/auth/organizations-service'
+import {
   bansAnAdmin,
   lastAdminRemovalMessage,
   leavesNoAdmin,
@@ -17,7 +21,10 @@ import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { authUsersTable } from './drizzle/dialect-schema'
 import type { ErasedForms } from './account-purge-bookings'
 import type { Dialect, TransactionOn } from './drizzle/layer'
+import type { AccountRemovalRefusal } from '@/application/ports/contracts/account-removal-refusal'
+import type { OwnedOrganization } from '@/application/ports/repositories/auth/organization-member-repository'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
+import type { RunPeopleApp } from '@/domain/models/app/automations/run-named-people-service'
 import type { PortableDb } from '@/infrastructure/database'
 
 /**
@@ -29,10 +36,13 @@ import type { PortableDb } from '@/infrastructure/database'
 export type PurgeOutcome =
   /** Every personal-data row of the account is gone. */
   | { readonly _tag: 'Erased' }
-  /** Nothing was written: the account is the last one that can administer the app. */
-  | { readonly _tag: 'Refused'; readonly message: string }
+  /** Nothing was written: there is no such account any more, another erasure of it having ended. */
+  | { readonly _tag: 'Gone' }
+  /** Nothing was written: the last account that can administer the app, or the last owner of an open organisation. */
+  | { readonly _tag: 'Refused'; readonly refusal: AccountRemovalRefusal }
 
 const ERASED: PurgeOutcome = { _tag: 'Erased' }
+const GONE: PurgeOutcome = { _tag: 'Gone' }
 
 /** The account being erased, as the erasure reads it before writing anything. */
 export interface ErasureSubject {
@@ -50,22 +60,39 @@ interface GuardedErasureSteps {
   readonly readSubject: () => Promise<ErasureSubject | undefined>
   /** Every account that can administer the app, held until the erasure commits. */
   readonly lockAdminCandidates: () => Promise<readonly AdminCandidate[]>
-  /** The account itself, held for the delete before any other row is written. */
-  readonly holdSubject: () => Promise<void>
+  /**
+   * The open organisations nobody else owns, by name, their people held until
+   * the erasure commits; none in an app serving no organisations.
+   */
+  readonly holdSoleOwnerships: () => Promise<readonly OwnedOrganization[]>
+  /**
+   * The account itself, held for the delete before any other row is written;
+   * `false` when it went while the erasure waited to hold it.
+   */
+  readonly holdSubject: () => Promise<boolean>
   /** Every write of the erasure. */
-  readonly erase: (subject: ErasureSubject | undefined) => Promise<void>
+  readonly erase: (subject: ErasureSubject) => Promise<void>
 }
 
 /**
  * The app an erasure runs for: its roles, the `name` its AI-field statuses are
- * keyed by, and its forms, whose booking submissions name the bookings to erase.
+ * keyed by, its forms, whose booking submissions name the bookings to erase,
+ * and what says whom the runs of its automations name.
  */
-export type ErasedApp = AdminRoleResolvable & {
-  readonly name: string
-  readonly forms?: ErasedForms
-  /** The administrator removing the account, when one is: the trail names her as the actor. */
-  readonly erasedBy?: string
-}
+export type ErasedApp = AdminRoleResolvable &
+  OrganizationsAppLike & {
+    readonly name: string
+    readonly forms?: ErasedForms
+    /**
+     * The tables, automations and signing flows an old run's people are read by.
+     * Without them no old run is indexed: the run sweep of the server does it.
+     */
+    readonly runs: RunPeopleApp | undefined
+    /** The administrator removing the account, when one is: the trail names her as the actor. */
+    readonly erasedBy?: string
+    /** A pass over many accounts indexed the automation runs once, before its first erasure. */
+    readonly runsIndexed?: true
+  }
 
 /**
  * The last-admin rail, run by the erasure itself.
@@ -81,6 +108,10 @@ export type ErasedApp = AdminRoleResolvable & {
  * An account that is not an admin who can sign in takes no admin away, so it
  * is erased without a count.
  *
+ * The last owner of an open customer organisation is refused the same way: an
+ * organisation keeps somebody who can close it. Her organisations are held
+ * before the count, so the other owner of one cannot leave meanwhile.
+ *
  * Before its first write, the erasure holds the account row for the delete it
  * ends with ({@link lockErasedAccount}). A record write naming the account
  * holds it from the start of its own transaction, so both take the account
@@ -89,6 +120,10 @@ export type ErasedApp = AdminRoleResolvable & {
  * last, after the records the erasure edits, closes a cycle with that write.
  * The admin candidates are locked before it, so two erasures still queue on
  * the candidates in `id` order.
+ *
+ * One account is erased once: an erasure that finds no account, or that waited
+ * for another erasure of the same one and finds it gone, writes nothing. The
+ * audit trail then tells the erasure that did the work, and it alone.
  */
 export async function eraseUnderLastAdminRail(
   userId: string,
@@ -96,11 +131,20 @@ export async function eraseUnderLastAdminRail(
   steps: GuardedErasureSteps
 ): Promise<PurgeOutcome> {
   const subject = await steps.readSubject()
-  if (subject !== undefined && bansAnAdmin(subject.role, subject.banned, app)) {
+  if (subject === undefined) return GONE
+  if (bansAnAdmin(subject.role, subject.banned, app)) {
     const remaining = otherActiveAdmins(await steps.lockAdminCandidates(), userId, app)
-    if (leavesNoAdmin(remaining)) return { _tag: 'Refused', message: lastAdminRemovalMessage(app) }
+    if (leavesNoAdmin(remaining)) {
+      const message = lastAdminRemovalMessage(app)
+      return { _tag: 'Refused', refusal: { reason: 'last-admin', message } }
+    }
   }
-  await steps.holdSubject()
+  const organizations = await steps.holdSoleOwnerships()
+  if (organizations.length > 0) {
+    const message = lastOwnerRemovalMessage(organizations.map(({ name }) => name))
+    return { _tag: 'Refused', refusal: { reason: 'last-owner', message, organizations } }
+  }
+  if (!(await steps.holdSubject())) return GONE
   await steps.erase(subject)
   return ERASED
 }
@@ -162,14 +206,17 @@ export async function lockAdminCandidates(
  *
  * PostgreSQL: `SELECT … FOR UPDATE`, the lock the delete itself takes, so it
  * conflicts with the key-share lock a record write takes on an account it
- * names. SQLite has no row locks and a single writer: nothing to take.
+ * names. Another erasure of the same account holds that lock until it ends, and
+ * the row is then no longer there: `false`. SQLite has no row locks, and runs one
+ * transaction at a time: the account read a moment ago in this one is still there.
  */
 export async function lockErasedAccount(
   { tx, dialect }: TransactionOn,
   userId: string
-): Promise<void> {
-  if (dialect.kind === 'sqlite') return
-  await executeRawOn(dialect.kind, tx, erasedAccountLock(dialect, userId))
+): Promise<boolean> {
+  if (dialect.kind === 'sqlite') return true
+  const held = await executeRawOn(dialect.kind, tx, erasedAccountLock(dialect, userId))
+  return held.length > 0
 }
 
 /** The statement {@link lockErasedAccount} runs on PostgreSQL, with the id bound. */

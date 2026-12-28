@@ -24,6 +24,14 @@ export const mediaTypeOf = (contentType: string | undefined): string => {
   return SINGLE_MEDIA_TYPE.test(essence) ? essence : ''
 }
 
+/**
+ * Whether a `Content-Type` value labels a form post that may carry files. The
+ * one reading of that label: what holds a body to its size and what reads it
+ * both ask here, so neither takes for JSON what the other took for a form.
+ */
+export const isMultipartFormData = (contentType: string | undefined): boolean =>
+  mediaTypeOf(contentType) === 'multipart/form-data'
+
 /** Whether a media type ({@link mediaTypeOf}) is JSON: `application/json`, or any `+json` type. */
 export const isJsonMediaType = (mediaType: string): boolean =>
   mediaType === 'application/json' || mediaType.endsWith('+json')

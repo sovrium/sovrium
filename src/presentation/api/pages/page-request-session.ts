@@ -11,18 +11,19 @@
  * the page routes before they render through `page-render-pipeline.ts`.
  */
 
+import { readPageSession } from '@/presentation/api/middleware/caller-reach'
 import type { HonoAppConfig } from '../../../application/ports/contracts/hono-app-config'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
+import type { Context } from 'hono'
 
 /**
- * Extracts session info from request headers using the config's getSession callback
+ * The session a page request carries, through the config's `getSession`, and
+ * with it whose records the page is drawn from ({@link readPageSession}).
  */
-export async function extractSession(
+export const extractSession = (
   config: HonoAppConfig,
-  headers: Headers
-): Promise<SessionInfo | undefined> {
-  return config.getSession ? config.getSession(headers) : undefined
-}
+  c: Context
+): Promise<SessionInfo | undefined> => readPageSession(config, c, 'app')
 
 const EDITORIAL_ROLES: ReadonlySet<string> = new Set(['admin', 'editor'])
 

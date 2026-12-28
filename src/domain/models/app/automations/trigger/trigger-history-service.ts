@@ -33,7 +33,7 @@ export const UNFINISHED_RUN_STATUSES: ReadonlySet<string> = new Set([
 export const hasRunEnded = (status: string): boolean => !UNFINISHED_RUN_STATUSES.has(status)
 
 /** The run statuses, engine and public spellings, of a run that succeeded. */
-const SUCCEEDED_RUN_STATUSES: ReadonlySet<string> = new Set([
+export const SUCCEEDED_RUN_STATUSES: ReadonlySet<string> = new Set([
   'success',
   'completed',
   'completed-with-errors',

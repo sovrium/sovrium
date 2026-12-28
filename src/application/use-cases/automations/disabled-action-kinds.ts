@@ -22,7 +22,8 @@
  *  - at run time ({@link dispatchRefusal}): a script's
  *    `context.actions.<type>.<operator>(…)` builds an action no validation
  *    saw, so the one dispatcher every such call goes through refuses a
- *    disabled kind before its handler runs.
+ *    disabled kind before its handler runs, and so does the one that runs the
+ *    actions inside a loop or a path (`run/nested-step-refusal.ts`).
  *
  * Read from the environment each time; an unreadable value is refused at
  * start, so at run time it reads as nothing disabled only where the boot
@@ -44,11 +45,13 @@ import type { App } from '@/domain/models/app'
 type Env = Readonly<Record<string, string | undefined>>
 
 /** Every action kind the engine dispatches: each `type`, with its operators. */
-const knownActionKinds = (): ReadonlyMap<string, readonly string[]> =>
-  [...defaultActionHandlers.keys()].reduce((kinds, key) => {
-    const [type = '', operator = ''] = key.split('/')
-    return new Map([...kinds, [type, [...(kinds.get(type) ?? []), operator]]])
-  }, new Map<string, readonly string[]>())
+const knownActionKinds = (): ReadonlyMap<string, readonly string[]> => {
+  const keys = [...defaultActionHandlers.keys()].map((key) => key.split('/'))
+  const byType = Map.groupBy(keys, ([type = '']) => type)
+  return new Map(
+    [...byType].map(([type, group]) => [type, group.map(([, operator = '']) => operator)] as const)
+  )
+}
 
 type Reading = ReturnType<typeof parseAutomationDisabledActions>
 
@@ -165,6 +168,8 @@ export const dispatchRefusal = (
   type: string,
   operator: string | undefined
 ): string | undefined => {
+  // Asked of every action a loop or a path runs: an instance that turns nothing off pays nothing.
+  if ((env[AUTOMATION_DISABLED_ACTIONS_VAR] ?? '').trim() === '') return undefined
   const reading = readDisabledActions(env)
   if (!reading.ok || !isActionDisabled(reading.disabled, type, operator)) return undefined
   return `${kindLabel(type, operator)} is turned off on this instance (${AUTOMATION_DISABLED_ACTIONS_VAR}).`

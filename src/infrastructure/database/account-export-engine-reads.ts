@@ -5,10 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { asc, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, notInArray, or, sql } from 'drizzle-orm'
 import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { isHiddenEngineColumn } from '@/domain/models/app/tables/hidden-engine-column-service'
 import { invitations as invitationsPg } from '@/infrastructure/auth/better-auth/schema'
+import { filesRecordsName } from '@/infrastructure/database/account-purge-objects'
 import {
   authMembersTable,
   authOauthClientsTable,
@@ -33,9 +34,13 @@ import {
 } from '@/infrastructure/database/drizzle/schema-sqlite/record-comments'
 import { userAccess as userAccessSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/user-access'
 import { systemTableExists } from '@/infrastructure/database/sql/dialect-introspection'
-import type { AccountEngineRows } from '@/application/ports/repositories/auth/account-engine-rows'
+import type {
+  AccountEngineRows,
+  FilesLeftBehind,
+} from '@/application/ports/repositories/auth/account-engine-rows'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { PortableDb } from '@/infrastructure/database'
+import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * The export's reads of the engine's own tables (`AccountEngineRows`): each by
@@ -171,11 +176,31 @@ const commentReadsOf = async (db: PortableDb, userId: string) => {
   return rows.map((row) => ({ ...row, readAt: dateOf(row.readAt) }))
 }
 
+/** The keys of the files she uploaded that a record names in an organisation she is not in. */
+const keysLeftBehind = (
+  database: DatabaseService,
+  userId: string,
+  { organizations, tables }: FilesLeftBehind
+): Promise<ReadonlySet<string>> => {
+  const { uploadedById, organizationId } = fileStorageMetadataTable()
+  const filedElsewhere =
+    organizations.length === 0
+      ? undefined
+      : or(isNull(organizationId), notInArray(organizationId, [...organizations]))
+  const candidates = and(eq(uploadedById, userId), filedElsewhere)
+  return filesRecordsName(database, tables, candidates, organizations)
+}
+
 /** The files she uploaded, newest first: what describes them, never their bytes or key. */
-const filesOf = async (db: PortableDb, userId: string) => {
+const filesOf = async (
+  database: DatabaseService,
+  userId: string,
+  leftBehind: FilesLeftBehind | undefined
+) => {
   const files = fileStorageMetadataTable()
-  const rows = await db
+  const rows = await database.client
     .select({
+      key: files.key,
       bucket: files.bucket,
       name: files.filename,
       type: files.mimeType,
@@ -185,7 +210,11 @@ const filesOf = async (db: PortableDb, userId: string) => {
     .from(files)
     .where(eq(files.uploadedById, userId))
     .orderBy(desc(files.createdAt), desc(files.id))
-  return rows.map((row) => ({ ...row, uploadedAt: dateOf(row.uploadedAt) }))
+  const theirs =
+    leftBehind === undefined ? undefined : await keysLeftBehind(database, userId, leftBehind)
+  return rows
+    .filter(({ key }) => theirs?.has(key) !== true)
+    .map(({ key: _key, ...row }) => ({ ...row, uploadedAt: dateOf(row.uploadedAt) }))
 }
 
 /**
@@ -266,20 +295,24 @@ const whenCreated = async <T>(
  * read state and the access grants exist only once the config asks for them.
  */
 export const readEngineRows = async (
-  db: PortableDb,
-  dialect: DatabaseDialect,
+  database: DatabaseService,
   userId: string,
-  address: string
-): Promise<AccountEngineRows> => ({
-  membership: await membershipOf(db, userId),
-  groups: await groupsOf(db, userId),
-  invitations: await invitationsOf(db, userId, address),
-  oauthClients: await oauthClientsOf(db, userId),
-  activity: await activityOf(db, userId),
-  commentReads: await whenCreated(db, dialect, 'comment_read_state', () =>
-    commentReadsOf(db, userId)
-  ),
-  files: await filesOf(db, userId),
-  comments: await commentsOf(db, userId),
-  grants: await whenCreated(db, dialect, 'user_access', () => grantsOf(db, userId)),
-})
+  address: string,
+  leftBehind?: FilesLeftBehind
+): Promise<AccountEngineRows> => {
+  const { client: db } = database
+  const dialect = database.dialect.kind
+  return {
+    membership: await membershipOf(db, userId),
+    groups: await groupsOf(db, userId),
+    invitations: await invitationsOf(db, userId, address),
+    oauthClients: await oauthClientsOf(db, userId),
+    activity: await activityOf(db, userId),
+    commentReads: await whenCreated(db, dialect, 'comment_read_state', () =>
+      commentReadsOf(db, userId)
+    ),
+    files: await filesOf(database, userId, leftBehind),
+    comments: await commentsOf(db, userId),
+    grants: await whenCreated(db, dialect, 'user_access', () => grantsOf(db, userId)),
+  }
+}

@@ -6,6 +6,8 @@
  */
 
 import { Effect } from 'effect'
+import { namedByPerson } from '@/application/use-cases/buckets/files-named-by'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import {
   batchCreateWithSideEffects,
   batchDeleteWithSideEffects,
@@ -55,8 +57,8 @@ import {
 import { guardBatchCreate, guardBatchUpdateValues, readPreGuardBody } from './batch-write-guards'
 import { withColourBatch } from './cell-colors-write-handlers'
 import { handleBatchRestoreError } from './error-helpers'
+import { getLinkReader } from './link-reader'
 import { importRecordsRoute } from './record-import-handlers'
-import { getLinkReader } from './relationship-rules'
 import {
   enforceBulkMutationGate,
   enforceRestoreGate,
@@ -169,14 +171,8 @@ const resolveBatchMutationAuth = (input: {
 
     if (guard) {
       return yield* enforceBulkMutationGate({
-        c,
-        table,
-        session,
-        tableName,
-        ids,
-        guard,
-        op,
-        changes,
+        ...{ c, table, session, tableName },
+        ...{ ids, guard, op, changes },
       })
     }
     // S1 anti-enumeration: authz denial returns 404 so the permission
@@ -199,7 +195,10 @@ const resolveBatchMutationAuth = (input: {
  * Handle batch create endpoint
  */
 function handleBatchCreate(c: Context, app: App) {
-  return runHandlerEffect(c, answerFailures(c, batchCreateResponse(c, app)))
+  return runHandlerEffect(
+    c,
+    answerFailures(c, removingFilesOfRefusedWrite(batchCreateResponse(c, app)))
+  )
 }
 
 /** Gate, create and answer a batch create, as one program. */
@@ -229,6 +228,7 @@ const batchCreateResponse = (c: Context, app: App) =>
       ...{ session, tableName, app, linkReader: getLinkReader(c) },
       ...{ requester: recordWriteRequester(session.userId, userRole), userGroups },
       rows: result.data.records.map((record) => record.fields),
+      filesNamedBy: namedByPerson(session.userId, userRole),
       returnRecords: result.data.returnRecords,
     })
 
@@ -301,6 +301,7 @@ const batchUpdateResponse = (c: Context, app: App) =>
       ...{ session, tableName, app, linkReader: getLinkReader(c) },
       ...{ requester: recordWriteRequester(session.userId, userRole), userGroups },
       records: recordsData,
+      filesNamedBy: namedByPerson(session.userId, userRole),
       returnRecords: result.data.returnRecords,
       // A records API batch: writing a reviewed field's waiting proposal accepts it, per record.
       acceptsProposals: true,
@@ -351,13 +352,7 @@ const batchDeleteResponse = (c: Context, app: App) =>
     const nonKeyRefusal = refuseNonKeyBatchDelete(c, app, table, result.data.ids)
     if (nonKeyRefusal !== undefined) return nonKeyRefusal
     const authError = yield* resolveBatchMutationAuth({
-      c,
-      app,
-      tableName,
-      userRole,
-      userGroups,
-      session,
-      table,
+      ...{ c, app, tableName, userRole, userGroups, session, table },
       ids: result.data.ids,
       op: 'delete',
       // Effective roles, not a bare role — same contract as the update gate

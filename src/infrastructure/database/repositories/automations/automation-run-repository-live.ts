@@ -5,20 +5,26 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, desc, eq, getTableColumns, isNotNull } from 'drizzle-orm'
+import { and, eq, getTableColumns, isNotNull } from 'drizzle-orm'
 import {
   AutomationRunDatabaseError,
   AutomationRunRepository,
   type CreateRunInput,
-  type ListRunsOptions,
   type PersistedRun,
 } from '@/application/ports/repositories/automations/automation-run-repository'
 import { RunOwner, type RunOwnerShape } from '@/application/ports/services/run-owner'
+import { holdAuthor } from '@/infrastructure/database/account-hold'
 import { definitionNameOf } from '@/infrastructure/database/automation-definition-names'
+import { forgetErasedReadsOf } from '@/infrastructure/database/automation-run-cut-organizations'
 import {
   endForgettingWrites,
   stillOwnedBy,
 } from '@/infrastructure/database/automation-run-end-forget'
+import {
+  emptiedWhenErased,
+  returningWhetherErased,
+  type RunWriteOn,
+} from '@/infrastructure/database/automation-run-erased-organizations'
 import {
   ownedWhenUnderWay,
   runNotEndedOr,
@@ -32,7 +38,11 @@ import {
   insertRunRefs,
   readRunRefsOn,
 } from '@/infrastructure/database/automation-run-refs'
-import { runInsertOptionals, stepValues } from '@/infrastructure/database/automation-run-row-values'
+import {
+  runInsertOptionals,
+  stepValues,
+  withheldColumn,
+} from '@/infrastructure/database/automation-run-row-values'
 import {
   listRunsHoldingValues,
   withholdRunInTransaction,
@@ -43,32 +53,23 @@ import {
   type MembersOverDatabaseWith,
 } from '@/infrastructure/database/drizzle/layer'
 import {
-  automationDefinitions as automationDefinitionsPg,
   automationRuns as automationRunsPg,
   automationRunSteps as automationRunStepsPg,
 } from '@/infrastructure/database/drizzle/schema/automation'
 import {
-  automationDefinitions as automationDefinitionsSqlite,
   automationRuns as automationRunsSqlite,
   automationRunSteps as automationRunStepsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { heldRunMembers } from './automation-held-run-repository-live'
-import {
-  listAllRuns,
-  readableByFilters,
-  toRun,
-  toStep,
-} from './automation-run-list-repository-live'
+import { findRunById, runByIdMembers } from './automation-run-by-id-repository-live'
+import { toRun } from './automation-run-list-repository-live'
+import { runReaderMembers } from './automation-run-reader-repository-live'
 import { soleSlotMembers } from './automation-run-sole-slot-repository-live'
 import { runWriteJournalMembers } from './automation-run-write-journal-repository-live'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
-const automationDefinitions = resolveDialectSchema(
-  automationDefinitionsPg,
-  automationDefinitionsSqlite
-)
 const automationRuns = resolveDialectSchema(automationRunsPg, automationRunsSqlite)
 const automationRunSteps = resolveDialectSchema(automationRunStepsPg, automationRunStepsSqlite)
 
@@ -86,8 +87,10 @@ const namedRun = async (
   row: Readonly<typeof automationRuns.$inferSelect>
 ): Promise<PersistedRun> => toRun(row, await definitionNameOf(client, db, row.automationId))
 
+const failed = (cause: unknown) => new AutomationRunDatabaseError({ cause })
+
 /** Wrap a DB promise, adapting failures to AutomationRunDatabaseError. */
-const wrap = makeDbWrap((cause) => new AutomationRunDatabaseError({ cause }))
+const wrap = makeDbWrap(failed)
 
 /** What a finalisation writes: the run's end, and the steps and refs it adds. */
 type FinaliseRunInput = Parameters<(typeof AutomationRunRepository.Service)['finaliseRun']>[0]
@@ -106,7 +109,7 @@ const insertStepsAndRefs = async (
 ) => {
   const steps = input.steps ?? []
   if (steps.length > 0) await db.insert(automationRunSteps).values(stepValues(runId, steps))
-  await insertRunRefs(db, runId, input)
+  await insertRunRefs(db, runId, input, { marked: writesBesideTheRunRow(input) })
 }
 
 /**
@@ -115,10 +118,11 @@ const insertStepsAndRefs = async (
  */
 const insertRun = async (
   client: PortableDb,
-  db: PortableDb,
+  on: RunWriteOn,
   input: CreateRunInput,
   owner: string
 ) => {
+  const { db } = on
   const [runRow] = await db
     .insert(automationRuns)
     .values({
@@ -128,10 +132,10 @@ const insertRun = async (
       ...runInsertOptionals(input),
       ...(input.createdAt !== undefined ? { createdAt: input.createdAt } : {}),
     })
-    .returning(runColumns)
+    .returning(returningWhetherErased(runColumns, on, input))
   if (!runRow) throw new Error('Failed to insert automation_run row')
   await insertStepsAndRefs(db, runRow.id, input)
-  return namedRun(client, db, runRow)
+  return namedRun(client, db, await emptiedWhenErased(on, runRow))
 }
 
 /**
@@ -146,6 +150,7 @@ const finalisedColumns = (input: FinaliseRunInput): Readonly<Record<string, unkn
   filesLedger: input.filesLedger ?? null,
   // A pausing run stores the trigger data its resume reads; otherwise the column is untouched.
   ...(input.triggerData !== undefined ? { triggerData: input.triggerData } : {}),
+  ...withheldColumn(input.withheld),
   ...finalisedTimings(input),
   ...(input.error !== undefined ? { error: input.error } : {}),
 })
@@ -163,9 +168,10 @@ const finalisedTimings = (input: FinaliseRunInput) => ({
  */
 const finaliseRunOn = async (
   client: PortableDb,
-  db: PortableDb,
+  on: RunWriteOn,
   input: FinaliseRunInput
 ): Promise<PersistedRun | undefined> => {
+  const { db } = on
   const [updated] = await db
     .update(automationRuns)
     .set(finalisedColumns(input))
@@ -179,11 +185,11 @@ const finaliseRunOn = async (
         ...stillOwnedBy(input.forgetWrites)
       )
     )
-    .returning(runColumns)
+    .returning(returningWhetherErased(runColumns, on, input))
   if (!updated) return undefined
   // Append step rows: they land with the terminal status, never earlier.
   await insertStepsAndRefs(db, updated.id, input)
-  return namedRun(client, db, updated)
+  return namedRun(client, db, await emptiedWhenErased(on, updated))
 }
 
 /** Move a run's status through `db` (the client or a transaction); `undefined` when no row moved. */
@@ -200,6 +206,7 @@ const updateStatusOn = async (
       status: input.status,
       ...ownedWhenUnderWay(input.status, owner), // running again: this server's
       ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
+      ...(input.error !== undefined ? { error: input.error } : {}),
     })
     // An ended run is not moved again; one ended as asked (its own end beat a cancel) answers.
     .where(and(eq(automationRuns.id, input.id), runNotEndedOr(input.status)))
@@ -207,65 +214,28 @@ const updateStatusOn = async (
   return updated === undefined ? undefined : namedRun(client, db, updated)
 }
 
-const findRunById = async (db: PortableDb, id: string): Promise<PersistedRun | undefined> => {
-  const rows = await db
-    .select({ run: automationRuns, definitionName: automationDefinitions.name })
-    .from(automationRuns)
-    .innerJoin(automationDefinitions, eq(automationDefinitions.id, automationRuns.automationId))
-    .where(eq(automationRuns.id, id))
-    .limit(1)
-  const head = rows[0]
-  return head ? toRun(head.run, head.definitionName) : undefined
-}
-
 const members: MembersOverDatabaseWith<typeof AutomationRunRepository, RunOwnerShape> = {
   ...heldRunMembers,
+  ...runReaderMembers,
+  ...runByIdMembers,
   ...runWriteJournalMembers,
   ...soleSlotMembers,
-  findById: (db) => (id) => wrap(() => findRunById(db, id)),
-
-  listByAutomationName: (db, dialect) => (automationName, readableBy) =>
-    wrap(async () => {
-      const rows = await db
-        .select({
-          run: automationRuns,
-          definitionName: automationDefinitions.name,
-        })
-        .from(automationRuns)
-        .innerJoin(automationDefinitions, eq(automationDefinitions.id, automationRuns.automationId))
-        .where(
-          and(
-            eq(automationDefinitions.name, automationName),
-            ...readableByFilters(readableBy, dialect)
-          )
-        )
-        .orderBy(desc(automationRuns.createdAt))
-      return rows.map((row) => toRun(row.run, row.definitionName))
-    }),
-
-  listAll: (db, dialect) => (options: ListRunsOptions) =>
-    wrap(async () => listAllRuns(db, dialect, options)),
-
-  findStepsByRunId: (db) => (runId) =>
-    wrap(async () => {
-      const rows = await db
-        .select()
-        .from(automationRunSteps)
-        .where(eq(automationRunSteps.runId, runId))
-        .orderBy(automationRunSteps.stepIndex)
-      return rows.map(toStep)
-    }),
-
   // With steps or refs, one transaction: all of it lands or none, never a second row for one
-  // start. A queued run is its row alone: one INSERT, atomic on its own, no transaction.
-  create: (db, _dialect, owner) => (input) =>
-    writesBesideTheRunRow(input)
+  // start. A queued run is its row alone: one INSERT, atomic on its own, no transaction but
+  // the one holding the customer organisation it is in (`organization-hold.ts`).
+  create: (db, dialect, owner) => (input) => {
+    const { organizationId: organization } = input
+    return organization !== undefined || writesBesideTheRunRow(input)
       ? withPromiseTransaction(
           db,
-          (tx) => insertRun(db, tx, input, owner.name),
-          (cause) => new AutomationRunDatabaseError({ cause })
+          async (tx) => {
+            await holdAuthor({ tx, dialect }, { author: undefined, organization })
+            return insertRun(db, { db: tx, within: { tx, dialect } }, input, owner.name)
+          },
+          failed
         )
-      : wrap(() => insertRun(db, db, input, owner.name)),
+      : wrap(() => insertRun(db, { db }, input, owner.name))
+  },
 
   updateStatus: (db, _dialect, owner) => (input) =>
     input.forgetWrites === undefined
@@ -306,21 +276,21 @@ const members: MembersOverDatabaseWith<typeof AutomationRunRepository, RunOwnerS
   // With steps or refs, one transaction: the end, the steps and the refs land together or
   // not at all, so a run is never shown as ended without the steps it ran; on a failure the
   // row keeps the status it had. A run ending with neither is its one UPDATE.
-  finaliseRun: (db) => (input) => {
+  finaliseRun: (db, dialect) => (input) => {
     if (input.forgetWrites !== undefined)
       return endForgettingWrites(
         db,
         input.id,
-        (tx) => finaliseRunOn(db, tx, input),
+        (tx) => finaliseRunOn(db, { db: tx, within: { tx, dialect } }, input),
         (ended) => ended !== undefined
       )
-    return writesBesideTheRunRow(input)
+    return input.forgetsErased === true || writesBesideTheRunRow(input)
       ? withPromiseTransaction(
           db,
-          (tx) => finaliseRunOn(db, tx, input),
+          (tx) => finaliseRunOn(db, { db: tx, within: { tx, dialect } }, input),
           (cause) => new AutomationRunDatabaseError({ cause })
         )
-      : wrap(() => finaliseRunOn(db, db, input))
+      : wrap(() => finaliseRunOn(db, { db }, input))
   },
 
   clearRunHistory: (db) => (runId, options) =>
@@ -329,6 +299,8 @@ const members: MembersOverDatabaseWith<typeof AutomationRunRepository, RunOwnerS
       (tx) => clearRunHistoryOn(tx, runId, options),
       (cause) => new AutomationRunDatabaseError({ cause })
     ),
+  forgetErasedReads: (db, dialect) => (runIds) =>
+    withPromiseTransaction(db, (tx) => forgetErasedReadsOf({ tx, dialect }, runIds), failed),
   handRunRefs: (db) => (toRunId, refs) =>
     withPromiseTransaction(
       db,
@@ -348,13 +320,13 @@ const members: MembersOverDatabaseWith<typeof AutomationRunRepository, RunOwnerS
 
   replaceTriggerData: (db) => (runId, triggerData, options) =>
     wrap(async () => {
-      // Ending a hand-off touches only a row that still keeps its handed values.
-      const handed = options?.endHandOff === true
+      // Ending a hand-off touches only a row that still withholds something.
+      const sealing = options?.withheld !== undefined
       await db
         .update(automationRuns)
-        .set(handed ? { triggerData, handedValues: null } : { triggerData })
+        .set({ triggerData, ...withheldColumn(options?.withheld) })
         .where(
-          handed
+          sealing
             ? and(eq(automationRuns.id, runId), isNotNull(automationRuns.handedValues))
             : eq(automationRuns.id, runId)
         )

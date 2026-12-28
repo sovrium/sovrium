@@ -41,6 +41,8 @@ export interface StampedAccount {
   readonly notifyAutomationAlerts: boolean
   readonly notifyWeeklyDigest: boolean
   readonly twoFactorEnabled: boolean | null
+  /** Whether it is a guest account, made by the anonymous sign-in. */
+  readonly isAnonymous: boolean
 }
 
 /** A session read with the stamp, in the one statement a remembered reader costs. */
@@ -82,14 +84,18 @@ export const CALLER_FACT_KINDS = [
   'email',
   'attributes',
   'assignments',
+  'organization',
 ] as const
 
 export type CallerFactKind = (typeof CALLER_FACT_KINDS)[number]
 
-/** One fact: its kind, and for assignments the scope they were read for. */
+/** The kinds read for a scope: her assignments in one, her standing in the organisation she chose. */
+type ScopedFactKind = 'assignments' | 'organization'
+
+/** One fact: its kind, and for a scoped kind the scope it was read for. */
 export type CallerFact =
-  | { readonly kind: Exclude<CallerFactKind, 'assignments'> }
-  | { readonly kind: 'assignments'; readonly scope: string }
+  | { readonly kind: Exclude<CallerFactKind, ScopedFactKind> }
+  | { readonly kind: ScopedFactKind; readonly scope: string }
 
 /** The facts remembered for one request's caller. */
 export interface CallerFacts {

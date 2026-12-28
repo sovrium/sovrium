@@ -52,6 +52,7 @@ import type {
   TableReadError,
   QueryFilter,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type {
   AiComputeProjection,
   AiComputeProjectionServices,
@@ -90,7 +91,7 @@ export function createListTrashProgram(
 ): Effect.Effect<
   ListRecordsResponse,
   TableReadError | NotFoundError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > {
   return Effect.gen(function* () {
     const repo = yield* TableRepository
@@ -234,6 +235,14 @@ const withExpansions = (config: RecordReaderConfig, answered: readonly GetRecord
     ...{ expand: config.expand ?? [], reader: config, fields: config.fields },
   }).pipe(Effect.map((expanded) => withExpandedBlocks(answered, expanded)))
 
+/** What shaping records for a reader needs. */
+type ShapeRequirements =
+  | TableRepository
+  | AuthRepository
+  | DataSourceRepository
+  | AiComputeProjectionServices
+  | OrganizationBoundary
+
 /**
  * The records API's single-record answer for each stored row, as `config`'s
  * reader sees it: the fields they may read, transformed and flattened to the
@@ -256,11 +265,7 @@ export const shapeRecordsForReader = (
   records: readonly ReaderRow[],
   /** `_aiCompute` statuses the caller read BEFORE the rows, when it could. */
   first?: ReadonlyMap<string, AiComputeProjection>
-): Effect.Effect<
-  readonly GetRecordResponse[],
-  TableReadError,
-  TableRepository | AuthRepository | DataSourceRepository | AiComputeProjectionServices
-> =>
+): Effect.Effect<readonly GetRecordResponse[], TableReadError, ShapeRequirements> =>
   Effect.gen(function* () {
     if (records.length === 0) return []
     const { app, tableName, session, userRole: role } = config
@@ -312,7 +317,7 @@ export function createGetRecordProgram(
 ): Effect.Effect<
   GetRecordResponse,
   TableReadError | NotFoundError | ValidationError,
-  TableRepository | AuthRepository | DataSourceRepository | AiComputeProjectionServices
+  ShapeRequirements
 > {
   return Effect.gen(function* () {
     yield* refuseWhenNoSingleIdAddress(config.app, config.tableName)
@@ -349,7 +354,11 @@ export function rawGetRecordProgram(
   tableName: string,
   recordId: string,
   app?: App
-): Effect.Effect<Record<string, unknown> | null, DatabaseError | ValidationError, TableRepository> {
+): Effect.Effect<
+  Record<string, unknown> | null,
+  DatabaseError | ValidationError,
+  TableRepository | OrganizationBoundary
+> {
   return Effect.gen(function* () {
     const repo = yield* TableRepository
     yield* refuseWhenNoSingleIdAddress(app, tableName)
@@ -366,7 +375,11 @@ export function rawGetRecordIncludingTrashProgram(
   tableName: string,
   recordId: string,
   app: App
-): Effect.Effect<Record<string, unknown> | null, DatabaseError | ValidationError, TableRepository> {
+): Effect.Effect<
+  Record<string, unknown> | null,
+  DatabaseError | ValidationError,
+  TableRepository | OrganizationBoundary
+> {
   return Effect.gen(function* () {
     const repo = yield* TableRepository
     yield* refuseWhenNoSingleIdAddress(app, tableName)

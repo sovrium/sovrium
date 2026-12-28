@@ -13,6 +13,10 @@
 
 import { refuse } from '@/cli/commands/app-prelude'
 import { defineFlags, flag, type FlagsOf } from '@/cli/runtime/flag-schema'
+import {
+  servesOrganizations,
+  type OrganizationsAppLike,
+} from '@/domain/models/app/auth/organizations-service'
 import { addressForDisplay } from '@/domain/models/import/capability-url-service'
 import {
   IMPORT_DOMAINS,
@@ -28,7 +32,7 @@ export const IMPORT_USAGE = [
   'Usage:',
   '  sovrium import fetch <source-uri> [--out <dir>] [--token-env <VAR>] [--only <parts>] [--skip-attachments]',
   '  sovrium import <snapshot|file> [--config <file>] [--from <tool>] [--only <parts>]',
-  '                 [--dry-run | --write] [--apply] [--pages] [--prefix <p>] [--json | --ci] [--report <file>]',
+  '                 [--dry-run | --write] [--apply [--organization <id>]] [--pages] [--prefix <p>] [--json | --ci] [--report <file>]',
 ].join('\n')
 
 /**
@@ -55,6 +59,8 @@ export interface ConvertRequest {
   readonly only: readonly ImportDomain[] | undefined
   readonly write: boolean
   readonly apply: boolean
+  /** The customer organisation `--apply` seeds, in an app serving several. */
+  readonly organization?: string | undefined
   readonly json: boolean
   readonly report: string | undefined
   readonly prefix: string | undefined
@@ -79,6 +85,7 @@ export const importFlags = defineFlags({
   token: flag.occurrence('--token'),
   write: flag.switch('--write'),
   apply: flag.switch('--apply'),
+  organization: flag.value('--organization'),
   dryRun: flag.switch('--dry-run'),
   config: flag.value('--config'),
   from: flag.value('--from'),
@@ -172,6 +179,7 @@ export const readConvertRequest = (
     only,
     write: write || apply,
     apply,
+    organization: flags.organization,
     json: flags.json,
     report: flags.report,
     prefix: flags.prefix,
@@ -254,6 +262,23 @@ export const fetchRequestOf = (
     only: options.only,
     skipAttachments: options.skipAttachments === true,
   }
+}
+
+/**
+ * Refuse, before anything is written, to store imported records and files nobody
+ * would hold: an app serving customer organisations keeps each in one.
+ */
+export const refuseRecordsOfNobody = (
+  parsed: unknown,
+  organization: string | undefined
+): undefined => {
+  if (organization !== undefined || !servesOrganizations((parsed ?? {}) as OrganizationsAppLike)) {
+    return undefined
+  }
+  return refuse(
+    'Error: This app keeps the records of each customer organisation apart. Nothing was written.\n\n' +
+      '  Name the one the imported records and files belong to with --organization <id> (`sovrium organizations list` prints them).'
+  )
 }
 
 /** Read a fetch request off the flags (`import fetch <uri> …`). */

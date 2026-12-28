@@ -14,22 +14,32 @@
  * verify through the one route and expire on the one clock.
  *
  * A record attachment is signed once the page has read the record for this
- * caller (its gates have answered); a FIXED file of a bucket is signed only
- * where that bucket's sign permission admits the caller, the rule the
- * signed-URL route itself applies.
+ * caller (its gates have answered), as a records list links it; a FIXED file of
+ * a bucket is signed only where that bucket's sign permission admits the caller
+ * and, for a file a feature of the engine keeps, where that feature opens it to
+ * her: the rules the signed-URL route itself applies.
  */
 
 import { Effect } from 'effect'
-import { judgeStoredBucketFiles } from '@/application/use-cases/buckets/file-rule-judgement'
+import {
+  bucketAdmitsStoredFiles,
+  judgeStoredBucketFiles,
+} from '@/application/use-cases/buckets/file-rule-judgement'
 import {
   DEFAULT_SIGNED_URL_EXPIRES_IN,
   mintSignedUrl,
   resolveSignBucket,
 } from '@/application/use-cases/buckets/signed-url-minting'
 import { resolveStorageSigningSecret } from '@/application/use-cases/buckets/signing-secret'
+import { engineFolderOf } from '@/domain/kernel/identity/storage-key'
+import {
+  NEUTRAL_REACH,
+  organizationReferencesOf,
+} from '@/domain/models/app/auth/organization-reach-service'
 import { declaresBucketFileRule } from '@/domain/models/app/buckets/bucket-file-rule-service'
 import { canSignBucketUrl } from '@/domain/models/app/buckets/bucket-sign-validation'
 import { logError } from '@/infrastructure/logging/logger'
+import { publishedReach } from '@/infrastructure/logging/request-effect'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import type { SignFileUrl } from '@/application/ports/services/page-renderer'
@@ -44,6 +54,10 @@ interface PendingJudgement {
   readonly verdicts: Promise<ReadonlyMap<string, boolean | undefined>>
 }
 
+/** The keys judged together: those of one bucket, a record's attachments apart from a page's own files. */
+const judgementOf = (caller: BucketFileRuleCaller): string =>
+  JSON.stringify([caller.bucket.name, caller.throughRecord === true])
+
 /**
  * The download-condition judge of one page render: the keys of a bucket the
  * render asks in the same signing turn are judged with ONE catalogue read, so
@@ -57,8 +71,9 @@ const downloadJudge = (c: Context) => {
   const judgeLater = (caller: BucketFileRuleCaller): PendingJudgement => {
     const keys = new Set<string>()
     const verdicts = Promise.resolve().then(async () => {
-      pending.delete(caller.bucket.name)
-      const judged = judgeStoredBucketFiles(caller, 'download', [...keys]).pipe(
+      pending.delete(judgementOf(caller))
+      const judge = caller.throughRecord === true ? bucketAdmitsStoredFiles : judgeStoredBucketFiles
+      const judged = judge(caller, 'download', [...keys]).pipe(
         Effect.tapCause((cause) =>
           Effect.sync(() => logError('[pages] file links could not be judged for a reader', cause))
         ),
@@ -69,12 +84,16 @@ const downloadJudge = (c: Context) => {
       return outcome._tag === 'Success' ? outcome.success : new Map()
     })
     const entry = { keys, verdicts }
-    pending.set(caller.bucket.name, entry)
+    pending.set(judgementOf(caller), entry)
     return entry
   }
+  // With customer organisations, a file is her organisation's before its bucket is asked.
+  const perOrganization = (publishedReach(c) ?? NEUTRAL_REACH).kind !== 'neutral'
   return async (caller: BucketFileRuleCaller, key: string): Promise<boolean> => {
-    if (!declaresBucketFileRule(caller.bucket, 'download')) return true
-    const entry = pending.get(caller.bucket.name) ?? judgeLater(caller)
+    const ownedByFeature = caller.throughRecord !== true && engineFolderOf(key) !== undefined
+    const ruled = perOrganization || declaresBucketFileRule(caller.bucket, 'download')
+    if (!ruled && !ownedByFeature) return true
+    const entry = pending.get(judgementOf(caller)) ?? judgeLater(caller)
     entry.keys.add(key)
     return (await entry.verdicts).get(key) === true
   }
@@ -86,13 +105,22 @@ export const fileUrlSigner = (
   c: Context
 ): SignFileUrl => {
   const downloadAdmitted = downloadJudge(c)
+  const held =
+    session === undefined
+      ? []
+      : organizationReferencesOf(publishedReach(c) ?? NEUTRAL_REACH, session.userId)
   return async (bucketName, key, scope, display) => {
     const bucket = resolveSignBucket(app, bucketName)
     if (bucket === undefined) return undefined
-    if (scope === 'bucket' && !canSignBucketUrl(bucket, 'download', session?.role, app)) {
+    const signer = session?.role === undefined ? undefined : { role: session.role, held }
+    if (scope === 'bucket' && !canSignBucketUrl(bucket, 'download', signer, app)) {
       return undefined
     }
-    const caller = { app, bucket, userId: session?.userId, role: session?.role }
+    const caller = {
+      ...{ app, bucket, userId: session?.userId, role: session?.role },
+      // The page has read the record naming the file for her: the record opens it.
+      throughRecord: scope === 'record',
+    }
     if (!(await downloadAdmitted(caller, key))) return undefined
     return mintSignedUrl(
       {

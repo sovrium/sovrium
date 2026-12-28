@@ -11,10 +11,13 @@
  * about the request, attributed to a field when one can be named.
  */
 
+import { ACCOUNT_GONE_MESSAGE, accountGoneIn } from '@/domain/errors/account-gone-error'
 import { CONSTRAINT_MESSAGES, type ConstraintViolationClass } from '@/domain/errors/driver-failure'
 import { linkCapacityAnswerMessage, linkCapacityLimitOf } from '@/domain/errors/link-capacity-error'
+import { organizationErasingIn } from '@/domain/errors/organization-erasing-error'
 import { isStatementStopped } from '@/domain/errors/statement-stopped-error'
 import { isStatementTooLarge } from '@/domain/errors/statement-too-large-error'
+import { NOT_FOUND_ERROR, NOT_FOUND_MESSAGE } from '@/domain/models/api/error'
 
 /** The codes a value refusal answers with, and a write refused past the record-event depth limit. */
 type ValueRefusalCode =
@@ -302,6 +305,40 @@ const statementTooLargeAnswerOf = (error: unknown) =>
         callerSide: 'statement-too-large' as const,
       }
     : undefined
+
+/** The one 404 answer: a denial, a missing row and a missing table read alike (S1). */
+export const NOT_FOUND_ANSWER = {
+  error: NOT_FOUND_ERROR,
+  code: 'NOT_FOUND',
+  message: NOT_FOUND_MESSAGE,
+} as const
+
+/** A write whose author's account is gone: `401`. */
+const accountGoneAnswerOf = (error: unknown) =>
+  accountGoneIn(error)
+    ? {
+        answer: {
+          error: 'Unauthorized',
+          code: 'UNAUTHORIZED' as const,
+          message: ACCOUNT_GONE_MESSAGE,
+        },
+        callerSide: 'account-gone' as const,
+      }
+    : undefined
+
+/** A write in a customer organisation being erased: `404`, as her next request there. */
+const organizationErasingAnswerOf = (error: unknown) =>
+  organizationErasingIn(error)
+    ? { answer: NOT_FOUND_ANSWER, callerSide: 'organization-erasing' as const }
+    : undefined
+
+/**
+ * The answer to a write whose author's account, or whose organisation, is gone,
+ * wherever in the failure the write says so: the same on every road. Read before
+ * anything else, since each road wraps the failure in one of its own.
+ */
+export const writeOwnerGoneAnswerOf = (error: unknown) =>
+  accountGoneAnswerOf(error) ?? organizationErasingAnswerOf(error)
 
 /**
  * The answer for a statement stopped before it finished, or refused for its

@@ -21,14 +21,16 @@
 import { Context } from 'effect'
 import { Hono } from 'hono'
 import { AssetStore } from '@/application/ports/services/asset-store'
-import { ProcessEnv } from '@/application/ports/services/process-env'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { ServerEnv } from '@/application/ports/services/server-env'
 import { withPaintedPalette } from '@/domain/models/app/design/role-color-tokens-service'
 import { displayNameOf } from '@/domain/models/app/display-name-service'
 import { mountedInvitationPages } from '@/domain/models/app/pages/invitation-link-service'
 import { resolvesToDeclaredPage } from '@/domain/models/app/pages/page-path-resolvability'
+import { createDeviceRequestEngine } from '@/infrastructure/auth/better-auth/device-request-engine'
 import { createEmailHandlers } from '@/infrastructure/auth/better-auth/email-handlers'
 import { createInvitationServices } from '@/infrastructure/auth/better-auth/invitation-services'
+import { createOrganizationInvitationEngine } from '@/infrastructure/auth/better-auth/organization-invitation-engine'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { consoleAllowedRanges } from '@/infrastructure/process/console-network-posture'
 import { isLiveReloadEligible } from '@/infrastructure/process/env'
@@ -43,6 +45,7 @@ import {
   declareRequestPhaseOwner,
   declareStreamedBodyRoute,
 } from '@/infrastructure/server/request-phase-owners'
+import { servicesOfNobody } from '@/infrastructure/server/request-services'
 import { setupStaticAssets } from '@/infrastructure/server/route-setup/static-assets'
 import { readStatusDocument } from '@/infrastructure/server/status-file'
 import { securityEventPublisherOf } from '@/infrastructure/telemetry/security-events/security-event-stream'
@@ -55,12 +58,14 @@ import { setupAuthMiddleware } from '@/presentation/api/auth/auth-middleware'
 import { setupAuthRoutes } from '@/presentation/api/auth/better-auth-routes'
 import { setupOauthConnectedAppsRoutes } from '@/presentation/api/auth/oauth-connected-apps-routes'
 import { setupOauthConsentRoutes } from '@/presentation/api/auth/oauth-consent-routes'
+import { setupOrganizationChangedAssetRoutes } from '@/presentation/api/auth/organization-changed-asset-routes'
 import { automationAdmissionScreenFor } from '@/presentation/api/automations/admission-screen'
 import { createApiRoutes } from '@/presentation/api/compose-api-routes'
 import { setupFormRuntimeAssetRoutes } from '@/presentation/api/forms/form-runtime-asset-routes'
 import { lockPasswordPagesOn } from '@/presentation/api/forms/page-password-routes'
 import { setupLinkRoutes } from '@/presentation/api/links/routes'
 import { mcpAdmissionScreenFor } from '@/presentation/api/mcp/admission-screen'
+import { mcpBodyRefusalFor } from '@/presentation/api/mcp/body-refusal'
 import { aiChangeJudgeOf } from '@/presentation/api/mcp/change-reach'
 import { setupMcpRoutes } from '@/presentation/api/mcp/routes'
 import { accountGateFor } from '@/presentation/api/middleware/account-gate'
@@ -71,6 +76,7 @@ import { crossSiteRequestGuard } from '@/presentation/api/middleware/cross-site-
 import { dataApiCorsLink } from '@/presentation/api/middleware/data-api-cors'
 import { guestRouteFenceFor } from '@/presentation/api/middleware/guest-route-fence'
 import { mountReadPasswordCacheHeaders } from '@/presentation/api/middleware/read-password-cache-headers'
+import { requestBodyRulesFor } from '@/presentation/api/middleware/request-body-limit'
 import { routeOwnedPhases } from '@/presentation/api/middleware/route-deadlines'
 import { mountSessionMark } from '@/presentation/api/middleware/session-mark'
 import { routeStreamsItsBody } from '@/presentation/api/middleware/streamed-uploads'
@@ -88,6 +94,12 @@ import type { HonoAppConfig } from '@/application/ports/contracts/hono-app-confi
 import type { App } from '@/domain/models/app'
 import type { ServerListener } from '@/infrastructure/process/developer-server'
 import type { DomainContext } from '@/infrastructure/server/domain-runtime'
+
+/** The calls behind the pages the engine draws for an account, built over its instance. */
+const ACCOUNT_PAGE_ENGINES = {
+  organizationInvitationEngineOver: createOrganizationInvitationEngine,
+  deviceRequestEngineOver: createDeviceRequestEngine,
+} as const
 
 /**
  * Everything `createHonoApp` takes beyond {@link HonoAppConfig}.
@@ -161,6 +173,10 @@ const answerUnmatchedApiPaths =
  */
 export { fireAgentSchedule }
 
+/** Where the operator console is mounted. */
+const consoleBasePathsOf = (app: AppConfig['app']): readonly string[] =>
+  adminMountsFor(app).map((mount) => mount.basePath)
+
 /** The auth context `resolveAuthContext` resolved for this app. */
 type AuthContext = Awaited<ReturnType<typeof resolveAuthContext>>
 
@@ -191,7 +207,7 @@ const invitationServicesOf = (
     hookContext: {
       appMeta: config.app,
       domainContext: config.domainContext,
-      policies: makeAuthHookPolicies(database, config.domainContext),
+      policies: makeAuthHookPolicies(database, config.domainContext, config.app),
       database,
     },
   })
@@ -241,15 +257,16 @@ const mountApiStack = (
             runtime,
             emailHandlers,
             invitations: invitationServicesOf(config, authInstance, database),
+            ...ACCOUNT_PAGE_ENGINES,
             // An approved access request reaches this runtime's security-event stream.
             publishSecurityEvent: securityEventPublisherOf(config.domainContext).publish,
             // The consent doors judge "can change something" by the AI tools themselves.
-            aiChangeJudge: aiChangeJudgeOf(app, config.domainContext),
+            aiChangeJudge: aiChangeJudgeOf(app, servicesOfNobody(config.domainContext, app)),
           }
         ),
         app,
         {
-          domainContext: config.domainContext,
+          domainContext: servicesOfNobody(config.domainContext, app),
           authInstance,
           tokenRuntime: runtime,
           // The two file-backed facts the A8 config tools publish.
@@ -342,7 +359,7 @@ const mountSiteStack = async (
             ),
             app,
             getSession,
-            aiChangeJudgeOf(app, config.domainContext)
+            aiChangeJudgeOf(app, servicesOfNobody(config.domainContext, app))
           ),
           app,
           getSession
@@ -398,7 +415,7 @@ const mountAccessGates = (
 ): Readonly<Hono> => {
   // First: an authorization started by POST is answered before anything is read.
   if (authInstance !== undefined) honoApp.use('*', authorizeGetOnly)
-  const consoleBasePaths = adminMountsFor(app).map((mount) => mount.basePath)
+  const consoleBasePaths = consoleBasePathsOf(app)
   const events = securityEventPublisherOf(domainContext)
   const consoleGate = consoleNetworkGateFor({
     ranges: consoleAllowedRanges(),
@@ -422,6 +439,25 @@ const mountAccessGates = (
 }
 
 /**
+ * The requests ranked before the line from memory, no database read: the MCP
+ * endpoint by its token's signature, a webhook or relay by whether the app
+ * declares it.
+ */
+const screenedAdmissionOf =
+  (app: App, env: ProcessEnvShape, { authInstance, runtime }: AuthContext) =>
+  (hono: Readonly<Hono>) =>
+    [
+      mcpAdmissionScreenFor(
+        hono,
+        env,
+        authInstance === undefined || runtime === undefined
+          ? undefined
+          : { instance: authInstance, tokens: runtime }
+      ),
+      automationAdmissionScreenFor(app),
+    ].filter((screen) => screen !== undefined)
+
+/**
  * Creates the Hono application, phase by phase. The phase ORDER is the
  * contract: guards, request middleware, bootstrap, API stack, site stack,
  * error boundary.
@@ -439,25 +475,15 @@ export async function createHonoApp(config: AppConfig): Promise<Readonly<Hono>> 
   const guarded = mountGuardChain(new Hono(), {
     app,
     domainContext: config.domainContext,
+    consoleBasePaths: consoleBasePathsOf(app),
     renderNotFoundPage,
     notFoundBody,
     crossSiteGuardFor: crossSiteRequestGuard,
     addressCeilingFor: (hono) => apiIpCeilingAheadOfAdmission(hono, app),
     listedOriginCors: dataApiCorsLink(),
+    bodyRules: requestBodyRulesFor(env, mcpBodyRefusalFor(env)),
     ...(config.listener === undefined ? {} : { listener: config.listener }),
-    // Ranked before the line from memory, no database read: the MCP endpoint by
-    // its token's signature, a webhook or relay by whether the app declares it.
-    screenedAdmissionFor: (hono) =>
-      [
-        mcpAdmissionScreenFor(
-          hono,
-          env,
-          authContext.authInstance === undefined || authContext.runtime === undefined
-            ? undefined
-            : { instance: authContext.authInstance, tokens: authContext.runtime }
-        ),
-        automationAdmissionScreenFor(app),
-      ].filter((screen) => screen !== undefined),
+    screenedAdmissionFor: screenedAdmissionOf(app, env, authContext),
   })
   // An app whose tables declare a `readPassword` marks what an unlock opened and
   // what it can change; any other app mounts nothing here. The session mark
@@ -477,8 +503,9 @@ export async function createHonoApp(config: AppConfig): Promise<Readonly<Hono>> 
 
   // The form runtime script every form of a page shares, under its hashed name;
   // a static build writes it only when a page names it (`ssg-adapter.ts`).
-  const honoWithApi = setupFormRuntimeAssetRoutes(
-    mountApiStack(honoWithBootstrap, config, authContext)
+  const honoWithApi = setupOrganizationChangedAssetRoutes(
+    setupFormRuntimeAssetRoutes(mountApiStack(honoWithBootstrap, config, authContext)),
+    app
   )
   const honoWithRoutes = await mountSiteStack(honoWithApi, config, authContext)
 

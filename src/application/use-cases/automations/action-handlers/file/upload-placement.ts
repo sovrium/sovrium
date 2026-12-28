@@ -11,7 +11,10 @@ import {
   uploadTargetParts,
 } from '@/application/ports/services/storage-service'
 import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
-import { checkUploadPathType } from '@/application/use-cases/buckets/upload-policy'
+import {
+  checkUploadPathType,
+  isReservedUploadPath,
+} from '@/application/use-cases/buckets/upload-policy'
 import { isPlainKey, takenKeyAnswer, takenKeyRefusal } from '../document/output'
 import { unlessKeyTaken } from '../starter-overwrite-gate'
 import { extByMime, tempKey } from './support'
@@ -39,15 +42,26 @@ const admitted = (
         },
       }
 
+/** Why no upload goes to `path`: it is no plain relative key, or in a folder the engine alone writes in. */
+const pathRefusal = (path: string): string | undefined => {
+  if (!isPlainKey(path)) {
+    return `file.upload path "${path}" must be a relative key with no "." or ".." segment`
+  }
+  return isReservedUploadPath(path)
+    ? `file.upload path "${path}" is in a folder only the engine writes in`
+    : undefined
+}
+
 /**
  * Where an upload goes: with no `bucket`, a temporary artifact in no bucket at
  * its `path` or a fresh temp key; with a `bucket` (declared, checked at start),
  * catalogued there as stored by `automation`, at its `path` or a fresh key
- * outside the temp prefix. A `path` that is not a plain relative key is
- * refused, so is one whose extension names a type the bucket does not take,
- * and so is one holding a file this automation did not store — or, in
- * a run someone started by hand, one this very run did not write, a file no
- * bucket holds included, refused as its starter may read it.
+ * outside the temp prefix. A `path` that is not a plain relative key, or that is
+ * in a folder the engine alone writes in, is refused, so is one whose extension
+ * names a type the bucket does not take, and so is one holding a file this
+ * automation did not store — or, in a run someone started by hand, one this very
+ * run did not write, a file no bucket holds included, refused as its starter may
+ * read it.
  */
 export const uploadPlacement = (input: {
   readonly app: App
@@ -59,11 +73,8 @@ export const uploadPlacement = (input: {
   Effect.gen(function* () {
     const { path, bucket, mime, automation } = input
     const hasPath = path !== undefined && path.trim() !== ''
-    if (hasPath && !isPlainKey(path)) {
-      return {
-        refusal: `file.upload path "${path}" must be a relative key with no "." or ".." segment`,
-      }
-    }
+    const misplaced = hasPath ? pathRefusal(path) : undefined
+    if (misplaced !== undefined) return { refusal: misplaced }
     if (bucket === undefined) {
       if (!hasPath) return { key: tempKey(''), target: UNATTRIBUTED_BUCKET } satisfies Placed
       return admitted(

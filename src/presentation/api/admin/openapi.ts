@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { ADMIN_READ_OPERATIONS } from '@/application/use-cases/admin/admin-read-registry'
+import { organizationPeopleQuerySchema } from '@/application/use-cases/admin/customer-organizations-read-operations'
 import {
   liftEmailSuppressionRequestSchema,
   liftEmailSuppressionResponseSchema,
@@ -18,6 +19,16 @@ import {
   adminUserGroupsUpdateResponseSchema,
 } from '@/domain/models/api/admin/users/groups'
 import { accountExportResponseSchema } from '@/domain/models/api/auth/account/account'
+import {
+  eraseOrganizationResponseSchema,
+  organizationErasureRefusalResponseSchema,
+  passkeyNeededResponseSchema,
+  staffOrganizationMembersResponseSchema,
+} from '@/domain/models/api/auth/organization-surfaces'
+import {
+  closeOrganizationRequestSchema,
+  closeOrganizationResponseSchema,
+} from '@/domain/models/api/auth/organizations'
 import { errorResponseSchema } from '@/domain/models/api/error'
 import { toAdminReadRouteSpec } from '@/presentation/api/admin/read-operation-routes'
 import {
@@ -25,7 +36,85 @@ import {
   effectJsonResponse,
   effectParameters,
 } from '@/presentation/api/openapi/route-fragments'
-import { type StaticGroupSpec } from '../openapi/route-spec'
+import { type RouteSpec, type StaticGroupSpec } from '../openapi/route-spec'
+
+/** The organisation a route is about. */
+const ORGANIZATION_ID = effectParameters(
+  Schema.Struct({ id: Schema.String.annotate({ description: 'The organisation id' }) }),
+  'path'
+)
+
+/** What closing and erasing answer alike before either runs. */
+const ENDING_REFUSALS = {
+  400: effectJsonResponse(errorResponseSchema, 'The name typed is another'),
+  403: effectJsonResponse(
+    passkeyNeededResponseSchema,
+    'The app asks administrators for a passkey, and none was used in the last five minutes: nothing ran'
+  ),
+  404: effectJsonResponse(
+    errorResponseSchema,
+    'Not an administrator signed in, or no such organisation'
+  ),
+}
+
+/** The people of a customer organisation, and the two acts that end one. */
+const CUSTOMER_ORGANIZATION_ROUTES: readonly RouteSpec[] = [
+  {
+    method: 'get',
+    pathTemplate: '/api/admin/organizations/{id}/members',
+    summary: 'Read the people of one customer organisation',
+    description:
+      'The people of an organisation of an app declaring `auth.organizations`, owners first, a ' +
+      'page at a time with the true total; an erased one has none left. For an administrator ' +
+      'signed in, read-only ones included: an API key and a connected program receive 404, ' +
+      'as every other caller does.',
+    operationIdBase: 'getAdminOrganizationMembers',
+    parameters: [...ORGANIZATION_ID, ...effectParameters(organizationPeopleQuerySchema, 'query')],
+    responses: {
+      200: effectJsonResponse(staffOrganizationMembersResponseSchema, 'A page of its people'),
+      400: effectJsonResponse(errorResponseSchema, 'Not a page'),
+      404: ENDING_REFUSALS[404],
+    },
+  },
+  {
+    method: 'post',
+    pathTemplate: '/api/admin/organizations/{id}/close',
+    summary: 'Close a customer organisation',
+    description:
+      'Its people, its API keys and its connected programs reach nothing of it from their next ' +
+      'request on; its records are kept. `name` is its display name, typed again. Closing one ' +
+      'already closed answers its first date. For an administrator signed in: a read-only one, ' +
+      'an API key and a connected program receive 404.',
+    operationIdBase: 'closeAdminOrganization',
+    parameters: ORGANIZATION_ID,
+    request: { body: effectJsonBody(closeOrganizationRequestSchema) },
+    responses: {
+      200: effectJsonResponse(closeOrganizationResponseSchema, 'When access ended'),
+      ...ENDING_REFUSALS,
+    },
+  },
+  {
+    method: 'post',
+    pathTemplate: '/api/admin/organizations/{id}/erase',
+    summary: 'Erase a closed customer organisation for good',
+    description:
+      "Deletes its records, its files, its people's places and its name; records of a table " +
+      'stating a `legalKeep` stay until their date. `name` is its display name, typed again. ' +
+      'Erasing one already erased answers the same. For an administrator signed in: a ' +
+      'read-only one, an API key and a connected program receive 404.',
+    operationIdBase: 'eraseAdminOrganization',
+    parameters: ORGANIZATION_ID,
+    request: { body: effectJsonBody(closeOrganizationRequestSchema) },
+    responses: {
+      200: effectJsonResponse(eraseOrganizationResponseSchema, 'Nothing of it is left'),
+      ...ENDING_REFUSALS,
+      409: effectJsonResponse(
+        organizationErasureRefusalResponseSchema,
+        'Not erased, or not all of it: `reason` says why and `message` what to do'
+      ),
+    },
+  },
+]
 
 /**
  * Admin read-endpoint group: every entry of the admin read-operation registry —
@@ -38,6 +127,7 @@ export const adminGroup: StaticGroupSpec = {
     'Administrative read endpoints: configuration, console, design-system, schema and automation reads',
   routes: [
     ...ADMIN_READ_OPERATIONS.map(toAdminReadRouteSpec),
+    ...CUSTOMER_ORGANIZATION_ROUTES,
     {
       method: 'delete',
       pathTemplate: '/api/admin/storage/transform-cache',

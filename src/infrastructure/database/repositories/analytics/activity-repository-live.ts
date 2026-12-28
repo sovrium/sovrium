@@ -6,23 +6,24 @@
  */
 
 import { ActivityRepository } from '@/application/ports/repositories/analytics/activity-repository'
-import { layerOverDatabase } from '@/infrastructure/database/drizzle/layer'
 import { getActivityById } from '@/infrastructure/database/table-queries/activity-queries'
 import {
   getRecordHistory,
   labelHistoryEntry,
 } from '@/infrastructure/database/table-queries/query-helpers/activity-queries'
 import { checkRecordExists } from '@/infrastructure/database/table-queries/query-helpers/record-validation-queries'
+import { layerWithinOrganization } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /**
  * Live implementation of ActivityRepository using activity-queries infrastructure
  *
  * Maps port method names to infrastructure function names.
  */
-export const ActivityRepositoryLive = layerOverDatabase(ActivityRepository, {
+export const ActivityRepositoryLive = layerWithinOrganization(ActivityRepository, {
   getRecordHistory: (db, dialect) => (config) => getRecordHistory(db, dialect, config),
   checkRecordExists: (db, dialect) => (config) =>
     checkRecordExists({ client: db, dialect }, config),
-  labelHistoryEntry: (db) => (config) => labelHistoryEntry(db, config),
-  getActivityById: (db) => (activityId) => getActivityById(db, activityId),
+  labelHistoryEntry: (db, dialect) => (config) => labelHistoryEntry(db, dialect, config),
+  getActivityById: (db, dialect) => (activityId) =>
+    getActivityById({ client: db, dialect }, activityId),
 })

@@ -144,7 +144,9 @@ export const stepScope = (
   const tracker = createReadTracker()
   // Resolved to refs against the rows that hold them, before the run fed can outlast them.
   const soFar = () =>
-    ctx.runProgram(heldReadsOf(ctx.automation.runId, readsSoFar(ctx, acc.steps, tracker.reads())))
+    ctx.runProgram(
+      heldReadsOf(ctx.app, ctx.automation.runId, readsSoFar(ctx, acc.steps, tracker.reads()))
+    )
   const invoker = buildAutomationInvoker(ctx, acc.steps.length)
   return {
     tracker,

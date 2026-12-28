@@ -353,6 +353,11 @@
                               "onSuccess": {
                                 "type": "toast",
                                 "message": "$t:admin.users.roleUpdated"
+                              },
+                              "onError": {
+                                "type": "toast",
+                                "variant": "error",
+                                "message": "$t:admin.users.refused"
                               }
                             },
                             "editSelect": {
@@ -411,6 +416,11 @@
                               "onSuccess": {
                                 "type": "toast",
                                 "message": "$t:admin.users.sessionsEnded"
+                              },
+                              "onError": {
+                                "type": "toast",
+                                "variant": "error",
+                                "message": "$t:admin.users.refused"
                               }
                             },
                             "confirm": {
@@ -438,6 +448,11 @@
                               "onSuccess": {
                                 "type": "toast",
                                 "message": "$t:admin.users.banned"
+                              },
+                              "onError": {
+                                "type": "toast",
+                                "variant": "error",
+                                "message": "$t:admin.users.refused"
                               }
                             },
                             "confirm": {
@@ -471,6 +486,11 @@
                               "onSuccess": {
                                 "type": "toast",
                                 "message": "$t:admin.users.unbanned"
+                              },
+                              "onError": {
+                                "type": "toast",
+                                "variant": "error",
+                                "message": "$t:admin.users.refused"
                               }
                             },
                             "visibleWhen": {
@@ -491,6 +511,11 @@
                               "onSuccess": {
                                 "type": "toast",
                                 "message": "$t:admin.users.deleted"
+                              },
+                              "onError": {
+                                "type": "toast",
+                                "variant": "error",
+                                "message": "$t:admin.users.deleteUnconfirmed"
                               }
                             },
                             "confirm": {

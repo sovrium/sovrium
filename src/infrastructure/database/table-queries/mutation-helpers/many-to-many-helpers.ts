@@ -11,8 +11,12 @@ import { decidingAccess } from '@/infrastructure/database/sql/access-statement'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { junctionKeyColumns } from '@/infrastructure/database/sql/sql-junction-tables'
 import { wrapDatabaseError } from '../statement/error-handling'
+import {
+  linkedWithinReach,
+  type TenantDatabase,
+  type TenantTransactionOn,
+} from '../statement/tenant-relation'
 import type { DatabaseError } from '@/infrastructure/database'
-import type { DatabaseService, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * Writing and reading a native `many-to-many` relationship field.
@@ -129,7 +133,7 @@ const buildLinkStatements = (input: LinkManyToManyInput): readonly Readonly<SQL>
  * removed, and none when the pair stands as asked.
  */
 const runJunctionStatements = (
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   statements: readonly Readonly<SQL>[]
 ): Promise<number> =>
   statements.reduce<Promise<number>>(
@@ -148,7 +152,7 @@ const runJunctionStatements = (
  * many rows it added: none when every pair is linked.
  */
 export const writeManyToManyLinksInTransaction = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   input: LinkManyToManyInput
 ): Promise<number> => runJunctionStatements(on, buildLinkStatements(input))
 
@@ -169,7 +173,7 @@ const buildUnlinkStatements = (input: LinkManyToManyInput): readonly Readonly<SQ
  * rows it removed: none when no named pair is linked.
  */
 export const removeManyToManyLinksInTransaction = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   input: LinkManyToManyInput
 ): Promise<number> => runJunctionStatements(on, buildUnlinkStatements(input))
 
@@ -193,7 +197,7 @@ export type ManyToManyResult = Record<string, Record<string, readonly (string | 
 
 /** SELECT the junction rows for one field across all source records. */
 const readFieldRows = (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   sourceTable: string,
   sourceIds: ReadManyToManyInput['sourceIds'],
   field: ManyToManyReadField
@@ -201,7 +205,11 @@ const readFieldRows = (
   const junction = field.linkTable
   const [srcCol, relCol] = junctionKeyColumns(sourceTable, field.relatedTable)
   const select = sql`SELECT ${sql.identifier(srcCol)} AS src, ${sql.identifier(relCol)} AS rel FROM ${sql.identifier(junction)}`
-  if (sourceIds === 'every') return executeRawOn(dialect.kind, db, select)
+  const within = linkedWithinReach(dialect, field.relatedTable, sql`${sql.identifier(relCol)}`)
+  if (sourceIds === 'every') {
+    const every = within === undefined ? select : sql`${select} WHERE ${within}`
+    return executeRawOn(dialect.kind, db, every)
+  }
   const idList = sql.join(
     sourceIds.map((id) => sql`${coerceId(id)}`),
     sql.raw(', ')
@@ -209,7 +217,7 @@ const readFieldRows = (
   return executeRawOn(
     dialect.kind,
     db,
-    sql`${select} WHERE ${sql.identifier(srcCol)} IN (${idList})`
+    sql`${select} WHERE ${sql.identifier(srcCol)} IN (${idList})${within === undefined ? sql`` : sql` AND ${within}`}`
   )
 }
 
@@ -235,7 +243,7 @@ const foldFieldRows = (
  * only for determinism, not correctness (each field writes a distinct key).
  */
 export const readManyToMany = (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   input: ReadManyToManyInput
 ): Effect.Effect<ManyToManyResult, DatabaseError> => {
   if (input.fields.length === 0 || input.sourceIds.length === 0) return Effect.succeed({})
@@ -284,7 +292,7 @@ export interface ManyToManyHoldersInput {
  * primary beside a read replica (`decidingAccess`).
  */
 export const readManyToManyHolders = (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   input: ManyToManyHoldersInput
 ): Effect.Effect<readonly (string | number)[], DatabaseError> => {
   if (input.relatedIds.length === 0) return Effect.succeed([])

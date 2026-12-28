@@ -29,10 +29,11 @@ curl -X POST https://app.example.com/api/buckets/documents/sign -H "Cookie: $SES
 
 ## Constraints
 
+- The body takes `path`, `operation`, `expiresIn`, `maxSize` and `contentType`. Another name answers `400` naming it, and no link is made.
 - `expiresIn` runs from 60 seconds to seven days, an hour by default.
 - It cannot be revoked, so keep it short: a minute for a redirect, an hour for an email. Changing the signing secret revokes every outstanding URL at once.
-- Signing answers `400` for an empty `path` or an `expiresIn` out of range, `401` with no session, and `404` with no signing permission, an unknown bucket or no file at that path.
-- Using the URL answers `403` once it expired, when any query parameter was edited, or when it is an upload URL. It answers `404` when the file was deleted meanwhile.
+- Signing answers `400` for an empty `path` or an `expiresIn` out of range, `401` with no session, whether or not the bucket exists, and `404` with no signing permission, an unknown bucket or no file at that path.
+- Using the URL answers `400` with nothing to check and `403` once it expired, when any query parameter was edited, or when it is an upload URL, whether or not the bucket exists. It answers `404` when the file was deleted meanwhile.
 - A raster image shows inline. An SVG, or a file whose content is not the image its name says, downloads.
 - Adding a `file-preview` display to a download link by hand answers `403`.
 

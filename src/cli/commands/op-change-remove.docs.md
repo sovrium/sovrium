@@ -29,7 +29,9 @@ sovrium op remove --json '{"thing": "Purchase order", "in": "Invoices"}'
 
 - A setting the part does not take is refused, naming the ones it takes and a call that fits.
 - `required` over records missing the detail, or `unique` over shared values, is refused with the count: fill them in or tell them apart first.
-- Dropping a choice some records hold, changing a kind over held values, or removing a detail or kind of thing that holds values asks first, with the count, and writes nothing until the person agrees.
+- Dropping a choice records still hold is refused with the count: change it on them first, or take it off where a detail holds several. Another word or other capitals is a drop: to rename, add the new name, move the records, drop the old one.
+- A record in the trash counts too: an admin restores it and gives it another choice, or deletes it for good (**Soft Delete and Restore**).
+- Changing a kind over held values, or removing a detail or kind of thing that holds values, asks first, with the count, and writes nothing until the person agrees.
 - `kind` cannot become a choice, a status or a link: add a new detail with `add_field`, then remove the old one.
 - A kind of thing another one links to is refused, showing the `remove` call for that link first.
 - A name a page and a kind of thing share is refused, showing the call naming the page by address.

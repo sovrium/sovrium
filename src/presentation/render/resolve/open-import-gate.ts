@@ -13,6 +13,7 @@ import {
 import {
   IMPORT_FIELD_LABELS_KEY,
   IMPORT_OPTION_LABELS_KEY,
+  isTableOfCustomers,
   optionLabelsInEveryLanguage,
   type OptionLabelCandidates,
 } from '@/domain/models/app/auth/console-table-view-service'
@@ -61,6 +62,8 @@ export function openImportTable(node: unknown): string | undefined {
 /** Whether the caller may create in `tableName`, the way the records API will judge it. */
 export function mayCreate(tableName: string, ctx: OpenImportGateContext): boolean {
   if (ctx.granted !== undefined && !ctx.granted.has('edit-operations')) return false
+  // Records of the app's customers are opened by their own people.
+  if (isTableOfCustomers(ctx.app.tables, tableName)) return false
   const table = ctx.app.tables?.find((candidate) => candidate.name === tableName)
   // No `auth`: a visitor creates only where the table opens `create` to everyone.
   if (!ctx.app.auth)

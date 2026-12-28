@@ -14,6 +14,7 @@ import {
   jsonColumnValueOn,
   jsonTextAtOn,
   nowTimestampOn,
+  organizationKeyTargetOn,
   systemTableRefOn,
 } from './dialect-sql'
 import { bindJsonbOn } from './sql-utils'
@@ -316,6 +317,11 @@ export interface DialectSqlStrategy {
    * `pg` with the same JavaScript type, or the call fails the typecheck.
    */
   readonly schemaTable: <P, S extends SqliteTwinOf<P>>(pg: P, sqlite: S) => P
+  /** The `ON CONFLICT` target of a unique key the customer organisation joins. */
+  readonly organizationKeyTarget: <C extends Column, O extends Column>(
+    columns: readonly C[],
+    organizationId: O
+  ) => (C | O)[]
   /**
    * Whether the engine admits one writer at a time, with one Sovrium process on
    * it (SQLite): a lock PostgreSQL takes to serialise writers (an advisory lock,
@@ -360,6 +366,10 @@ const strategyOn = (dialect: DatabaseDialect): DialectSqlStrategy =>
     schemaTable: <P, S extends SqliteTwinOf<P>>(pg: P, sqlite: S): P =>
       // eslint-disable-next-line sovrium/no-double-assertion -- `SqliteTwinOf<P>` proves the twin declares every column of `pg` with the same JS type; the cast forgets only the engine-specific table metadata
       dialect === 'sqlite' ? (sqlite as unknown as P) : pg,
+    organizationKeyTarget: <C extends Column, O extends Column>(
+      columns: readonly C[],
+      organizationId: O
+    ) => organizationKeyTargetOn(dialect, columns, organizationId),
     singleWriter: dialect === 'sqlite',
     byEngine: <T>(choices: PerEngine<T>): T =>
       dialect === 'sqlite' ? choices.sqlite : choices.postgres,

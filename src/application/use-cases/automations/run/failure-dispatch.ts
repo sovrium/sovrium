@@ -22,6 +22,7 @@ import { Effect } from 'effect'
 import { relayFrom, type RunRelay } from '@/domain/models/app/automations/run-relay-service'
 import { firstMatchingTrigger } from '@/domain/models/app/automations/trigger-entries-service'
 import { defaultActionHandlers } from '../action-handlers'
+import { asEventStart } from './run-organization-reach'
 import { heldReadsOf } from './run-refs-hand-over'
 import { cryptoRandomId } from './types'
 import type { TriggerData } from '../resolve-trigger-data'
@@ -141,7 +142,11 @@ export const dispatchFailureHandlers = (
     const failureTriggerData = buildFailureTriggerData(input)
     // Everything the failed run read, its segments before a pause and what its
     // called runs read included, resolved to refs against the rows holding them.
-    const fedReads = yield* heldReadsOf(input.runId, input.reads ?? { refs: [], calledRuns: [] })
+    const fedReads = yield* heldReadsOf(
+      input.app,
+      input.runId,
+      input.reads ?? { refs: [], calledRuns: [] }
+    )
     yield* Effect.forEach(
       handlers,
       ({ handler, trigger }) =>
@@ -150,21 +155,23 @@ export const dispatchFailureHandlers = (
             // effect-swallow: the id only LABELS this run in the activity log; a lookup that fails must not stop the automation it was about to run, and a random id keeps the run traceable within itself.
             Effect.orElseSucceed(() => cryptoRandomId())
           )
-          yield* runners.executeAutomationRun({
-            name: handler.name,
-            automation: handler,
-            trigger,
-            automationId,
-            app: input.app,
-            triggerData: failureTriggerData,
-            handlers: defaultActionHandlers,
-            userId: undefined,
-            // The handler records which run fed it: what it was handed (the
-            // error above all) is judged by everything the failed run had read.
-            relay: relayFrom(input.runId, input.steps.length),
-            // Indexed against everything the failed run read, whatever history it keeps.
-            fedReads,
-          })
+          yield* runners
+            .executeAutomationRun({
+              name: handler.name,
+              automation: handler,
+              trigger,
+              automationId,
+              app: input.app,
+              triggerData: failureTriggerData,
+              handlers: defaultActionHandlers,
+              userId: undefined,
+              // The handler records which run fed it: what it was handed (the
+              // error above all) is judged by everything the failed run had read.
+              relay: relayFrom(input.runId, input.steps.length),
+              // Indexed against everything the failed run read, whatever history it keeps.
+              fedReads,
+            })
+            .pipe(asEventStart)
         }),
       { concurrency: 1 }
     )

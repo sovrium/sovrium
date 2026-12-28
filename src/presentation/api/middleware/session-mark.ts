@@ -32,6 +32,13 @@
  *    computed from the request's own cookie, so it does not depend on the
  *    auth library having answered the request.
  *
+ * In an app serving several customer organisations, the mark also says, after a
+ * dot, which one its reader works in: another keyed digest, of the
+ * organisation, so a switch made in any tab changes the mark as a sign-in does.
+ * What a page sends names the mark it was drawn under ({@link DRAWN_FOR_HEADER}),
+ * and is compared part by part: the session it was drawn for, and the
+ * organisation (`middleware/drawn-organization.ts`).
+ *
  * Attributes: `Path=/`, `SameSite=Strict` (`None` only when the session cookie
  * is itself sent cross-site), no `Domain` (host-only), never `HttpOnly` (the
  * page must read it). Under a secure posture (the session
@@ -42,9 +49,13 @@
 import { createHmac } from 'node:crypto'
 import { resolveStorageSigningSecret } from '@/application/use-cases/buckets/signing-secret'
 import { decodeRecordId } from '@/domain/kernel/url/record-id-segment'
+import { isKeySession } from '@/domain/models/app/auth/api-key-scope-service'
 import { SESSION_COOKIE_NAME } from '@/domain/models/app/auth/session-cookie'
 import { parseSetCookie } from '@/domain/models/app/auth/session-cookie-rotation-service'
+import { publishedReach } from '@/infrastructure/logging/request-effect'
+import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
+import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 
 /** The mark's name under a relaxed posture (a loopback bind). */
@@ -57,11 +68,18 @@ export const SECURE_SESSION_MARK_COOKIE = `__Host-${SESSION_MARK_COOKIE}`
 export const SESSION_MARK_ATTRIBUTE = 'data-sovrium-mark'
 
 /**
+ * The header a page's own requests name the mark it was drawn under with;
+ * spelled again in the browser's `islands/runtime/drawn-session-mark.ts` and
+ * `render/scripts/drawn-page-script.ts`.
+ */
+export const DRAWN_FOR_HEADER = 'X-Sovrium-Drawn-For'
+
+/**
  * The key the marks are derived with: from the server's auth secret, read from
  * the environment of the first request that needs it, under its own label, once.
  */
 let markSecret: Buffer | undefined
-const defaultMarkSecret = (c: Context): Buffer =>
+export const defaultMarkSecret = (c: Context): Buffer =>
   (markSecret ??= createHmac('sha256', resolveStorageSigningSecret(requestEnv(c)))
     .update('sovrium-session-mark')
     .digest())
@@ -82,6 +100,25 @@ const marksOfTokens = (tokens: readonly string[], secret: Buffer): string =>
  */
 export function sessionMarkOf(cookieValue: string, secret: Buffer): string {
   return marksOfTokens([tokenOf(cookieValue)], secret)
+}
+
+/** Between the session's part of a mark and its organisation's: no part holds one. */
+const PLACE = '.'
+
+/** `sessionMark`, saying which customer organisation its reader works in; as it is for none. */
+export const markWithin = (
+  sessionMark: string,
+  organizationId: string | undefined,
+  secret: Buffer
+): string =>
+  sessionMark === '' || organizationId === undefined
+    ? sessionMark
+    : `${sessionMark}${PLACE}${marksOfTokens(['organization', organizationId], secret)}`
+
+/** The two parts of a mark a page names; the second is absent for a page drawn in no organisation. */
+export const partsOf = (mark: string): readonly [string, string | undefined] => {
+  const [session = '', organization] = mark.split(PLACE)
+  return [session, organization]
 }
 
 /** A cookie name without the browser-enforced prefix it may carry. */
@@ -143,8 +180,16 @@ const attributesOf = (header: string): readonly string[] =>
     .slice(1)
     .map((attribute) => attribute.trim())
 
-/** The mark that follows a `Set-Cookie` of the session cookie: set for its lifetime, or cleared. */
-const followSessionCookie = (header: string, secret: Buffer): readonly string[] => {
+/**
+ * The mark that follows a `Set-Cookie` of the session cookie: set for its
+ * lifetime, or cleared. `known` are the marks this request knows, which say the
+ * organisation the session's reader works in.
+ */
+const followSessionCookie = (
+  header: string,
+  secret: Buffer,
+  known: readonly (string | undefined)[]
+): readonly string[] => {
   const entry = parseSetCookie(header)
   const attributes = attributesOf(header)
   const secure =
@@ -157,7 +202,9 @@ const followSessionCookie = (header: string, secret: Buffer): readonly string[] 
   if (entry === undefined || entry.clears) return [clearMark(name, crossSite)]
   const lifetime = attributes.filter((attribute) => /^(?:max-age|expires)\s*=/i.test(attribute))
   const mark = sessionMarkOf(decodedValue(entry.value), secret)
-  return [setMark(mark, secure, lifetime, crossSite)]
+  // The same session, renewed: its reader works where she did.
+  const placed = known.find((one) => one !== undefined && partsOf(one)[0] === mark)
+  return [setMark(placed ?? mark, secure, lifetime, crossSite)]
 }
 
 /** What decides the mark of one answer. */
@@ -168,6 +215,8 @@ export interface MarkInput {
   readonly responseSetCookies: readonly string[]
   /** The mark a page answer was drawn under (`''` for none), or `undefined` for any other answer. */
   readonly pageMark: string | undefined
+  /** The mark of the request's own session, with the organisation it worked in when it was read. */
+  readonly requestMark?: string | undefined
 }
 
 /** Whether the request's session cookie was set under a secure posture (its name carries the prefix). */
@@ -192,7 +241,9 @@ export function markHeadersFor(input: MarkInput, secret: Buffer): readonly strin
   const session = input.responseSetCookies.findLast(
     (header) => baseName(parseSetCookie(header)?.name ?? '') === SESSION_COOKIE_NAME
   )
-  if (session !== undefined) return followSessionCookie(session, secret)
+  if (session !== undefined) {
+    return followSessionCookie(session, secret, [input.pageMark, input.requestMark])
+  }
   if (input.pageMark === undefined) return []
   const held = marksIn(input.requestCookie)
   if (input.pageMark === '') return held.map((mark) => clearMark(mark.name))
@@ -208,13 +259,31 @@ export function markHeadersFor(input: MarkInput, secret: Buffer): readonly strin
 /** The mark each page answer was drawn under, by its request's context. */
 const pageMarks = new WeakMap<Context, string>()
 
+/** The mark this page answer was drawn under, when its reader works in an organisation. */
+export const organizationMarkOf = (c: Context): string | undefined =>
+  pageMarks.get(c)?.includes(PLACE) === true ? pageMarks.get(c) : undefined
+
+/** The organisation a page's reader works in, whichever surface the page belongs to. */
+const organizationOf = (session: SessionInfo): string | undefined =>
+  session.standing?.kind === 'one' ? session.standing.id : undefined
+
 /**
- * Note, for this answer, the mark of the session a page was drawn under:
- * computed from the request's session cookie when the page was drawn for a
- * signed-in reader, `''` otherwise. Returns it, for the page to name.
+ * Note, for this answer, the mark of the session a page was drawn under (its
+ * session cookie, and the organisation its reader works in), `''` for a
+ * visitor. Returns it, for the page to name.
  */
-export function notePageSessionMark(c: Context, signedIn: boolean): string {
-  const mark = signedIn ? pageMarkOf(c.req.header('cookie'), defaultMarkSecret(c)) : ''
+export function notePageSessionMark(c: Context, session: SessionInfo | undefined): string {
+  if (session !== undefined) return noteWorkingIn(c, organizationOf(session))
+  pageMarks.set(c, '')
+  return ''
+}
+
+/**
+ * Note that the caller works in `organizationId` from now on (none when absent):
+ * the browser's mark says so, and no page kept from before is shown again.
+ */
+export function noteWorkingIn(c: Context, organizationId: string | undefined): string {
+  const mark = markWithin(requestSessionMark(c), organizationId, defaultMarkSecret(c))
   pageMarks.set(c, mark)
   return mark
 }
@@ -250,6 +319,34 @@ export function pageMarkOf(cookieHeader: string | undefined, secret: Buffer): st
 export const requestSessionMark = (c: Context): string =>
   pageMarkOf(c.req.header('cookie'), defaultMarkSecret(c))
 
+/** Whether the request names a page drawn for another session than its own; one naming no page does not. */
+export const drawnForAnotherSession = (c: Context): boolean => {
+  const drawnFor = c.req.header(DRAWN_FOR_HEADER)
+  return drawnFor !== undefined && partsOf(drawnFor)[0] !== requestSessionMark(c)
+}
+
+/**
+ * The mark of the request's session as it was read, in an app serving
+ * organisations; `undefined` in any other, for a visitor and for a key.
+ */
+const readMarkOf = (c: Context): string | undefined => {
+  if ((publishedReach(c)?.kind ?? 'neutral') === 'neutral') return undefined
+  const session = getSessionContext(c)
+  if (session === undefined || isKeySession(session)) return undefined
+  const { activeOrganizationId } = session
+  return markWithin(requestSessionMark(c), activeOrganizationId ?? undefined, defaultMarkSecret(c))
+}
+
+/**
+ * Note, for the answer of a page outside the app's own (a form's), the mark of
+ * the session it was drawn under, in an app serving organisations; nothing in
+ * any other, and nothing for a visitor.
+ */
+export const noteWhereCallerWorks = (c: Context): void => {
+  const mark = readMarkOf(c)
+  if (mark !== undefined) pageMarks.set(c, mark)
+}
+
 /** The directive that lets a shared cache keep an answer. */
 const SHARED = /\bpublic\b/i
 
@@ -264,6 +361,7 @@ const sessionMarkWith =
         requestCookie: c.req.header('cookie'),
         responseSetCookies: c.res.headers.getSetCookie(),
         pageMark: pageMarks.get(c),
+        requestMark: readMarkOf(c),
       },
       secret(c)
     )

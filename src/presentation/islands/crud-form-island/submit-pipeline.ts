@@ -24,9 +24,8 @@ function findMissingRequiredFields(
 }
 
 /**
- * Detect rich-text fields whose current value exceeds the configured
- * `maxLength`. Returns the first
- * over-limit field, or `undefined` when all fields are within their limit.
+ * The first rich-text field whose current value exceeds the configured
+ * `maxLength`, or `undefined` when all fields are within their limit.
  *
  * The length is the HTML the value is posted and stored as, which is what the
  * server and the column's database check count, and what the editor's
@@ -64,15 +63,14 @@ function resolveFormInputData(
   return Object.fromEntries(
     Object.entries(inputData).map(([k, v]) => {
       if (typeof v === 'string' && v.startsWith('$form.')) {
-        const field = v.slice(6)
-        return [k, values[field] ?? '']
+        return [k, values[v.slice(6)] ?? '']
       }
       return [k, v]
     })
   )
 }
 
-async function submitAutomationForm(ctx: SubmitContext): Promise<void> {
+async function submitAutomationForm(ctx: SubmitContext): Promise<MutationResult> {
   const name = ctx.automationName
   if (!name) throw new Error('Automation name is required')
   // A form naming no `inputData` sends what its fields hold, each typed as its
@@ -85,7 +83,7 @@ async function submitAutomationForm(ctx: SubmitContext): Promise<void> {
   // A run still going (202) is no answer yet; any other is read. A run that
   // ended `failed` is a refusal like a refused press: its own status decides,
   // not the HTTP one, which says only that the run was answered.
-  if (response.ok && response.status === 202) return
+  if (response.ok && response.status === 202) return {}
   const body = (await response.json().catch(() => ({}))) as {
     readonly message?: string
     readonly status?: unknown
@@ -97,6 +95,7 @@ async function submitAutomationForm(ctx: SubmitContext): Promise<void> {
         : (body.message ?? 'Automation failed')
     )
   }
+  return {}
 }
 
 /**
@@ -142,7 +141,6 @@ async function executeMutation(ctx: SubmitContext): Promise<MutationResult> {
   const heldValues = Object.fromEntries(
     Object.entries(ctx.values).filter(([key, value]) => {
       const field = ctx.fields.find((f) => f.name === key)
-      if (!field) return true
       // Omit untouched fields whose column cannot hold an empty string: '' is
       // the browser's "nothing entered" sentinel, never a legal value for a
       // choice / numeric / temporal / relational / attachment column. Omitting
@@ -156,10 +154,12 @@ async function executeMutation(ctx: SubmitContext): Promise<MutationResult> {
       // The whole FIELD is passed, not just its type: `barcode`'s CHECK is
       // opt-in via its own `format`, so two fields of one type legitimately
       // answer differently.
-      if (omitsEmptyValue(field) && value.trim() === '' && !isMarkedCleared(ctx.values, key)) {
-        return false
-      }
-      return true
+      return !(
+        field &&
+        omitsEmptyValue(field) &&
+        value.trim() === '' &&
+        !isMarkedCleared(ctx.values, key)
+      )
     })
   )
   // The form HOLDS strings; the API takes each column's own kind of value — a
@@ -191,7 +191,11 @@ async function executeMutation(ctx: SubmitContext): Promise<MutationResult> {
         if (!ok) throw refusalOf(answer, 'Failed to delete record')
       }
       return {}
+    case 'open':
+      return (await import('./open-organization')).openOrganization(ctx, visibleValues, labelOf)
+    // `automation`: a form naming none is refused there.
     default:
+      await submitAutomationForm(ctx)
       return {}
   }
 }
@@ -203,10 +207,11 @@ async function executeMutation(ctx: SubmitContext): Promise<MutationResult> {
  */
 function handleMutationError(ctx: SubmitContext, err: unknown): void {
   showErrorToastAfterRender(ctx)
-  const error = err as { message?: string; code?: string; field?: string }
+  const error = err as { message?: string; code?: string; field?: string; named?: boolean }
   if (error.code === 'VALIDATION_ERROR' && error.field) {
+    const { field, message = 'Validation error', named } = error
     ctx.setState({
-      fieldError: { field: error.field, message: error.message ?? 'Validation error' },
+      fieldError: { field, message, named },
       isPending: false,
     })
   } else {
@@ -223,6 +228,13 @@ function showErrorToastAfterRender(ctx: SubmitContext): void {
   if (toast?.message) setTimeout(() => showSuccessToast(toast), 0)
 }
 
+/** The form state naming the field that stops a submit, and why. */
+const stoppedAt = (
+  field: string,
+  message: string,
+  invalidFields: readonly string[] = [field]
+): FormState => ({ fieldError: { field, message }, invalidFields, isPending: false })
+
 /**
  * The form state that stops a submit before it leaves the browser — a required
  * field left empty, or a rich-text body over its `maxLength` — or `undefined`
@@ -234,70 +246,56 @@ function blockingFieldState(
   uiStrings: SubmitContext['uiStrings']
 ): FormState | undefined {
   const missing = findMissingRequiredFields(fields, values)
-  if (missing.length > 0) {
-    return {
-      fieldError: {
-        field: missing[0]!,
-        message: formString(uiStrings, 'form.required', 'This field is required'),
-      },
-      invalidFields: missing,
-      isPending: false,
-    }
+  const [first] = missing
+  if (first !== undefined) {
+    return stoppedAt(
+      first,
+      formString(uiStrings, 'form.required', 'This field is required'),
+      missing
+    )
   }
   const tooShort = findTooShortField(fields, values)
   if (tooShort !== undefined) {
-    return {
-      fieldError: {
-        field: tooShort.name,
-        message: formString(
-          uiStrings,
-          'form.tooShortNamed',
-          '{label} must be at least {min} characters'
-        )
-          .replace('{min}', String(tooShort.minLength))
-          .replace('{label}', labelOf(tooShort)),
-      },
-      invalidFields: [tooShort.name],
-      isPending: false,
-    }
+    return stoppedAt(
+      tooShort.name,
+      formString(uiStrings, 'form.tooShortNamed', '{label} must be at least {min} characters')
+        .replace('{min}', String(tooShort.minLength))
+        .replace('{label}', labelOf(tooShort))
+    )
   }
   const overLimit = findOverLimitField(fields, values)
   if (overLimit === undefined) return undefined
-  return {
-    fieldError: {
-      field: overLimit.name,
-      message: formString(
-        uiStrings,
-        'richText.overLimit',
-        'Content exceeds maximum of {max} characters'
-      ).replace('{max}', String(overLimit.maxLength)),
-    },
-    invalidFields: [overLimit.name],
-    isPending: false,
-  }
+  return stoppedAt(
+    overLimit.name,
+    formString(
+      uiStrings,
+      'richText.overLimit',
+      'Content exceeds maximum of {max} characters'
+    ).replace('{max}', String(overLimit.maxLength))
+  )
 }
 
 function validateCrudInputs(ctx: SubmitContext): boolean {
   if (ctx.operation === 'delete') return true
   const blocking = blockingFieldState(ctx.fields, ctx.values, ctx.uiStrings)
-  if (blocking === undefined) return true
-  ctx.setState(blocking)
-  return false
+  if (blocking) ctx.setState(blocking)
+  return !blocking
 }
 
 export async function submitCrudForm(ctx: SubmitContext): Promise<void> {
   ctx.setState({ isPending: true })
   if (!validateCrudInputs(ctx)) return
-  const runMutation: () => Promise<MutationResult> =
-    ctx.operation === 'automation'
-      ? async () => {
-          await submitAutomationForm(ctx)
-          return {}
-        }
-      : () => executeMutation(ctx)
+  if (ctx.endpoint !== undefined) {
+    const { submitToEndpoint } = await import('./endpoint-submit')
+    return submitToEndpoint(ctx, ctx.endpoint, {
+      toWireFields,
+      showSuccessToast,
+      formString,
+      labelOf,
+    })
+  }
   try {
-    const result = await runMutation()
-    handleMutationSuccess(ctx, result)
+    handleMutationSuccess(ctx, await executeMutation(ctx))
   } catch (err) {
     handleMutationError(ctx, err)
   }

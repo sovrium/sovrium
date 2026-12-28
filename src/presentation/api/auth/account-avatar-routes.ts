@@ -6,9 +6,11 @@
  */
 
 import { Data, Effect } from 'effect'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { StorageService } from '@/application/ports/services/storage-service'
 import { readImageFormat } from '@/application/use-cases/buckets/image-format'
 import { forgetImageVariants } from '@/application/use-cases/buckets/image-variants'
+import { writeOwnerGoneIn } from '@/domain/errors/organization-erasing-error'
 import { accountAvatarResponseSchema } from '@/domain/models/api/auth/account'
 import { successResponseSchema } from '@/domain/models/api/common'
 import {
@@ -17,15 +19,17 @@ import {
   buildIssuedAvatarUrl,
   resolveAvatarBucket,
 } from '@/domain/models/app/auth/avatar-url'
+import { NEUTRAL_REACH } from '@/domain/models/app/auth/organization-reach-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
 import { storageErrorBody, unauthorized } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
-import { readMultipartFile } from '@/presentation/api/runtime/multipart-file'
+import { readCappedMultipartFile } from '@/presentation/api/runtime/multipart-file'
 import {
   answerFailures,
   respondWith,
   runHandlerEffect,
+  toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
 import type { AvatarProfileStore } from '@/application/ports/contracts/avatar-profile-store'
 import type { App } from '@/domain/models/app'
@@ -42,6 +46,7 @@ const profileStep = <A>(run: () => Promise<A>) =>
 
 /**
  * `POST` / `DELETE /api/account/avatar` — the only writers of `auth.user.image`.
+ * A picture is the person's, not an organisation's: it is filed under none.
  *
  * `applyAvatarUrlGuard` refuses every non-null avatar a CLIENT supplies, on all
  * four Better Auth write doors. That leaves the column writable only by code
@@ -172,27 +177,26 @@ const resolveAvatarMaxBytes = (maxFileSize: number | undefined): number =>
   maxFileSize !== undefined && maxFileSize > 0 ? maxFileSize : DEFAULT_AVATAR_MAX_BYTES
 
 /**
- * Read the multipart `file` part, enforcing presence and the size ceiling.
+ * Read the multipart `file` part as it arrives, enforcing presence and the
+ * size ceiling: a picture over it is refused at the byte that passes it.
  * Returns either the bytes or the response that refuses them.
  */
 async function readAvatarUpload(
   c: Context,
   maxBytes: number
 ): Promise<{ readonly bytes: Uint8Array } | { readonly response: Response }> {
-  const file = await readMultipartFile(c, 'file')
-  if (file === undefined) return { response: badRequest(c, 'No file provided') }
-  if (file.size > maxBytes) {
-    return {
-      response: c.json(
-        storageErrorBody(
-          `File size ${file.size} bytes exceeds the avatar limit of ${maxBytes} bytes`,
-          'PAYLOAD_TOO_LARGE'
-        ),
-        413
+  const read = await readCappedMultipartFile(c, 'file', maxBytes)
+  if (read.kind === 'file') return { bytes: read.bytes }
+  if (read.kind === 'none') return { response: badRequest(c, 'No file provided') }
+  return {
+    response: c.json(
+      storageErrorBody(
+        `The file exceeds the avatar limit of ${maxBytes} bytes`,
+        'PAYLOAD_TOO_LARGE'
       ),
-    }
+      413
+    ),
   }
-  return { bytes: new Uint8Array(await file.arrayBuffer()) }
 }
 
 /**
@@ -220,6 +224,7 @@ const persistAvatar = (
       })
     )
     if (stored._tag === 'Failure') {
+      if (writeOwnerGoneIn(stored.failure)) return toErrorResponse(c, stored.failure)
       logError('[account] avatar upload failed', stored.failure)
       return c.json(storageErrorBody('Avatar upload failed', 'STORAGE_ERROR'), 500)
     }
@@ -260,7 +265,7 @@ function createHandleUploadAvatar(app: App, store: AvatarProfileStore) {
         return badRequest(c, 'File is not a decodable PNG, JPEG or WebP image')
       }
       return yield* persistAvatar(c, store, session.userId, { bytes: read.bytes, extension })
-    })
+    }).pipe(withinReach(NEUTRAL_REACH))
     return runHandlerEffect(c, answerFailures(c, program))
   }
 }
@@ -284,7 +289,7 @@ function createHandleDeleteAvatar(store: AvatarProfileStore) {
           yield* removeAvatarObject(previous)
 
           return yield* respondWith(c, Effect.succeed({ success: true }), successResponseSchema)
-        })
+        }).pipe(withinReach(NEUTRAL_REACH))
       )
     )
   }

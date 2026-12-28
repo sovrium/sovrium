@@ -20,9 +20,9 @@ import {
   testWebhookResponseSchema,
   webhookDeliverySchema,
 } from '@/domain/models/api/tables/webhooks'
-import { isAdminEquivalent } from '@/domain/models/app'
 import { isFieldReadByNoOne } from '@/domain/models/app/tables/field-read-filter-service'
 import { buildSampleRecord, type SampleFieldShape } from '@/infrastructure/webhooks/sample-record'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import {
   errorBody,
   notFound as notFoundResponse,
@@ -30,6 +30,7 @@ import {
 } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Webhook } from '@/domain/models/app/tables/webhooks'
 import type { Context } from 'hono'
@@ -53,7 +54,11 @@ const findWebhook = (app: App, tableName: string, webhookName: string): Webhook 
 /** Run one handler's program on the request's services; a failure gets the sanitized envelope. */
 const answered = (
   c: Context,
-  program: Effect.Effect<Response, WebhookDeliveryLogError, WebhookDeliveryLog>
+  program: Effect.Effect<
+    Response,
+    WebhookDeliveryLogError,
+    WebhookDeliveryLog | OrganizationBoundary
+  >
 ): Promise<Response> => runHandlerEffect(c, answerFailures(c, program))
 
 /** The canonical 404 these handlers return for BOTH absence and denial (S1). */
@@ -68,15 +73,16 @@ const notFound = (c: Context, what: string): Response =>
  * table's records. A delivery row and the webhook list both carry the
  * configured URL (often with a token in it), and a retry or a test drives an
  * OUTBOUND request carrying the webhook's resolved credentials, so a table
- * grant is not enough to admit anyone here. `isAdminEquivalent` is the
- * canonical predicate, so a custom top role counts as the admin it is.
+ * grant is not enough to admit anyone here. `callerAdministers` is the
+ * canonical judgement: a custom top role counts as the admin it is, and an app
+ * that requires a passkey of its administrators requires it here too.
  *
  * Every other caller gets the exact 404 the table middleware answers for a
  * table that does not exist — same status, same body — and it is returned
  * before any webhook or delivery lookup and before any side effect (S1).
  */
 export const denyUnlessWebhookAdmin = (c: Context, app: App): Response | undefined =>
-  isAdminEquivalent(getTableContext(c).userRole, app) ? undefined : notFoundResponse(c)
+  callerAdministers(c, getTableContext(c).userRole, app) ? undefined : notFoundResponse(c)
 
 /**
  * Redact the credential-bearing headers of a stored delivery row.

@@ -28,7 +28,7 @@ import {
 } from '../action-handlers'
 import { buildStepsResultView, resolveOwnProp } from '../action-handlers/run-context-resolution'
 import { isShownToStarter } from '../action-handlers/starter-answer'
-import { authoredReferenceRoots, fillAuthoredReferences } from '../authored-references'
+import { authoredReferenceRoots } from '../authored-references'
 import { answersNoCaller, readActionIdentity } from './action-identity'
 import {
   buildNativeActionInvoker,
@@ -40,23 +40,26 @@ import { messageDestinationRefusal } from './message-destination-gate'
 import { referenceAuthoredProps } from './prop-substitution'
 import { stepScope, withRecordedReads } from './read-tracker'
 import { recordedViewOf } from './recorded-view'
-import { keepHandlerFilledProps, renderActionProps } from './render-action-props'
+import {
+  keepHandlerFilledProps,
+  renderActionProps,
+  selfFilledPropsFor,
+} from './render-action-props'
+import { appendSkippedStep } from './skipped-step'
 import { admitStep, settleStep } from './step-budget'
 import { stoppedOnCancel } from './step-cancellation'
 import { withStepMetadata } from './step-metadata'
 import { foldOutcome } from './step-outcome'
 import { readerMaskOf, readerMaskValuesOf } from './step-record'
 import { dispatchWithRetry, retryPolicyOf } from './step-retry'
-import {
-  type AutomationInvoker,
-  type ExecutedStep,
-  type RunAccumulator,
-  type StepContext,
-  type StepRequirements,
-} from './types'
+import { unkeptRefusal } from './unkept-values'
 import type { ActionRunContext } from '../action-handlers/shared'
+import type { AutomationInvoker, RunAccumulator, StepContext, StepRequirements } from './types'
 
 type StepProps = Record<string, unknown>
+
+const refusedBecause = (refusal: string | undefined): { readonly refusal?: string } =>
+  refusal === undefined ? {} : { refusal }
 
 /**
  * Fill in one action's props for dispatch, ONCE.
@@ -74,8 +77,8 @@ type StepProps = Record<string, unknown>
  * The AUTHORED props are filled in once. `$env.X` becomes a value the
  * template pass inserts without parsing it, so neither an env value nor
  * text a template pulls in from a caller is ever read as a template or for
- * `$env.` (see referenceAuthoredProps). A code action's source is never a
- * template: its env references are filled in as text.
+ * `$env.` (see referenceAuthoredProps). The program a step holds is no template:
+ * it was set apart, and is written on its own (`../step-program`).
  */
 const fillStepProps = (
   acc: RunAccumulator,
@@ -96,10 +99,6 @@ const fillStepProps = (
     type,
     operator ?? ''
   )
-  if (type === 'code') {
-    const filled = fillAuthoredReferences(props, { envLookup: ctx.envLookup })
-    return { authored, resolvedProps: filled as StepProps }
-  }
   const stepsView = buildStepsResultView(withStepMetadata(acc.actions, acc.stepMetadata))
   const context = {
     ...ctx.templateContext,
@@ -108,6 +107,7 @@ const fillStepProps = (
     // The env values an authored `$env.X` inserts, read under `$env`.
     ...authoredReferenceRoots({ envLookup: ctx.envLookup }),
   }
+  const unkept = unkeptRefusal(ctx, { ...rawAction, props: authored }, context)
   const renderWith = (from: Readonly<Record<string, unknown>>) =>
     renderActionProps({
       type,
@@ -115,6 +115,7 @@ const fillStepProps = (
       authored,
       context: from,
       templates: ctx.templates,
+      kept: selfFilledPropsFor(type),
     })
   const rendered = renderWith(context)
   // What the step's record keeps: the same props, rendered from listed values
@@ -124,7 +125,7 @@ const fillStepProps = (
     authored,
     resolvedProps: rendered.props,
     ...(recorded === undefined ? {} : { recordedProps: renderWith(recorded).props }),
-    ...(rendered.refusal === undefined ? {} : { refusal: rendered.refusal }),
+    ...refusedBecause(unkept ?? rendered.refusal),
   }
 }
 
@@ -236,6 +237,7 @@ const runEnvironmentOf = (ctx: StepContext, acc: RunAccumulator) => ({
   maskForReaders: readerMaskOf(acc, ctx),
   readerMaskValues: () => readerMaskValuesOf(acc, ctx),
   recordedView: recordedViewOf(acc, ctx),
+  holdsUnkept: ctx.holdsUnkept,
   ...(ctx.writeJournal === undefined ? {} : { writeJournal: ctx.writeJournal }),
 })
 
@@ -348,33 +350,3 @@ const dispatchStep = (
     })
     return fold(withRecordedReads(outcome, rawAction, tracker), durationMs)
   })
-
-/**
- * Build a `'skipped'` step record for an action that was never executed
- * because a previous step propagated a failure. Records the action's
- * identifying metadata (name/type/operator) but omits `props`/`output`/`error`
- * — the action never ran, so there is nothing to surface. Used by the
- * post-failure short-circuit in the run loop so callers can see every
- * action's terminal state, not just those that executed.
- *
- * "when action N fails actions before N show
- * completed and actions after N show skipped".
- */
-const buildSkippedStep = (rawAction: Readonly<Record<string, unknown>>): ExecutedStep => ({
-  ...readActionIdentity(rawAction),
-  status: 'skipped',
-})
-
-/**
- * Append a `'skipped'` step record without executing the action. The run
- * accumulator's runStatus / actions map / lastOutput remain unchanged —
- * skipped steps contribute nothing to the run's data flow, they're recorded
- * purely for observability.
- */
-export const appendSkippedStep = (
-  acc: RunAccumulator,
-  rawAction: Readonly<Record<string, unknown>>
-): RunAccumulator => ({
-  ...acc,
-  steps: [...acc.steps, buildSkippedStep(rawAction)],
-})

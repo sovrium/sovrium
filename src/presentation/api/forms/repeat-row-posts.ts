@@ -29,21 +29,22 @@ const REMOVE_KEY = '$repeatRemove'
 const ROW_KEY = /^([a-z][a-z0-9_]{0,62})\.(\d{1,2})\.([A-Za-z_][A-Za-z0-9_]*)$/
 
 /** How many rows each group's posted page keys name: one past the highest index. */
-const rowCountsOf = (
-  answers: Readonly<Record<string, unknown>>
-): Readonly<Record<string, number>> =>
-  Object.keys(answers).reduce<Readonly<Record<string, number>>>((counts, key) => {
+const rowCountsOf = (answers: Readonly<Record<string, unknown>>): ReadonlyMap<string, number> => {
+  const counts = new Map<string, number>()
+  for (const key of Object.keys(answers)) {
     const match = ROW_KEY.exec(key)
-    if (match === null) return counts
+    if (match === null) continue
     const group = match[1]!
-    return { ...counts, [group]: Math.max(counts[group] ?? 0, Number(match[2]) + 1) }
-  }, {})
+    counts.set(group, Math.max(counts.get(group) ?? 0, Number(match[2]) + 1))
+  }
+  return counts
+}
 
 /** The header naming each group's posted rows, or nothing when no row was posted. */
 export const repeatRowsHeaderOf = (
   answers: Readonly<Record<string, unknown>>
 ): string | undefined => {
-  const counts = Object.entries(rowCountsOf(answers))
+  const counts = Array.from(rowCountsOf(answers))
   return counts.length === 0 ? undefined : counts.map(([group, n]) => `${group}=${n}`).join(',')
 }
 
@@ -85,7 +86,7 @@ export const rowChangeOf = (
   const groups = repeatGroupsOf(form)
   const addTo = groups.find((group) => group.name === added)
   if (addTo !== undefined) {
-    const next = rowCountsOf(answers)[addTo.name] ?? 1
+    const next = rowCountsOf(answers).get(addTo.name) ?? 1
     const first = addTo.fields[0]?.column ?? ''
     return { ...answers, [`${addTo.name}.${String(next)}.${first}`]: '' }
   }

@@ -41,7 +41,9 @@ import {
   listDynamicRecords,
 } from '@/application/use-cases/ai/dynamic-record-query'
 import { buildSyntheticSession } from '@/application/use-cases/automations/build-guest-session'
+import { namedByPerson } from '@/application/use-cases/buckets/files-named-by'
 import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import {
   authorizeCallerWrites,
   type CallerWriteRequest,
@@ -170,10 +172,8 @@ export type ChatCaller = Pick<ChatWriter, 'app' | 'userId' | 'userRole' | 'userG
 const callerOf = (caller: ChatCaller) => {
   const session = buildSyntheticSession(caller.userId)
   return {
-    session,
-    app: caller.app,
-    userRole: caller.userRole,
-    userGroups: caller.userGroups,
+    ...{ session, app: caller.app, userRole: caller.userRole, userGroups: caller.userGroups },
+    filesNamedBy: namedByPerson(session.userId, caller.userRole),
     requester: recordWriteRequester(session.userId, caller.userRole),
     linkReader: { session, role: caller.userRole, groups: caller.userGroups },
   }
@@ -253,7 +253,7 @@ export const commitChatCreate = (
           )
         )
       : Effect.succeed<ChatCreateResult>({ kind: 'refused', message: refusal })
-  ).pipe(Effect.withSpan('agents.commit-chat-create'))
+  ).pipe(removingFilesOfRefusedWrite, Effect.withSpan('agents.commit-chat-create'))
 
 /**
  * What a chat update wrote: the ids written and, when a row was refused by one
@@ -295,7 +295,7 @@ export const commitChatUpdate = (
       refusal === undefined
         ? writeChatUpdates(caller, tableName, ids, change)
         : Effect.succeed<ChatUpdateResult>({ written: [], ruleRefusal: refusal })
-  ).pipe(Effect.withSpan('agents.commit-chat-update'))
+  ).pipe(removingFilesOfRefusedWrite, Effect.withSpan('agents.commit-chat-update'))
 
 /** {@link commitChatUpdate} once the files the change names are admitted. */
 const writeChatUpdates = (
@@ -308,6 +308,7 @@ const writeChatUpdates = (
     forgettingImageVariants(updateRecordWithSideEffects)({
       ...callerOf(caller),
       ...{ tableName, recordId, fields: change },
+      replacedFiles: { asks: 'person', userId: callerOf(caller).session.userId },
     }).pipe(
       Effect.map((written): RowUpdate =>
         written === undefined ? { kind: 'left' } : { kind: 'written', id: recordId }

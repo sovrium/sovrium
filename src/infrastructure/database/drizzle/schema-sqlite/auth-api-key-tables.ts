@@ -7,6 +7,7 @@
 
 // Split out of `auth-tables.ts` for its size ceiling; re-exported through `schema-sqlite.ts`.
 
+import { sql } from 'drizzle-orm'
 import { index, integer, text } from 'drizzle-orm/sqlite-core'
 import { users } from './auth-tables'
 import { authTable } from './table-helpers'
@@ -45,10 +46,15 @@ export const apiKeys = authTable(
     permissions: text('permissions'),
     scope: text('scope'),
     metadata: text('metadata'),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('apiKey_referenceId_idx').on(table.referenceId),
     index('apiKey_configId_idx').on(table.configId),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('apiKey_organizationId_idx')
+      .on(table.organizationId)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 

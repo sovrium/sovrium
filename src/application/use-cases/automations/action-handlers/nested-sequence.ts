@@ -7,6 +7,7 @@
 
 import {
   executedFromStored,
+  heldOutputOf,
   outputsOfStored,
   toleratedInStored,
   type StoredNestedStep,
@@ -50,6 +51,15 @@ export interface SequenceRun {
   /** Failures `continueOnError` let the sequence go past, at any depth inside it. */
   readonly tolerated: number
 }
+
+/** What a failed step says of its failure beside its text, carried up by the loop or path it ran in. */
+export type FailureFacts = Pick<ActionOutcome, 'refusedWrite' | 'rejection'>
+
+/** The {@link FailureFacts} of a failed step, as a spreadable overlay. */
+export const failureFactsOf = ({ refusedWrite, rejection }: FailureFacts): FailureFacts => ({
+  ...(refusedWrite === undefined ? {} : { refusedWrite }),
+  ...(rejection === undefined ? {} : { rejection }),
+})
 
 export const EMPTY_SEQUENCE: SequenceRun = {
   steps: [],
@@ -210,13 +220,16 @@ export const runNestedSequence = (input: SequenceInput): Promise<SequenceRun> =>
  * The sequence as it stood at the park: the steps it had run before its paused
  * one — every failure among them tolerated, since the sequence went on.
  */
-const priorRun = (prior: readonly StoredNestedStep[]): SequenceRun => ({
-  ...EMPTY_SEQUENCE,
-  steps: prior.map(executedFromStored),
-  tolerated: toleratedInStored(prior, false),
-  outputs: outputsOfStored(prior),
-  last: prior.at(-1)?.output,
-})
+const priorRun = (prior: readonly StoredNestedStep[]): SequenceRun => {
+  const last = prior.at(-1)
+  return {
+    ...EMPTY_SEQUENCE,
+    steps: prior.map(executedFromStored),
+    tolerated: toleratedInStored(prior, false),
+    outputs: outputsOfStored(prior),
+    last: last === undefined ? undefined : heldOutputOf(last),
+  }
+}
 
 /**
  * Re-enter a sequence where the run parked: its steps before the paused one
@@ -250,7 +263,7 @@ const resumeSequence = async (input: SequenceInput, resume: SequenceResume) => {
   const container = {
     frame,
     inner,
-    prior: { output: paused.output, nested: paused },
+    prior: { output: heldOutputOf(paused), nested: paused },
     resumedAt: resume.resumedAt,
     ...(resume.answer === undefined ? {} : { answer: resume.answer }),
   }

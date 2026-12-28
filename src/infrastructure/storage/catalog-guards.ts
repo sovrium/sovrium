@@ -32,11 +32,11 @@ import { findOtherStoredSpelling } from './key-spelling-catalog'
 import { attemptStorage, toStorageError } from './storage-attempt'
 import type {
   BucketBinding,
-  StorageService,
-  StoredFileFacts,
+  StorageMembers,
   StoredSpelling,
   StorageError,
 } from '@/application/ports/services/storage-service'
+import type { StoredFileFacts } from '@/application/ports/services/stored-file-owner'
 import type { StorageKeyComparison } from '@/domain/kernel/identity/storage-key'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
@@ -79,7 +79,7 @@ export const assertBucketBinding = (
 
 /** File metadata lookup shared by every provider — reads `system.file_storage_metadata`. */
 export const getMetadataFromCatalog =
-  (client: PortableDb): StorageService['Service']['getMetadata'] =>
+  (client: PortableDb): StorageMembers['getMetadata'] =>
   (key, bucket) =>
     attemptStorage(() => readFileMetadata(client, key)).pipe(
       Effect.flatMap((meta) =>
@@ -190,7 +190,12 @@ export const catalogFactsOf =
           try: async () => {
             const files = fileStorageMetadataTable()
             const rows = await client
-              .select({ key: files.key, mimeType: files.mimeType, uploadedBy: files.uploadedById })
+              .select({
+                key: files.key,
+                mimeType: files.mimeType,
+                size: files.size,
+                uploadedBy: files.uploadedById,
+              })
               .from(files)
               .where(and(inArray(files.key, [...keys]), eq(files.bucket, bucket), notClaimed()))
             return new Map(
@@ -200,6 +205,7 @@ export const catalogFactsOf =
                     row.key,
                     {
                       contentType: row.mimeType,
+                      size: row.size,
                       ...(row.uploadedBy === null ? {} : { uploadedBy: row.uploadedBy }),
                     },
                   ] as const

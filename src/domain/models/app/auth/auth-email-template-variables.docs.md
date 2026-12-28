@@ -30,7 +30,7 @@ Subjects and bodies replace these references:
 - `$otp`: the one-time sign-in code, in `emailOtp`.
 - `$codes`: the recovery codes, in `twoFactorBackupCodes`.
 - `$organizationName`: the organisation's name, in an invitation.
-- `$inviterName`: the name of the admin who sent an invitation.
+- `$inviterName`: the name of the person who sent an invitation. In an invitation to an organisation, the organisation's name when she has no name or her name holds her address.
 - `$appName`: the app's `displayName`, else its `name`.
 
 ## Constraints

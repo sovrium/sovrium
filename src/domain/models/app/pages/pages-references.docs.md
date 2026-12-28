@@ -30,7 +30,7 @@ pages:
 
 - `$record.<field>`: a field of the bound record. `$vars.<key>`: a variable of the page's `vars`. `$currentUser.<path>`: the signed-in person, per request (**The Signed-In Person on a Page**). `$t:<key>`: a translation, else the key itself.
 - `$session.<field>`: the signed-in person, filled in the browser. `$frontmatter.<key>`: a markdown page's frontmatter. `$design.colors.<name>`: a colour `design.colors` declares.
-- A `$design.colors.<name>` the design does not declare prints as written; `sovrium validate`, `start` and `build` warn, naming it; from 0.52.0 it is refused.
+- A `$design.colors.<name>` the design does not declare prints as written; `sovrium validate`, `start` and `build` warn, naming it; from 0.53.0 it is refused.
 - `$record.<field>.raw` prints the stored value (`12.5`, `true`) and may end each member of a fallback chain: `$record.paid_at.raw|$record.issued_on.raw`.
 
 ## Constraints on printed values

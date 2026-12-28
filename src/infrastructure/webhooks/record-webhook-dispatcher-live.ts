@@ -9,7 +9,7 @@
  * The live record-webhook dispatcher: the outbox scope a write's repositories
  * record into, and the delivery engine that empties the outbox.
  *
- * One delivery is a SERIES of attempts under one id:
+ * One delivery is a SERIES of attempts under one id (`webhook-delivery-series.ts`):
  *
  *  - wait for the webhook's in-flight bound, THEN claim the row (a lease, a
  *    compare-and-set — see `webhook-outbox-queries.ts`): a row is never held
@@ -21,7 +21,7 @@
  *    attempts it is `dead`. Either way one row lands in the delivery log;
  *  - otherwise the next retry waits a random share of its bound (1 s, 2 s,
  *    4 s … 60 s), or the `Retry-After` a busy receiver named, at most an hour.
- *    A retry due within {@link IN_PROCESS_RETRY_MS} is waited for here, holding
+ *    A retry due within `IN_PROCESS_RETRY_MS` is waited for here, holding
  *    the lease — an `Effect.retry` on a schedule, so a stopping server
  *    interrupts the wait instead of sitting it out; a later one is PARKED —
  *    `next_attempt_at` set, the lease released — and the sweep
@@ -39,50 +39,35 @@
  * then due again — delivery survives a crash or a restart, at least once.
  */
 
-import { Data, Duration, Effect, Fiber, Layer, Ref, Schedule, Semaphore } from 'effect'
+import { Effect, Fiber, Layer, Semaphore } from 'effect'
 import {
   RecordWebhookDispatcher,
   type OutboxSweepReport,
 } from '@/application/ports/services/record-webhook-dispatcher'
-import {
-  computeRetryDelay,
-  resolveRetryPolicy,
-  WEBHOOK_RETRY_STRATEGY,
-} from '@/domain/models/app/tables/webhooks'
-import { readSovriumDevRetryDelay } from '@/domain/models/process-env/dev-retry-delay'
+import { servesOrganizations } from '@/domain/models/app/auth/organizations-service'
 import { trackBackgroundRun } from '@/infrastructure/automations/background-runs'
-import { Database, type DatabaseService } from '@/infrastructure/database/drizzle/layer'
-import { logError, logInfo } from '@/infrastructure/logging/logger'
+import { Database } from '@/infrastructure/database/drizzle/layer'
+import { logError } from '@/infrastructure/logging/logger'
 import { ServerState, type ServerStateShape } from '@/infrastructure/server/server-state'
-import {
-  DELIVERY_TIMEOUT_MS,
-  attemptDelivery,
-  envLookupFor,
-  logDelivery,
-  type DeliveryOutcomeFields,
-  type TableWebhookPayload,
-} from './table-webhook-dispatch'
+import { DELIVERY_TIMEOUT_MS } from './table-webhook-dispatch'
 import { runAdmitted, type Refill } from './webhook-delivery-queue'
+import {
+  LEASE_MS,
+  outboxStep,
+  runSeries,
+  WebhookOutboxError,
+  type SeriesOutcome,
+} from './webhook-delivery-series'
 import { listDueDeliveries, listDueDeliveriesOf } from './webhook-outbox-due-queries'
 import { enqueue } from './webhook-outbox-enqueue'
 import {
   claimDelivery,
-  extendLease,
   listClaimableDeliveries,
-  parkDelivery,
-  settleDelivery,
   type OutboxCandidate,
-  type OutboxRow,
+  type OutboxDatabase,
 } from './webhook-outbox-leases'
 import { purgeSettled } from './webhook-outbox-retention'
 import type { App } from '@/domain/models/app'
-import type { Webhook } from '@/domain/models/app/tables/webhooks'
-
-/** A retry due within this many milliseconds is slept in-process; a later one is parked. */
-const IN_PROCESS_RETRY_MS = 10_000
-
-/** How long a claim holds a delivery before another process may take it. */
-const LEASE_MS = 30_000
 
 /** Attempts of one webhook in flight at once on this server. */
 const IN_FLIGHT_PER_WEBHOOK = 4
@@ -93,17 +78,9 @@ const SWEEP_BATCH = 100
 /** Deliveries of one webhook one sweep claims at most, so a backlog leaves room for the others. */
 const SWEEP_SHARE_PER_WEBHOOK = 25
 
-/** A delivery-engine step that failed: an outbox query, or a series that threw. */
-class WebhookOutboxError extends Data.TaggedError('WebhookOutboxError')<{
-  readonly cause: unknown
-}> {}
-
-/** How one series ended. */
-type SeriesOutcome = 'delivered' | 'retrying' | 'dead'
-
 /** What the engine runs over: the outbox's database, and the server whose bounds it keeps. */
 interface Engine {
-  readonly database: DatabaseService
+  readonly database: OutboxDatabase
   readonly state: ServerStateShape
 }
 
@@ -113,143 +90,10 @@ const permitFor = (state: ServerStateShape, row: OutboxCandidate): Semaphore.Sem
     Semaphore.makeUnsafe(IN_FLIGHT_PER_WEBHOOK)
   )
 
-/** The webhook a delivery is owed to, as the config declares it now. */
-const currentWebhook = (app: App, row: OutboxRow): Webhook | undefined => {
-  const webhook = app.tables
-    ?.find((table) => table.name === row.tableName)
-    ?.webhooks?.find((candidate) => candidate.name === row.webhookName)
-  return webhook === undefined || webhook.enabled === false ? undefined : webhook
-}
-
-/** Write the one delivery-log row of a settled series. */
-const logSettled = async (input: {
-  readonly database: DatabaseService
-  readonly webhook: Webhook
-  readonly row: OutboxRow
-  readonly outcome: DeliveryOutcomeFields
-  readonly attempts: number
-  readonly requestedAt: string
-}): Promise<void> => {
-  const { database, webhook, row, outcome, attempts } = input
-  const policy = resolveRetryPolicy(webhook.retry)
-  await logDelivery(database, {
-    webhookName: webhook.name,
-    tableName: row.tableName,
-    event: `record.${row.event}`,
-    url: webhook.url,
-    payload: row.payload as TableWebhookPayload,
-    requestedAt: input.requestedAt,
-    completedAt: new Date().toISOString(),
-    attemptCount: attempts,
-    // `retry_strategy` names the one backoff there is, only when retries are enabled.
-    retryStrategy: policy.maxAttempts > 0 ? WEBHOOK_RETRY_STRATEGY : undefined,
-    deliveryId: row.id,
-    ...outcome,
-  })
-}
-
-/** A step of the engine's own: an outbox query, the delivery log, one attempt over the wire. */
-const outboxStep = <A>(step: () => Promise<A>): Effect.Effect<A, WebhookOutboxError> =>
-  Effect.tryPromise({ try: step, catch: (cause) => new WebhookOutboxError({ cause }) })
-
-/** An attempt that failed with a retry due soon enough to wait for in-process. */
-class RetryAfter extends Data.TaggedError('RetryAfter')<{ readonly delayMs: number }> {}
-
-/**
- * The wait between two in-process attempts: the delay the failed attempt
- * computed, and nothing else. How many attempts a
- * series makes is the attempt's own decision (it settles `dead` when the
- * policy is spent), so the schedule itself never stops.
- */
-const everyAttempt: Schedule.Schedule<number, RetryAfter | WebhookOutboxError> = Schedule.forever
-
-const afterComputedDelay = Schedule.addDelay(everyAttempt, ({ input }) =>
-  Effect.succeed(Duration.millis(input._tag === 'RetryAfter' ? input.delayMs : 0))
-)
-
-/** One attempt of a claimed delivery, from the attempt count `attempts` holds. */
-const attemptOnce = (input: {
-  readonly database: DatabaseService
-  readonly app: App
-  readonly row: OutboxRow
-  readonly webhook: Webhook
-  readonly attempts: Ref.Ref<number>
-  readonly requestedAt: string
-}): Effect.Effect<SeriesOutcome, RetryAfter | WebhookOutboxError> =>
-  Effect.gen(function* () {
-    const { database, app, row, webhook, requestedAt } = input
-    const policy = resolveRetryPolicy(webhook.retry)
-    const outcome = yield* outboxStep(() =>
-      attemptDelivery(webhook, row.payload as TableWebhookPayload, envLookupFor(app.env), row.id)
-    )
-    const attempts = yield* Ref.updateAndGet(input.attempts, (before) => before + 1)
-    const record = { attemptCount: attempts, httpStatus: outcome.httpStatus, error: outcome.error }
-    if (outcome.status === 'success' || attempts >= 1 + policy.maxAttempts) {
-      const settled = outcome.status === 'success' ? 'delivered' : 'dead'
-      yield* outboxStep(() => settleDelivery(database, row.id, settled, record))
-      yield* outboxStep(() =>
-        logSettled({ database, webhook, row, outcome, attempts, requestedAt })
-      )
-      if (settled === 'dead') {
-        logInfo(
-          `[webhooks] delivery ${row.id} to '${webhook.name}' is dead after ${String(attempts)} attempts`
-        )
-      }
-      return settled
-    }
-    // The retry index is the number of retries made so far, plus this one. A
-    // busy receiver's `Retry-After` replaces the jittered curve, at most an hour;
-    // `SOVRIUM_DEV_RETRY_DELAY=max` makes every jittered wait its whole bound.
-    const delay = computeRetryDelay({
-      retryNumber: attempts,
-      httpStatus: outcome.httpStatus,
-      retryAfter: outcome.retryAfter,
-      now: Date.now(),
-      mode: readSovriumDevRetryDelay(process.env),
-      random: Math.random,
-    })
-    if (delay > IN_PROCESS_RETRY_MS) {
-      yield* outboxStep(() => parkDelivery(database, row.id, Date.now() + delay, record))
-      return 'retrying'
-    }
-    yield* outboxStep(() => extendLease(database, row.id, Date.now() + delay + LEASE_MS))
-    return yield* new RetryAfter({ delayMs: delay })
-  })
-
-/** Attempt a claimed delivery until it settles or parks. */
-const runSeries = (
-  database: DatabaseService,
-  app: App,
-  row: OutboxRow
-): Effect.Effect<SeriesOutcome, RetryAfter | WebhookOutboxError> =>
-  Effect.gen(function* () {
-    const webhook = currentWebhook(app, row)
-    if (webhook === undefined) {
-      yield* outboxStep(() =>
-        settleDelivery(database, row.id, 'dead', {
-          attemptCount: row.attemptCount,
-          httpStatus: undefined,
-          error: 'The webhook is no longer declared, or is disabled',
-        })
-      )
-      return 'dead' as const
-    }
-    const attempts = yield* Ref.make(row.attemptCount)
-    const requestedAt = new Date().toISOString()
-    // Only a `RetryAfter` is waited out and attempted again; an engine fault
-    // ends the series here, and the row keeps its lease until it expires.
-    return yield* attemptOnce({ database, app, row, webhook, attempts, requestedAt }).pipe(
-      Effect.retry({
-        schedule: afterComputedDelay,
-        while: (error) => error._tag === 'RetryAfter',
-      })
-    )
-  })
-
 /**
  * One series, bounded per webhook, its failure logged and absorbed. The row is
  * claimed only once the bound admits it; a row another claimant took, or that
- * settled or parked meanwhile, is left alone (`undefined`).
+ * settled or parked meanwhile, is left alone (`undefined`), as is one deleted since.
  */
 const seriesEffect = (
   { database, state }: Engine,
@@ -274,7 +118,7 @@ const seriesEffect = (
  * Refill a backlogged webhook's queue from the outbox, in a tracked background
  * fiber of its own: a write that waits for its deliveries never waits for one.
  */
-const refillFrom = (database: DatabaseService): Refill<OutboxCandidate> => ({
+const refillFrom = (database: OutboxDatabase): Refill<OutboxCandidate> => ({
   read: (webhook, limit, excludeIds) =>
     outboxStep(() => listDueDeliveriesOf(database, webhook, limit, excludeIds)),
   fork: (refill) =>
@@ -389,11 +233,17 @@ const deliverInBackground = (
 export const RecordWebhookDispatcherLive = Layer.effect(
   RecordWebhookDispatcher,
   Effect.gen(function* () {
-    const engine: Engine = { database: yield* Database, state: yield* ServerState }
+    const database = yield* Database
+    const state = yield* ServerState
+    const engineOf = (app: App): Engine => ({
+      database: { ...database, servesOrganizations: servesOrganizations(app) },
+      state,
+    })
     return RecordWebhookDispatcher.of({
       enqueue,
-      deliver: ({ app, deliveryIds, mode }) => deliverInBackground(engine, app, deliveryIds, mode),
-      deliverDue: (app, options) => sweepDueDeliveries(engine, app, options),
+      deliver: ({ app, deliveryIds, mode }) =>
+        deliverInBackground(engineOf(app), app, deliveryIds, mode),
+      deliverDue: (app, options) => sweepDueDeliveries(engineOf(app), app, options),
     })
   })
 )

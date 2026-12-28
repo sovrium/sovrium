@@ -14,20 +14,22 @@ import {
   type ReaderPageFacts,
 } from '@/application/ports/repositories/tables/view-state-repository'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type Dialect,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import { userViewState as userViewStatePg } from '@/infrastructure/database/drizzle/schema/view-state'
 import { userViewState as userViewStateSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/view-state'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
 import {
   isMissingUserAccessTable,
+  grantsWithinReach,
   userAccessTableSql,
 } from '@/infrastructure/database/sql/user-access-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 import type { SQL } from 'drizzle-orm'
 
 /**
@@ -91,7 +93,7 @@ interface FactRow {
  * type (`jsonb` and a `NULL` of the role arm would not unite).
  */
 const readerPageFactsQuery = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   userId: string,
   keys: readonly string[]
 ): Readonly<SQL> => {
@@ -108,7 +110,7 @@ const readerPageFactsQuery = (
           keys.map((key) => sql`${key}`),
           sql`, `
         )
-  return sql`SELECT DISTINCT 'role' AS ${sql.identifier('kind')}, ${sql.identifier('role')} AS ${sql.identifier('name')}, ${noState} AS ${sql.identifier('state')} FROM ${userAccessTableSql(dialect)} WHERE ${user} = ${userId} UNION ALL SELECT 'kept', ${sql.identifier('view_key')}, ${state} FROM ${viewStateTableSql(dialect)} WHERE ${user} = ${userId} AND ${sql.identifier('view_key')} IN (${inKeys})`
+  return sql`SELECT DISTINCT 'role' AS ${sql.identifier('kind')}, ${sql.identifier('role')} AS ${sql.identifier('name')}, ${noState} AS ${sql.identifier('state')} FROM ${userAccessTableSql(dialect)} WHERE ${user} = ${userId}${grantsWithinReach(dialect)} UNION ALL SELECT 'kept', ${sql.identifier('view_key')}, ${state} FROM ${viewStateTableSql(dialect)} WHERE ${user} = ${userId} AND ${sql.identifier('view_key')} IN (${inKeys})`
 }
 
 /** The rows of {@link readerPageFactsQuery} as the port answers them. */
@@ -135,7 +137,7 @@ const factsOf = (rows: readonly FactRow[]): ReaderPageFacts => ({
  */
 const readFacts = async (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   userId: string,
   keys: readonly string[]
 ): Promise<ReaderPageFacts> => {
@@ -162,7 +164,7 @@ const readFacts = async (
   }
 }
 
-const members: MembersOverDatabase<typeof ViewStateRepository> = {
+const members: MembersWithinBoundary<typeof ViewStateRepository> = {
   read: (db) => (userId, key) =>
     wrap(() => db.select(ROW).from(userViewState).where(hers(userId, key)).limit(1)).pipe(
       Effect.map((rows) => {
@@ -204,4 +206,4 @@ const members: MembersOverDatabase<typeof ViewStateRepository> = {
     ).pipe(Effect.map((rows) => (rows as readonly unknown[]).length > 0)),
 }
 
-export const ViewStateRepositoryLive = layerOverDatabase(ViewStateRepository, members)
+export const ViewStateRepositoryLive = layerWithinOrganization(ViewStateRepository, members)

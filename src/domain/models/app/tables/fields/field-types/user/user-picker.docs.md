@@ -33,7 +33,7 @@ tables:
 - The picker reads `GET /api/users/directory`: people by name and avatar, never email, never an agent.
 - The directory answers a signed-in person only when the app gives her a reason to pick: a `user` field she may write on a table she may create or update in, presence shown to her role (**Presence**), or a page listing the directory. Otherwise `404`. Not signed in: `401`.
 - Refused with `400` naming the limit: a search `q` over 200 characters, a `filter` over 8,192, a `table` or `field` over 256.
-- With `auth.scopeTables`, it lists only people sharing a scope record with her, herself included. Nobody for a person with no assignment; everyone for an admin.
+- With `auth.scopeTables`, it lists only people sharing a scope record with her, herself included. Nobody for a person with no assignment; everyone for an admin, signed in with a passkey when `auth.passkeys.requireForAdmin` is on.
 - A picker for a field with `candidates` asks `?table=<table>&field=<field>` and gets its candidates. `404` for a field she may not write, one that is not a `user` field, or a table or field the app does not have.
 
 ## Prove it live

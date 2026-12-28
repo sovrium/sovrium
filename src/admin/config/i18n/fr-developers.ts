@@ -20,7 +20,7 @@ export default {
   'admin.api.auth.heading': 'Authentification',
   'admin.api.auth.blurb':
     'Session Better Auth (cookie de connexion). Une requête envoyée depuis ce navigateur, connecté en tant qu’administrateur, est authentifiée automatiquement.',
-  'admin.api.keys.heading': 'Clés API',
+  'admin.api.keys.heading': 'Clés d’API',
   'admin.api.keys.blurb':
     'Un script n’a pas de session de navigateur. Donne-lui plutôt une clé de longue durée et envoie-la dans l’en-tête x-api-key.',
   'admin.api.keys.link': 'Gérer les clés',

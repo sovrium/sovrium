@@ -11,8 +11,8 @@ import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-
 import { recordComments as recordCommentsPg } from '@/infrastructure/database/drizzle/schema/record-comments'
 import { recordComments as recordCommentsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/record-comments'
 import { activeCommentById } from './comment-query-predicates'
+import type { TenantDatabase } from '../statement/tenant-relation'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
-import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 const recordComments = resolveDialectSchema(recordCommentsPg, recordCommentsSqlite)
 
@@ -24,7 +24,7 @@ type CommentStatus = 'approved' | 'pending' | 'rejected'
  * moderation status — what a delete decides on and announces.
  */
 export function getCommentForAuth(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   config: {
     readonly session: Readonly<Session>
     readonly commentId: string
@@ -53,7 +53,7 @@ export function getCommentForAuth(
             status: recordComments.status,
           })
           .from(recordComments)
-          .where(activeCommentById(commentId))
+          .where(activeCommentById(dialect, commentId))
           .limit(1),
       catch: (error) => new DatabaseError('Failed to get comment', error),
     })

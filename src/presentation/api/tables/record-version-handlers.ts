@@ -49,7 +49,7 @@ import { guardForTable } from './row-level-guard'
 import { readRuleAdmits } from './row-level-read-helpers'
 import { maskUnreadableUniqueConflict } from './unique-conflict-mask'
 import type { App, Table } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
 
 /** The 401 the history read answers a caller who has not signed in. */
@@ -275,7 +275,7 @@ const labelAnswer = (request: VersionRequest) =>
 const versionRoute = (
   c: Context,
   app: App,
-  program: (request: VersionRequest) => Effect.Effect<Response, never, DomainServices>
+  program: (request: VersionRequest) => Effect.Effect<Response, never, RequestServices>
 ) => {
   if (!getSessionContext(c)) return Promise.resolve(signInRequired(c))
   const table = findTableByIdOrName(app.tables, c.req.param('tableId')!)

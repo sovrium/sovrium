@@ -12,6 +12,7 @@ import {
   type AdminBucketFileRow,
   type AdminBucketFilesListFilters,
   type AdminBucketFilesScope,
+  type AdminBucketUploadRow,
 } from '@/application/ports/repositories/buckets/admin-bucket-files-repository'
 import {
   CHAT_ATTACHMENT_KEY_PREFIX,
@@ -32,6 +33,11 @@ import {
   startsWithLiteral,
 } from '@/infrastructure/database/sql/dialect-sql-helpers'
 import { bucketFileRuleCondition } from '@/infrastructure/database/table-queries/bucket-file-rule-condition'
+import { ownedWithinReach } from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  withinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { notClaimed } from '@/infrastructure/storage/catalog-claim'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
@@ -88,16 +94,9 @@ const buildTypeConditions = (filters: AdminBucketFilesListFilters): ReadonlyArra
  * Build the optional `?q=` free-text predicate: the term occurs in `filename`
  * OR in the storage `key`.
  *
- * {@link searchAnyColumn} rather than {@link startsWithLiteral} above it,
- * because this term carries an OPERATOR's prose rather than a machine mimeType
- * prefix — so it folds case where the type knob pointedly does not, and matches
- * anywhere in the value rather than only at its start. It is the one portable
- * spelling of the properties the contract promises:
- * `lower(col) LIKE lower(pattern)` (bare `LIKE` is case-SENSITIVE on Postgres
- * and case-INSENSITIVE on SQLite, and `ILIKE` does not exist on SQLite), `%` /
- * `_` escaped so `50%` finds the files containing `50%` instead of every file in
- * the bucket, and an ESCAPE clause declared explicitly rather than left to two
- * dialects that disagree about the default.
+ * {@link searchAnyColumn} rather than {@link startsWithLiteral} above it: this
+ * term carries an operator's prose, so it folds case and matches anywhere, with
+ * `%` and `_` escaped.
  *
  * `mimeType` is deliberately NOT searched — the `type` knob owns that, and a
  * term leaking into it would make `?type=image/&q=png` answer a question the
@@ -249,20 +248,23 @@ const buildCursorConditions = (filters: AdminBucketFilesListFilters): ReadonlyAr
  */
 const listFilesImpl = async (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   filters: AdminBucketFilesListFilters
 ): Promise<ReadonlyArray<AdminBucketFileRow>> => {
   const files = fileStorageMetadataTable()
+  const foldedKey = sql`lower(${files.key})`
   // All three knobs AND together. The search sits INSIDE the same WHERE as the
   // cursor seek, which is what makes the `limit + 1` overfetch an overfetch of
   // MATCHES — so `nextCursor` walks the match stream and terminates on it,
   // rather than offering pages a six-result search does not have.
   const conditions = [
     scopeCondition(dialect, filters.scope),
+    ownedWithinReach(dialect, files.organizationId),
     // A chat attachment is its uploader's alone, a comment's file its thread's:
     // the file browser lists neither.
     not(startsWithLiteral(files.key, CHAT_ATTACHMENT_KEY_PREFIX)),
     not(startsWithLiteral(files.key, COMMENT_ATTACHMENT_KEY_PREFIX)),
+    ...(filters.exceptFolders ?? []).map((folder) => not(startsWithLiteral(foldedKey, folder))),
     ...buildTypeConditions(filters),
     ...buildSearchConditions(filters),
     ...(filters.keyPrefix === undefined ? [] : [startsWithLiteral(files.key, filters.keyPrefix)]),
@@ -297,84 +299,85 @@ const listFilesImpl = async (
   return rows as ReadonlyArray<AdminBucketFileRow>
 }
 
+/** What every sum counts: the files whose bytes are stored, of the caller's organisation. */
+const storedWithinReach = (dialect: TenantDialect): SQL | undefined =>
+  and(notClaimed(), ownedWithinReach(dialect, fileStorageMetadataTable().organizationId))
+
+/** How many files, and their bytes. */
+const fileSums = () => ({
+  files: sql<unknown>`count(*)`,
+  bytes: sql<unknown>`coalesce(sum(${fileStorageMetadataTable().size}), 0)`,
+})
+
+/** {@link fileSums} over the files of `where` the caller reaches, all of them without one. */
+const sumFiles = async (db: PortableDb, dialect: TenantDialect, where?: SQL) => {
+  const rows = await db
+    .select(fileSums())
+    .from(fileStorageMetadataTable())
+    .where(and(where, storedWithinReach(dialect)))
+  return { files: toFiniteCount(rows[0]?.files), bytes: toFiniteCount(rows[0]?.bytes) }
+}
+
 const members: MembersOverDatabase<typeof AdminBucketFilesRepository> = {
-  listFiles: (db, dialect) => (filters) => wrap(async () => listFilesImpl(db, dialect, filters)),
+  listFiles: (db, dialect) => (filters) =>
+    withinBoundary(dialect, (limited) => wrap(async () => listFilesImpl(db, limited, filters))),
 
   sumTotalBytes: (db, dialect) => (scope) =>
-    wrap(async () => {
-      const files = fileStorageMetadataTable()
-      const rows = (await db
-        .select({ total: sql<number | string | null>`COALESCE(SUM(${files.size}), 0)` })
-        .from(files)
-        .where(scopeCondition(dialect, scope))) as ReadonlyArray<{ total: number | string | null }>
-      return toFiniteCount(rows[0]?.total)
-    }),
+    withinBoundary(dialect, (limited) =>
+      wrap(async () => (await sumFiles(db, limited, scopeCondition(limited, scope))).bytes)
+    ),
 
-  usageByBucket: (db) =>
-    wrap(async () => {
-      const files = fileStorageMetadataTable()
-      const rows = await db
-        .select({
-          bucket: files.bucket,
-          fileCount: sql<unknown>`count(*)`,
-          totalBytes: sql<unknown>`coalesce(sum(${files.size}), 0)`,
-        })
-        .from(files)
-        .where(notClaimed())
-        .groupBy(files.bucket)
-      return rows.map((row) => ({
-        bucket: row.bucket,
-        fileCount: toFiniteCount(row.fileCount),
-        totalBytes: toFiniteCount(row.totalBytes),
-      }))
-    }),
-
-  listRecordAttachmentLinks: (db, dialect) => (app) =>
-    listRecordAttachmentLinks({ client: db, dialect }, app),
-
-  listUploadsSince: (db) => (since) =>
-    wrap(async () => {
-      // Upload-series source. `createdAt` is bound as a `Date`, which drizzle
-      // renders as a timestamptz comparison on Postgres and as epoch-ms on
-      // SQLite (`timestamp_ms` mode) — the same binding the file-browser's
-      // date cursor already relies on.
-      const files = fileStorageMetadataTable()
-      return (await db
-        .select({ size: files.size, createdAt: files.createdAt })
-        .from(files)
-        .where(and(gte(files.createdAt, since), notClaimed()))) as ReadonlyArray<{
-        size: number
-        createdAt: Date | string | number
-      }>
-    }),
-
-  summariseCatalog: (db) =>
-    wrap(async () => {
-      const files = fileStorageMetadataTable()
-      const rows = await db
-        .select({
-          files: sql<unknown>`count(*)`,
-          bytes: sql<unknown>`coalesce(sum(${files.size}), 0)`,
-        })
-        .from(files)
-        .where(notClaimed())
-      return { files: toFiniteCount(rows[0]?.files), bytes: toFiniteCount(rows[0]?.bytes) }
-    }),
-
-  summariseUploadsBetween:
-    (db) =>
-    ({ from, to }) =>
+  usageByBucket: (db, dialect) =>
+    withinBoundary(dialect, (limited) =>
       wrap(async () => {
         const files = fileStorageMetadataTable()
         const rows = await db
-          .select({
-            files: sql<unknown>`count(*)`,
-            bytes: sql<unknown>`coalesce(sum(${files.size}), 0)`,
-          })
+          .select({ bucket: files.bucket, ...fileSums() })
           .from(files)
-          .where(and(gte(files.createdAt, from), lt(files.createdAt, to), notClaimed()))
-        return { files: toFiniteCount(rows[0]?.files), bytes: toFiniteCount(rows[0]?.bytes) }
-      }),
+          .where(storedWithinReach(limited))
+          .groupBy(files.bucket)
+        return rows.map((row) => ({
+          bucket: row.bucket,
+          fileCount: toFiniteCount(row.files),
+          totalBytes: toFiniteCount(row.bytes),
+        }))
+      })
+    ),
+
+  listRecordAttachmentLinks: (db, dialect) => (app) =>
+    withinBoundary(dialect, (limited) =>
+      listRecordAttachmentLinks({ client: db, dialect: limited }, app)
+    ),
+
+  listUploadsSince: (db, dialect) => (since) =>
+    withinBoundary(dialect, (limited) =>
+      wrap(async () => {
+        // Upload-series source. `createdAt` is bound as a `Date`, which drizzle
+        // renders as a timestamptz comparison on Postgres and as epoch-ms on
+        // SQLite (`timestamp_ms` mode) — the same binding the file-browser's
+        // date cursor already relies on.
+        const files = fileStorageMetadataTable()
+        return (await db
+          .select({ size: files.size, createdAt: files.createdAt })
+          .from(files)
+          .where(
+            and(gte(files.createdAt, since), storedWithinReach(limited))
+          )) as ReadonlyArray<AdminBucketUploadRow>
+      })
+    ),
+
+  summariseCatalog: (db, dialect) =>
+    withinBoundary(dialect, (limited) => wrap(() => sumFiles(db, limited))),
+
+  summariseUploadsBetween:
+    (db, dialect) =>
+    ({ from, to }) =>
+      withinBoundary(dialect, (limited) =>
+        wrap(() => {
+          const { createdAt } = fileStorageMetadataTable()
+          return sumFiles(db, limited, and(gte(createdAt, from), lt(createdAt, to)))
+        })
+      ),
 }
 
 /**
@@ -383,10 +386,9 @@ const members: MembersOverDatabase<typeof AdminBucketFilesRepository> = {
  * Three dialect-aware reads over `system.file_storage_metadata` backing the
  * admin bucket file browser and the storage overview's upload series. All
  * projection / cursor / pagination / bucketing logic lives in the application
- * layer; this layer emits only raw queries. Dialect
- * resolution is handled by the per-call `fileStorageMetadataTable()` selector
- * (PG `system.file_storage_metadata` vs SQLite flat
- * `system_file_storage_metadata`).
+ * layer; this layer emits only raw queries. Dialect resolution is handled by
+ * the per-call `fileStorageMetadataTable()` selector (PG
+ * `system.file_storage_metadata` vs SQLite flat `system_file_storage_metadata`).
  *
  * Every listing is scoped to one bucket (the `bucket` column each upload
  * records); the built-in `system` bucket's scope also takes the keys linked to

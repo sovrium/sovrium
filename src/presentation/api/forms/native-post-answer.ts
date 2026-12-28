@@ -253,6 +253,24 @@ const pageLanguageOf = (html: string): string | undefined =>
   /<html\b[^>]*\slang="([^"]+)"/.exec(html)?.[1]
 
 /**
+ * The page a native post came from, drawn again with what was typed and a
+ * notice above its form, in `words` for the page drawn; `undefined` when there
+ * is no page to draw, or it no longer draws the form.
+ */
+export async function pageWithNotice(
+  c: Context,
+  posted: { readonly formName: string; readonly answers: Readonly<Record<string, unknown>> },
+  words: (html: string) => string
+): Promise<Pick<PostedPage, 'html' | 'headers'> | undefined> {
+  const { formName, answers } = posted
+  const drawn = await drawPostedPage(c, answers)
+  if (drawn === undefined) return undefined
+  const page = markRefusedFields(drawn.html, formName, { errors: [], answers, page: drawn.page })
+  const html = page === undefined ? undefined : withFormNotice(page, formName, words(page))
+  return html === undefined ? undefined : { html, headers: drawn.headers }
+}
+
+/**
  * A native post over the form's rate limit: its page drawn again, the answers
  * typed back, and the limit's notice above the form in the page's language,
  * as a `429` carrying `Retry-After` — or `undefined` when it is no such post,
@@ -267,23 +285,14 @@ async function answerRateLimitedNativePost(
     readonly answers: Readonly<Record<string, unknown>>
   }
 ): Promise<Response | undefined> {
-  const { failure } = refused
+  const { failure, answers } = refused
   if (refused.isJsonClient || !(failure instanceof FormRateLimitedError)) return undefined
-  const drawn = await drawPostedPage(c, refused.answers)
-  const answered =
-    drawn === undefined
-      ? undefined
-      : markRefusedFields(drawn.html, formName, {
-          errors: [],
-          answers: refused.answers,
-          page: drawn.page,
-        })
-  if (answered === undefined) return undefined
-  const message = resolveInterpreterString('forms.rateLimited', pageLanguageOf(answered))
-  const html = withFormNotice(answered, formName, message)
-  if (html === undefined) return undefined
-  return c.html(html, 429, {
-    ...drawn?.headers,
+  const page = await pageWithNotice(c, { formName, answers }, (html) =>
+    resolveInterpreterString('forms.rateLimited', pageLanguageOf(html))
+  )
+  if (page === undefined) return undefined
+  return c.html(page.html, 429, {
+    ...page.headers,
     'Retry-After': String(failure.retryAfterSec),
   })
 }

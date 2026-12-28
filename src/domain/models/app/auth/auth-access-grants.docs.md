@@ -45,11 +45,12 @@ Automations use the `auth` actions. A change applies on the account's next reque
 
 ## Constraints
 
-- Every route answers `404` to anyone but an admin, the grant's own holder included.
+- Every route answers `404` to anyone but an admin, the grant's own holder included. With `auth.passkeys.requireForAdmin` on, so does an admin's password session or API key.
 - A `user_id` no account holds, or a record id that is not a record of `table_slug`, answers `400` naming it. Nothing is stored.
 - A record in the trash cannot be granted. A grant that already names a record keeps it through the trash, and a restore gives the access back.
 - One account holds one grant per table and role. Minting another adds the records to it and answers `200`. Changing `role` to one the account already holds on that table folds the two: the older grant keeps its id.
-- A `PATCH` naming `user_id` or `table_slug` is refused. Revoke and mint a new grant instead.
+- A `PATCH` takes `record_ids` and `role`, under `fields`. Another name answers `400` naming it: for another `user_id` or `table_slug`, revoke and mint a new grant. A role alone changes on every record of the grant.
+- In an app serving customer organisations, a grant opens records of one organisation, and its role counts there alone. Naming records of two answers `400`: mint one grant for each.
 - With no `scopeTables`, the list is empty and minting answers `404`.
 - A listed grant reads back `user_email` and `user_name` (absent when the account no longer exists) and `record_labels`, one per entry of `record_ids`: the record's first `single-line-text` field that is not `writeOnly`, or the id. `?user_email=` ignores case; `?table_slug=&record_id=` answers who holds one record. Scope tables use generated text ids, so the record routes take a text id there.
 

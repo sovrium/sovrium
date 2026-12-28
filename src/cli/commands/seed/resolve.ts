@@ -37,22 +37,18 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { Effect } from 'effect'
-import { StorageService } from '@/application/ports/services'
-import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { cleanRichTextValues } from '@/domain/models/app/tables/record-write-values-validation'
-import { assetFileName } from '@/domain/models/seed'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { mergeKeyEqualsSqlOn } from '@/infrastructure/database/sql/translatable-value-sql'
-import { tableIdentifier } from '@/infrastructure/database/table-queries/statement/validation'
-import { buildSeededStorageKey } from '@/infrastructure/storage/upload-key'
-import { SeedStorageLive } from './database'
+import { tenantRelation } from '@/infrastructure/database/table-queries/statement/tenant-relation'
+import { seedAssetStore, uploadAsset, type AssetTarget, type SeedAssetStore } from './asset-store'
+import { SeedResolutionError } from './resolution-error'
 import type { SeedTableConfig } from '@/application/use-cases/seed/seed-config'
 import type { PlannedSeedTable, SeedPlan } from '@/application/use-cases/seed/seed-plan'
 import type { SeedValue } from '@/application/use-cases/seed/seed-values'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
+import type { TenantDialect } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /** Record ids observed so far, keyed by table and seed key. */
 export type SeedKeyIndex = ReadonlyMap<string, string | number>
@@ -98,15 +94,12 @@ export interface Resolved<T> {
   readonly index: SeedKeyIndex
 }
 
-/** Refusal raised while resolving a value — its message is printed verbatim. */
-export class SeedResolutionError extends Error {}
-
 /** Everything value resolution needs beyond the value itself. */
 export interface SeedResolveContext {
   /** The client the run reads existing rows through. */
   readonly client: PortableDb
-  /** The dialect that client speaks. */
-  readonly dialect: Dialect
+  /** The dialect that client speaks, limited to the organisation the run seeds. */
+  readonly dialect: TenantDialect
   readonly plan: SeedPlan
   readonly tables: readonly SeedTableConfig[]
   readonly seedDir: string
@@ -124,23 +117,6 @@ export interface SeedResolveContext {
    */
   readonly assetStore?: SeedAssetStore | undefined
 }
-
-/** Memoises the storage service's build; each run memoises its own. */
-const cachedStorage = Effect.cached(Effect.provide(Effect.service(StorageService), SeedStorageLive))
-
-/** Stores the `@asset:` files of one run: the run's one storage service, built on first use. */
-export interface SeedAssetStore {
-  readonly storage: Effect.Success<typeof cachedStorage>
-}
-
-/**
- * One storage service for a whole run, built on the first file it stores and
- * reused for every file after it — not one build per file. Nothing is built for
- * a run that stores no file: the build is cached, and runs on first use. A
- * build that fails fails every upload the same way, as each per-file build
- * did. The service holds no resource to release.
- */
-export const seedAssetStore = (): SeedAssetStore => ({ storage: Effect.runSync(cachedStorage) })
 
 /** The id behind one `@user:<email>`. Planning already refused an unknown one. */
 const resolveAccountId = (context: SeedResolveContext, email: string): string => {
@@ -171,49 +147,6 @@ const foldSequential = <T, R>(
       }),
     Promise.resolve({ value: [], index })
   )
-
-/** Where one seeded file goes: its bucket, its layer folder, and the slot it fills. */
-interface AssetTarget {
-  readonly bucket: string
-  readonly dir: string
-  readonly table: string
-  readonly key: string
-  readonly field: string
-  /** Whether the file is stored, or only its key worked out. */
-  readonly store: boolean
-}
-
-/**
- * Upload one `seed/assets/<path>` into the bucket its field declares — the
- * built-in `system` bucket for a field that names none — and return the bare
- * storage key. The read path resolves the key through the same bucket, so a
- * file stored anywhere else would never be found.
- *
- * The key ends with the file's own name, never its folder, and its prefix is
- * derived from the slot and the bytes (`buildSeededStorageKey`), so a replay of
- * the same file into the same slot stores the same key.
- */
-const uploadAsset = async (
-  store: SeedAssetStore,
-  target: AssetTarget,
-  path: string,
-  position: number
-): Promise<string> => {
-  const source = Bun.file(`${target.dir}/assets/${path}`)
-  if (!(await source.exists())) {
-    throw new SeedResolutionError(`asset "${path}" not found in ${target.dir}/assets`)
-  }
-  const filename = assetFileName(path)
-  const bytes = new Uint8Array(await source.arrayBuffer())
-  const key = buildSeededStorageKey({ ...target, position, filename, bytes })
-  if (!target.store) return key
-  // Promise-shaped: the record writer awaits each upload.
-  return Effect.runPromise(
-    Effect.flatMap(store.storage, (service) =>
-      service.upload(key, bytes, inferMimeFromKey(filename), target.bucket)
-    )
-  ).then(() => key)
-}
 
 const findConfig = (
   tables: readonly SeedTableConfig[],
@@ -262,7 +195,7 @@ const findExistingId = async (
   const rows = await executeRawOn(
     dialect.kind,
     client,
-    sql`SELECT id FROM ${tableIdentifier(tableName)} WHERE ${predicate} ORDER BY id LIMIT 1`
+    sql`SELECT id FROM ${tenantRelation(dialect, tableName)} WHERE ${predicate} ORDER BY id LIMIT 1`
   )
   const id = rows[0]?.id
   return typeof id === 'string' || typeof id === 'number' ? id : undefined

@@ -37,9 +37,13 @@ import {
   type AdminAutomationRunRow,
   type AdminAutomationsDatabaseError,
 } from '@/application/ports/repositories/automations/admin-automations-repository'
-import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import { type AutomationUnkeptRunRepository } from '@/application/ports/repositories/automations/automation-unkept-run-repository'
 import { adminNestedSteps } from '@/application/use-cases/automations/run/nested-step-record'
+import {
+  judgeOf,
+  maskedRunRow,
+  runMasksOf,
+} from '@/application/use-cases/automations/run-password-view'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import { DAY_MS } from '@/domain/kernel/time/durations'
 import {
@@ -65,13 +69,18 @@ import {
   rowTimestampMs,
   tallyRuns,
 } from './automations-overview-tally'
+import { runDetailAsRead } from './automations-run-detail-read'
 import { buildAdminRunItem, runFailureAttribution, toIso } from './automations-run-item'
 import { runsResultFacts, tallyRunCounts } from './automations-run-labels'
 import { failedStepOf, readStepLogs, stepTimingOf } from './automations-run-step-facts'
 import { encodeRunsCursor, runsListFilters } from './automations-runs-query'
 import { unkeptRunHoursSince } from './automations-unkept-runs'
+import { withShownErrorsSearched } from './runs-error-search'
 import type { ConsoleLanguage } from './operator-language'
+import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { SubmissionRunsFilter } from '@/application/ports/repositories/automations/submission-runs-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { RunHistoryJudge } from '@/application/ports/services/run-history-judge'
 import type { App } from '@/domain/models/app'
 
 // ─── Overview use case ──────────────────────────────────────────────────────────
@@ -102,7 +111,7 @@ export const buildAutomationsOverview = (
 ): Effect.Effect<
   AutomationsOverviewOutcome,
   AdminAutomationsDatabaseError,
-  AdminAutomationsRepository | AutomationUnkeptRunRepository
+  AdminAutomationsRepository | AutomationUnkeptRunRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminAutomationsRepository
@@ -232,13 +241,23 @@ export const buildAdminRunsList = (
   app: App,
   input: AdminRunsListInput,
   language: ConsoleLanguage
-): Effect.Effect<AdminRunsListOutcome, AdminAutomationsDatabaseError, AdminAutomationsRepository> =>
+): Effect.Effect<
+  AdminRunsListOutcome,
+  AdminAutomationsDatabaseError,
+  AdminAutomationsRepository | AutomationRunRepository | OrganizationBoundary | RunHistoryJudge
+> =>
   Effect.gen(function* () {
     const repo = yield* AdminAutomationsRepository
-    const filters = runsListFilters(app, input)
+    const filters = yield* withShownErrorsSearched(app, runsListFilters(app, input))
     const rows = yield* repo.listAdminRuns(filters)
     const counts = tallyRunCounts(yield* repo.countAdminRunsByStatus(filters))
-    const pageRows = rows.slice(0, input.limit)
+    const judge = yield* judgeOf(app)
+    const page = rows.slice(0, input.limit)
+    const masks = yield* runMasksOf(
+      judge,
+      page.map((run) => ({ run }))
+    )
+    const pageRows = page.map((row, at) => maskedRunRow(row, masks[at]!))
     // How far each run got: ONE grouped count over the page's step rows.
     const steps = yield* repo.countStepsByRunIds(pageRows.map((row) => row.id))
     const items = pageRows.map((row) =>
@@ -336,23 +355,17 @@ export const buildAdminRunDetail = (
 ): Effect.Effect<
   AdminRunDetailOutcome,
   AdminAutomationsDatabaseError,
-  AdminAutomationsRepository | AutomationRunRepository
+  AdminAutomationsRepository | AutomationRunRepository | OrganizationBoundary | RunHistoryJudge
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminAutomationsRepository
 
-    const row = yield* repo.findAdminRunById(runId)
-    if (row === undefined) {
+    const found = yield* repo.findAdminRunById(runId)
+    if (found === undefined) {
       return { _tag: 'NotFound' } as const
     }
 
-    // Fetch the per-step I/O rows (best-effort: a step read failure degrades to
-    // an empty step list rather than failing the whole detail read).
-    const runRepo = yield* AutomationRunRepository
-    const stepRows = yield* runRepo.findStepsByRunId(runId).pipe(
-      // effect-swallow: stated two lines up — the run's own row has already been read and IS the answer; the per-step I/O is detail, and losing it degrades the detail view rather than failing it.
-      Effect.orElseSucceed(() => [] as const)
-    )
+    const { run: row, steps: stepRows } = yield* runDetailAsRead(app, found)
     const stepLabel = stepLabels(app, row.automationName)
     const steps = stepRows
       .map((stepRow) => ({ ...buildAdminRunStep(stepRow), ...stepTimingOf(stepRow) }))

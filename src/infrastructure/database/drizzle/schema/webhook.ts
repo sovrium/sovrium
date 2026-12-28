@@ -60,6 +60,7 @@ export const webhookDeliveries = systemSchema.table(
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     nextRetryAt: timestamp('next_retry_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('webhook_deliveries_webhookId_idx').on(table.webhookId),
@@ -95,6 +96,7 @@ export const webhookOutbox = systemSchema.table(
     lastError: text('last_error'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     settledAt: timestamp('settled_at', { withTimezone: true }),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('webhook_outbox_status_nextAttemptAt_idx').on(table.status, table.nextAttemptAt),

@@ -29,7 +29,9 @@
  * A multipart body that cannot be read whole (it broke off, it is not the
  * multipart it claims, or its text answers run past what a form post carries)
  * is refused: taken as an empty answer, it would store or save a submission
- * without the answers its sender typed.
+ * without the answers its sender typed. So is one carrying a file more than a
+ * field takes (`filesPerField`), or a file under a name the form does not
+ * declare: it is stopped as that file starts, its content never read.
  *
  * The idempotency key field (`_idempotency`) is still in the result: the
  * submission route reads it, and every other reader takes
@@ -41,14 +43,18 @@ import {
   readStorageRoom,
 } from '@/application/use-cases/buckets/bucket-file-programs'
 import { uploadReceivers } from '@/application/use-cases/buckets/upload-receiving'
+import { isJsonMediaType, mediaTypeOf } from '@/domain/kernel/format/media-type'
+import { resolveFormBucket } from '@/domain/models/app/app-form-bucket-service'
+import { filesPerField } from '@/domain/models/app/forms/form-file-count-service'
 import { withoutIdempotencyField } from '@/presentation/api/runtime/idempotency-key'
+import { createFileCount, fieldOfPart } from '@/presentation/api/runtime/multipart-file-count'
 import { multipartBoundaryOf } from '@/presentation/api/runtime/multipart-stream'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import { readMultipartFormBody } from '@/presentation/api/runtime/streamed-multipart-body'
 import { fileCapOf, fileTooLargeRefusal } from './file-upload-admission'
-import { resolveFormBucket } from './file-upload-handler'
 import {
+  respondFileNotTaken,
   respondRefusedFile,
   respondUnreadableBody,
   respondUploadsInProgress,
@@ -56,6 +62,7 @@ import {
 import type { StorageRoom } from '@/application/use-cases/buckets/bucket-file-programs'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
+import type { FileCountStop } from '@/presentation/api/runtime/multipart-file-count'
 import type { FormBodyRead } from '@/presentation/api/runtime/streamed-multipart-body'
 import type { Context } from 'hono'
 
@@ -89,21 +96,22 @@ const normalisedFields = (raw: Readonly<Record<string, unknown>>): Record<string
       })
   )
 
-/** No field names a cap: a file is read to the route's own body limit. */
-const uncapped = (): undefined => undefined
+/** What a submission's files are held to as they arrive. */
+interface FileLimits {
+  /** The largest file each part may carry, by the name it is posted under. */
+  readonly capOf: (name: string) => number | undefined
+  /** How many files each field takes; a name that is not there takes none. */
+  readonly takes: ReadonlyMap<string, number>
+  readonly room?: StorageRoom | undefined
+}
 
-/**
- * The body's fields, or a file past its field's cap. `capOf` names the largest
- * file each field takes; a multipart body stops reading at the first file
- * past it.
- */
+/** The body's fields, or why a multipart body stopped being read at one of its files. */
 const readSubmissionFields = async (
   c: Context,
-  capOf: (field: string) => number | undefined,
-  room?: StorageRoom
-): Promise<FormBodyRead> => {
+  { capOf, takes, room }: FileLimits
+): Promise<FormBodyRead | FileCountStop> => {
   const contentType = c.req.header('content-type') ?? ''
-  if (contentType.includes('application/json')) {
+  if (isJsonMediaType(mediaTypeOf(contentType))) {
     const json = await c.req.json().catch(() => undefined)
     return { kind: 'read', fields: (json as Record<string, unknown> | undefined) ?? {} }
   }
@@ -113,7 +121,10 @@ const readSubmissionFields = async (
     // Never a failure: the program only reads two services of the request's runtime.
     if (receivers._tag === 'Failure') return { kind: 'unreadable' }
     const exceedsQuota = (bytes: number) => quotaVerdictOf(room, bytes).kind === 'exceeded'
-    const read = await readMultipartFormBody(c, capOf, receivers.success, { exceedsQuota })
+    const read = await readMultipartFormBody<FileCountStop>(c, capOf, receivers.success, {
+      exceedsQuota,
+      takesFile: createFileCount(takes),
+    })
     return read.kind === 'read' ? { kind: 'read', fields: normalisedFields(read.fields) } : read
   }
   // `parseBody({ all: true })` collects repeated keys into arrays: the inline-create
@@ -123,49 +134,85 @@ const readSubmissionFields = async (
   return { kind: 'read', fields: normalisedFields((parsed as Record<string, unknown>) ?? {}) }
 }
 
+/** A read that stopped at a file or could not end, but for a file past its cap. */
+type StoppedRead = Exclude<FormBodyRead | FileCountStop, { kind: 'read' | 'too-large' }>
+
+/**
+ * The fields of a post to the `offered` form, each file held as it arrives to
+ * the size its field and its bucket take, under the field's name or an indexed
+ * one (`photos[0]`); or the answer to a post that was not read whole, `413`
+ * naming the field for a file past its size.
+ */
+const readWithinFileSizes = async (
+  c: Context,
+  app: Readonly<App>,
+  offered: Readonly<Form>,
+  answer: { readonly isJsonClient: boolean; readonly room?: StorageRoom | undefined }
+): Promise<Record<string, unknown> | Response> => {
+  const bucketOf = (field: string): string => resolveFormBucket(app, offered, field)
+  const env = requestEnv(c)
+  const capOf = fileCapOf(app, offered, bucketOf, env)
+  const read = await readSubmissionFields(c, {
+    capOf: (name) => capOf(fieldOfPart(name)),
+    takes: filesPerField(offered, app.tables),
+    room: answer.room,
+  })
+  if (read.kind === 'read') return read.fields
+  if (read.kind !== 'too-large') return respondStoppedRead(c, answer.isJsonClient, read)
+  const refusalOf = fileTooLargeRefusal(app, offered, bucketOf, env)
+  return respondRefusedFile(c, answer.isJsonClient, refusalOf(fieldOfPart(read.field), read.size))
+}
+
+/** The answer to a body that was not read whole. */
+const respondStoppedRead = (c: Context, isJsonClient: boolean, read: StoppedRead): Response => {
+  switch (read.kind) {
+    case 'undeclared-file':
+    case 'field-full':
+      return respondFileNotTaken(c, isJsonClient, read)
+    case 'quota':
+      return respondUploadsInProgress(c, isJsonClient, 'quota')
+    case 'refused':
+      return respondUploadsInProgress(c, isJsonClient, read.refusal)
+    case 'text-too-large':
+    case 'body-too-large':
+    case 'too-many-files':
+    case 'unreadable':
+      return respondUnreadableBody(c, isJsonClient, read.kind)
+  }
+}
+
 /**
  * The submission's fields, each file under its field's cap, or the answer to
  * a file that passed it: `413` naming the field, sent while the file is still
- * arriving.
+ * arriving. `offered` is the form as this submitter is offered it: a file
+ * under a field she is not shown is answered as one the form does not declare.
  */
 export const readCappedSubmission = async (
   c: Context,
   app: Readonly<App>,
-  form: Readonly<Form>,
+  offered: Readonly<Form>,
   isJsonClient: boolean
 ): Promise<Record<string, unknown> | Response> => {
-  const bucketOf = (field: string): string => resolveFormBucket(app, form, field)
-  const env = requestEnv(c)
   // The room `STORAGE_MAX_TOTAL_SIZE` leaves, counted as the files arrive.
   const room = await runOnRequest(c, readStorageRoom)
-  const read = await readSubmissionFields(
-    c,
-    fileCapOf(app, form, bucketOf, env),
-    room._tag === 'Success' ? room.success : undefined
-  )
-  if (read.kind === 'read') return read.fields
-  if (read.kind === 'quota') return respondUploadsInProgress(c, isJsonClient, 'quota')
-  if (read.kind === 'refused') return respondUploadsInProgress(c, isJsonClient, read.refusal)
-  if (read.kind !== 'too-large') return respondUnreadableBody(c, isJsonClient, read.kind)
-  const refusal = fileTooLargeRefusal(app, form, bucketOf, env)(read.field, read.size)
-  return respondRefusedFile(c, isJsonClient, refusal)
+  return readWithinFileSizes(c, app, offered, {
+    isJsonClient,
+    room: room._tag === 'Success' ? room.success : undefined,
+  })
 }
 
 /**
- * The submitted values without the idempotency key: what a draft or an edit
- * reads; or the refusal of a multipart body that could not be read whole.
+ * The submitted values without the idempotency key: what a draft, an autosave
+ * or an edit of the `offered` form reads; or the refusal of a file past its
+ * size, as {@link readCappedSubmission} answers it, or of a multipart body that
+ * could not be read whole.
  */
 export const readSubmissionBody = async (
   c: Context,
+  app: Readonly<App>,
+  offered: Readonly<Form>,
   isJsonClient: boolean
 ): Promise<Record<string, unknown> | Response> => {
-  const read = await readSubmissionFields(c, uncapped)
-  if (read.kind === 'read') return withoutIdempotencyField(read.fields)
-  if (read.kind === 'quota') return respondUploadsInProgress(c, isJsonClient, 'quota')
-  if (read.kind === 'refused') return respondUploadsInProgress(c, isJsonClient, read.refusal)
-  return respondUnreadableBody(
-    c,
-    isJsonClient,
-    read.kind === 'too-large' ? 'unreadable' : read.kind
-  )
+  const read = await readWithinFileSizes(c, app, offered, { isJsonClient })
+  return read instanceof Response ? read : withoutIdempotencyField(read)
 }

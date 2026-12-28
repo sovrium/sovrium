@@ -6,11 +6,13 @@
  */
 
 import { Context } from 'effect'
+import type { ReadOrganizationFacts } from '@/application/ports/contracts/organization-facts'
 import type { ReadAnsweredForms } from '@/application/ports/repositories/forms/form-submission-repository'
 import type { DataSourceQueryOptions } from '@/application/ports/repositories/tables/data-source-repository'
 import type { ReadReadPosition } from '@/application/ports/repositories/tables/read-state-repository'
 import type { LookupReadMask } from '@/application/ports/repositories/tables/table-repository'
 import type { BoundRecordOperator } from '@/application/ports/services/bound-record-operator'
+import type { ReadOrganizationPages } from '@/application/ports/services/organization-pages-reader'
 import type { ReadOutsideRows } from '@/application/ports/services/outside-rows-reader'
 import type {
   PlannedReadMade,
@@ -20,6 +22,7 @@ import type {
 import type { PageAnswerRequests } from '@/application/ports/services/page-regions'
 import type { SpecimenSeed } from '@/application/ports/services/specimen-seed'
 import type { App } from '@/domain/models/app'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { ViewerIdentity } from '@/domain/models/app/pages/component-session-visibility-service'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
@@ -150,11 +153,7 @@ export type SignFileUrl = (
   display?: 'inline'
 ) => Promise<string | undefined>
 
-/**
- * One page of rows of one table for the sitemap's record fan-out: the named
- * columns, the collection's `filter`, live rows, a stable order, at most
- * `pageSize` rows. The caller has decided the table is anonymously readable.
- */
+/** One page of rows of one anonymously readable table of `app`, for the sitemap's record fan-out. */
 export type FetchSitemapRecords = (
   tableName: string,
   options: {
@@ -167,7 +166,8 @@ export type FetchSitemapRecords = (
     /** The filter's lookups and counts as her list reads them, and her read rule, in SQL. */
     readonly lookupMasks?: readonly LookupReadMask[]
     readonly rowRule?: DataSourceQueryOptions['rowRule']
-  }
+  },
+  app: App
 ) => Promise<readonly Readonly<Record<string, unknown>>[]>
 
 /** The RSS feed at `feedPath` (default `/feed.xml`); `readQueryMasks` steers it as a signed-out list. */
@@ -302,7 +302,7 @@ export class PageRenderer extends Context.Service<
          * for. A capability set cannot be read as a role or reach a row filter.
          */
         readonly callerCapabilities?: readonly CallerCapability[]
-        /** That caller's id and email, answering a `$user.id` / `$user.email` condition only. */
+        /** Who that caller is: a `$user.id` / `$user.email` condition and `when: authenticated`, only. */
         readonly viewerIdentity?: ViewerIdentity | undefined
         /**
          * The mounted console caller's role and groups, for the one question a
@@ -319,21 +319,21 @@ export class PageRenderer extends Context.Service<
          * every view and field the table declares and carries no permissions.
          */
         readonly readTableAsCaller?: ReadTableAsCaller
-        /** The rows of a table held in an outside database, as the records API answers this caller. */
-        readonly readOutsideRows?: ReadOutsideRows
-        /** The records API's labels of a bound record: a person's name, a linked record's. */
-        readonly readRecordLabels?: ReadRecordLabels
-        /** The records API's row-rule context, for the rows a page judges in memory. */
-        readonly loadRowRuleContext?: LoadRowRuleContext
+        readonly readOutsideRows?: ReadOutsideRows // the rows of a table in an outside database
+        readonly readRecordLabels?: ReadRecordLabels // a person's name, a linked record's
+        readonly loadRowRuleContext?: LoadRowRuleContext // for the rows a page judges in memory
+        readonly askedAddress?: string // path and query as asked, on an app serving organisations
+        readonly readOrganizationPages?: ReadOrganizationPages // her organisations, for the pages to choose or open one
         readonly readReadPosition?: ReadReadPosition // a conversation's New marker
         readonly readAnsweredForms?: ReadAnsweredForms // an embed's "already answered" notice
-        /** The rows the records list admits this caller, for every list a page draws. */
-        readonly readReaderRows?: ReadReaderRows
+        readonly readOrganizationFacts?: ReadOrganizationFacts // what the organisation blocks draw
+        readonly readReaderRows?: ReadReaderRows // the rows the records list admits this caller
         readonly readQueryMasks?: ReadQueryMasks // the list's masks of a query's lookups and counts
         readonly signFileUrl?: SignFileUrl // the signer a `file-preview` draws its file through
         readonly readSigningPage?: () => SigningPage | undefined // a flow's signing page, as its gate admitted it
         readonly boundRecordOperator?: BoundRecordOperator // a mounted page's record, read for its operator
         readonly unlockedReadPasswords?: ReadonlySet<string> // table passwords she typed on a page
+        readonly reach?: OrganizationReach | undefined // absent, what its `session` reaches in the app
         /**
          * The request's query string, by key: an invitation page reads its
          * token here, and `$query.*` tokens read the page's declared keys.

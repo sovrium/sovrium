@@ -127,7 +127,7 @@ export const accessArticles: readonly DocArticle[] = [
     sidebarLabel: 'Sharing API',
     body: recordSharingApiBody,
     documents: [],
-    stories: [],
+    stories: ['US-TABLES-PERMISSIONS-RECORD-SHARE-REQUESTS'],
   }),
   defineArticle({
     slug: 'shared-records-in-pages',

@@ -18,11 +18,10 @@
  * writes, then reads the record again and keeps the columns the write
  * changed, as they were and as it left them; for a deletion those are only its
  * stamps, with the records its cascade put in the trash, never the record's
- * other values. The write and its entry are
- * separate statements: the write road owns its own transaction. The entry is
- * appended before the write and completed after it, so a server stopping
- * between the two leaves an entry the undo cannot verify, which it leaves as
- * it is (a created record's entry has no id until its write answers).
+ * other values. The write and its entry are separate statements: the write road
+ * owns its own transaction. The entry is appended before the write and completed
+ * after it, so a server stopping between the two leaves an entry the undo cannot
+ * verify, and does not undo (a created record's has no id until its write answers).
  *
  * A journaled write, once started, is never cancelled (standing rule L7): from
  * its first read to its entry's completion it is uninterruptible, so a run
@@ -52,6 +51,10 @@ import {
   undoWritesBoundError,
 } from '@/domain/models/process-env/automation-undo-bounds'
 import { fencedRunWrite, NO_LONGER_OWNED } from './fenced-run-write'
+import { organizationOfRun } from './run-organization-reach'
+import { entryText } from './run-write-entry-text'
+import { filesCarriedBy } from './run-write-files'
+import type { ReplacedFile } from './run-replaced-files'
 import type { StepContext } from './types'
 import type {
   RunWriteBounds,
@@ -61,6 +64,7 @@ import type {
   RunWriteTables,
   RunWriteTranslationMemory,
 } from '@/application/ports/repositories/automations/run-write-journal-methods'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { Scope } from 'effect'
 
 /** A record write the journal refused, or could not enter: nothing was written. */
@@ -77,6 +81,8 @@ export interface RunWriteTarget {
   readonly fields?: Readonly<Record<string, unknown>>
   /** A translate step's update: the memory its undo puts back. */
   readonly translationMemory?: RunWriteTranslationMemory
+  /** The files it replaces, removed once the run's writes are kept (`run-replaced-files.ts`). */
+  readonly filesLetGo?: readonly ReplacedFile[]
 }
 
 /** The journal a run's record writes pass through. */
@@ -123,18 +129,18 @@ export interface EntryValues {
 }
 
 /**
- * What an entry keeps once its write answered: a create keeps the record as
- * written; an update or a deletion the changed columns before and after. A
- * deletion changes only its stamps, so its entry is never a copy of the record
- * (a deleted record comes back only from the trash); the stamps it replaced are
- * what its undo sets back. `undefined` when the write changed nothing.
+ * What an entry keeps once its write answered: a create the record as written; an
+ * update or a deletion the changed columns before and after. A deletion changes only
+ * its stamps, so its entry never copies the record; the stamps it replaced are what
+ * its undo sets back. A record purged since keeps no value, and its entry stays: the
+ * undo names it as left. `undefined` when the write changed nothing.
  */
 export const entryValues = (
   kind: RunWriteKind,
   before: Readonly<Record<string, unknown>>,
   after: Readonly<Record<string, unknown>> | undefined
 ): EntryValues | undefined => {
-  if (after === undefined) return undefined
+  if (after === undefined) return { before: {}, after: {} }
   if (kind === 'create') return { before: {}, after: { ...after } }
   const changed = changedColumns(before, after)
   if (changed.length === 0) return undefined
@@ -184,6 +190,8 @@ interface JournalScope {
   readonly runId: string
   readonly tables: RunWriteTables
   readonly bounds: RunWriteBounds
+  /** The organisation the run is in: a record of another reads as none. */
+  readonly organizationId?: string
   /** Counts one write in flight for the caller's scope (the server's scheduler); none, nothing. */
   readonly holdWrite?: ((runId: string) => Effect.Effect<void, never, Scope.Scope>) | undefined
   /** The runtime that must still own the run for a write to be made; none, nothing fenced. */
@@ -206,7 +214,8 @@ const readBefore = (
   Effect.gen(function* () {
     const { tableName, recordId } = target
     if (recordId === undefined) return { record: {}, liveChildren: [] }
-    const at = { tables: scope.tables, tableName, recordId }
+    const { tables, organizationId } = scope
+    const at = { tables, tableName, recordId, organizationId }
     const record = (yield* refusedOn(UNAVAILABLE)(scope.store.readStoredRecord(at))) ?? {}
     if (target.kind !== 'delete') return { record, liveChildren: [] }
     const children = yield* refusedOn(UNAVAILABLE)(scope.store.readCascadeChildren(at))
@@ -237,12 +246,8 @@ const completeEntry = (
       input.before.liveChildren.length === 0
         ? []
         : cascadedChildren(input.before.liveChildren, yield* store.readCascadeChildren(at))
-    const { translationMemory } = input.target
-    const previous = journalValueText({
-      ...values,
-      ...(children.length === 0 ? {} : { children }),
-      ...(translationMemory === undefined ? {} : { translationMemory }),
-    })
+    const files = yield* filesCarriedBy(values.after)
+    const previous = entryText({ values, target: input.target, files, children })
     yield* store.completeRunWrite({
       id: input.entryId,
       recordId: input.recordId,
@@ -336,14 +341,13 @@ export const forgetRunWrites = (
   )
 
 /**
- * Build the journal of run `runId` over the app's `tables`, its bounds read from
- * `env`; `holdWrite`, when given, counts each write in flight (see the module header).
+ * Build the journal of run `runId` over the app's `tables`, its bounds read from `env`.
  */
 export const buildRunWriteJournal = (
   store: RunWriteJournalMethods,
   runId: string,
   env: Readonly<Record<string, string | undefined>>,
-  over: Pick<JournalScope, 'tables' | 'holdWrite' | 'owner' | 'stopRun'>
+  over: Pick<JournalScope, 'tables' | 'organizationId' | 'holdWrite' | 'owner' | 'stopRun'>
 ): RunWriteJournal => {
   const bounds = resolveAutomationUndoBounds(env)
   const around = journalAround({ ...over, store, runId, bounds })
@@ -374,20 +378,20 @@ export const withWriteJournal = <C extends StepContext>(
   ctx: C,
   automation: { readonly onFailure?: 'keep' | 'rollback' | undefined },
   runId: string | undefined
-): Effect.Effect<C, never, AutomationRunRepository> =>
+): Effect.Effect<C, never, AutomationRunRepository | OrganizationBoundary> =>
   runId === undefined || automation.onFailure !== 'rollback'
     ? Effect.succeed(ctx)
     : Effect.gen(function* () {
         const store = yield* AutomationRunRepository
-        // The server's scheduler counts each write in flight; a caller without one counts nothing.
         const scheduler = Option.getOrUndefined(yield* Effect.serviceOption(AutomationScheduler))
-        // The runtime's name fences each write; a caller without one fences nothing.
+        // The scheduler counts each write in flight, the runtime's name fences it: absent, neither.
         const owner = Option.getOrUndefined(yield* Effect.serviceOption(RunOwner))
         const { processEnv, app } = ctx
         return {
           ...ctx,
           writeJournal: buildRunWriteJournal(store, runId, processEnv, {
             tables: app.tables,
+            ...(yield* organizationOfRun),
             holdWrite: scheduler?.holdWrite,
             owner: owner?.name,
             stopRun: scheduler?.signalCancellation,

@@ -41,10 +41,12 @@ An engineer lands on `/admin`. A customer-admin with one client lands on that cl
 
 ## Constraints
 
-- All four paths start with `/`. Each is a page you declare.
+- All four paths start with `/`. Each is a page you declare, or one Sovrium draws.
 - A role declaring a landing or a picker while `auth` has no `landingPath` is refused. Add it.
 - A role with a `pickerLanding` but no `defaultLanding` is refused. Add the landing.
 - A `pickerLanding` beside a landing with no assignment token is refused: it could never apply. Remove it, or template the landing.
+- In an app with `auth.organizations`, a `landingPath` naming a page of organisations, or `/device` with `deviceAuthorization`, is refused. Name that page as a role's `defaultLanding`.
+- In an app without `auth.organizations`, a `landingPath` of `/device` with `deviceAuthorization` makes `sovrium validate` warn: one address cannot be both where a sign-in lands and where the command line is approved. Set another `landingPath`, and name `/device` as a role's `defaultLanding` if she should arrive there.
 - A built-in role is listed with only `defaultLanding`, `pickerLanding` and `label`. With a `level`, a `dashboardTier` or `canInvite` it is refused as a name conflict.
 
 ## Constraints on coming back after sign-in

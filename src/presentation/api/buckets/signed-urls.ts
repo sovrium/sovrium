@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import {
+  withOrganization,
   withUploader,
   type SignRequestBody,
   type UploadConstraints,
@@ -18,8 +19,13 @@ import {
 } from '@/application/use-cases/buckets/signed-url-minting'
 import { resolveStorageSigningSecret } from '@/application/use-cases/buckets/signing-secret'
 import { checkBucketUploadPath } from '@/application/use-cases/buckets/upload-policy'
+import {
+  filingOrganization,
+  organizationRolesHeldBy,
+} from '@/application/use-cases/tables/caller-reach'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
-import { signedUrlResponseSchema } from '@/domain/models/api/buckets/files'
+import { unknownNameIn } from '@/domain/kernel/config-parsing/unknown-name'
+import { signedUrlResponseSchema, signRequestSchema } from '@/domain/models/api/buckets/files'
 import { canSignBucketUrl } from '@/domain/models/app/buckets/bucket-sign-validation'
 import { verifySignedUrl } from '@/domain/models/app/buckets/signed-url-service'
 import { boundConstraints, refuseLink } from '@/presentation/api/buckets/signed-link-conditions'
@@ -27,7 +33,12 @@ import {
   storeSignedUpload,
   type SignedUploadParams,
 } from '@/presentation/api/buckets/signed-upload-store'
-import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
+import {
+  bucketNotFound,
+  denySignature,
+  denyUnknownBucket,
+} from '@/presentation/api/buckets/write-gate'
+import { storageErrorBody } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
@@ -86,9 +97,11 @@ export function buildSignedUrl(spec: SignedUrlSpec): {
   })
 }
 
-/** The signer an upload URL names (`by`), or `undefined` for an anonymous one. */
-const uploaderOf = (query: Readonly<Record<string, string>>): string | undefined =>
-  query['by'] === undefined || query['by'] === '' ? undefined : query['by']
+/** Whom an upload URL names (`by` its signer, `org` her organisation), or `undefined` for none. */
+const namedIn = (
+  query: Readonly<Record<string, string>>,
+  name: 'by' | 'org'
+): string | undefined => (query[name] === '' ? undefined : query[name])
 
 /**
  * Parse and HMAC-verify the query string of a PUT against
@@ -103,7 +116,8 @@ function verifySignedUpload(c: Context, bucketName: string): SignedUploadParams 
   const expires = Number(query['expires'])
   const contentType = query['ct'] ?? ''
   const maxSize = Number(query['max'])
-  const uploadedBy = uploaderOf(query)
+  const uploadedBy = namedIn(query, 'by')
+  const organization = namedIn(query, 'org')
 
   if (!path || !token || !Number.isFinite(expires)) {
     return c.json(storageErrorBody('Invalid signed URL', 'BAD_REQUEST'), 400)
@@ -118,7 +132,7 @@ function verifySignedUpload(c: Context, bucketName: string): SignedUploadParams 
     path,
     operation: 'upload',
     expires,
-    constraints: withUploader({ contentType, maxSize }, uploadedBy),
+    constraints: withOrganization(withUploader({ contentType, maxSize }, uploadedBy), organization),
   }
   if (!tokenVerifies(c, claims, token)) {
     return c.json(storageErrorBody('Invalid signature', 'FORBIDDEN'), 403)
@@ -127,7 +141,10 @@ function verifySignedUpload(c: Context, bucketName: string): SignedUploadParams 
     return c.json(storageErrorBody('Signed URL expired', 'FORBIDDEN'), 403)
   }
 
-  return { bucket: bucketName, path, token, expires, contentType, maxSize, uploadedBy }
+  return {
+    ...{ bucket: bucketName, path, token, expires, contentType, maxSize, uploadedBy },
+    organization,
+  }
 }
 
 /**
@@ -136,7 +153,8 @@ function verifySignedUpload(c: Context, bucketName: string): SignedUploadParams 
  * Stores a file uploaded via a signed upload URL. Verifies the HMAC token and
  * expiry, enforces the token-bound `contentType` and `maxSize` constraints,
  * then writes the request body through the `StorageService` — no session is
- * required, the token is the proof of authorization.
+ * required, the token is the proof of authorization. Without a valid one the
+ * answer is the same for any bucket name, whether or not the app has it.
  *
  * - Tampered / expired token → 403
  * - Wrong `Content-Type` vs. the bound constraint → 400
@@ -145,16 +163,15 @@ function verifySignedUpload(c: Context, bucketName: string): SignedUploadParams 
  */
 export function createHandleSignedUpload(app: App) {
   return async (c: Context) => {
-    const bucketName = c.req.param('bucketName')
-    const bucket = resolveSignBucket(app, bucketName)
-    if (!bucket || bucketName === undefined) {
-      return notFound(c, 'Bucket not found')
-    }
-
+    const bucketName = c.req.param('bucketName') ?? ''
     const verified = verifySignedUpload(c, bucketName)
     if (verified instanceof Response) return verified
+    // Asked last: only somebody holding a signature this app made learns that the
+    // bucket it names is no longer there.
+    const bucket = resolveSignBucket(app, bucketName)
+    if (!bucket) return bucketNotFound(c)
 
-    return storeSignedUpload(c, bucket, verified)
+    return storeSignedUpload(c, { app, bucket }, verified)
   }
 }
 
@@ -169,8 +186,8 @@ export function createHandleSignedUpload(app: App) {
  * consulting permissions at all. Gating first made the `'all'` branch
  * unreachable.
  *
- * Anonymous → 401 (auth gate). Authenticated but refused → 404, so the
- * bucket's sign-permission boundary is not discoverable (S1).
+ * Anonymous → 401 (auth gate). Authenticated but refused → the 404 of a bucket
+ * the app does not have, body for body (S1).
  */
 export const refuseUnlessSignable = (
   c: Context,
@@ -180,13 +197,16 @@ export const refuseUnlessSignable = (
 ) =>
   Effect.gen(function* () {
     const session = getSessionContext(c)
-    const userRole = session ? yield* getUserRole(session.userId, app) : undefined
-    if (operations.every((operation) => canSignBucketUrl(bucket, operation, userRole, app))) {
+    const signer = session
+      ? {
+          role: yield* getUserRole(session.userId, app),
+          held: yield* organizationRolesHeldBy(session.userId),
+        }
+      : undefined
+    if (operations.every((operation) => canSignBucketUrl(bucket, operation, signer, app))) {
       return undefined
     }
-    return session
-      ? notFound(c, 'Resource not found')
-      : c.json(storageErrorBody('Unauthorized', 'UNAUTHORIZED'), 401)
+    return session ? bucketNotFound(c) : denySignature(c)
   })
 
 /**
@@ -218,7 +238,8 @@ const buildSignResponse = (
 
     // Upload URLs carry HMAC-bound contentType / maxSize constraints, clamped
     // to the bucket, and the signer the object will be attributed to.
-    const bound = boundConstraints(c, { bucket, operation, path, body })
+    const organization = yield* filingOrganization
+    const bound = boundConstraints(c, { bucket, operation, path, body, organization })
     if (bound instanceof Response) return bound
     const { constraints, type } = bound
 
@@ -246,9 +267,10 @@ const buildSignResponse = (
  * Generates a single signed download or upload URL for one path, gated by the
  * bucket's `permissions.sign` / `permissions.signUpload` RBAC configuration.
  *
- * - Unknown bucket → 404
+ * - Unknown bucket → 404 to a signed-in caller, the refused 401 to anybody else
  * - Caller not matching the bucket's sign permission → 404, never 403 (S1
  *   anti-enumeration: the permission boundary must not be discoverable)
+ * - A name the body does not take → 400, and no link is made
  * - `operation: 'upload'` → always 200 (the file need not exist yet)
  * - `operation: 'download'` (default) → 200 when the file exists, 404 when not
  */
@@ -257,7 +279,7 @@ export function createHandleSign(app: App) {
     const bucketName = c.req.param('bucketName')
     const bucket = resolveSignBucket(app, bucketName)
     if (!bucket || bucketName === undefined) {
-      return notFound(c, 'Bucket not found')
+      return denyUnknownBucket(c, app, getSessionContext(c), denySignature)
     }
 
     const body = (await c.req.json().catch(() => ({}))) as SignRequestBody
@@ -270,6 +292,8 @@ export function createHandleSign(app: App) {
         Effect.gen(function* () {
           const refusal = yield* refuseUnlessSignable(c, app, bucket, [operation])
           if (refusal) return refusal
+          const unknown = unknownNameIn(signRequestSchema)(body)
+          if (unknown) return c.json(storageErrorBody(unknown.message, 'BAD_REQUEST'), 400)
 
           return yield* buildSignResponse(c, { app, bucket }, operation, body)
         })

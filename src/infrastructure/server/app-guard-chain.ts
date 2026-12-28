@@ -14,14 +14,15 @@
  * request id, the security headers and same-origin framing (which only wrap),
  * then `localHostNames` (the first link that can ANSWER), then the preview
  * gate, then the cross-site request guard, then the listed origins' CORS
- * answer, then the per-address ceiling and the admission line, then the
- * query-count and catalog boxes. Do not reorder; add a link only with the
+ * answer, then the per-address ceiling, the admission line and the door of
+ * request bodies, then the query-count and catalog boxes. Do not reorder; add a link only with the
  * reason it sits where it does.
  *
  * This file may not import presentation — only `compose-hono-app.ts` may — so
- * the five presentation pieces the chain needs (the cross-site guard, the CORS
- * answer, the per-address ceiling, the MCP endpoint's admission screen and the
- * canonical API 404 body) arrive as parameters from the root.
+ * the six presentation pieces the chain needs (the cross-site guard, the CORS
+ * answer, the per-address ceiling, the MCP endpoint's admission screen, the
+ * rules request bodies are held to and the canonical API 404 body) arrive as
+ * parameters from the root.
  */
 
 import { Context } from 'effect'
@@ -54,7 +55,6 @@ import { logWarning } from '@/infrastructure/logging/logger'
 import { admissionPlaceOf } from '@/infrastructure/server/admission-classes'
 import { isApiPath } from '@/infrastructure/server/api-error-envelope'
 import { declareBusyPageSpeaker } from '@/infrastructure/server/busy-page'
-import { domainContextMiddleware } from '@/infrastructure/server/domain-runtime'
 import { catalogRequestCacheMiddleware } from '@/infrastructure/server/middleware/catalog-request-cache'
 import { dbQueryCountMiddleware } from '@/infrastructure/server/middleware/db-query-count-header'
 import { localHostNames } from '@/infrastructure/server/middleware/local-host-names'
@@ -66,6 +66,10 @@ import {
   type RequestAdmissionOptions,
 } from '@/infrastructure/server/middleware/request-admission'
 import {
+  requestBodyDoor,
+  type RequestBodyDoor,
+} from '@/infrastructure/server/middleware/request-body-door'
+import {
   sameOriginFraming,
   securityHeadersFor,
 } from '@/infrastructure/server/middleware/security-headers'
@@ -73,8 +77,10 @@ import { serverTimingMiddleware } from '@/infrastructure/server/middleware/serve
 import { statementAbandonmentMiddleware } from '@/infrastructure/server/middleware/statement-abandonment'
 import { writeAdmissionMiddleware } from '@/infrastructure/server/middleware/write-admission'
 import { streamedBodyRouteOf } from '@/infrastructure/server/request-phase-owners'
+import { domainContextMiddleware } from '@/infrastructure/server/request-services'
 import { ServerState } from '@/infrastructure/server/server-state'
 import type { HonoAppConfig } from '@/application/ports/contracts/hono-app-config'
+import type { RequestBodyRules } from '@/application/ports/contracts/request-body-rule'
 import type { ScreenedAdmission } from '@/application/ports/contracts/screened-admission'
 import type { App } from '@/domain/models/app'
 import type { DomainContext } from '@/infrastructure/server/domain-runtime'
@@ -87,6 +93,8 @@ export type ApiNotFoundBody = (message?: string) => object
 export interface GuardChainInputs {
   readonly app: App
   readonly domainContext: DomainContext
+  /** Where the operator console is mounted, so a request from it is told from the app's own. */
+  readonly consoleBasePaths: readonly string[]
   readonly renderNotFoundPage: HonoAppConfig['renderNotFoundPage']
   readonly notFoundBody: ApiNotFoundBody
   /** `crossSiteRequestGuard`, a presentation middleware factory. */
@@ -106,6 +114,8 @@ export interface GuardChainInputs {
    * the app declares).
    */
   readonly screenedAdmissionFor: (hono: Readonly<Hono>) => readonly ScreenedAdmission<HonoContext>[]
+  /** `requestBodyRulesFor`: what each request's body is held to, and its refusal. */
+  readonly bodyRules: RequestBodyRules<HonoContext>
   /** Where the server listens, when it says (`ServerConfig.listener`). */
   readonly listener?: BoundAddress
 }
@@ -198,11 +208,12 @@ const busyPageSpeakerOn = (honoApp: Readonly<Hono>, app: App): BusyPageSpeaker =
   return speaker
 }
 
-/** What `honoApp`'s admission line takes from it: its busy page's words, its streamed bodies. */
-const lineOptionsOn = (honoApp: Readonly<Hono>, app: App): RequestAdmissionOptions => ({
-  speaker: busyPageSpeakerOn(honoApp, app),
-  streamsItsBody: streamsItsBodyOn(honoApp),
-})
+/** What `honoApp`'s admission line takes from it: its busy page's words, the door of its bodies. */
+const lineOptionsOn = (
+  honoApp: Readonly<Hono>,
+  app: App,
+  bodyDoor: RequestBodyDoor
+): RequestAdmissionOptions => ({ speaker: busyPageSpeakerOn(honoApp, app), bodyDoor })
 
 /**
  * What a page may frame inside the desktop app (its `frame-src`): itself, the
@@ -226,6 +237,20 @@ export const desktopFrameSourcesOf = (
   return sources
 }
 
+/** The line this server's requests wait in, asking `bodyDoor` what a body is held to. */
+const admissionFor = (
+  honoApp: Readonly<Hono>,
+  { app, domainContext, screenedAdmissionFor }: GuardChainInputs,
+  env: ProcessEnvShape,
+  bodyDoor: RequestBodyDoor
+) =>
+  requestAdmissionMiddleware(
+    Context.get(domainContext, ServerState),
+    env,
+    screenedAdmissionFor(honoApp),
+    lineOptionsOn(honoApp, app, bodyDoor)
+  )
+
 export const mountGuardChain = (
   honoApp: Readonly<Hono>,
   inputs: GuardChainInputs
@@ -235,12 +260,10 @@ export const mountGuardChain = (
   // This server's environment, as its domain runtime was built with it.
   const env = Context.get(domainContext, ProcessEnv)
   const frameAncestors = framingOriginsOf(env)
-  const state = Context.get(domainContext, ServerState)
-  const screens = inputs.screenedAdmissionFor(honoApp)
-  const admission = requestAdmissionMiddleware(state, env, screens, lineOptionsOn(honoApp, app))
+  const bodyDoor = requestBodyDoor(inputs.bodyRules, streamsItsBodyOn(honoApp))
   return (
     honoApp
-      .use('*', domainContextMiddleware(domainContext))
+      .use('*', domainContextMiddleware(domainContext, app, inputs.consoleBasePaths))
       .use('*', requestId())
       .use('*', securityHeadersFor(frameAncestors, desktopFrameSourcesOf(inputs, env)))
       .use('*', sameOriginFraming(selfFramedPaths(app), frameAncestors))
@@ -287,7 +310,10 @@ export const mountGuardChain = (
       // Past the instance's capacity a request waits its turn by its class, or
       // is answered busy at once: before any session read or statement, so a
       // refusal costs nothing. See ./middleware/request-admission.
-      .use('*', admission)
+      .use('*', admissionFor(honoApp, inputs, env, bodyDoor))
+      // Every body that is no file is held to its size and shape before any route
+      // parses it: the line asks this door, this link judges what the line lets by.
+      .use('*', bodyDoor.link)
       // A starting server's first writes wait until its peers have heard it;
       // reads pass. See ./middleware/write-admission.
       .use('*', writeAdmissionMiddleware(Context.get(domainContext, ForeignWrites)))

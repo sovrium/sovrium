@@ -5,25 +5,32 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import {
   BrowserSessionDatabaseError,
   BrowserSessionRepository,
 } from '@/application/ports/repositories/automations/browser-session-repository'
 import { decryptToken, encryptToken } from '@/infrastructure/crypto/token-encrypt'
+import { writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import { browserSessions as browserSessionsPg } from '@/infrastructure/database/drizzle/schema/browser-session'
 import { browserSessions as browserSessionsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/browser-session'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import {
+  organizationOfOwnedRow,
+  ownedWhereFiled,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { logError } from '@/infrastructure/logging/logger'
 
 const browserSessions = resolveDialectSchema(browserSessionsPg, browserSessionsSqlite)
 
-const wrap = makeDbWrap((cause) => new BrowserSessionDatabaseError({ cause }))
+const failed = (cause: unknown) => new BrowserSessionDatabaseError({ cause })
+
+const wrap = makeDbWrap(failed)
 
 /**
  * The jar, opened — or `undefined` for one this key cannot open (the instance
@@ -43,29 +50,41 @@ const openJar = (name: string, sealed: string): string | undefined => {
   }
 }
 
-const members: MembersOverDatabase<typeof BrowserSessionRepository> = {
-  load: (db) => (name) =>
+const members: MembersWithinBoundary<typeof BrowserSessionRepository> = {
+  load: (db, dialect) => (name) =>
     wrap(async () => {
       const rows = await db
         .select({ jar: browserSessions.jar })
         .from(browserSessions)
-        .where(eq(browserSessions.name, name))
+        .where(
+          and(
+            eq(browserSessions.name, name),
+            ownedWhereFiled(dialect, browserSessions.organizationId)
+          )
+        )
         .limit(1)
       const sealed = rows[0]?.jar
       return sealed === undefined ? undefined : openJar(name, sealed)
     }),
 
-  save: (db) => (name, jar) =>
-    wrap(async () => {
-      const sealed = encryptToken(jar)
-      await db
-        .insert(browserSessions)
-        .values({ name, jar: sealed, updatedAt: new Date() })
-        .onConflictDoUpdate({
-          target: browserSessions.name,
-          set: { jar: sealed, updatedAt: new Date() },
-        })
-    }),
+  save: (db, dialect) => (name, jar) =>
+    writeWhileOrganizationOpen(
+      { client: db, dialect },
+      async (held) => {
+        const sealed = encryptToken(jar)
+        await held
+          .insert(browserSessions)
+          .values({ ...organizationOfOwnedRow(dialect), name, jar: sealed, updatedAt: new Date() })
+          .onConflictDoUpdate({
+            target: dialect.sql.organizationKeyTarget(
+              [browserSessions.name],
+              browserSessions.organizationId
+            ),
+            set: { jar: sealed, updatedAt: new Date() },
+          })
+      },
+      failed
+    ),
 }
 
 /**
@@ -73,6 +92,9 @@ const members: MembersOverDatabase<typeof BrowserSessionRepository> = {
  *
  * Seals on write, opens on read (`crypto/token-encrypt.ts`, AES-256-GCM under
  * the instance key): the `jar` column never holds a readable cookie. A save is
- * one INSERT … ON CONFLICT DO UPDATE on the session name.
+ * one INSERT … ON CONFLICT DO UPDATE on the session name and its organisation.
  */
-export const BrowserSessionRepositoryLive = layerOverDatabase(BrowserSessionRepository, members)
+export const BrowserSessionRepositoryLive = layerWithinOrganization(
+  BrowserSessionRepository,
+  members
+)

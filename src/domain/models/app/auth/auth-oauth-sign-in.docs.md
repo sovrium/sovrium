@@ -33,7 +33,7 @@ With no page at that path, the engine serves its own (**Built-In Sign-In Page**)
 
 ## Constraints on the consent screen redirect
 
-- The consent screen redirects a signed-out user to `/login` with its own path and query as `callbackURL`, also when the session ends while the screen is open.
+- The consent screen redirects a signed-out user to `/login` with its own path and query as `callbackURL`, also when the session ends while the screen is open. An API key is answered as a signed-out user.
 - The redirect is the same for a known and an unknown client, and stays on your origin. A `callbackURL` written into the consent link is carried, never obeyed.
 
 ## Prove it live

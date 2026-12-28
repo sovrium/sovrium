@@ -16,12 +16,13 @@ import {
   twoFactorUnlockRequestSchema,
   twoFactorUnlockResponseSchema,
 } from '@/domain/models/api/auth/auth'
-import { isAdminEquivalent, type AdminRoleResolvable } from '@/domain/models/app/auth/roles/role'
+import { administratorAdmits } from '@/domain/models/app/auth/passkeys-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { notFoundError } from './auth-not-found'
 import { TWO_FACTOR_COOKIE } from './two-factor-attempt-keys'
 import type { AuthMiddlewareCtx } from './hook-context'
 import type { TwoFactorLockoutNotifier } from './two-factor-lockout-email-handler'
+import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles/role'
 import type { BetterAuthPlugin } from 'better-auth'
 
 /**
@@ -139,7 +140,8 @@ const encodeUnlocked = Schema.encodeSync(twoFactorUnlockResponseSchema)
 
 /**
  * Whether the caller is an administrator of the app, judged from the account
- * role as stored now, never a cookie-cached copy.
+ * role as stored now, never a cookie-cached copy, on a session opened with a
+ * passkey where the app requires one of its administrators.
  */
 const callerIsAdministrator = async (
   ctx: AuthMiddlewareCtx,
@@ -149,7 +151,8 @@ const callerIsAdministrator = async (
   if (!session) return false
   const caller = await ctx.context.internalAdapter.findUserById(session.user.id)
   const role = (caller as { readonly role?: unknown } | null)?.role
-  return typeof role === 'string' && isAdminEquivalent(role, app)
+  const stored = typeof role === 'string' ? role : undefined
+  return administratorAdmits({ role: stored, signInMethod: session.session.signInMethod }, app)
 }
 
 /**

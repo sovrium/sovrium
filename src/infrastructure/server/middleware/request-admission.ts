@@ -39,7 +39,8 @@
  * load or body-less read the line cannot reach before then is answered busy
  * at once (`../request-admission-queue.ts`); a write never is.
  *
- * A request enters the line once its body has arrived (`../request-body-arrival.ts`).
+ * A request enters the line once its body has arrived and passed the door that
+ * holds it to its size and shape (`./request-body-door.ts`).
  *
  * On SQLite, a read arriving while no reader can serve it (the readers set
  * aside at their cap, every reader of the pool held by a read nobody waits
@@ -79,13 +80,12 @@ import {
   type AdmissionPlace,
 } from '../admission-classes'
 import { makeRequestAdmissionQueue, type RequestAdmissionQueue } from '../request-admission-queue'
-import { bodyArrival } from '../request-body-arrival'
-import { apiBodyLimitBytes } from '../request-body-ceiling'
 import { idleGuardTimings } from '../request-idle-cut'
 import { idleCutOf } from '../request-phase-owners'
 import { dbWorkMsOf } from './db-query-count-header'
 import { mayWrite } from './write-admission'
 import type { ServerStateShape } from '../server-state'
+import type { RequestBodyDoor } from './request-body-door'
 import type { ScreenedAdmission } from '@/application/ports/contracts/screened-admission'
 import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { BusyPageSpeaker } from '@/domain/models/app/languages/busy-page-words-service'
@@ -284,17 +284,18 @@ const arrivalOf = async (
 
 /**
  * Where `c` stands once its body has arrived ({@link arrivalOf}); the answer
- * of a reader who left before then.
+ * of a reader who left before then, or of a body its rule refuses.
  */
 const readyArrival = async (
   c: Context,
   arrival: Standing | Response,
-  bodyLimit: number,
-  streamsItsBody: (c: Context) => boolean
+  door: RequestBodyDoor | undefined
 ): Promise<Standing | Response> => {
-  if (arrival instanceof Response || arrival.place === 'exempt') return arrival
-  const streams = streamsItsBody(c)
-  return (await bodyArrival(c.req.raw, bodyLimit, goneOf(c), streams)) === 'gone' ? gone() : arrival
+  if (door === undefined || arrival instanceof Response || arrival.place === 'exempt')
+    return arrival
+  const body = await door.arrival(c, goneOf(c))
+  if (body === 'refused') return door.refuse(c)
+  return body === 'gone' ? gone() : arrival
 }
 
 /** The queue of the server owning `state`, built once from `env`. */
@@ -303,11 +304,11 @@ const queueOf = (state: ServerStateShape, env: ProcessEnvShape): RequestAdmissio
 
 /**
  * What the admission line takes from its app: the busy page's words (English
- * when absent), and which requests stream their own body (none when absent).
+ * when absent), and the door its bodies pass (no body awaited when absent).
  */
 export interface RequestAdmissionOptions {
   readonly speaker?: BusyPageSpeaker
-  readonly streamsItsBody?: (c: Context) => boolean
+  readonly bodyDoor?: RequestBodyDoor
 }
 
 /**
@@ -318,11 +319,10 @@ export const requestAdmissionMiddleware = (
   state: ServerStateShape,
   env: ProcessEnvShape,
   screens: readonly ScreenedAdmission<Context>[] = [],
-  { speaker, streamsItsBody = () => false }: RequestAdmissionOptions = {}
+  { speaker, bodyDoor }: RequestAdmissionOptions = {}
 ): MiddlewareHandler => {
   const queue = queueOf(state, env)
   const apiTiming = declaredApiServerTiming(env)
-  const bodyLimit = apiBodyLimitBytes(env)
   const waits = {
     api: parsePositiveIntEnv(env['API_TIMEOUT_MS']) ?? 30_000,
     guard: Math.max(
@@ -333,7 +333,7 @@ export const requestAdmissionMiddleware = (
   return async (c, next) => {
     if (servedInProcess(c)) return next()
     const arrival = await arrivalOf(c, screens, queue, speaker)
-    const standing = await readyArrival(c, arrival, bodyLimit, streamsItsBody)
+    const standing = await readyArrival(c, arrival, bodyDoor)
     // Refused ahead of the line (an address or an account past its budget, a read no
     // SQLite reader can serve): no place taken.
     if (standing instanceof Response) return standing

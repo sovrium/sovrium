@@ -21,11 +21,13 @@
 
 import { sql } from 'drizzle-orm'
 import { Effect, type Context } from 'effect'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import {
   UNATTRIBUTED_BUCKET,
   type StorageError,
   type StorageService,
 } from '@/application/ports/services/storage-service'
+import { NEUTRAL_REACH } from '@/domain/models/app/auth/organization-reach-service'
 import { isSignatureEvidenceKey } from '@/domain/models/app/signatures/signature-capture-service'
 import {
   PLATFORM_SSO_PROVIDER_ID,
@@ -372,4 +374,5 @@ export const removeFilesNotNamedIn = (
       { discard: true }
     )
     return orphans.length
-  })
+    // A reset empties every organisation: no file is out of its reach.
+  }).pipe(withinReach(NEUTRAL_REACH))

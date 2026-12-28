@@ -21,7 +21,7 @@ curl -X POST http://localhost:3000/api/auth/api-key/create -H "Cookie: $SESSION"
   -d '{ "name": "Claude Desktop", "scope": { "access": "read", "surfaces": ["mcp"] } }'
 ```
 
-`access: "read"` reads what the owner reads and changes nothing. `surfaces` lists where the key works: `api`, `mcp`, or both (the default). The create, list and get answers show each key's `scope`, defaults written out.
+`access: "read"` reads what the owner reads and changes nothing. `surfaces` lists where the key works: `api`, `mcp`, or both (the default). The create, list and get answers show each key's `scope`, defaults written out. To keep a key to some records or some automations, see **API Key Limits**; to one organisation, **API Key of an Organization**.
 
 ## Constraints on a narrowed key
 
@@ -30,8 +30,8 @@ curl -X POST http://localhost:3000/api/auth/api-key/create -H "Cookie: $SESSION"
 - A read key can see who is on a page, but never shows its owner there as present.
 - A key used outside its surfaces counts as no credential. An API route that needs a sign-in answers `401`, and a page answers it as a visitor. Every key can still read its own session and revoke itself.
 - A session cookie sent beside a key does not make the request its owner's own. Making an invite link or deciding an access request still needs her sign-in.
-- A scope never grants more than the owner's role, and cannot be changed. Mint another key and revoke the first.
-- An unknown `access`, an empty or unknown `surfaces` answers `400`, and no key is minted.
+- A scope never grants more than the owner's role, and cannot be changed: an update naming a `scope` answers `400`. Mint another key and revoke the first.
+- An unknown `access`, an empty or unknown `surfaces`, or a name Sovrium does not know, in `scope`, in its `records` or beside `scope`, answers `400`, says which, and no key is minted. `"scope": {}` makes a full key.
 
 ## Constraints on the auth endpoints
 

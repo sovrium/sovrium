@@ -49,6 +49,7 @@ import type {
   InTransactionRuleJudge,
   JudgedRows,
 } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 type StoredRow = Readonly<Record<string, unknown>>
@@ -172,7 +173,11 @@ const ruleContextOf = (input: RuleJudgeScope) =>
 export const prepareRuleJudge = (
   input: RuleJudgeScope,
   writesOf: (rows: JudgedRows) => readonly RuleWrite[]
-): Effect.Effect<InTransactionRuleJudge | undefined, never, DataSourceRepository> => {
+): Effect.Effect<
+  InTransactionRuleJudge | undefined,
+  never,
+  DataSourceRepository | OrganizationBoundary
+> => {
   const { app, tableName } = input
   if (rulesOf(findTableByName(app.tables, tableName)).length === 0) return Effect.undefined
   return Effect.gen(function* () {
@@ -189,7 +194,11 @@ export const prepareRuleJudge = (
 export const colourLockRefusal = (
   input: RuleJudgeScope,
   writes: readonly RuleWrite[]
-): Effect.Effect<BusinessRuleViolationError | undefined, never, DataSourceRepository> => {
+): Effect.Effect<
+  BusinessRuleViolationError | undefined,
+  never,
+  DataSourceRepository | OrganizationBoundary
+> => {
   const { app, tableName } = input
   if (rulesOf(findTableByName(app.tables, tableName)).length === 0) return Effect.undefined
   return Effect.map(ruleContextOf(input), (ctx) =>
@@ -237,7 +246,7 @@ export const prepareRowOpRuleJudge = <E, R>(
 ): Effect.Effect<
   InTransactionRuleJudge | undefined,
   E | BusinessRuleViolationError,
-  R | DataSourceRepository
+  R | DataSourceRepository | OrganizationBoundary
 > =>
   prepareRuleJudge(scope, (rows) => {
     const existing = rows.get(write.recordId)
@@ -263,7 +272,7 @@ export const prepareRowOpRuleJudge = <E, R>(
  */
 export const authorizeBusinessRules = (
   input: BusinessRuleGateInput
-): Effect.Effect<void, BusinessRuleViolationError, DataSourceRepository> => {
+): Effect.Effect<void, BusinessRuleViolationError, DataSourceRepository | OrganizationBoundary> => {
   if (input.writes.length === 0) return Effect.void
   return prepareRuleJudge(input, () => input.writes).pipe(
     Effect.flatMap((judge) => refuseUnderRules(judge, new Map())),

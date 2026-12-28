@@ -9,6 +9,7 @@ import { Schema } from 'effect'
 import { ConditionGroupSchema } from '../../conditions'
 import { TemplateStringSchema } from '../../template'
 import { ActionBaseFields } from '../base'
+import { RecordWriteOrganizationSchema } from './organization-props'
 
 /**
  * Record Batch Delete Action (type: record, operator: batchDelete)
@@ -34,6 +35,9 @@ export const RecordBatchDeleteActionSchema = Schema.Struct({
     table: TemplateStringSchema.pipe(
       Schema.annotate({ description: 'Table to delete records from' })
     ),
+
+    /** The organisation written in, in an automation serving every one. */
+    organization: Schema.optional(RecordWriteOrganizationSchema),
 
     /** Filter condition to match records for deletion */
     filter: ConditionGroupSchema.pipe(

@@ -42,6 +42,7 @@ import { describeRefinementFailure } from './refinement-failure-log'
 import type { RefineAiComputeFieldInput } from '@/application/ports/contracts/ai-compute-refine'
 import type { AiService } from '@/application/ports/services/ai-service'
 import type { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { RefinementPacing } from '@/application/ports/services/refinement-pacing'
 import type { App } from '@/domain/models/app'
 import type { AiComputeKind } from '@/domain/models/app/tables/ai-compute-baseline'
@@ -69,7 +70,11 @@ export interface ProposalTarget {
 export const resolveProposalRecords = (
   tableName: string,
   recordIds: readonly string[]
-): Effect.Effect<readonly string[] | undefined, AiComputeStoreError, AiComputeStatusRepository> =>
+): Effect.Effect<
+  readonly string[] | undefined,
+  AiComputeStoreError,
+  AiComputeStatusRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const store = yield* AiComputeStatusRepository
     const named = [...new Set(recordIds)]

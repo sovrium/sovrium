@@ -23,6 +23,7 @@ on:
       - 'desktop/**'
       - 'scripts/build/stage-desktop-sidecar.ts'
       - 'scripts/build/smoke-desktop-app.ts'
+      - 'scripts/build/smoke-binary-start.ts'
       # The engine sources the shell compiles at build time (ADR-092 A2): the
       # allow-list is SHARED_DIRECTORIES / SHARED_FILES in
       # desktop/vite-plugin-engine-source.ts, and a change there can break the
@@ -132,7 +133,7 @@ jobs:
             build-essential curl wget file \
             libxdo-dev libssl-dev \
             libayatana-appindicator3-dev librsvg2-dev \
-            xvfb
+            xvfb patchelf
 
       - name: Add the Rust target
         shell: bash
@@ -157,6 +158,12 @@ jobs:
         shell: bash
         run: bun run build:binary -- --target ${{ matrix.engine-target }}
 
+      # The release's own check of the same binary (release.yml, the three CLI
+      # lanes), here on every system before a tag exists.
+      - name: Smoke test - binary starts an app and runs a code step
+        shell: bash
+        run: bun run scripts/build/smoke-binary-start.ts --exe ./${{ matrix.engine-file }}
+
       - name: Stage the sidecar
         shell: bash
         run: |
@@ -171,9 +178,14 @@ jobs:
       # script resolve `externalBin` at all, while `tauri build --target
       # x86_64-apple-darwin` still picks up the real cross-built engine.
       - name: Type-check and compile-check the shell
+        id: check
         shell: bash
         run: bun run desktop:check
 
+      # A red unit test does not stop the lane: the steps below still run once
+      # the shell compiles (`steps.check`), so one run answers both "do the tests
+      # pass" and "does the installer build and start". The job still ends red:
+      # a failed step is never forgiven, only no longer hides what follows it.
       - name: Unit-test the shell
         shell: bash
         run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked
@@ -183,6 +195,7 @@ jobs:
       # the one place it is compiled and its own tests run on all three
       # operating systems. Test build only; nothing here is bundled.
       - name: Unit-test the shell with the test tier's driver
+        if: ${{ !cancelled() && steps.check.outcome == 'success' }}
         shell: bash
         run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --features scripted-ui
 
@@ -195,19 +208,27 @@ jobs:
       # `desktop/tauri-cli.ts` hands the engine to the bundler as a plain file,
       # so Tauri does not re-sign it with the shell's minimal entitlements.
       - name: Ad-hoc sign the sidecar (macOS)
-        if: runner.os == 'macOS'
+        id: sign
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && runner.os == 'macOS' }}
         run: |
           codesign --force --options runtime \
             --entitlements desktop/src-tauri/entitlements.plist \
             --sign - "desktop/src-tauri/sovrium-${{ matrix.rust-target }}"
           codesign -d --entitlements - "desktop/src-tauri/sovrium-${{ matrix.rust-target }}"
 
+      # `sign` is skipped, not failed, on Windows and Linux.
       - name: Build the bundle
+        id: bundle
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && steps.sign.outcome != 'failure' }}
         shell: bash
         env:
           # Ad-hoc identity. Tauri reads this; `-` is codesign's own spelling for
           # "sign with no certificate", which is what an unsigned lane wants.
           APPLE_SIGNING_IDENTITY: '-'
+          # Print linuxdeploy's own output, and have it use Ubuntu's patchelf
+          # (see release.yml, same step).
+          TAURI_CLI_VERBOSITY: ${{ runner.os == 'Linux' && '1' || '0' }}
+          PATCHELF: /usr/bin/patchelf
         run: |
           bun run --cwd desktop tauri build \
             --target ${{ matrix.rust-target }} \
@@ -220,7 +241,7 @@ jobs:
       # app opens and does nothing — and only running the bundle finds them.
 
       - name: Smoke test the bundle (macOS)
-        if: runner.os == 'macOS'
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' && runner.os == 'macOS' }}
         run: |
           APP="desktop/src-tauri/target/${{ matrix.rust-target }}/release/bundle/macos/Sovrium.app"
           test -x "$APP/Contents/MacOS/sovrium" \
@@ -267,7 +288,7 @@ jobs:
       # `%LOCALAPPDATA%\Sovrium` would turn an NSIS layout change into a green
       # run against a stale binary.
       - name: Smoke test the installer (Windows)
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' && runner.os == 'Windows' }}
         shell: pwsh
         run: |
           $setup = Get-ChildItem -Path "desktop/src-tauri/target/${{ matrix.rust-target }}/release/bundle/nsis" -Filter *-setup.exe | Select-Object -First 1
@@ -299,7 +320,7 @@ jobs:
       # payload. `xvfb-run` because a webview needs a display server even with
       # the window hidden.
       - name: Smoke test the AppImage (Linux)
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' && runner.os == 'Linux' }}
         run: |
           BUNDLE="desktop/src-tauri/target/${{ matrix.rust-target }}/release/bundle"
           APPIMAGE=$(find "$BUNDLE/appimage" -maxdepth 1 -name '*.AppImage' | head -n 1)

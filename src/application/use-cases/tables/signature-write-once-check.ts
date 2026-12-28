@@ -53,6 +53,7 @@ import {
 } from '@/domain/models/app/tables/fields/field-types/media/signature-write-once-validation'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError, ValidationError } from '@/domain/errors'
 import type { SignatureValueV2 } from '@/domain/models/api/signatures/common'
 import type { App } from '@/domain/models/app'
@@ -116,7 +117,7 @@ interface WriteScope {
 export interface SignatureWriteScope<E> {
   readonly fields: Row
   /** The row as it stands, `null`/`undefined` when not found; absent for a create. */
-  readonly held?: Effect.Effect<Row | null | undefined, E>
+  readonly held?: Effect.Effect<Row | null | undefined, E, OrganizationBoundary>
 }
 
 /** The table's fields, as the rules read them. */
@@ -204,7 +205,7 @@ const documentLockRefusal = (
  */
 export const settleSignatureWrites = <E = never>(
   input: WriteScope & { readonly writes: readonly SignatureWriteScope<E>[] }
-): Effect.Effect<readonly Row[], ValidationError | DatabaseError | E> =>
+): Effect.Effect<readonly Row[], ValidationError | DatabaseError | E, OrganizationBoundary> =>
   Effect.gen(function* () {
     const tableFields = tableFieldsOf(input.app, input.tableName)
     // A sheet is written by its operations endpoint alone: any other value naming one is refused.
@@ -287,7 +288,11 @@ export const settleBatchUpdateSignatures = <
 >(
   scope: WriteScope & { readonly session: Readonly<UserSession> },
   records: readonly R[]
-): Effect.Effect<readonly R[], ValidationError | DatabaseError, TableRepository> =>
+): Effect.Effect<
+  readonly R[],
+  ValidationError | DatabaseError,
+  TableRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* TableRepository
     const { session, tableName } = scope

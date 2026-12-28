@@ -126,15 +126,19 @@ export const activityFeedEntrySchema = Schema.Union([
     }),
     approvalId: Schema.String.annotate({ description: 'The approval that was decided' }),
     agentName: Schema.String.annotate({ description: 'The agent whose call was held' }),
-    actor: Schema.Struct({
-      id: Schema.String.annotate({ description: 'User who decided' }),
-      name: Schema.String.annotate({ description: 'User display name' }),
-      email: optionalField(
-        Schema.String.annotate({
-          description: "User email address. Present for an admin reader and on the reader's own",
-        })
-      ),
-    }).annotate({ description: 'Who decided' }),
+    actor: Schema.NullOr(
+      Schema.Struct({
+        id: Schema.String.annotate({ description: 'User who decided' }),
+        name: Schema.String.annotate({
+          description: 'User display name, as the account has it now',
+        }),
+        email: optionalField(
+          Schema.String.annotate({
+            description: "User email address. Present for an admin reader and on the reader's own",
+          })
+        ),
+      })
+    ).annotate({ description: 'Who decided. Null once that account is erased' }),
     id: Schema.String.annotate({ description: 'Feed entry identifier' }),
     createdAt: Schema.String.annotate({ description: 'ISO 8601 timestamp of the decision' }),
   }),

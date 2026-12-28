@@ -61,6 +61,11 @@ export interface ResolvedGrant {
   readonly grants?: RowGrants | undefined
   /** The row-level context, or `undefined` when no row rule governs the table. */
   readonly rowContext: GrantRowContext | undefined
+  /**
+   * Whose records she reaches, as `reachKeyOf` names it; absent in an app
+   * serving no organisations.
+   */
+  readonly reach?: string | undefined
 }
 
 const sorted = (values: readonly string[]): readonly string[] =>
@@ -104,4 +109,5 @@ export const grantFingerprint = (grant: ResolvedGrant): string =>
     rows: rowsShape(grant.rows),
     grants: grantsShape(grant.grants),
     rowContext: rowContextShape(grant.rowContext),
+    reach: grant.reach,
   })

@@ -9,11 +9,12 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { FormSubmissionDatabaseError } from '@/application/ports/repositories/forms/form-submission-repository'
 import { formSubmissionsTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { ownedWhereFiled } from '@/infrastructure/database/table-queries/statement/owned-rows'
 import type {
   EarlierSubmissionRow,
   FormSubmissionRepository,
 } from '@/application/ports/repositories/forms/form-submission-repository'
-import type { MembersOverDatabase } from '@/infrastructure/database/drizzle/layer'
+import type { MembersWithinBoundary } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 const wrap = makeDbWrap((cause: unknown) => new FormSubmissionDatabaseError({ cause }))
 
@@ -34,15 +35,15 @@ const earlierRowOf = (row: {
 /**
  * A respondent's own earlier submissions of a form (`prefetch.earlierSubmission`):
  * her newest counted rows, bounded by the caller's `limit`, and one of them by
- * its id, found only when she submitted it. Built over the `Database` service
+ * its id, found only when she submitted it from where she works now. Built over the `Database` service
  * like the repository's own members, and spread into them.
  */
 export const FormSubmissionEarlierQueries: Pick<
-  MembersOverDatabase<typeof FormSubmissionRepository>,
+  MembersWithinBoundary<typeof FormSubmissionRepository>,
   'listSubmitterSubmissions' | 'findSubmitterSubmission'
 > = {
   listSubmitterSubmissions:
-    (db) =>
+    (db, dialect) =>
     ({ formName, submitterUserId, statuses, limit }) =>
       wrap(async () => {
         const submissions = formSubmissionsTable()
@@ -58,7 +59,8 @@ export const FormSubmissionEarlierQueries: Pick<
               eq(submissions.formName, formName),
               eq(submissions.submitterUserId, submitterUserId),
               inArray(submissions.status, [...statuses]),
-              isNull(submissions.deletedAt)
+              isNull(submissions.deletedAt),
+              ownedWhereFiled(dialect, submissions.organizationId)
             )
           )
           .orderBy(desc(submissions.submittedAt))
@@ -67,7 +69,7 @@ export const FormSubmissionEarlierQueries: Pick<
       }),
 
   findSubmitterSubmission:
-    (db) =>
+    (db, dialect) =>
     ({ formName, submitterUserId, statuses, id }) =>
       wrap(async () => {
         if (!LEDGER_ID.test(id)) return undefined
@@ -85,7 +87,8 @@ export const FormSubmissionEarlierQueries: Pick<
               eq(submissions.formName, formName),
               eq(submissions.submitterUserId, submitterUserId),
               inArray(submissions.status, [...statuses]),
-              isNull(submissions.deletedAt)
+              isNull(submissions.deletedAt),
+              ownedWhereFiled(dialect, submissions.organizationId)
             )
           )
           .limit(1)

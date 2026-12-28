@@ -64,6 +64,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -163,7 +164,7 @@ const offersEveryKey = (
 ): Effect.Effect<
   boolean,
   DataSourceDatabaseError | TableReadError,
-  DataSourceRepository | AuthRepository | TableRepository
+  DataSourceRepository | AuthRepository | TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, tableName, plan, keys } = asked
@@ -204,7 +205,7 @@ export const findUnofferedLinkField = (input: {
 }): Effect.Effect<
   string | undefined,
   DataSourceDatabaseError | TableReadError,
-  DataSourceRepository | AuthRepository | TableRepository
+  DataSourceRepository | AuthRepository | TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, form, mapped, visitor } = input
@@ -282,7 +283,7 @@ export const findUnofferedRepeatLink = (input: {
 }): Effect.Effect<
   string | undefined,
   DataSourceDatabaseError | TableReadError,
-  DataSourceRepository | AuthRepository | TableRepository
+  DataSourceRepository | AuthRepository | TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, form, mapped, visitor } = input

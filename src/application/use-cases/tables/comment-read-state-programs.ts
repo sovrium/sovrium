@@ -9,6 +9,7 @@ import { Effect } from 'effect'
 import { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import { NotFoundError } from '@/domain/errors'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 
 /**
@@ -28,7 +29,7 @@ export function markRecordCommentsReadProgram(config: {
   readonly tableKey: string
   readonly recordId: string
   readonly tableName: string
-}): Effect.Effect<void, DatabaseError | NotFoundError, CommentRepository> {
+}): Effect.Effect<void, DatabaseError | NotFoundError, CommentRepository | OrganizationBoundary> {
   return Effect.gen(function* () {
     const comments = yield* CommentRepository
     const { session, tableKey, recordId, tableName } = config

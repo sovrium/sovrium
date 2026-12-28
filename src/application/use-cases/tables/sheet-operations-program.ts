@@ -35,6 +35,7 @@
 
 import { Effect, Option } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import { NAMES_NO_FILE } from '@/application/use-cases/buckets/files-named-by'
 import { StaleWriteError } from '@/domain/errors'
 import {
   SHEET_DEFAULT_MAX_BYTES,
@@ -225,6 +226,8 @@ const recordStore = (input: SheetOperationsInput) => ({
     return updateRecordWithSideEffects({
       ...{ session, app, tableName, recordId, userRole, userGroups },
       fields: { [input.field]: document },
+      filesNamedBy: NAMES_NO_FILE,
+      replacedFiles: { asks: 'person', userId: session.userId },
       requester: recordWriteRequester(session.userId, userRole),
       ...(input.linkReader === undefined ? {} : { linkReader: input.linkReader }),
       ...(input.origin === undefined ? {} : { origin: input.origin }),

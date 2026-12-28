@@ -91,11 +91,13 @@ import type {
   TableReadError,
   QueryFilterNode,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { Page } from '@/domain/models/app/pages'
 
-export type HiddenPinRequirements = AuthRepository | DataSourceRepository | TableRepository
+export type HiddenPinRequirements =
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 type Requirements = HiddenPinRequirements
 
 /** One pinned field, with every source that could have filled it. */
@@ -257,7 +259,7 @@ const recordHolds = (
   app: App,
   read: RecordRead,
   key: string
-): Effect.Effect<boolean, TableReadError, TableRepository> =>
+): Effect.Effect<boolean, TableReadError, TableRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const primaryKey = findTableByName(app.tables, read.tableName)?.primaryKey
     const rows = yield* (yield* TableRepository).listRecords({

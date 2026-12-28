@@ -114,6 +114,7 @@ export const ENGINE_TABLE_MAP: Readonly<Record<string, string>> = {
   system_migration_log: 'system.migration_log',
   system_notification_preferences: 'system.notification_preferences',
   system_notifications: 'system.notifications',
+  system_organization_closures: 'system.organization_closures',
   system_owed_object_deletes: 'system.owed_object_deletes',
   system_read_state: 'system.read_state',
   system_record_comment_attachments: 'system.record_comment_attachments',

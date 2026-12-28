@@ -28,6 +28,7 @@ import { AuthRepository } from '@/application/ports/repositories/auth/auth-repos
 import { SignatureEvidenceRecorder } from '@/application/ports/services/signature-evidence-recorder'
 import { engineAuthoredSignature } from '@/application/use-cases/tables/signature-write-once-check'
 import { flowSignerFieldsOf } from '@/domain/models/app/signatures/signature-flow-fields-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 import type { SignatureValueV2 } from '@/domain/models/api/signatures/common'
 import type { App } from '@/domain/models/app'
@@ -145,7 +146,7 @@ export const withBoundSignatureColumns = <A, E, R>(
     const recorder = yield* Effect.serviceOption(SignatureEvidenceRecorder)
     if (captured.length === 0 || Option.isNone(recorder)) return yield* write
     const email = yield* submitterEmailOf(input.submitterUserId)
-    return yield* captured.reduce<Effect.Effect<A, E | DatabaseError, R>>(
+    return yield* captured.reduce<Effect.Effect<A, E | DatabaseError, R | OrganizationBoundary>>(
       (inner, { column, value, evidence }) =>
         recorder.value.recordWith(
           {

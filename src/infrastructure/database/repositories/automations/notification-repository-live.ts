@@ -13,11 +13,8 @@ import {
   type ChosenChannels,
   type StoredNotification,
 } from '@/application/ports/repositories/automations/notification-repository'
+import { writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import {
   notificationPreferences as preferencesPg,
   notifications as notificationsPg,
@@ -27,6 +24,15 @@ import {
   notifications as notificationsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/notifications'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import {
+  organizationOfOwnedRow,
+  ownedOrNobodys,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { userNotificationsChannel } from '@/infrastructure/realtime/app-connections'
 import { publishToChannel } from '@/infrastructure/realtime/channel-manager'
 
@@ -38,7 +44,9 @@ import { publishToChannel } from '@/infrastructure/realtime/channel-manager'
 const notifications = resolveDialectSchema(notificationsPg, notificationsSqlite)
 const preferences = resolveDialectSchema(preferencesPg, preferencesSqlite)
 
-const wrap = makeDbWrap((cause) => new NotificationDatabaseError({ cause }))
+const failed = (cause: unknown) => new NotificationDatabaseError({ cause })
+
+const wrap = makeDbWrap(failed)
 
 /** Rows per insert: well under both engines' bound-parameter ceilings at nine columns. */
 const INSERT_BATCH = 500
@@ -64,9 +72,13 @@ const toStored = (row: Readonly<Record<string, unknown>>): StoredNotification =>
 const storedRows = (rows: unknown): readonly StoredNotification[] =>
   (rows as readonly Record<string, unknown>[]).map(toStored)
 
-/** Her listed notifications: the ones she receives in the app. */
-const listedOf = (userId: string) =>
-  and(eq(notifications.recipientId, userId), eq(notifications.inApp, true))
+/** Her listed notifications: the ones she receives in the app, where she works now. */
+const listedOf = (dialect: TenantDialect, userId: string) =>
+  and(
+    eq(notifications.recipientId, userId),
+    eq(notifications.inApp, true),
+    ownedOrNobodys(dialect, notifications.organizationId)
+  )
 
 /**
  * Tell each person whose notifications changed, on her own app connections:
@@ -84,15 +96,24 @@ const announceChanged = (userIds: Iterable<string>): Effect.Effect<void> =>
     )
   })
 
-const members: MembersOverDatabase<typeof NotificationRepository> = {
-  insertMany: (db) => (rows) =>
+const members: MembersWithinBoundary<typeof NotificationRepository> = {
+  insertMany: (db, dialect) => (rows) =>
     Effect.forEach(
       Array.from({ length: Math.ceil(rows.length / INSERT_BATCH) }, (_, index) =>
         rows.slice(index * INSERT_BATCH, (index + 1) * INSERT_BATCH)
       ),
       (batch) =>
-        wrap(() =>
-          db.insert(notifications).values(batch.map((row) => ({ ...row, createdAt: new Date() })))
+        writeWhileOrganizationOpen(
+          { client: db, dialect },
+          (held) =>
+            held.insert(notifications).values(
+              batch.map((row) => ({
+                ...row,
+                createdAt: new Date(),
+                ...organizationOfOwnedRow(dialect),
+              }))
+            ),
+          failed
         ),
       { discard: true }
     ).pipe(
@@ -101,12 +122,12 @@ const members: MembersOverDatabase<typeof NotificationRepository> = {
       )
     ),
 
-  listFor: (db) => (userId, limit) =>
+  listFor: (db, dialect) => (userId, limit) =>
     wrap(() =>
       db
         .select()
         .from(notifications)
-        .where(listedOf(userId))
+        .where(listedOf(dialect, userId))
         .orderBy(desc(notifications.createdAt), desc(notifications.id))
         .limit(limit)
     ).pipe(Effect.map(storedRows)),
@@ -120,19 +141,19 @@ const members: MembersOverDatabase<typeof NotificationRepository> = {
         .orderBy(desc(notifications.createdAt), desc(notifications.id))
     ).pipe(Effect.map(storedRows)),
 
-  unreadCountFor: (db) => (userId) =>
+  unreadCountFor: (db, dialect) => (userId) =>
     wrap(() =>
       db
         .select({ total: count() })
         .from(notifications)
-        .where(and(listedOf(userId), isNull(notifications.readAt)))
+        .where(and(listedOf(dialect, userId), isNull(notifications.readAt)))
     ).pipe(Effect.map((rows) => Number((rows as readonly { total: unknown }[])[0]?.total ?? 0))),
 
   markRead:
-    (db) =>
+    (db, dialect) =>
     ({ userId, id }) =>
       Effect.gen(function* () {
-        const mine = and(listedOf(userId), eq(notifications.id, id))
+        const mine = and(listedOf(dialect, userId), eq(notifications.id, id))
         yield* wrap(() =>
           db
             .update(notifications)
@@ -147,12 +168,12 @@ const members: MembersOverDatabase<typeof NotificationRepository> = {
         return marked
       }),
 
-  markAllRead: (db) => (userId) =>
+  markAllRead: (db, dialect) => (userId) =>
     wrap(() =>
       db
         .update(notifications)
         .set({ readAt: new Date() })
-        .where(and(listedOf(userId), isNull(notifications.readAt)))
+        .where(and(listedOf(dialect, userId), isNull(notifications.readAt)))
         .returning({ id: notifications.id })
     ).pipe(
       Effect.map((rows) => (rows as readonly unknown[]).length),
@@ -196,4 +217,4 @@ const members: MembersOverDatabase<typeof NotificationRepository> = {
     ),
 }
 
-export const NotificationRepositoryLive = layerOverDatabase(NotificationRepository, members)
+export const NotificationRepositoryLive = layerWithinOrganization(NotificationRepository, members)

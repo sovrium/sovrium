@@ -36,6 +36,7 @@ import {
 } from '@/application/use-cases/admin/admin-read-operation'
 import { auditLogCsv } from '@/application/use-cases/admin/audit-log-export'
 import { resolveDateWindow } from '@/application/use-cases/admin/automations-runs-query'
+import { ofWholeApp } from '@/application/use-cases/admin/whole-app-read'
 import {
   AUDIT_FACET_LIMIT,
   auditLogEntrySchema,
@@ -370,10 +371,10 @@ const auditLogEntry = defineAdminRead<string>({
     ).pipe(Effect.withSpan('admin.audit-log.get')),
 })
 
-/** The admin audit log. */
+/** The admin audit log: what staff did in the whole app, which no organisation narrows. */
 export const AUDIT_LOG_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [
   auditLogList,
   // Before the one-entry read, so `/facets` is not captured as an entry id.
   auditLogFacets,
   auditLogEntry,
-]
+].map(ofWholeApp)

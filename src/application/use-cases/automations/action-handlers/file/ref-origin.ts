@@ -56,6 +56,19 @@ const configuredValue = (
   return isRecord(configured) ? { value: configured[name] } : undefined
 }
 
+/**
+ * Who wrote the references a step holds deeper than a prop of its own, taken
+ * as they stand and never filled in by the run (an upload among a browser
+ * run's `steps`): the configuration, unless code built the step.
+ */
+export const heldRefOrigin = (
+  runContext: ActionRunContext | undefined,
+  name: string
+): FileRefOrigin =>
+  runContext !== undefined && configuredValue(runContext, name) === undefined
+    ? 'run-data'
+    : 'config'
+
 /** Whether a configured `{ key, bucket? }` lets the run choose the file outright. */
 const runChoosesKeyedFile = (configured: Raw): boolean => {
   const { key, bucket } = configured

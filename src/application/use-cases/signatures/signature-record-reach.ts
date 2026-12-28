@@ -29,6 +29,7 @@ import {
 import { readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
 import { logError } from '@/infrastructure/logging/logger'
 import type { DynamicRecordRepository } from '@/application/ports/repositories/tables/dynamic-record-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 /** Who reads a signing request: the signed-in caller, by her id, role and groups. */
@@ -63,7 +64,7 @@ export const signatureRecordsTheReaderReaches = (
 ): Effect.Effect<
   ReadonlySet<string>,
   never,
-  ReaderRowScopeRequirements | DynamicRecordRepository
+  ReaderRowScopeRequirements | DynamicRecordRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const scope = yield* readerRowScope(app, reader, table.name, admittedRowsOf)

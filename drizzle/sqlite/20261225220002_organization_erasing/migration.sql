@@ -1,0 +1,1 @@
+ALTER TABLE `auth_organization` ADD `erasing_since` integer;

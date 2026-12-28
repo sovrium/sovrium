@@ -74,6 +74,7 @@ import {
 } from '@/domain/models/app/pages/component-tree-has-type'
 import { isCurrentUserRef } from '@/domain/models/app/pages/current-user-ref'
 import { readEmbeddedFormRef } from '@/domain/models/app/pages/embedded-form-ref'
+import { isEngineOrganizationPage } from './engine-built-page-service'
 import { hasSharedPassword } from './password-page-lookup-service'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
@@ -140,9 +141,11 @@ const embedsOneAnswerForm = (app: App, page: Page, placed: PlacedTemplates): boo
     )
   })
 
-/** A form's one-answer marker, or the page's own unlock cookie: read per visitor. */
+/** A form's one-answer marker, the page's unlock cookie, her organisations: read per visitor. */
 const readsVisitorMarker = (app: App, page: Page, placed: PlacedTemplates): boolean =>
-  embedsOneAnswerForm(app, page, placed) || hasSharedPassword(page)
+  isEngineOrganizationPage(page) ||
+  embedsOneAnswerForm(app, page, placed) ||
+  hasSharedPassword(page)
 
 /**
  * Whether a node is a spreadsheet: it carries a record's sheet document as its
@@ -564,11 +567,8 @@ function memoisedMatchedVerdict(app: App, page: Page): RenderablePathCacheabilit
 
 /** {@link classifyRenderablePath} for the page a path matched. */
 function classifyMatchedPage(app: App, page: Page): RenderablePathCacheability {
-  // [internal ref] / a forms spec: a page whose form starts from `$query.*` or `$now`
-  // (its prefill, its fields' defaults, or the host's inline prefill) renders
-  // per-request output. The page cache is keyed by path only (no query string)
-  // and has no TTL, so serving such a page from cache would leak a prior
-  // request's `?param` values, or freeze `$now` — exclude it.
+  // A page whose form starts from `$query.*` or `$now` renders per-request output, and the
+  // page cache is keyed by path only and has no TTL: exclude it.
   const placed = placedTemplatesOf(page.components ?? [], app.components ?? [])
   const readsRecords = readsRecordData(page, placed)
   const remembersFold = someRenderedNode(page.components ?? [], placed, isRememberingSidebar)

@@ -44,7 +44,7 @@ tables:
 - A table's `id`, left out, comes from its position in the list.
 - A `relationship` field creates its own foreign key. Use `foreignKeys` only for a reference spanning several columns. A top-level `unique` entry naming several fields becomes a unique index.
 - `default` is not a base property: each field-type article says whether its types accept one. A field with both `required` and `default` may be left out of a write; the column supplies the value.
-- Deleting a record sets `deleted_at` and `deleted_by`, so it can be restored. `?permanent=true` erases it for good, comments included, and `?purge=true` also removes the files of its fields, both admin-only: **Records: Soft Delete and Restore**.
+- Deleting a record sets `deleted_at` and `deleted_by`, so it can be restored. `?permanent=true` erases it for good, comments included, and `?purge=true` also removes the file of each `single-attachment` or `signature` field that no other record names, both admin-only: **Records: Soft Delete and Restore**.
 - Without `allowDestructive: true`, a migration that would drop a column some record holds a value in stops with an error instead of deleting data. A column no record fills is dropped without asking, as an empty removed table is.
 - Who may read and write a table: **Table Permissions**. Rows read from another database: **Outside Tables**.
 

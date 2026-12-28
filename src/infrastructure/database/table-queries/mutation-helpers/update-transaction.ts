@@ -10,7 +10,6 @@ import { StaleWriteError } from '@/domain/errors'
 import { sheetWriteMarkOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-write-validation'
 import { withoutUnchangedEncrypted } from '@/infrastructure/crypto/field-encrypt'
 import { DatabaseError } from '@/infrastructure/database'
-import { confirmAccountsInTransaction } from './account-confirmation'
 import { injectUpdateAuthorship } from './authorship-helpers'
 import { resolveArrayColumnTypes } from './column-value-encoding'
 import {
@@ -19,6 +18,7 @@ import {
   type ManyToManyLink,
 } from './many-to-many-helpers'
 import { fetchRecordById } from './record-fetch-helpers'
+import { confirmReferences } from './reference-confirmation'
 import { judgeInTransaction, lockRecords } from './rule-judgement'
 import {
   buildUpdateSetClauseCRUD,
@@ -29,17 +29,17 @@ import {
   validateFieldsNotEmpty,
 } from './update-helpers'
 import { RETURNING_AS_WRITTEN, sqliteUpdateRowAnswer } from './update-returning-answer'
+import type { TenantDialect, TenantTransactionOn } from '../statement/tenant-relation'
 import type { AiComputeMark } from '@/application/ports/contracts/ai-compute-marks'
 import type {
   InTransactionDrafts,
   InTransactionRuleJudge,
 } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
-import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
+import type { HeldReference } from '@/application/ports/repositories/tables/record-write-references'
 import type { App } from '@/domain/models/app'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableTx } from '@/infrastructure/database'
-import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /** What a single-record update writes, inside its one transaction. */
 export interface UpdateRecordInput {
@@ -65,7 +65,7 @@ export interface UpdateRecordInput {
    */
   readonly acceptedProposals?: readonly string[]
   /** Accounts its lists of people name, confirmed before anything else in the transaction. */
-  readonly accounts?: readonly AccountReference[]
+  readonly references?: readonly HeldReference[]
   /** The table's business rules, judged on the row as this transaction reads it. */
   readonly judge?: InTransactionRuleJudge
   /** Values added to `fields` once the row is read here, judged on that row (SQLite AI drafts). */
@@ -105,7 +105,7 @@ interface UpdateTarget {
  * record already has, or removes none it has, changes nothing.
  */
 const writeLinkChanges = async (
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   target: { readonly sourceTable: string; readonly sourceId: string | number },
   input: Readonly<UpdateRecordInput>
 ): Promise<boolean> => {
@@ -127,7 +127,7 @@ const writeLinkChanges = async (
  * or removed.
  */
 async function updateLinksOnly(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   target: UpdateTarget,
   input: Readonly<UpdateRecordInput>,
   before: Readonly<Record<string, unknown>> | undefined
@@ -185,7 +185,7 @@ const updateConditions = (
 
 /** The SET clause, with each sheet batch's summary recorded beside its document in the same update. */
 const withSheetSummaries = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   fields: Readonly<Record<string, unknown>>,
   fieldsSet: Readonly<ReturnType<typeof sql.join>>
 ): Readonly<ReturnType<typeof sql.join>> => {
@@ -213,7 +213,7 @@ const tokenOf = (row: Readonly<Record<string, unknown>> | undefined): string | u
  * since the door read it) is not found. Without rules, only the caller's token.
  */
 async function judgedToken(
-  on: TransactionOn,
+  on: TenantTransactionOn,
   target: UpdateTarget,
   input: Readonly<UpdateRecordInput>
 ): Promise<string | undefined> {
@@ -230,7 +230,7 @@ async function judgedToken(
  * with them, and the answer holds one moment of the record.
  */
 async function withLinkChanges(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   { tableName, recordId }: UpdateTarget,
   input: Readonly<UpdateRecordInput>,
   rows: {
@@ -262,7 +262,7 @@ async function withLinkChanges(
  * is written by the statement too, with the instant its trigger writes.
  */
 const answeredFromReturning = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   { app, tableName }: { readonly app: App | undefined; readonly tableName: string },
   fields: Readonly<Record<string, unknown>>,
   setClause: Readonly<ReturnType<typeof sql.join>>
@@ -291,7 +291,7 @@ const answeredFromReturning = (
  */
 export async function runUpdateRecordTransaction(
   tx: Readonly<PortableTx>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   target: UpdateTarget,
   params: Readonly<UpdateRecordInput>
 ): Promise<UpdateTransactionOutcome> {
@@ -299,7 +299,7 @@ export async function runUpdateRecordTransaction(
   // First, before any row lock this write takes. An erasure takes the account
   // before any record too, so the two queue on the account and never hold a
   // record the other waits for.
-  await confirmAccountsInTransaction(tx, dialect, params.accounts)
+  await confirmReferences({ tx, dialect }, tableName, params.references)
   const token = await judgedToken({ tx, dialect }, target, params)
   // A judged write holds the record's lock already; any other takes it here, so
   // `before` is the row this UPDATE replaces (an AI write-back waits on it too).
@@ -328,7 +328,7 @@ export async function runUpdateRecordTransaction(
     dialect,
     fields,
     buildUpdateSetClauseCRUD(
-      dialect.kind,
+      { dialect, tableName },
       entries,
       await resolveArrayColumnTypes({ tx, dialect }, tableName, [fields]),
       input.encrypted

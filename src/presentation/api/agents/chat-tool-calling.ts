@@ -58,6 +58,7 @@ import {
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { DynamicRecordRepository } from '@/application/ports/repositories/tables/dynamic-record-repository'
 import type { ChatToolCall } from '@/application/ports/services/ai-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { ChargedTurn } from '@/application/use-cases/agents/agent-turn-charges'
 import type { StepRequirements } from '@/application/use-cases/automations/run/types'
@@ -91,7 +92,11 @@ export interface ToolCallTable {
 export const toToolCallTables = (
   app: App | undefined,
   reader: ChatReader
-): Effect.Effect<ReadonlyArray<ToolCallTable>, never, DataSourceRepository> => {
+): Effect.Effect<
+  ReadonlyArray<ToolCallTable>,
+  never,
+  DataSourceRepository | OrganizationBoundary
+> => {
   const tables = projectAppTables(app)
   const readable = tables.flatMap((table) => {
     // The records route's own effective roles for this table: the account role,
@@ -133,7 +138,7 @@ export interface ChatToolScope {
  * browser. All but the dynamic-record reader are a step's requirements, which
  * the agent runtime runs every tool with.
  */
-export type ChatToolRequirements = StepRequirements | DynamicRecordRepository
+export type ChatToolRequirements = StepRequirements | DynamicRecordRepository | OrganizationBoundary
 
 /**
  * Default tool-calling iteration cap when `AI_CHAT_MAX_TOOL_ITERATIONS` is

@@ -1,6 +1,6 @@
 # Upgrade to 0.51: refused configs
 
-> The thirteen config shapes Sovrium 0.51 refuses, each with the fix, and the three it warns about before refusing them in 0.52.
+> The thirteen config shapes Sovrium 0.51 refuses, each with the fix, and the seven it warns about, refused from 0.53.0.
 
 Use when the person asks: "after updating to 0.51 my app won't start", "what must I fix before going to 0.51?".
 
@@ -33,11 +33,9 @@ Nine of the thirteen started with a warning in 0.48 to 0.50. The last four had n
 - **With `SOVRIUM_PROJECT_DIR` set, a config file or a `$ref` that reaches a file outside that folder through a symbolic link.** Replace the link with the file itself or, for a `$ref` only, list the file's folder under `sharedFolders`. A project folder named through a link, such as `/tmp` or `/var` on macOS, is now accepted.
 - **A config that reads a variable the server keeps for itself**, such as `$env.AI_API_KEY`, `$env.SMTP_PASS` or an address that may hold a login (`$env.HTTPS_PROXY`, `$env.SMS_GATEWAY_URL`). Declare a variable under a name of your own, set it on the server, and read that one.
 
-## Upgrading from 0.50 to 0.51: warnings refused from 0.52.0
+## Upgrading from 0.50 to 0.51: warnings refused from 0.53.0
 
-- **An `AUTH_SECRET` shorter than 32 characters, or a value published in examples.** Generate one with `sovrium secret generate auth`. Replacing it signs everyone out.
-- **A `defaultRole` that administers the app.** Give new accounts `member`, or a role below `admin`.
-- **An empty `confirm` on a bulk action.** It now asks the engine's own question. Write the question, or remove the key.
+- Seven configs and settings still start, each with a warning that names the place and the fix. The list is in **Upgrade from 0.51: warnings refused from 0.53.0**.
 
 ## Prove it live
 
@@ -45,6 +43,7 @@ Nine of the thirteen started with a warning in 0.48 to 0.50. The last four had n
 
 ## Related reading
 
+- Moving to 0.52 or later, read **Upgrade from 0.51: what can stop the start** as well.
 - **Upgrade to 0.51: server, sign-in and templates**: what changes without a config change.
 - **Upgrade to 0.51: components and browser agents**: what draws or runs differently.
 - **Upgrade to 0.51: page files, AI edits, filters and deletion**: what is read differently.

@@ -68,6 +68,8 @@ import { isBrowserConfirmation, settleBrowserConfirmation } from './browser-conf
 import { resolveHeldBurst } from './held-burst-approval'
 import { recordDecision, resumeApproval } from './resume-approval'
 import { dropEndedTargetHistory } from './run/run-history-drop'
+import { removingReplacedFiles } from './run/run-replaced-files'
+import { reachStoredRunWrote } from './run/stored-run-reach'
 import type { ActionHandler, ActionKey } from './action-handlers'
 import type { ApprovalRunTarget, ApprovalRunTargetError } from './approval-run-target'
 import type {
@@ -76,6 +78,7 @@ import type {
   RunAutomationResult,
 } from './run-automation'
 import type { AutomationApprovalDatabaseError } from '@/application/ports/repositories/automations/automation-approval-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -140,6 +143,8 @@ type CheckedApproval = {
   readonly requiredApprovals?: number | null
   /** The persisted `approvers`: who may still answer. */
   readonly approvers: unknown
+  /** The customer organisation its run works in, `null` for none. */
+  readonly organizationId?: string | null
 }
 
 /**
@@ -157,14 +162,14 @@ const loadCheckedApproval = (input: {
 }): Effect.Effect<
   { readonly approval: CheckedApproval } | { readonly repeated: 'approved' | 'rejected' },
   ResolveApprovalError,
-  AutomationApprovalRepository
+  AutomationApprovalRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { runId, approvalId, app, caller } = input
     const approvalRepo = yield* AutomationApprovalRepository
     // No `mapError` here: a read that FAILED is not a read that found nothing.
     // Absence is the `undefined` below, and only that becomes `ApprovalNotFound`.
-    const approval = yield* approvalRepo.findById(approvalId)
+    const approval = yield* approvalRepo.findAnswerable(approvalId)
     if (approval === undefined) {
       return yield* Effect.fail({ _tag: 'ApprovalNotFound' as const, approvalId })
     }
@@ -325,7 +330,13 @@ export const applyApprovalOutcome = (
       // Terminate: the row is rejected; mark the paused run rejected. No
       // re-run — the downstream actions never execute. Its writes stay: what it
       // kept to undo them goes with its end, in one write.
-      yield* runRepo.updateStatus({ id: runId, status: 'rejected', forgetWrites: {} })
+      yield* removingReplacedFiles(
+        {
+          ...{ app: input.app, runId, store: runRepo },
+          wrote: reachStoredRunWrote(input.app, runId, target.automation.name),
+        },
+        runRepo.updateStatus({ id: runId, status: 'rejected', forgetWrites: {} })
+      )
       yield* dropEndedTargetHistory(target, 'rejected', runId)
       return { decision, runId, approvalId } as const
     }
@@ -347,10 +358,7 @@ export const resolveAutomationApproval = (
     const { runId, approvalId, decision, app, caller } = options
     const decided = decision === 'reject' ? 'rejected' : 'approved'
     const checked = yield* loadCheckedApproval({
-      runId,
-      approvalId,
-      app,
-      caller,
+      ...{ runId, approvalId, app, caller },
       decision: decided,
     })
     if ('repeated' in checked) return { decision: checked.repeated, runId, approvalId } as const
@@ -381,7 +389,7 @@ export const resolveAutomationApproval = (
     if (approval.requiredApprovals !== null && approval.requiredApprovals !== undefined) {
       return yield* answerQuorum(
         { ...shared, decision: decided },
-        { caller, approvers: approval.approvers, applyOutcome: applyApprovalOutcome }
+        { caller, request: approval, applyOutcome: applyApprovalOutcome }
       )
     }
     return yield* applyApprovalOutcome({

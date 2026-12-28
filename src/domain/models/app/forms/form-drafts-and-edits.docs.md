@@ -37,6 +37,7 @@ forms:
 - The form's page shows a "save and continue later" action: the submitter gives an email and gets a link that reopens the form with her answers, at the same step. Nothing reaches the table until the form is submitted.
 - `autosave: true` keeps a signed-in respondent's answers under her account as she types. It needs `access.require`.
 - Files picked in attachment fields are not kept; a resumed form asks for them again.
+- A file over its field's size is refused with `413` on a draft and an autosave too.
 - A form placed with `formRef` does not show the action: link to `/forms/{name}`.
 - An expired, used or unknown link opens the form empty, with a notice.
 - `POST /api/forms/{name}/drafts` with `{ "email": "...", "data": { ... } }`, plus `"step"` on a multi-step form, answers `201` with the expiry, never the link. Without `saveAndResume` it answers `404`.
@@ -49,7 +50,7 @@ forms:
 - The form's submit automation does not fire again; a table automation on record update does.
 - `submitTo.storeSubmission: false` gives no edit link.
 - Past `window`, the edit page answers `404`, as for a link that never existed.
-- A file already sent is kept when the edit picks no new one.
+- A file question left alone on an edit changes nothing: the record keeps the file it holds, or stays empty if someone cleared it.
 - A client saves an edit with `PUT /api/forms/{name}/submissions/edit/<token>`. The edit page sends no referrer.
 
 ## Prove it live

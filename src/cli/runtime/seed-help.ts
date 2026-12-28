@@ -32,6 +32,8 @@ export const SEED_HELP_TEXT = [
   '                                replace   delete every row, then insert',
   '  --table <name>                Restrict to one table (repeatable)',
   '  --as <email>                  Write every row as this account (default: system)',
+  '  --organization <id>           Write in this customer organisation, in an app declaring',
+  '                                auth.organizations; only its rows are counted or replaced',
   '  --today <YYYY-MM-DD>          The day {{today}} resolves against',
   '                                (default: SOVRIUM_SEED_TODAY, else the clock)',
   '  --dry-run                     Report the plan and write nothing',

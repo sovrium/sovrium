@@ -9,8 +9,8 @@ import { Effect } from 'effect'
 import { DatabaseError } from '@/domain/errors'
 import { passingFilterRefusal } from '@/infrastructure/database/sql/db-effect'
 import { buildWhereClause, type FilterNode } from './aggregation-helpers'
+import type { TenantDialect } from '../statement/tenant-relation'
 import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
-import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { SQL } from 'drizzle-orm'
 
 /**
@@ -20,7 +20,7 @@ import type { SQL } from 'drizzle-orm'
  * the API — never a defect, and never folded into a database error.
  */
 export const whereClauseOf = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   tableName: string,
   scope: {
     readonly hasDeletedAt: boolean

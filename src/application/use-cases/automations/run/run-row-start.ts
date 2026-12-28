@@ -22,14 +22,19 @@ import {
   mailOriginOf,
   type MailOrigin,
 } from '@/domain/models/app/automations/mail-origin-service'
+import { withoutUnkeptMarks } from '@/domain/models/app/automations/replaced-values-service'
 import { boundStoredTriggerBody } from '@/domain/models/app/automations/stored-trigger-body-service'
 import { triggerDataUnderWay } from '@/domain/models/app/automations/trigger/trigger-history-service'
 import { firstTrigger } from '@/domain/models/app/automations/trigger-entries-service'
 import { triggerEntryName } from '@/domain/models/app/automations/trigger-list-validation'
 import { logError } from '@/infrastructure/logging/logger'
 import { devTimelineCreatedAt, onDevTimeline } from '@/infrastructure/process/server-boot-instant'
+import { withheldOf } from './handed-values'
+import { organizationOfRun } from './run-organization-reach'
+import { wordAtStart } from './run-word'
 import type { TriggerData } from '../resolve-trigger-data'
 import type { WriteOnlyInheritance } from './write-only-values'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { RunRelay } from '@/domain/models/app/automations/run-relay-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
@@ -79,11 +84,13 @@ export interface QueuedRunInput {
    */
   readonly name?: string
   readonly automation?: Automation
+  /** The configuration it starts under: its row says whether it follows its passwords (`run-word.ts`). */
+  readonly app?: App
   readonly confidential?: boolean
   /** The mail mark it was handed; an email trigger's own run marks itself (`mail-origin-service.ts`). */
   readonly mailOrigin?: MailOrigin
   /** What an in-process start handed the run: listed on its row while it may go on (`handed-values.ts`). */
-  readonly writeOnly?: Pick<WriteOnlyInheritance, 'handed'> | undefined
+  readonly writeOnly?: Pick<WriteOnlyInheritance, 'handed' | 'called' | 'before'> | undefined
   /** It already holds a slot, taken at this instant: its row lands `'running'`. */
   readonly admittedAt?: Date
 }
@@ -96,6 +103,7 @@ const insertFirstRow = (input: QueuedRunInput, automationId: string) =>
     const writeMark = yield* currentWriteMark
     return yield* repo.create({
       automationId,
+      ...(yield* organizationOfRun),
       ...(input.admittedAt === undefined
         ? { status: 'queued' }
         : { status: 'running', startedAt: onDevTimeline(input.admittedAt) }),
@@ -103,10 +111,17 @@ const insertFirstRow = (input: QueuedRunInput, automationId: string) =>
       triggerName: triggerEntryName(input.trigger),
       // A minimal or none run keeps no body while under way: it runs on the one in memory.
       triggerData: boundStoredTriggerBody(
-        triggerDataUnderWay(input.trigger, input.triggerData)
+        withoutUnkeptMarks(triggerDataUnderWay(input.trigger, input.triggerData))
       ) as unknown,
-      // Kept whole while the run may go on: the values it was handed are listed, masked at read.
-      ...(input.writeOnly?.handed === undefined ? {} : { handedValues: input.writeOnly.handed }),
+      // Kept whole while the run may go on: what a reader is not shown is listed, masked at read.
+      ...withheldOf(
+        input.triggerData,
+        input.writeOnly,
+        [],
+        input.app === undefined || input.name === undefined
+          ? {}
+          : wordAtStart(input.app, input.name, input.writeOnly)
+      ),
       ...runActorOverlay(input.userId, input.startedByHand, input.startedAsGuest),
       ...(input.relay === undefined ? {} : { relay: input.relay }),
       ...(isConfidentialRun(input) ? { confidential: true } : {}),
@@ -191,7 +206,11 @@ const insertWithDefinition = (input: QueuedRunInput) =>
  */
 export const persistQueuedRun = (
   input: QueuedRunInput
-): Effect.Effect<string | undefined, never, AutomationRunRepository | AutomationRepository> =>
+): Effect.Effect<
+  string | undefined,
+  never,
+  AutomationRunRepository | AutomationRepository | OrganizationBoundary
+> =>
   insertQueuedRun(input).pipe(
     Effect.map((row) => ('id' in row ? row.id : undefined)),
     Effect.withSpan('automations.persist-queued-run')
@@ -207,7 +226,11 @@ export type QueuedRunRow = { readonly id: string } | { readonly refused: unknown
  */
 export const insertQueuedRun = (
   input: QueuedRunInput
-): Effect.Effect<QueuedRunRow, never, AutomationRunRepository | AutomationRepository> =>
+): Effect.Effect<
+  QueuedRunRow,
+  never,
+  AutomationRunRepository | AutomationRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const result = yield* Effect.result(insertWithDefinition(input))
     if (result._tag === 'Failure') {

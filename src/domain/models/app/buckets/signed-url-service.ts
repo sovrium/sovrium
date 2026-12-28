@@ -22,6 +22,8 @@ export interface SignedUrlUploadConstraints {
   readonly contentType: string
   readonly maxSize: number
   readonly uploadedBy?: string
+  /** The customer organisation of who signed it, under which the file is filed. */
+  readonly organization?: string
 }
 
 /**
@@ -58,6 +60,17 @@ export interface SignedUrlClaims {
 }
 
 /**
+ * Who an upload link writes as. Appended only when present, so every token minted without a
+ * signer (every download, an anonymous upload) keeps its exact former payload. The array LENGTH
+ * then differs, so the two shapes can never collide.
+ */
+const uploaderClaims = (constraints: SignedUrlUploadConstraints | undefined) => [
+  ...(constraints?.uploadedBy === undefined ? [] : [constraints.uploadedBy]),
+  // A tagged pair, so it can never be read as the signer.
+  ...(constraints?.organization === undefined ? [] : [['org', constraints.organization]]),
+]
+
+/**
  * The exact bytes a token signs: the claims as one JSON array, in a fixed
  * order, with the upload constraints rendered `null` when absent.
  *
@@ -80,10 +93,7 @@ export const signedUrlPayload = (claims: SignedUrlClaims): string => {
     // An absent constraint is `undefined`, which JSON renders as `null` in an array.
     constraints?.contentType,
     constraints?.maxSize,
-    // Appended only when present, so every token minted without a signer —
-    // every download, an anonymous upload — keeps its exact former payload.
-    // The array LENGTH then differs, so the two shapes can never collide.
-    ...(constraints?.uploadedBy === undefined ? [] : [constraints.uploadedBy]),
+    ...uploaderClaims(constraints),
     // A scoped download appends its scope the same way: an unscoped download
     // keeps its former payload, and the operation keeps the two appendices apart.
     ...(scope === undefined ? [] : [scope]),

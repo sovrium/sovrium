@@ -24,11 +24,10 @@
 
 import { Effect } from 'effect'
 import {
+  SignatureOrganizationClosed,
   SignatureRequestAlreadyOpen,
   SignatureRequestRepository,
   SigningSessionClosed,
-  type InvitedSigner,
-  type OpenSignatureRequestInput,
   type SigningSession,
 } from '@/application/ports/repositories/signatures/signature-request-repository'
 import { DatabaseError } from '@/domain/errors'
@@ -40,16 +39,18 @@ import {
   insertSubjectOn,
 } from '@/infrastructure/database/signature-evidence-queries'
 import {
+  endRequestFromOn,
+  OPEN_REQUEST_STATUSES,
+} from '@/infrastructure/database/signature-request-ending'
+import {
   recentRequestRowsOn,
   signersOfRequestsOn,
 } from '@/infrastructure/database/signature-request-list-queries'
+import { openRequestOn } from '@/infrastructure/database/signature-request-opening'
+import { organizationOfRequestOn } from '@/infrastructure/database/signature-request-organization-queries'
 import {
   declineSignerOn,
-  endRequestFromOn,
   hasUnendedRequestOn,
-  insertRequestOn,
-  insertSignerOn,
-  OPEN_REQUEST_STATUSES,
   overdueRequestIdsOn,
   requestRowOn,
   sealingRequestIdsOn,
@@ -71,11 +72,12 @@ import {
   storedRequestTable,
   withCurrentTable,
 } from '@/infrastructure/database/signature-request-table-names'
+import { unsaidCancellationsOf } from '@/infrastructure/database/signature-request-unsaid'
 import { tableNameHistoryOn } from '@/infrastructure/database/table-name-history-queries'
+import { withinBoundary } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
-import { hashAccessToken, issueAccessToken } from '@/infrastructure/forms/access-token'
+import { hashAccessToken } from '@/infrastructure/forms/access-token'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { StoredRequestTable } from '@/infrastructure/database/signature-request-table-names'
 import type { RawSqlRunner } from '@/infrastructure/database/sql/dialect-execute'
 
 const runner = (db: PortableDb | unknown): Readonly<RawSqlRunner> => db as Readonly<RawSqlRunner>
@@ -102,10 +104,16 @@ const currentSession = async (
 /** A transaction failure: a refusal it threw on purpose, or a database error. */
 const failureOf =
   (message: string) =>
-  (cause: unknown): DatabaseError | SigningSessionClosed | SignatureRequestAlreadyOpen =>
-    cause instanceof SigningSessionClosed || cause instanceof SignatureRequestAlreadyOpen
-      ? cause
-      : new DatabaseError(message, cause)
+  (cause: unknown): DatabaseError | SigningSessionClosed =>
+    cause instanceof SigningSessionClosed ? cause : new DatabaseError(message, cause)
+
+/** Why a request was not opened: a refusal of the opening, or a database error. */
+const openingFailureOf = (
+  cause: unknown
+): DatabaseError | SignatureRequestAlreadyOpen | SignatureOrganizationClosed =>
+  cause instanceof SignatureRequestAlreadyOpen || cause instanceof SignatureOrganizationClosed
+    ? cause
+    : new DatabaseError('Failed to open a signature request', cause)
 
 /**
  * Keep a decline's reason on a subject row of the signer, under a fresh salt;
@@ -128,72 +136,6 @@ const recordDeclineReasonOn = async (
   return { commitments: { reason: subjectCommitment('reason', reason, salt) } }
 }
 
-/** Insert one signer of a request being opened, with her contact; her invitation when invited now. */
-const insertOneSigner = async (
-  tx: Readonly<RawSqlRunner>,
-  dialect: Dialect,
-  input: OpenSignatureRequestInput,
-  signer: OpenSignatureRequestInput['signers'][number]
-): Promise<InvitedSigner | undefined> => {
-  const issued = input.invited.includes(signer.position) ? issueAccessToken() : undefined
-  const signerId = crypto.randomUUID()
-  await insertSignerOn(tx, dialect, {
-    ...{ id: signerId, requestId: input.requestId, signerName: signer.name },
-    ...{ position: signer.position, fieldName: signer.field, identityKind: input.identityKind },
-    ...{ tokenHash: issued?.hash, tokenExpiresAtMs: input.expiresAtMs },
-    createdAtMs: input.nowMs,
-  })
-  await insertSubjectOn(tx, dialect, {
-    ...{ requestId: input.requestId, signerId },
-    subject: {
-      ...{ name: signer.displayName, email: signer.email, phone: signer.phone },
-      salts: { name: freshSalt(), contact: freshSalt() },
-    },
-    createdAtMs: input.nowMs,
-  })
-  return issued === undefined
-    ? undefined
-    : {
-        name: signer.name,
-        email: signer.email,
-        displayName: signer.displayName,
-        token: issued.token,
-      }
-}
-
-/** Open one request in one transaction; the invited signers with their tokens. */
-const openRequest = async (
-  tx: Readonly<RawSqlRunner>,
-  dialect: Dialect,
-  input: OpenSignatureRequestInput,
-  table: StoredRequestTable
-): Promise<readonly InvitedSigner[]> => {
-  const existing = await unendedRequestOn(tx, dialect, input, table)
-  if (existing !== undefined) {
-    throw new SignatureRequestAlreadyOpen({ requestId: String(existing['id']) })
-  }
-  await insertRequestOn(tx, dialect, {
-    ...{ id: input.requestId, flowName: input.flowName, tableName: input.tableName },
-    ...{ recordId: input.recordId, signingOrder: input.order, statements: input.statements },
-    ...{ documentHash: input.documentHash, documentKey: input.documentKey },
-    ...{ createdAtMs: input.nowMs, expiresAtMs: input.expiresAtMs },
-  })
-  const invited = await input.signers.reduce<Promise<readonly InvitedSigner[]>>(
-    async (previous, signer) => {
-      const done = await previous
-      const one = await insertOneSigner(tx, dialect, input, signer)
-      return one === undefined ? done : [...done, one]
-    },
-    Promise.resolve([])
-  )
-  await appendChainEventOn(tx, dialect, {
-    requestId: input.requestId,
-    body: input.sentEvent,
-    nowMs: input.nowMs,
-  })
-  return invited
-}
-
 export const SignatureRequestRepositoryLive = layerOverDatabase(SignatureRequestRepository, {
   open: (db, dialect) => (input) =>
     Effect.tryPromise({
@@ -201,15 +143,13 @@ export const SignatureRequestRepositoryLive = layerOverDatabase(SignatureRequest
       catch: databaseError('Failed to read the table-name history'),
     }).pipe(
       Effect.flatMap((history) =>
-        withPromiseTransaction(
-          db,
-          (tx) =>
-            openRequest(runner(tx), dialect, input, storedRequestTable(history, input.tableName)),
-          failureOf('Failed to open a signature request')
+        withinBoundary(dialect, (own) =>
+          withPromiseTransaction(
+            db,
+            (tx) => openRequestOn(tx, own, input, storedRequestTable(history, input.tableName)),
+            openingFailureOf
+          )
         )
-      ),
-      Effect.catchTag('SigningSessionClosed', (closed) =>
-        Effect.fail(new DatabaseError('Unexpected signing refusal while opening', closed))
       ),
       Effect.withSpan('signatures.open-request', { attributes: { flow: input.flowName } })
     ),
@@ -235,36 +175,47 @@ export const SignatureRequestRepositoryLive = layerOverDatabase(SignatureRequest
     ),
 
   recent: (db, dialect) => (limit) =>
-    Effect.tryPromise({
-      try: async () => {
-        const requests = await recentRequestRowsOn(runner(db), dialect, limit)
-        const current = withCurrentTable(await historyOf(db, dialect))
-        const ids = requests.map((row) => String(row['id']))
-        const signers = Map.groupBy(await signersOfRequestsOn(runner(db), dialect, ids), (signer) =>
-          String(signer['request_id'])
-        )
-        return requests.map((row) => ({
-          ...current(requestOf(row)),
-          signers: (signers.get(String(row['id'])) ?? []).map(signerOf),
-        }))
-      },
-      catch: databaseError('Failed to list the signature requests'),
-    }).pipe(Effect.withSpan('signatures.list-recent-requests')),
+    withinBoundary(dialect, (own) =>
+      Effect.tryPromise({
+        try: async () => {
+          const requests = await recentRequestRowsOn(runner(db), own, limit)
+          const current = withCurrentTable(await historyOf(db, dialect))
+          const ids = requests.map((row) => String(row['id']))
+          const signers = Map.groupBy(
+            await signersOfRequestsOn(runner(db), dialect, ids),
+            (signer) => String(signer['request_id'])
+          )
+          return requests.map((row) => ({
+            ...current(requestOf(row)),
+            signers: (signers.get(String(row['id'])) ?? []).map(signerOf),
+          }))
+        },
+        catch: databaseError('Failed to list the signature requests'),
+      })
+    ).pipe(Effect.withSpan('signatures.list-recent-requests')),
 
   unended: (db, dialect) => (input) =>
+    withinBoundary(dialect, (own) =>
+      Effect.tryPromise({
+        try: async () => {
+          const history = await historyOf(db, dialect)
+          const table = storedRequestTable(history, input.tableName)
+          const found = await unendedRequestOn(runner(db), own, input, table)
+          const row =
+            found === undefined
+              ? undefined
+              : await requestRowOn(runner(db), dialect, String(found['id']))
+          return row === undefined ? undefined : withCurrentTable(history)(requestOf(row))
+        },
+        catch: databaseError('Failed to read the open request of a record'),
+      })
+    ).pipe(Effect.withSpan('signatures.read-unended-request')),
+
+  organizationOf: (db, dialect) => (named) =>
     Effect.tryPromise({
-      try: async () => {
-        const history = await historyOf(db, dialect)
-        const table = storedRequestTable(history, input.tableName)
-        const found = await unendedRequestOn(runner(db), dialect, input, table)
-        const row =
-          found === undefined
-            ? undefined
-            : await requestRowOn(runner(db), dialect, String(found['id']))
-        return row === undefined ? undefined : withCurrentTable(history)(requestOf(row))
-      },
-      catch: databaseError('Failed to read the open request of a record'),
-    }).pipe(Effect.withSpan('signatures.read-unended-request')),
+      try: () => organizationOfRequestOn(runner(db), dialect, named),
+      catch: databaseError('Failed to read the organisation of a signature request'),
+    }).pipe(Effect.withSpan('signatures.read-request-organization')),
 
   hasUnended: (db, dialect) => (input) =>
     Effect.tryPromise({
@@ -331,10 +282,6 @@ export const SignatureRequestRepositoryLive = layerOverDatabase(SignatureRequest
           })
         },
         failureOf('Failed to decline a signature request')
-      ).pipe(
-        Effect.catchTag('SignatureRequestAlreadyOpen', (open) =>
-          Effect.fail(new DatabaseError('Unexpected open request while declining', open))
-        )
       )
     }).pipe(Effect.withSpan('signatures.decline-request')),
 
@@ -378,6 +325,12 @@ export const SignatureRequestRepositoryLive = layerOverDatabase(SignatureRequest
       (tx) => issueDeliveryLinksOn(runner(tx), dialect, input),
       databaseError('Failed to issue the delivery links of a signature request')
     ).pipe(Effect.withSpan('signatures.issue-delivery-links')),
+
+  unsaidCancellations: (client, dialect) => (app, organizationId) =>
+    Effect.tryPromise({
+      try: () => unsaidCancellationsOf({ client, dialect }, app, organizationId),
+      catch: databaseError('Failed to list the records of requests a closing ended'),
+    }).pipe(Effect.withSpan('signatures.list-unsaid-cancellations')),
 
   sealing: (db, dialect) =>
     Effect.tryPromise({

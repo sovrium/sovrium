@@ -36,6 +36,7 @@ import {
   type AgentTurnResult,
 } from '@/application/use-cases/agents/agent-runtime'
 import { computerReachOf } from '@/application/use-cases/agents/computer-reach'
+import { organizationOfRun } from '@/application/use-cases/automations/run/run-organization-reach'
 import { resolveAgentLimits } from '@/domain/models/app/agents/agent-gate-validation'
 import {
   buildAgentActionTools,
@@ -50,8 +51,9 @@ import { recordAgentActivity } from './agent-activity-log'
 import { recordFeedAction } from './approval-store-access'
 import type { AgentCallRefused } from '@/application/ports/services/ai-service'
 import type { App } from '@/domain/models/app'
+import type { PersonStanding } from '@/domain/models/app/agents/administrator-act-validation'
 import type { Agent } from '@/domain/models/app/agents/agent'
-import type { DomainContext } from '@/infrastructure/logging/request-effect'
+import type { RequestContext } from '@/infrastructure/logging/request-effect'
 
 /** Generic action label recorded for a scheduled agent run. */
 export const SCHEDULE_ACTION = 'agent.scheduled'
@@ -86,6 +88,13 @@ const chargedActions = (turn: AgentTurnResult | undefined): number =>
  */
 type MemberCharge = ((tokens: number) => Effect.Effect<void>) | undefined
 
+/** The person who started a run by hand; the schedule's own runs have none. */
+export interface RunStarter {
+  /** Judged for the acts only an administrator may ask of an agent. */
+  readonly standing: PersonStanding
+  readonly charge: MemberCharge
+}
+
 /** How a scheduled run ended: its turn, the call the agent's day refused, or neither (a failure). */
 interface ScheduledTurn {
   readonly turn?: AgentTurnResult | undefined
@@ -94,13 +103,15 @@ interface ScheduledTurn {
 }
 
 /** The scheduled run itself, on the agent runtime, each model call admitted by the agent's day. */
-const scheduledTurn = (agent: Agent, taskPrompt: string, app: App, chargeMember: MemberCharge) =>
+const scheduledTurn = (agent: Agent, taskPrompt: string, app: App, starter?: RunStarter) =>
   Effect.flatMap(ProcessEnv, (env) =>
     runAgentTurnToEnd({
       surface: 'schedule',
       agent,
       app,
-      chargeMember,
+      caller: undefined,
+      setGoingBy: starter?.standing,
+      chargeMember: starter?.charge,
       tools: {
         runAction: (action, props) =>
           dispatchAgentAction({ app, agentName: agent.name, action, props }),
@@ -132,40 +143,9 @@ const scheduledTurn = (agent: Agent, taskPrompt: string, app: App, chargeMember:
     )
   )
 
-/**
- * Run the scheduled task once, on the agent runtime: `taskPrompt` is the user
- * message, the agent's allowlisted actions are its tools, and each call the
- * model makes runs through the agent's gates. Approval is per CALL: a run
- * starts at once, and only an action the agent's approval rule covers waits for
- * a human — the run's outcome is then `pending_approval`, naming it.
- *
- * The run is charged to the agent's daily token budget, and to the allowance
- * of the member who started it by hand when `chargeMember` is given, and recorded on the
- * activity feeds as `agent.scheduled`; each action it took is recorded as
- * itself. The caller owns the concurrency slot.
- */
-export const scheduledAgentTask = (
-  agent: Agent,
-  taskPrompt: string,
-  app: App | undefined,
-  chargeMember?: MemberCharge
-) =>
+/** Record a scheduled run of `agentName` as itself on both activity feeds. */
+const recordScheduledRun = (agentName: string) =>
   Effect.gen(function* () {
-    const agentName = agent.name
-    const ran: ScheduledTurn =
-      app === undefined ? {} : yield* scheduledTurn(agent, taskPrompt, app, chargeMember)
-    // Refused before its first call, the run did nothing: nothing is recorded.
-    if (ran.refused !== undefined && ran.beforeFirstCall === true) {
-      const skipped: ScheduledRunOutcome = {
-        kind: 'refused',
-        refused: ran.refused,
-        beforeFirstCall: true,
-        actionsCharged: 0,
-      }
-      return skipped
-    }
-    const { turn } = ran
-
     yield* recordAgentActivity({
       actorName: agentName,
       action: SCHEDULE_ACTION,
@@ -178,7 +158,45 @@ export const scheduledAgentTask = (
       targetTable: undefined,
       recordId: undefined,
       runStartedById: undefined,
+      ...(yield* organizationOfRun),
     })
+  })
+
+/**
+ * Run the scheduled task once, on the agent runtime: `taskPrompt` is the user
+ * message, the agent's allowlisted actions are its tools, and each call the
+ * model makes runs through the agent's gates. Approval is per CALL: a run
+ * starts at once, and only an action the agent's approval rule covers waits for
+ * a human — the run's outcome is then `pending_approval`, naming it.
+ *
+ * The run is charged to the agent's daily token budget, and to the allowance
+ * of the member who started it by hand when a `starter` is given, and recorded on the
+ * activity feeds as `agent.scheduled`; each action it took is recorded as
+ * itself. The caller owns the concurrency slot.
+ */
+export const scheduledAgentTask = (
+  agent: Agent,
+  taskPrompt: string,
+  app: App | undefined,
+  starter?: RunStarter
+) =>
+  Effect.gen(function* () {
+    const agentName = agent.name
+    const ran: ScheduledTurn =
+      app === undefined ? {} : yield* scheduledTurn(agent, taskPrompt, app, starter)
+    // Refused before its first call, the run did nothing: nothing is recorded.
+    if (ran.refused !== undefined && ran.beforeFirstCall === true) {
+      const skipped: ScheduledRunOutcome = {
+        kind: 'refused',
+        refused: ran.refused,
+        beforeFirstCall: true,
+        actionsCharged: 0,
+      }
+      return skipped
+    }
+    const { turn } = ran
+
+    yield* recordScheduledRun(agentName)
 
     const pending = turn?.toolResults.find((result) => result.approvalId !== undefined)
     const actionsCharged = chargedActions(turn)
@@ -213,7 +231,7 @@ export const scheduledAgentTask = (
  */
 export const fireAgentSchedule = async (
   agent: Agent,
-  services: DomainContext,
+  services: RequestContext,
   app: App
 ): Promise<void> => {
   const { schedule } = agent

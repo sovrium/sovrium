@@ -33,6 +33,7 @@ import { CommandServiceLive, spawn } from '../lib/effect/command-service'
 import { loadAwareBudgetMs, readMachineLoad } from '../lib/load-aware-budget'
 import { writeBinaryBuildStamp } from './binary-build-stamp'
 import { nativeAddonExternalFlags, verifyCompiledBinary } from './binary-native-addons'
+import { runtimeFlags } from './binary-runtime-flags'
 import {
   changelogPayloadPaths,
   verifyCommittedChangelogPayload,
@@ -336,10 +337,7 @@ const compileBinary = (
       // `--bytecode` needs `--format=esm` because the CLI uses top-level await.
       '--bytecode',
       '--format=esm',
-      // EXPERIMENTAL: drops the Bun and Node APIs nothing calls, 383.6 -> 315.6 MB
-      // on darwin-arm64. [internal ref] holds its evidence and exit conditions;
-      // SOVRIUM_BUILD_NO_TRIM=1 builds untrimmed to rule a trim fault in or out.
-      ...(process.env.SOVRIUM_BUILD_NO_TRIM === '1' ? [] : ['--trim']),
+      ...runtimeFlags(),
       `--define=__SOVRIUM_VERSION__=${JSON.stringify(version)}`,
       // The version a non-release build stamps on what it writes (the skills
       // payload): `<version>-dev+<sha>` unless HEAD is the `v<version>` tag.

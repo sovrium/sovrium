@@ -8,6 +8,7 @@
 import { Context, Data } from 'effect'
 import type { ManyToManyFieldRead } from './record-links'
 import type { LookupReadMask } from './table-repository'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
 import type { RowLevelFilterNode } from '@/domain/models/app/tables/row-level-evaluator-service'
 import type { Effect } from 'effect'
@@ -86,7 +87,7 @@ export class DataSourceDatabaseError extends Data.TaggedError('DataSourceDatabas
  */
 export class DataSourceRepository extends Context.Service<
   DataSourceRepository,
-  {
+  WithinOrganization<{
     readonly fetchRecords: (
       tableName: string,
       options?: DataSourceQueryOptions
@@ -223,5 +224,5 @@ export class DataSourceRepository extends Context.Service<
       readonly column: string
       readonly userIds: readonly string[]
     }) => Effect.Effect<readonly unknown[], DataSourceDatabaseError>
-  }
+  }>
 >()('DataSourceRepository') {}

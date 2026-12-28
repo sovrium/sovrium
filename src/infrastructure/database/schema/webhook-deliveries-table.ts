@@ -47,6 +47,8 @@ import {
  * | created_at      | TIMESTAMPTZ | Audit                                       |
  * | delivery_id     | TEXT        | The outbox delivery the row settles (NULL   |
  * |                 |             | for a test send and for rows older than it) |
+ * | organization_id | TEXT        | The customer organisation of the record     |
+ * |                 |             | (NULL in an app serving none)               |
  */
 const WEBHOOK_DELIVERIES_TABLE_DDL_PG = `
 CREATE TABLE IF NOT EXISTS "public"."_webhook_deliveries" (
@@ -67,7 +69,9 @@ CREATE TABLE IF NOT EXISTS "public"."_webhook_deliveries" (
   "is_test" BOOLEAN NOT NULL DEFAULT FALSE,
   "requested_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   "completed_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "delivery_id" TEXT,
+  "organization_id" TEXT
 )
 `.trim()
 
@@ -102,7 +106,9 @@ CREATE TABLE IF NOT EXISTS _webhook_deliveries (
   is_test INTEGER NOT NULL DEFAULT 0,
   requested_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER) * 1000),
   completed_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER) * 1000),
-  created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER) * 1000)
+  created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER) * 1000),
+  delivery_id TEXT,
+  organization_id TEXT
 )
 `.trim()
 
@@ -155,22 +161,29 @@ export const ensureWebhookDeliveriesTable = (
       yield* executeSQL(tx, WEBHOOK_DELIVERIES_INDEX_NAME_PG)
       yield* executeSQL(tx, WEBHOOK_DELIVERIES_INDEX_CREATED_AT_PG)
     }
-    yield* ensureDeliveryIdColumn(tx)
+    yield* ensureLaterColumns(tx)
   })
 
 /**
- * `delivery_id` — the outbox delivery a log row settles — added to a log
- * created before the outbox existed. Nullable: older rows keep NULL. SQLite has
- * no `ADD COLUMN IF NOT EXISTS`, so the column is looked up first on both.
+ * The columns added to a log created before they existed, each nullable, so
+ * older rows keep NULL: `delivery_id`, the outbox delivery a row settles, and
+ * `organization_id`, the customer organisation it belongs to. SQLite has no
+ * `ADD COLUMN IF NOT EXISTS`, so the columns are looked up first on both.
  */
-const ensureDeliveryIdColumn = (tx: TransactionLike): Effect.Effect<void, SQLExecutionError> =>
+const LATER_COLUMNS = ['delivery_id', 'organization_id'] as const
+
+const ensureLaterColumns = (tx: TransactionLike): Effect.Effect<void, SQLExecutionError> =>
   Effect.gen(function* () {
     const columns = yield* getExistingColumns(tx, '_webhook_deliveries')
-    if (columns.has('delivery_id')) return
-    yield* executeSQL(
-      tx,
-      tx.dialect === 'sqlite'
-        ? 'ALTER TABLE _webhook_deliveries ADD COLUMN delivery_id TEXT'
-        : 'ALTER TABLE "public"."_webhook_deliveries" ADD COLUMN IF NOT EXISTS "delivery_id" TEXT'
+    yield* Effect.forEach(
+      LATER_COLUMNS.filter((column) => !columns.has(column)),
+      (column) =>
+        executeSQL(
+          tx,
+          tx.dialect === 'sqlite'
+            ? `ALTER TABLE _webhook_deliveries ADD COLUMN ${column} TEXT`
+            : `ALTER TABLE "public"."_webhook_deliveries" ADD COLUMN IF NOT EXISTS "${column}" TEXT`
+        ),
+      { discard: true }
     )
   })

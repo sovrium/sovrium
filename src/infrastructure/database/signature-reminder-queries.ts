@@ -18,7 +18,7 @@ import { sql } from 'drizzle-orm'
 import { parseCanonicalEvent } from '@/domain/models/app/signatures/signature-evidence-chain-service'
 import { remindersSentTo } from '@/domain/models/app/signatures/signature-reminder-service'
 import { evidenceInstant, evidenceTable, readChainOn } from './signature-evidence-queries'
-import { OPEN_REQUEST_STATUSES } from './signature-request-queries'
+import { OPEN_REQUEST_STATUSES } from './signature-request-ending'
 import { executeRawOn, executeRawTypedOn, type RawSqlRunner } from './sql/dialect-execute'
 import type { Dialect } from './drizzle/layer'
 

@@ -44,6 +44,7 @@ import {
   recordCompletionDocuments,
   recoverCompletionDocuments,
 } from './proof-file'
+import { inRequestOrganization } from './request-organization'
 import { sealingPlanOf, stampChainHead } from './seal-signed-document'
 import {
   keepUntilFor,
@@ -323,14 +324,19 @@ export const sweepSignatureRequests = Effect.fn('signatures.sweep-requests')(fun
   const now = yield* nowInstant
   const overdue = yield* requests.overdue(now.ms)
   const expired = yield* Effect.forEach(overdue, (requestId) =>
-    endOpenRequest({ writer, app, requestId, status: 'expired' })
+    endOpenRequest({ writer, app, requestId, status: 'expired' }).pipe(
+      inRequestOrganization(app, { requestId })
+    )
   )
   const completed = yield* Effect.forEach(yield* requests.sealing, (requestId) =>
-    completeSignatureRequest(writer, app, requestId)
+    completeSignatureRequest(writer, app, requestId).pipe(inRequestOrganization(app, { requestId }))
   )
   const recovered = yield* Effect.forEach(
     yield* (yield* SignatureEvidenceRepository).completedWithoutOutputs,
-    (requestId) => recoverCompletedRequest(writer, app, requestId)
+    (requestId) =>
+      recoverCompletedRequest(writer, app, requestId).pipe(
+        inRequestOrganization(app, { requestId })
+      )
   )
   return [
     ...expired.filter((move): move is SignatureMove => move !== undefined),

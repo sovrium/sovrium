@@ -36,6 +36,7 @@ import { writeProjectNotes } from '@/cli/commands/init/project-notes'
 import {
   isRemoteTemplateRef,
   scaffoldFromRemoteTemplate,
+  stopPartlyWritten,
 } from '@/cli/commands/init/remote-template'
 import {
   writeEnvExampleIfMissing,
@@ -201,6 +202,12 @@ export const handleInitCommand = async (options: InitCommandOptions = {}): Promi
     ? inspectFromUrl({ ...options, fromUrl: options.fromUrl })
     : scaffoldProject(options)
 
+/** A remote template is already copied when a support file fails: say the project is not complete. */
+const stopUnfinished = (error: unknown, template: string | undefined, dir: string): never => {
+  if (template !== undefined && isRemoteTemplateRef(template)) return stopPartlyWritten(error, dir)
+  throw error
+}
+
 const scaffoldProject = async (options: InitCommandOptions): Promise<void> => {
   const { outputDir, positionalDir, appName } = options
   // An old `sovrium/<name>-template` address is a local alias: read it first.
@@ -257,7 +264,7 @@ const scaffoldProject = async (options: InitCommandOptions): Promise<void> => {
     isWebFacingTemplate(templateName),
     projectRoadFor(templateName, forked !== undefined, options.noDemo !== true),
     appName
-  )
+  ).catch((error: unknown) => stopUnfinished(error, templateName, targetDir))
 
   // AFTER the support files: the commit below stages what is on disk, and the
   // `.gitignore` those files include is what keeps `.sovrium/` and `.env` out

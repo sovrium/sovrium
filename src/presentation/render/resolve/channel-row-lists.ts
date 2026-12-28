@@ -46,6 +46,7 @@ import { momentFieldReader } from '@/domain/models/app/tables/fields/field-types
 import { pageSearchOf, searchTermOf } from '@/domain/models/app/tables/page-search-service'
 import { buildFilterExpression } from '@/presentation/design/filter-expression'
 import { renderDateClock } from '@/presentation/render/page/render-clock'
+import { channelOpenings, publishedChannel } from './channel-opening'
 import { rewriteComponent, tableBindingOf } from './component-rewrite'
 import { markListWindows } from './list-window-pass'
 import type { Page } from '@/domain/models/app/pages'
@@ -97,10 +98,9 @@ export const rowListChannel = (node: Node): string | undefined => {
 
 /** The `[channel, opening expression]` a filter bar publishes, when `node` is one. */
 const openingOf = (node: Node): readonly (readonly [string, string])[] => {
-  const { publishes, conditions, fields, combinator } = node
-  if (node['type'] !== 'filter-bar' || !isRecord(publishes)) return []
-  const channel = publishes['bindTo']
-  if (typeof channel !== 'string') return []
+  const { type, conditions, fields, combinator } = node
+  const channel = type === 'filter-bar' ? publishedChannel(node) : undefined
+  if (channel === undefined) return []
   const expression = buildFilterExpression(
     Array.isArray(conditions) ? (conditions as readonly FilterBarCondition[]) : [],
     Array.isArray(fields) ? (fields as readonly FilterBarField[]) : [],
@@ -109,10 +109,10 @@ const openingOf = (node: Node): readonly (readonly [string, string])[] => {
   return [[channel, expression]]
 }
 
-/** Each address key a control on the page mirrors itself in, with the channel key it stands for. */
-const mirroredKeysOf = (page: Page): ReadonlyMap<string, string> =>
+/** Each address key a control among `nodes` mirrors itself in, with the channel key it stands for. */
+const mirroredKeysOf = (nodes: readonly Node[]): ReadonlyMap<string, string> =>
   new Map(
-    objectNodes(page.components).flatMap((node) =>
+    nodes.flatMap((node) =>
       (publisherWire(node['publishes'])?.keys ?? []).flatMap(({ bagKey, urlKey }) =>
         urlKey === undefined ? [] : [[urlKey, bagKey] as const]
       )
@@ -187,7 +187,9 @@ const stamped = (node: Node, { bagOf, clock, readsMomentOf }: StampScope): Node 
  * refreshable region and handed the channel's current conditions, their
  * relative dates resolved against `clock` (by default the render's own day and
  * minute in the instance zone, the ones the page's other filters read), a day
- * on a moment field of the list's table among `tables` as its zone midnight.
+ * on a moment field of the list's table among `tables` as its zone midnight. A
+ * grid over a system endpoint is handed what its channel opens on
+ * (`channel-opening.ts`).
  */
 export function narrowChannelRowLists(
   page: Page,
@@ -203,8 +205,9 @@ export function narrowChannelRowLists(
   } = {}
 ): Page {
   const tables = app?.tables
-  const openings = new Map(objectNodes(page.components).flatMap(openingOf))
-  const mirrored = mirroredKeysOf(page)
+  const nodes = objectNodes(page.components)
+  const openings = new Map(nodes.flatMap(openingOf))
+  const mirrored = mirroredKeysOf(nodes)
   const bagOf = (channel: string): ChannelBag => {
     const opening = openings.get(channel)
     const addressed = addressedBag(channel, query, mirrored)
@@ -212,8 +215,9 @@ export function narrowChannelRowLists(
   }
   const readsMomentOf = (table: unknown): ReadsMoment =>
     momentFieldReader(tables?.find((candidate) => candidate.name === table)?.fields)
+  const withOpening = channelOpenings(nodes, query)
   const components = mapObjectNodes(page.components, (node) =>
-    stamped(node, { bagOf, clock, readsMomentOf })
+    withOpening(stamped(node, { bagOf, clock, readsMomentOf }))
   )
   const narrowed = { ...page, components: components as Page['components'] }
   // Each paged list's window, read from the same address: a key a control mirrors is no window's.

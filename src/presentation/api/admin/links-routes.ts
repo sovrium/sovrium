@@ -174,7 +174,8 @@ const stateChangeResponse = (c: Context, slug: string, state: CatalogState, chan
 
 /** POST /api/admin/links — mint a runtime link. */
 async function handleCreateLink(c: Context, app: App): Promise<Response> {
-  const { decoded: parsed } = await decodeJsonBody(c, createLinkRequestSchema)
+  const { decoded: parsed, unknownName } = await decodeJsonBody(c, createLinkRequestSchema)
+  if (unknownName !== undefined) return badRequest(c, unknownName.message)
   if (!parsed.success) return badRequest(c, 'Invalid link payload')
 
   const { slug } = parsed.data
@@ -240,7 +241,8 @@ async function handleUpdateLink(c: Context, app: App): Promise<Response> {
   if (configSlugs(app).has(slug)) return answerConflict(c, slug)
 
   // The raw body is kept beside the decoded one: the UTM patch reads which keys were sent.
-  const { raw, decoded: parsed } = await decodeJsonBody(c, updateLinkRequestSchema)
+  const { raw, decoded: parsed, unknownName } = await decodeJsonBody(c, updateLinkRequestSchema)
+  if (unknownName !== undefined) return badRequest(c, unknownName.message)
   if (!parsed.success) return badRequest(c, 'Invalid link payload')
 
   const body = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>

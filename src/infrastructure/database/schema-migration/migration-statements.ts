@@ -10,6 +10,7 @@ import { CELL_COLORS_COLUMN } from '@/domain/models/app/tables/cell-colors-servi
 import { ownsItsColumn } from '@/domain/models/app/tables/engine-date-name-service'
 import { SHEET_SUMMARIES_COLUMN } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import { translatableCollapseRefusal } from '@/domain/models/app/tables/translatable-field-service'
+import { alwaysNamesItsAuthor } from '../sql/sql-organization-column'
 import {
   generateCellColorsColumn,
   generateSheetSummariesColumn,
@@ -28,6 +29,7 @@ import {
   type ColumnDrop,
   type ExistingColumnInfo,
 } from './column-detection'
+import { organizationColumnStatements, withoutOrganizationColumn } from './organization-column'
 import { detectAmbiguousFieldRenames, detectFieldRenames } from './rename-detection'
 import { findPreviousTable } from './table-definition-drift'
 import type { Table } from '@/domain/models/app/tables'
@@ -315,11 +317,14 @@ export const planColumnChanges = (params: {
     ),
     fieldRenames,
     columnsToAdd: findColumnsToAdd(table, existingColumns, renamedNewNames),
-    columnsToDrop: findColumnsToDrop(
-      existingColumns,
-      schemaFieldsByName,
-      shouldProtectIdColumn,
-      new Set(fieldRenames.keys())
+    columnsToDrop: withoutOrganizationColumn(
+      table,
+      findColumnsToDrop(
+        existingColumns,
+        schemaFieldsByName,
+        shouldProtectIdColumn,
+        new Set(fieldRenames.keys())
+      )
     ),
   }
 }
@@ -356,11 +361,9 @@ export const generateAlterTableStatements = (options: {
   if (needsTableRecreation(table, existingColumns, dialect)) return { statements: [], drops: [] }
   validateFieldRenameAmbiguity(table, previousSchema)
   const { renameStatements, fieldRenames, columnsToAdd, columnsToDrop } = planColumnChanges({
-    table,
-    existingColumns,
+    ...options,
     shouldProtectIdColumn,
     physicalTableName,
-    previousSchema,
   })
   validateDestructiveOps(table, columnsToDrop, previousSchema, options.emptyColumns)
   const { drops, dropStatements, addStatements } = buildColumnStatements({
@@ -371,7 +374,7 @@ export const generateAlterTableStatements = (options: {
     primaryKeyFields,
     allFields: table.fields,
     tablePrimaryKeyTypes,
-    ...(hasAuthConfig === undefined ? {} : { hasAuthConfig }),
+    hasAuthConfig: alwaysNamesItsAuthor(table, hasAuthConfig),
   })
 
   // ORDER: rename → drop → add → special fields → type changes → defaults → nullability
@@ -382,6 +385,7 @@ export const generateAlterTableStatements = (options: {
     ...generateSpecialFieldStatements(table, existingColumns, physicalTableName, dialect),
     ...cellColorsColumnStatements(table, existingColumns, physicalTableName, dialect),
     ...sheetSummariesColumnStatements(table, existingColumns, physicalTableName, dialect),
+    ...organizationColumnStatements({ ...options, physicalTableName }),
     ...generateColumnReshapeStatements({
       ...options,
       fieldRenames,

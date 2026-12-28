@@ -23,11 +23,15 @@
  * unknown runId without leaking whether an id of that shape exists.
  */
 
-import { Effect } from 'effect'
+import { Effect, MutableRef } from 'effect'
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
-import { replayAutomationRun, type ReplayAutomationRunError } from './replay-automation-run'
-import type { ExecuteAutomationRunRequirements, RunAutomationResult } from './run-automation'
-import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
+import { logError } from '@/infrastructure/logging/logger'
+import {
+  replayAutomationRun,
+  type ReplayAutomationRunError,
+  type ReplayRequirements,
+} from './replay-automation-run'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** Options for {@link retryAutomationRun}. */
@@ -40,6 +44,11 @@ export interface RetryAutomationRunOptions {
   readonly userId?: string
 }
 
+/** The new run a retry started; how it ended is its own row's to say. */
+export interface RetriedRun {
+  readonly runId: string
+}
+
 /**
  * Retry an automation run by id. Resolves the run → its automation name →
  * the existing {@link replayAutomationRun} engine, which creates a NEW run
@@ -47,33 +56,44 @@ export interface RetryAutomationRunOptions {
  * side effects fire once) and their recorded outputs reused, the failed step
  * and every one after it run again, and the original run's row is never mutated.
  *
- * Fails with `AutomationRunNotFound` when the run id is unknown — the route
- * maps that to a 404 (anti-enumeration, S1) — and with the repository's own
+ * Fails with `AutomationRunNotFound` when the run id is unknown, or names a run
+ * the caller does not reach (another organisation's, for a key naming one, in
+ * an app serving several): it starts nothing then — the route maps that to a 404 (anti-enumeration, S1) — and with the repository's own
  * `AutomationRunDatabaseError` when the store could not be read, which the route
  * must NOT answer as a 404: nothing was learned about whether the run exists.
  */
 export const retryAutomationRun = (
   options: RetryAutomationRunOptions
-): Effect.Effect<
-  RunAutomationResult,
-  ReplayAutomationRunError,
-  AutomationRunRepository | ExecuteAutomationRunRequirements | AutomationPauseRepository
-> =>
+): Effect.Effect<RetriedRun, ReplayAutomationRunError, ReplayRequirements | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { runId, app, userId } = options
 
     const repo = yield* AutomationRunRepository
     // No `mapError`: a read that FAILED is not a read that found nothing. Only
     // the `undefined` row below is an unknown runId, and only it earns the 404.
-    const run = yield* repo.findById(runId)
+    const run = yield* repo.findReadable(runId)
     if (run === undefined) {
       return yield* Effect.fail({ _tag: 'AutomationRunNotFound' as const, runId })
     }
 
+    const admitted = MutableRef.make<string | undefined>(undefined)
     return yield* replayAutomationRun({
       name: run.automationName,
       runId,
       app,
       ...(userId !== undefined ? { userId } : {}),
-    })
+      onAdmitted: (id) => MutableRef.set(admitted, id),
+    }).pipe(
+      Effect.map((started): RetriedRun => ({ runId: started.runId })),
+      // The new run stopped on an internal error too: it was started, and its own row says
+      // how it ended, as for one whose step failed. One never admitted started nothing.
+      Effect.catchDefect((defect) => {
+        const started = MutableRef.get(admitted)
+        if (started === undefined) return Effect.die(defect)
+        return Effect.sync((): RetriedRun => {
+          logError(`[automation] run ${started}, a retry of ${runId}, stopped inside`, defect)
+          return { runId: started }
+        })
+      })
+    )
   }).pipe(Effect.withSpan('automations.retry-automation-run'))

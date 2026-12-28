@@ -6,7 +6,7 @@ Use when the person asks: "since 0.51 my server is not reachable", "my password-
 
 ## Operation
 
-No operation ships for this yet: set the environment variables below on the server.
+No operation ships for this yet: set the environment variables below on the server. Moving to 0.52 or later, read **Upgrade from 0.51: what can stop the start** as well.
 
 ```bash
 SOVRIUM_BIND_HOST=0.0.0.0 sovrium start app.yaml   # replaces HOSTNAME=0.0.0.0
@@ -34,7 +34,7 @@ A bulk update or bulk delete now takes at most 100 records, where 0.50 took any 
 
 ## Upgrading from 0.50 to 0.51: templates, init and dev
 
-- The tool templates are now named `<tool>-alternative`: `sovrium init my-app --template airtable-alternative`. Until 0.52, `--template airtable` and the other former names, and their old `sovrium/<name>-template` addresses, still scaffold the renamed template, with a notice naming the new one. `sovrium templates` lists them.
+- The tool templates are now named `<tool>-alternative`: `sovrium init my-app --template airtable-alternative`. Until a later release, `--template airtable` and the other former names, and their old `sovrium/<name>-template` addresses, still scaffold it, with a notice naming the new one. `sovrium templates` lists them.
 - A new project made with `sovrium init` and no template now starts with email-and-password sign-in, with sign-up closed. The first `sovrium start` prints a one-time token in its startup banner (also in the container's logs) to create the first administrator within an hour; `sovrium admin create` makes one at any time, and `sovrium dev` prints a development account. Projects made before are unchanged.
 - `sovrium dev` now refuses to serve an app people sign in to with the published development password wherever other machines can reach it: bound to an address other than `localhost`, `127.0.0.1` or `::1` (`SOVRIUM_BIND_HOST`), on a Unix socket (`SOVRIUM_LISTEN_UNIX`), behind a declared proxy (`TRUSTED_PROXY_HOPS` of 1 or more), or at a `BASE_URL` other machines use. It exits before creating anything and names the variable; set `SOVRIUM_DEV_PASSWORD` to a password of your own, or unset that variable.
 - `--check`, `--dry-run`, `--help` and `--version` now count with any value. `sovrium migrate --check=true` used to apply the migration; now it only checks. A script that wrote `--dry-run=false` to act now gets a dry run: leave the flag out.

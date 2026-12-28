@@ -44,7 +44,7 @@ import { describeSend, hiddenSends, type AgentProgress } from './agent-actions'
 import { agentOptionsOf, credentialValues, goalOf, type AgentOptions } from './agent-inputs'
 import { resumeAgentLoop, runAgentLoop, type AgentEnd } from './agent-loop'
 import { parkedAgentOf, parkSubmission, type ParkedAgent } from './agent-park'
-import { saveJar, storedJar } from './browser'
+import { saveJar, storedSession } from './browser'
 import { keepStepReading, startStepReading } from './own-app'
 import {
   browserRunOptionsOf,
@@ -207,13 +207,12 @@ const openOnStart = (base: BrowserRunOptions, options: AgentOptions, stepTimeout
       } as const
     }
     const driver = yield* BrowserDriver
-    const cookies = yield* storedJar(base.session)
+    const stored = yield* storedSession(base.session)
     const opened = yield* Effect.result(
       driver.open({
         allowedHosts: base.allowedHosts,
         sendGate: sendGateOf(options),
-        ...(cookies === undefined ? {} : { cookies }),
-        ...(base.session === undefined ? {} : { sessionName: base.session }),
+        ...stored,
       })
     )
     if (opened._tag === 'Failure') return { refused: opened.failure.message } as const

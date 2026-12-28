@@ -142,7 +142,8 @@ export const PURGED_SYSTEM_TABLES = [
       'and `file_storage_bytea.metadata_id` cascades off it — so the BYTES survived ' +
       'too whenever the DB-backed storage provider is in use. Deleting the metadata ' +
       'row takes the bytea row with it; local or S3 bytes go by key after the commit. ' +
-      'Signed-in uploads write the column (a form upload not yet); unattributed files stay.',
+      'Signed-in uploads write the column, a form’s included; unattributed files stay. ' +
+      'A file a later write replaced goes too: its row is found by who sent it, not by a record.',
   },
   {
     table: 'record_comment_attachments',

@@ -31,15 +31,11 @@ import {
   type StepLatestRun,
 } from '@/application/ports/repositories/automations/admin-automations-repository'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
+import { runSearchConditions } from '@/infrastructure/database/automation-run-search'
 import {
   authUsersTable,
   resolveDialectSchema,
 } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type Dialect,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import {
   automationDefinitions as automationDefinitionsPg,
   automationRunSteps as automationRunStepsPg,
@@ -51,11 +47,17 @@ import {
   automationRuns as automationRunsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
-import { searchAnyColumn } from '@/infrastructure/database/sql/dialect-sql-helpers'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import {
   onDemandCondition,
+  relayNamesNoRun,
   routineCondition,
   routineFlag,
+  runsWithinReach,
   triggerNameFilter,
 } from './automation-run-list-repository-live'
 import { submissionRunsConditions } from './submission-runs-repository-live'
@@ -77,33 +79,6 @@ const automationRunSteps = resolveDialectSchema(automationRunStepsPg, automation
 const wrap = makeDbWrap((cause) => new AdminAutomationsDatabaseError({ cause }))
 
 /**
- * The `?q=` predicate: the term occurs in the automation NAME or the run's
- * failure `error` text.
- *
- * `error` is the reason this search exists at all — it is the one column that
- * answers "which runs blew up on ECONNREFUSED", and the run-history grid renders
- * Automation / Status / Started / Duration, so it appears in NO cell. A
- * client-side filter over the visible cells cannot reach it even on the page it
- * holds, which is why the response must also echo `appliedQuery` (see the
- * use case) so the grid suppresses its own in-memory pass.
- *
- * Deliberately excluded: `status` (it has `?status` AND a combobox — folding it
- * in makes `?q=failed` a category match that buries the wanted row, and the cell
- * is client-localised so a text match would agree only by accident of language),
- * `createdAt` / `startedAt` (bounded by `?from` / `?to` — substring-matching a
- * formatted timestamp is not a search), `triggerData` (an unbounded JSON blob
- * whose text form differs per dialect) and `id` (addressed exactly by the detail
- * endpoint; a substring over a UUID is noise).
- *
- * {@link searchAnyColumn} owns the rest of the contract — the portable
- * `lower(col) LIKE lower(pattern)` spelling, `%` / `_` escaped to literals, and
- * an absent term contributing NO condition so clearing the box restores the
- * whole history rather than emptying it.
- */
-const buildSearchConditions = (filters: AdminRunsListFilters): ReadonlyArray<SQL> =>
-  searchAnyColumn(filters.q, automationDefinitions.name, automationRuns.error)
-
-/**
  * Every run created on/after `since`, with its timestamps, its status and the
  * routine flag judged against `routine` — the one read both overview methods
  * project. The flag comes back as `1`/`0` (a number on SQLite, text on some
@@ -111,7 +86,7 @@ const buildSearchConditions = (filters: AdminRunsListFilters): ReadonlyArray<SQL
  */
 const selectOverviewRowsSince = (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   since: Date,
   routine: ReadonlyArray<RoutineRunSource>
 ) =>
@@ -124,7 +99,7 @@ const selectOverviewRowsSince = (
     })
     .from(automationRuns)
     .leftJoin(automationDefinitions, eq(automationDefinitions.id, automationRuns.automationId))
-    .where(gte(automationRuns.createdAt, since))
+    .where(and(gte(automationRuns.createdAt, since), ...runsWithinReach(dialect)))
 
 /**
  * Build the WHERE-clause condition list for the runs-list read. Spreads each
@@ -149,7 +124,7 @@ const startedOn = (compare: typeof gte, bound: Date): SQL =>
 
 const buildListConditions = (
   filters: AdminRunsListFilters,
-  dialect: Dialect
+  dialect: TenantDialect
 ): ReadonlyArray<SQL> => {
   const statusFilter: ReadonlyArray<SQL> =
     filters.status !== undefined ? [eq(automationRuns.status, filters.status)] : []
@@ -173,11 +148,18 @@ const buildListConditions = (
     ...idFilter,
     ...fromFilter,
     ...toFilter,
-    ...buildSearchConditions(filters),
+    ...runSearchConditions(filters.q, filters.errorSearch, {
+      automationName: automationDefinitions.name,
+      error: automationRuns.error,
+      id: automationRuns.id,
+      createdAt: automationRuns.createdAt,
+      startedByNone: relayNamesNoRun(dialect),
+    }),
     ...onDemandCondition(filters.onDemand, dialect),
     ...routineCondition(filters.hideRoutineOf, dialect),
     ...submissionRunsConditions(filters.submissionRuns, dialect),
     ...cursorFilter,
+    ...runsWithinReach(dialect),
   ]
 }
 
@@ -199,6 +181,7 @@ const adminRunColumns = () => ({
   triggerName: automationRuns.triggerName,
   triggerData: automationRuns.triggerData,
   handedValues: automationRuns.handedValues,
+  relay: automationRuns.relay,
   startedAt: automationRuns.startedAt,
   completedAt: automationRuns.completedAt,
   durationMs: automationRuns.durationMs,
@@ -211,7 +194,7 @@ const adminRunColumns = () => ({
 
 const listAdminRunsImpl = async (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   filters: AdminRunsListFilters
 ): Promise<ReadonlyArray<AdminAutomationRunRow>> => {
   const conditions = buildListConditions(filters, dialect)
@@ -233,7 +216,7 @@ const listAdminRunsImpl = async (
 /** The matching runs per stored status, every filter applied but the page window. */
 const countAdminRunsByStatusImpl = async (
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   filters: AdminRunsListFilters
 ): Promise<ReadonlyMap<string, number>> => {
   const conditions = buildListConditions({ ...filters, cursorBefore: undefined }, dialect)
@@ -254,6 +237,7 @@ const countAdminRunsByStatusImpl = async (
  */
 const findLatestRunPerStepImpl = async (
   db: PortableDb,
+  dialect: TenantDialect,
   steps: readonly AutomationStepRef[]
 ): Promise<readonly StepLatestRun[]> => {
   const which = or(
@@ -269,6 +253,7 @@ const findLatestRunPerStepImpl = async (
       automationName: automationDefinitions.name,
       stepName: automationRunSteps.actionName,
       id: automationRunSteps.id,
+      runId: automationRunSteps.runId,
       startedAt: automationRunSteps.startedAt,
       status: automationRunSteps.status,
       error: automationRunSteps.error,
@@ -280,13 +265,14 @@ const findLatestRunPerStepImpl = async (
     .from(automationRunSteps)
     .innerJoin(automationRuns, eq(automationRuns.id, automationRunSteps.runId))
     .innerJoin(automationDefinitions, eq(automationDefinitions.id, automationRuns.automationId))
-    .where(and(which, ne(automationRunSteps.status, 'skipped')))
+    .where(and(which, ne(automationRunSteps.status, 'skipped'), ...runsWithinReach(dialect)))
     .as('ranked_step_runs')
   const rows = await db
     .select({
       automationName: ranked.automationName,
       stepName: ranked.stepName,
       id: ranked.id,
+      runId: ranked.runId,
       startedAt: ranked.startedAt,
       status: ranked.status,
       error: ranked.error,
@@ -296,7 +282,7 @@ const findLatestRunPerStepImpl = async (
   return rows as readonly StepLatestRun[]
 }
 
-const members: MembersOverDatabase<typeof AdminAutomationsRepository> = {
+const members: MembersWithinBoundary<typeof AdminAutomationsRepository> = {
   listOverviewRowsSince: (db, dialect) => (since, routine) =>
     wrap(async () =>
       (await selectOverviewRowsSince(db, dialect, since, routine)).map(
@@ -325,7 +311,7 @@ const members: MembersOverDatabase<typeof AdminAutomationsRepository> = {
   countAdminRunsByStatus: (db, dialect) => (filters) =>
     wrap(async () => countAdminRunsByStatusImpl(db, dialect, filters)),
 
-  findAdminRunById: (db) => (runId) =>
+  findAdminRunById: (db, dialect) => (runId) =>
     wrap(async () => {
       const rows = (await db
         .select({
@@ -334,15 +320,15 @@ const members: MembersOverDatabase<typeof AdminAutomationsRepository> = {
         .from(automationRuns)
         .innerJoin(automationDefinitions, eq(automationDefinitions.id, automationRuns.automationId))
         .leftJoin(authUsersTable(), eq(authUsersTable().id, automationRuns.actedAs))
-        .where(eq(automationRuns.id, runId))
+        .where(and(eq(automationRuns.id, runId), ...runsWithinReach(dialect)))
         .limit(1)) as ReadonlyArray<AdminAutomationRunRow>
       return rows[0]
     }),
 
-  findLatestRunPerStep: (db) => (steps) =>
+  findLatestRunPerStep: (db, dialect) => (steps) =>
     steps.length === 0
       ? wrap(async (): Promise<readonly StepLatestRun[]> => [])
-      : wrap(async () => findLatestRunPerStepImpl(db, steps)),
+      : wrap(async () => findLatestRunPerStepImpl(db, dialect, steps)),
 
   countStepsByRunIds: (db) => (runIds) =>
     runIds.length === 0
@@ -370,4 +356,7 @@ const members: MembersOverDatabase<typeof AdminAutomationsRepository> = {
  * and detail endpoints. All projection / bucketing / cursor logic lives in the
  * `automations-overview` use case; this layer emits only raw queries.
  */
-export const AdminAutomationsRepositoryLive = layerOverDatabase(AdminAutomationsRepository, members)
+export const AdminAutomationsRepositoryLive = layerWithinOrganization(
+  AdminAutomationsRepository,
+  members
+)

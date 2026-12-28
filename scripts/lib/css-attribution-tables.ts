@@ -98,6 +98,10 @@ export const ISLANDS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
   menubar: ['menubar'],
   'navigation-menu': ['navigation-menu'],
   'notification-bell': ['notification-bell'],
+  'organization-api-keys': ['organization'],
+  'organization-people': ['organization'],
+  'organization-settings': ['organization'],
+  'organization-switcher': ['organization'],
   'scroll-area': ['scroll-area'],
   input: ['date-picker', 'file-upload', 'number-input'],
   'file-upload': ['file-upload'],
@@ -136,7 +140,9 @@ export const FEATURE_CSS_TYPES_FILE = 'src/infrastructure/css/feature-css-types.
  * of its components, the consent banner an app with a `consent` block shows,
  * the presence indicator a `presence: true` page mounts, and the neutral page
  * an invalid signing link answers, which exists only for an app declaring a
- * signing flow (`signatures`), and the hosted form (`page:forms`) an app with
+ * signing flow (`signatures`), the pages where a person chooses, opens or joins
+ * an organisation (`page:organizations`), the page where one approves a sign-in
+ * of the command line (`page:device-approval`), and the hosted form (`page:forms`) an app with
  * a `forms` block serves on its own page or embeds in a page or a dialog. Each
  * `module` is also a CORE walk boundary, so the page shell reaching it does not
  * drag the feature's subtree into every page; each `island` is claimed here
@@ -147,11 +153,24 @@ export const FEATURE_TYPES: Readonly<
   Record<string, { readonly modules: readonly string[]; readonly islands: readonly string[] }>
 > = {
   'page:consent': { modules: ['src/presentation/render/page/consent-banner.tsx'], islands: [] },
+  'page:device-approval': {
+    modules: ['src/presentation/render/page/device-approval-page.tsx'],
+    islands: [],
+  },
   // The page shell's door into a hosted form: a page or dialog embedding one by
   // reference. The hosted page's own doors are read off the tree
   // ({@link FEATURE_DOORS}).
   'page:forms': { modules: ['src/presentation/render/forms/form-ref-resolver.ts'], islands: [] },
   'page:markdown': { modules: ['src/presentation/render/page/markdown-article.tsx'], islands: [] },
+  'page:organizations': {
+    modules: [
+      'src/presentation/render/page/organization-page-step.ts',
+      'src/presentation/render/page/organization-invitation-page.tsx',
+      // The band a form shows when its page was drawn in another organisation.
+      'src/presentation/render/scripts/organization-changed-script.ts',
+    ],
+    islands: [],
+  },
   'page:signing': {
     modules: ['src/presentation/render/page/signing-link-invalid-page.tsx'],
     islands: [],

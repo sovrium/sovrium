@@ -6,6 +6,7 @@
  */
 
 import { Context, Effect } from 'effect'
+import { noteWriteKeptOnCommit } from './files-stored-for-write'
 import type { AnnouncedRowChange } from '@/domain/models/app/tables/realtime-announcement-service'
 import type { MutationEcho } from '@/domain/models/app/tables/realtime-mutation-echo-service'
 
@@ -106,12 +107,15 @@ export const CommittedRowChanges = Context.Reference<RowChangeCollector>(
 
 /**
  * Report committed row changes to the collector in scope. Called by a
- * repository write after its transaction commits.
+ * repository write after its transaction commits. A row written (never one
+ * deleted) keeps the files its write stored on the way: noted first, with the
+ * enclosing unit's commit when the write is made inside one.
  */
 export const reportCommittedRows = (changes: readonly CommittedRowChange[]): Effect.Effect<void> =>
   changes.length === 0
     ? Effect.void
     : Effect.gen(function* () {
+        if (changes.some((change) => change.event !== 'delete')) yield* noteWriteKeptOnCommit
         const collector = yield* CommittedRowChanges
         yield* collector.report(changes)
       })

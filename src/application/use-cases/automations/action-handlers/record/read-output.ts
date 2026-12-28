@@ -27,7 +27,11 @@ import { TableRepository } from '@/application/ports/repositories/tables/table-r
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { projectionsWithRows } from '@/application/use-cases/ai/status-projection'
 import { shapeRecordsForReader } from '@/application/use-cases/tables/read-record-programs'
-import { asReaderRow, readingOfRecords } from '@/application/use-cases/tables/rows-as-reader-reads'
+import {
+  asReaderRow,
+  readingOfRecords,
+  withRecordOrganizations,
+} from '@/application/use-cases/tables/rows-as-reader-reads'
 import { withSavedLanguage } from '@/domain/models/app/languages/saved-language-service'
 import {
   NO_ENCRYPTED_COLUMNS,
@@ -40,13 +44,15 @@ import { singleUserFieldNames, withHydratedId } from '../../hydrated-field-refer
 import { withRunSheetSummaries } from '../../run-sheet-summaries'
 import { recordReadAttachments } from '../run-written-files'
 import { runLinkReader, type RunReadAccess } from './caller-gate'
+import { selectedRecords, type ShapedRecord } from './read-output-selection'
 import type { ActionOutcome, AutomationContext } from '../shared'
-import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type {
   AiComputeProjection,
   AiComputeProjectionServices,
 } from '@/application/use-cases/ai/status-projection'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
+import type { RecordReadServices } from '@/application/use-cases/tables/record-read-services'
 import type { FieldDecryptionError } from '@/domain/errors/field-decryption-error'
 import type { App } from '@/domain/models/app'
 
@@ -74,7 +80,7 @@ const readerOfRun = (
   app: App,
   access: RunReadAccess,
   automation: AutomationContext
-): Effect.Effect<LinkReader, never, AuthRepository> =>
+): Effect.Effect<LinkReader, never, AuthRepository | OrganizationBoundary> =>
   access.kind === 'scoped'
     ? runLinkReader(app, automation).pipe(Effect.map((reader) => reader ?? narrowestReader()))
     : Effect.succeed(systemReader())
@@ -97,7 +103,7 @@ export const aiStatusesWithRows = (
     readonly projections: ReadonlyMap<string, AiComputeProjection>
   },
   never,
-  AuthRepository | AiComputeProjectionServices
+  AuthRepository | OrganizationBoundary | AiComputeProjectionServices
 > =>
   Effect.flatMap(readerOfRun(context.app, context.access, automation), (reader) =>
     projectionsWithRows(context.app, context.tableName, reader, rows)
@@ -111,60 +117,6 @@ export const aiStatusesWithRows = (
  */
 const attachmentOrigin = (env: Readonly<Record<string, string | undefined>>): string =>
   env['BASE_URL']?.trim().replace(/\/+$/, '') ?? ''
-
-/** The top-level keys of a shaped record that are not a field of the table. */
-const ENVELOPE_KEYS = new Set([
-  'id',
-  'fields',
-  'createdAt',
-  'updatedAt',
-  'createdBy',
-  'updatedBy',
-  'deletedBy',
-  '_display',
-  '_aiCompute',
-])
-
-/**
- * A hand-started run's envelope: also its `_writeOnly` presence flags, so a
- * step tests whether a value is stored beside the mask its row holds.
- */
-const STARTER_ENVELOPE_KEYS = new Set([...ENVELOPE_KEYS, '_writeOnly'])
-
-/**
- * Narrow a shaped record to the fields a `record/list` asked for, keeping its
- * envelope — the id, the timestamps and the display block — as the records
- * API's `?fields=` keeps them.
- */
-const selectFields = (
-  record: Readonly<Record<string, unknown>>,
-  selected: ReadonlySet<string>,
-  envelope: ReadonlySet<string> = ENVELOPE_KEYS
-): Readonly<Record<string, unknown>> => {
-  const keep = (key: string): boolean => envelope.has(key) || selected.has(key)
-  const fields = (record['fields'] ?? {}) as Readonly<Record<string, unknown>>
-  return {
-    ...Object.fromEntries(Object.entries(record).filter(([key]) => keep(key))),
-    fields: Object.fromEntries(Object.entries(fields).filter(([key]) => selected.has(key))),
-  }
-}
-
-type ShapedRecord = Readonly<Record<string, unknown>>
-
-/**
- * The records narrowed to a `record/list`'s `fields` ({@link selectFields}); a
- * hand-started run's keep their presence flags too. All of them when it lists none.
- */
-const selectedRecords = (
-  records: readonly ShapedRecord[],
-  fields: readonly string[] | undefined,
-  access: RunReadAccess
-): readonly ShapedRecord[] => {
-  if (fields === undefined) return records
-  const selected = new Set(fields)
-  const envelope = access.kind === 'scoped' ? STARTER_ENVELOPE_KEYS : ENVELOPE_KEYS
-  return records.map((record) => selectFields(record, selected, envelope))
-}
 
 /** The account ids a set of records holds in the named fields, where the reader kept them. */
 const heldUserIds = (
@@ -263,7 +215,7 @@ const plaintextForSystemRun = (
 ): Effect.Effect<
   readonly Readonly<Record<string, unknown>>[],
   FieldDecryptionError,
-  TableRepository
+  TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, tableName, access, automation } = context
@@ -301,6 +253,7 @@ const shapedForRun = (
   plaintextForSystemRun(rows, context).pipe(
     // Their lookups were judged on the raw rows for the run's reader (`read-scope.ts`).
     Effect.map((plain) => plain.map((stored) => asReaderRow(readingOfRecords(config), stored))),
+    Effect.flatMap((judged) => withRecordOrganizations(context.tableName, judged)),
     Effect.flatMap((judged) => shapeRecordsForReader(config, judged, context.first)),
     // A sheet reaches a run as its summary, as the record trigger hands it over.
     Effect.map((shaped) =>
@@ -331,6 +284,9 @@ const expandUserFieldsLogged = (
     )
   )
 
+/** What handing a run its records needs. */
+type ReadOutputRequirements = AiComputeProjectionServices | RecordReadServices
+
 /**
  * Build the canonical read success output, SHARED by `record/read` and
  * `record/list`. Surfaces both `record` (first row or undefined) and `records`
@@ -353,11 +309,7 @@ export const buildReadOutput = (
     /** The `_aiCompute` statuses, read with the rows ({@link aiStatusesWithRows}). */
     readonly first?: ReadonlyMap<string, AiComputeProjection>
   }
-): Effect.Effect<
-  ActionOutcome,
-  never,
-  TableRepository | AuthRepository | DataSourceRepository | AiComputeProjectionServices
-> =>
+): Effect.Effect<ActionOutcome, never, ReadOutputRequirements> =>
   Effect.gen(function* () {
     const { app, tableName, fields } = context
     const reader = yield* readerOfRun(app, context.access, context.automation)
@@ -386,7 +338,7 @@ export const buildReadOutput = (
     if (expanded._tag === 'Failure') {
       return { status: 'failure', error: 'Failed to read the people the records name' } as const
     }
-    const records = selectedRecords(expanded.success, fields, context.access)
+    const records = selectedRecords(expanded.success, { ...context, fields })
     // A key the starter's own read handed the run may reach a file step later.
     if (context.access.kind === 'scoped') {
       yield* Effect.sync(() =>

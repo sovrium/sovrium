@@ -7,7 +7,9 @@
 
 import { Cause, Effect } from 'effect'
 import { CronScheduler } from '@/application/ports/services/cron-scheduler'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { purgeExpiredFormDrafts } from '@/application/use-cases/forms/purge-expired-form-drafts'
+import { reachOfInstanceJob } from '@/domain/models/app/auth/organization-reach-service'
 import { describeSweepFailure } from '@/infrastructure/database/read-write-sweep'
 import { logError, logInfo } from '@/infrastructure/logging/logger'
 import { armHourlySweep } from './arm-sweep-schedule'
@@ -41,7 +43,9 @@ const sweepOnce = (app: App, when: 'boot' | 'scheduled') =>
     ),
     // effect-swallow: logged above; a failed sweep never fails the boot, and the next hour retries.
     Effect.catchCause(() => Effect.void),
-    Effect.asVoid
+    Effect.asVoid,
+    // Every organisation's drafts expire the same way.
+    withinReach(reachOfInstanceJob(app))
   )
 
 /**

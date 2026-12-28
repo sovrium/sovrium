@@ -37,6 +37,7 @@ import type { ExecuteAutomationRunRequirements, RunAutomationResult } from './ru
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { MailOrigin } from '@/domain/models/app/automations/mail-origin-service'
 
@@ -65,7 +66,11 @@ export interface TriggerRecordEventInput {
   /** Who made the write, as `{{trigger.user}}`: absent for a guest's write. */
   readonly requester?: TriggerRequester
   /** `requester` completed with email and name; a batch shares one lookup per person. */
-  readonly identify?: Effect.Effect<TriggerRequester | undefined, never, CommentRepository>
+  readonly identify?: Effect.Effect<
+    TriggerRequester | undefined,
+    never,
+    CommentRepository | OrganizationBoundary
+  >
   /**
    * How many automation writes separate this event from a person's write — 0
    * (the default) for a records API write, N+1 for a write by a step of an
@@ -272,8 +277,10 @@ export const triggerRecordEventAutomations = (
   never,
   | ExecuteAutomationRunRequirements
   | CommentRepository
+  | OrganizationBoundary
   | DataSourceRepository
   | AutomationPauseRepository
+  | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, tableName } = input

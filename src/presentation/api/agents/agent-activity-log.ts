@@ -25,6 +25,7 @@ import { Effect } from 'effect'
 import { recordAiActivity } from '@/application/use-cases/ai/record-ai-activity'
 import { logError } from '@/infrastructure/logging/logger'
 import type { AiActivityLogRepository } from '@/application/ports/repositories/ai/ai-activity-log-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /**
  * A single agent-action entry to persist to the `activity_log` table.
@@ -47,7 +48,7 @@ export interface AgentActivityLogEntry {
  */
 export const recordAgentActivity = (
   entry: AgentActivityLogEntry
-): Effect.Effect<void, never, AiActivityLogRepository> =>
+): Effect.Effect<void, never, AiActivityLogRepository | OrganizationBoundary> =>
   recordAiActivity({
     actorType: 'agent',
     actorName: entry.actorName,

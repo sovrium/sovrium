@@ -2,7 +2,7 @@
 
 > Merge records on a unique key so a replayed sync never duplicates, and remove one record to the trash or for good.
 
-Use when the person asks: "sync contacts from my CRM without duplicates", "create or update by email", "delete this record", "erase this record and its files for good".
+Use when the person asks: "sync contacts from my CRM without duplicates", "create or update by email", "delete this record", "erase this record for good".
 
 ## Operation
 
@@ -21,7 +21,7 @@ Use when the person asks: "sync contacts from my CRM without duplicates", "creat
 ```bash
 curl -b cookies.txt -X DELETE http://localhost:3000/api/tables/contacts/records/42                  # trash, 204
 curl -b cookies.txt -X DELETE "http://localhost:3000/api/tables/contacts/records/42?permanent=true" # gone, 200
-curl -b cookies.txt -X DELETE "http://localhost:3000/api/tables/contacts/records/42?purge=true"     # gone with its unshared files, 200
+curl -b cookies.txt -X DELETE "http://localhost:3000/api/tables/contacts/records/42?purge=true"     # gone with the files named below, 200
 ```
 
 ## Constraints on upsert
@@ -39,7 +39,7 @@ curl -b cookies.txt -X DELETE "http://localhost:3000/api/tables/contacts/records
 - Every denial answers `404`: missing, hidden and not deletable look the same, on the bulk routes too (`bulk-delete` needs `delete`, `bulk-update` needs `update`). A delete also needs `read`.
 - `permanent` and `purge` need an admin-equivalent role (**Roles & RBAC**); anyone else gets `404`, even with `delete`, and nothing is deleted. With both flags, `permanent` wins.
 - A soft delete answers `204`, except after a `set-null` cascade: `200` with a body. Treat both as success. A blocking `restrict` relationship answers `400`.
-- `purge` keeps a file another record still names, trashed records included, and a file whose references could not be checked. Files go only after the removal commits.
+- `purge` also removes the file of each `single-attachment` field and the image of each `signature` field. One that another record still names, trashed records included, is kept, and so is one whose references could not be checked. Files go only after the removal commits.
 - `permanent` and `purge` remove the record's comments and their files too, and a record already in the trash, without a second `delete` event.
 
 ## Prove it live

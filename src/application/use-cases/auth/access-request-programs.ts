@@ -16,6 +16,9 @@
  *    administrator acts as (an impersonation) may neither make, withdraw nor
  *    decide. Every refusal of who is calling answers as a request that does
  *    not exist (`not-found`, a 404), the same as an id that was never made.
+ *  - Where the app requires a passkey of its administrators, an approver sees
+ *    and decides other people's requests from a session opened with one
+ *    (`administersAccessRequests`).
  *  - An approver never asks, so she never decides her own request.
  *
  * WHAT a request may ask for is `access-requests-service.ts`'s. An invitation
@@ -42,7 +45,7 @@ import {
   ACCESS_REQUESTS_PER_HOUR,
   accessRequestPolicyOf,
   addressBoundKey,
-  isAccessRequestApprover,
+  administersAccessRequests,
   isAccessRequestRequester,
   MAX_PENDING_ACCESS_REQUESTS,
   readAccessRequest,
@@ -63,6 +66,8 @@ export interface AccessRequestCaller {
   readonly id: string
   readonly name: string
   readonly role: string | undefined
+  /** How her session was opened (`passkey`, or nothing); an API key says nothing. */
+  readonly signInMethod: string | null | undefined
   /** `session` for a person's own session; `api-key` for an API key, which may only list. */
   readonly credential: 'session' | 'api-key'
   /** An administrator acting as this person: she may neither make, withdraw nor decide. */
@@ -190,8 +195,9 @@ const listedOf = (row: AccessRequestRow) => ({
 })
 
 /**
- * `GET /api/auth/access-requests`: every pending request for an approver,
- * her own for anyone else. An API key lists as its owner.
+ * `GET /api/auth/access-requests`: every pending request for an approver
+ * (`administersAccessRequests`), her own for anyone else. An API key lists as
+ * its owner.
  */
 export const listAccessRequests = Effect.fn('auth.access-requests-listed')(function* (input: {
   readonly app: App
@@ -201,7 +207,7 @@ export const listAccessRequests = Effect.fn('auth.access-requests-listed')(funct
   if (policy === undefined) return NOT_FOUND
   yield* sweepExpiredAccessRequests
   const approver =
-    !input.caller.impersonated && isAccessRequestApprover(policy, input.caller.role, input.app)
+    !input.caller.impersonated && administersAccessRequests(policy, input.caller, input.app)
   const rows = yield* (yield* AccessRequestRepository).listSince({
     since: new Date(Date.now() - ACCESS_REQUEST_LIFETIME_MS),
     ...(approver ? {} : { requesterId: input.caller.id }),

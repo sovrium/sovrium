@@ -44,7 +44,8 @@ export const registerGuestAccountSweepScheduler = (
     const scheduler = yield* CronScheduler
     const sweepOnce = (when: 'boot' | 'scheduled') =>
       Effect.tryPromise({
-        try: () => sweepIdleGuestAccounts(database, strategy, { appTables, app }),
+        try: () =>
+          sweepIdleGuestAccounts(database, strategy, { appTables, app: { ...app, runs: app } }),
         catch: (cause) => new GuestAccountSweepError({ cause }),
       }).pipe(
         Effect.tap((erased) =>

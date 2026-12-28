@@ -23,16 +23,15 @@ import {
   PER_VALUE_TOTAL_COLUMN,
 } from '@/domain/models/app/pages/data-plan/render-rows-read-service'
 import { INTRINSIC_DELETED_AT_COLUMN } from '@/domain/models/app/tables/system-fields'
-import { dialectOf } from '@/infrastructure/database/drizzle/layer'
 import { buildFilterCondition } from '@/infrastructure/database/table-queries/data-source-filter-condition'
 import { buildUserFilterConditions } from '@/infrastructure/database/table-queries/query-helpers/aggregation-helpers'
 import { buildSortTerms } from '@/infrastructure/database/table-queries/query-helpers/order-by-helpers'
 import type { DataSourceQueryOptions } from '@/application/ports/repositories/tables/data-source-repository'
-import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
+import type { TenantDialect } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { SQL } from 'drizzle-orm'
 
 /** The binding's conditions, the trash and the reader's row rule, as one WHERE. */
-const whereOf = (dialect: DatabaseDialect, options: DataSourceQueryOptions): SQL => {
+const whereOf = (dialect: TenantDialect, options: DataSourceQueryOptions): SQL => {
   const conditions = [
     ...(options.filter ?? []).map((condition) => buildFilterCondition(dialect, condition)),
     ...(options.liveOnly === true
@@ -66,7 +65,7 @@ const wholeAtLeastOne = (value: number): string => String(Math.max(1, Math.floor
  * value, and capped as a whole by `pageSize` when given.
  */
 export function perValueWindowQuery(
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   relation: Readonly<SQL>,
   options: DataSourceQueryOptions & {
     readonly perValue: NonNullable<DataSourceQueryOptions['perValue']>
@@ -80,7 +79,7 @@ export function perValueWindowQuery(
   const order =
     terms.length === 0
       ? sql``
-      : sql`ORDER BY ${sql.join(buildSortTerms(terms, { dialect: dialectOf(dialect) }), sql.raw(', '))}`
+      : sql`ORDER BY ${sql.join(buildSortTerms(terms, { dialect }), sql.raw(', '))}`
   const rank = sql.identifier(PER_VALUE_RANK_COLUMN)
   const total = sql.identifier(PER_VALUE_TOTAL_COLUMN)
   const ranked = sql`SELECT *, ROW_NUMBER() OVER (PARTITION BY ${partition} ${order}) AS ${rank}, COUNT(*) OVER (PARTITION BY ${partition}) AS ${total} FROM ${relation} ${whereOf(dialect, options)}`

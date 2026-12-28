@@ -417,6 +417,8 @@ export const ISLANDS: Record<string, React.ComponentType<any>> = {
   menubar: lazy(() => import('./overlays/menubar-island')),
   'navigation-menu': lazy(() => import('./overlays/nav-menu-island')),
   'notification-bell': lazy(() => import('./navigation/notification-bell-island')),
+  // The blocks of a customer organisation, one key for them all.
+  organization: lazy(() => import('./organization/organization-island')),
   'scroll-area': lazy(() => import('./overlays/scroll-area-island')),
   // Page-level presence awareness. Mounted by `DynamicPage` on every
   // page configured with `presence: true` (not a schema-authored component).

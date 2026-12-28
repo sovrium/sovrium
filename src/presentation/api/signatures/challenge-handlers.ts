@@ -42,11 +42,10 @@ import {
 import { logRequestPathAs } from '@/infrastructure/logging/request-log-path'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { isCrossSiteToApp } from '@/presentation/api/middleware/cross-site-request-guard'
-import { signingSessionOf } from '@/presentation/api/middleware/signing-session'
 import { forbidden } from '@/presentation/api/runtime/auth-helpers'
 import { decodeJsonBody } from '@/presentation/api/runtime/request-body'
 import { runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
-import { failureResponse, signingNotFound } from './signing-session-handlers'
+import { failureResponse, inSigningSession, signingNotFound } from './signing-session-handlers'
 import type { App } from '@/domain/models/app'
 import type { Context, MiddlewareHandler, Next } from 'hono'
 
@@ -88,12 +87,8 @@ const challengeResponse = (c: Context, app: App, signerId: string, body: Challen
 
 /** `POST /api/signatures/challenge`. */
 export function handleChallenge(c: Context, app: App): Promise<Response> {
-  return runHandlerEffect(
-    c,
+  return inSigningSession(c, app, (signerId) =>
     Effect.gen(function* () {
-      // No signing session, nothing to read: the one not-found answer.
-      const signerId = yield* signingSessionOf(c)
-      if (signerId === undefined) return signingNotFound(c)
       // effect-promise: total -- decodeJsonBody answers an unreadable body as a failed decode, never rejects.
       const { decoded } = yield* Effect.promise(() => decodeJsonBody(c, challengeRequestSchema))
       if (!decoded.success) return malformed(c)

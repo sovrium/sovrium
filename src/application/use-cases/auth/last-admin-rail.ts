@@ -7,8 +7,14 @@
 
 import { Effect } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import { OrganizationMemberRepository } from '@/application/ports/repositories/auth/organization-member-repository'
 import { countActiveAdmins } from '@/application/use-cases/auth/count-admins'
 import { readUserRoleById } from '@/application/use-cases/auth/get-user-role'
+import {
+  lastOwnerRemovalMessage,
+  servesOrganizations,
+  type OrganizationsAppLike,
+} from '@/domain/models/app/auth/organizations-service'
 import {
   adminRoleNamesFor,
   bansAnAdmin,
@@ -18,6 +24,7 @@ import {
   leavesNoAdmin,
 } from '@/domain/models/app/auth/roles/role-write-validation'
 import { logError } from '@/infrastructure/logging/logger'
+import type { AccountRemovalRefusal } from '@/application/ports/contracts/account-removal-refusal'
 import type {
   AuthDatabaseError,
   UserBanState,
@@ -193,14 +200,65 @@ export const banUnderLastAdminRail = (
   }).pipe(Effect.withSpan('auth.ban-under-last-admin-rail'))
 
 /**
- * The last-admin rail for a door that removes the account itself — a deletion
+ * The last-admin rail's refusal when removing `userId` leaves nobody who can
+ * administer the app. It fails when her role or the count cannot be read.
+ */
+const lastAdminRefusal = Effect.fnUntraced(function* (userId: string, app: AdminRoleResolvable) {
+  const repo = yield* AuthRepository
+  const role = yield* repo.getUserRole(userId)
+  const ban = yield* repo.findUserBanState(userId).pipe(
+    Effect.tapCause((cause) =>
+      Effect.sync(() => {
+        logError('[auth] could not read the ban state before an account removal', cause)
+      })
+    ),
+    // effect-swallow: an unreadable ban state reads as "not banned", which makes the rail count rather than skip — the direction that keeps an admin.
+    Effect.orElseSucceed(() => undefined)
+  )
+  if (!bansAnAdmin(role, ban?.banned === true, app)) return undefined
+  if (!isLastAdmin(yield* repo.countActiveAdmins(adminRoleNamesFor(app)))) return undefined
+  const message = lastAdminRemovalMessage(app)
+  return { reason: 'last-admin', message } satisfies AccountRemovalRefusal
+})
+
+/**
+ * The refusal of the last owner of an open organisation; no other app is asked.
+ * It fails when who owns what cannot be read.
+ */
+const lastOwnerRefusal = Effect.fnUntraced(function* (userId: string, app: OrganizationsAppLike) {
+  if (!servesOrganizations(app)) return undefined
+  const organizations = yield* (yield* OrganizationMemberRepository).soleOwnerships(userId)
+  if (organizations.length === 0) return undefined
+  const message = lastOwnerRemovalMessage(organizations.map(({ name }) => name))
+  return { reason: 'last-owner', message, organizations } satisfies AccountRemovalRefusal
+})
+
+/** A rail that could not be read, taken as refusing nothing, for a door that only refuses a request. */
+const refusingNothingUnread = <E, R>(
+  rail: Effect.Effect<AccountRemovalRefusal | undefined, E, R>,
+  unread: string
+): Effect.Effect<AccountRemovalRefusal | undefined, never, R> =>
+  rail.pipe(
+    Effect.tapCause((cause) =>
+      Effect.sync(() => {
+        logError(`[auth] could not read ${unread} before an account removal`, cause)
+      })
+    ),
+    // effect-swallow: logged above; the erasure itself asks again, holding the rows it counts, and is the one that refuses for good.
+    Effect.orElseSucceed(() => undefined)
+  )
+
+/**
+ * The rails for a door that removes the account itself — a deletion
  * scheduled through `POST /api/account/delete`, or one confirmed by the link
  * `/delete-user` mails.
  *
  * An erased account can no longer sign in, so erasing an admin takes one away
  * exactly as banning it does: an admin-capable role that is not already banned
- * counts, and the refusal fires when it is the only one left. Returns the
- * rail's message when the removal must be refused, `undefined` otherwise.
+ * counts, and the refusal fires when it is the only one left. The last owner
+ * of an open customer organisation is refused too, by its name: she names
+ * another owner, or closes it. Returns the refusal when the removal must be
+ * refused, `undefined` otherwise, or when it could not be read.
  *
  * Nothing is written, so there is nothing to recount: each door calls this
  * before it acts, and the immediate door calls it again when the link is
@@ -208,22 +266,35 @@ export const banUnderLastAdminRail = (
  */
 export const accountRemovalRefusal = (
   userId: string,
-  app: AdminRoleResolvable
-): Effect.Effect<string | undefined, never, AuthRepository> =>
+  app: AdminRoleResolvable & OrganizationsAppLike
+): Effect.Effect<
+  AccountRemovalRefusal | undefined,
+  never,
+  AuthRepository | OrganizationMemberRepository
+> =>
   Effect.gen(function* () {
-    const repo = yield* AuthRepository
-    const role = yield* readUserRoleById(userId)
-    const ban = yield* repo.findUserBanState(userId).pipe(
-      Effect.tapCause((cause) =>
-        Effect.sync(() => {
-          logError('[auth] could not read the ban state before an account removal', cause)
-        })
-      ),
-      // effect-swallow: an unreadable ban state reads as "not banned", which makes the rail count rather than skip — the direction that keeps an admin.
-      Effect.orElseSucceed(() => undefined)
+    const lastAdmin = lastAdminRefusal(userId, app)
+    const lastOwner = lastOwnerRefusal(userId, app)
+    return (
+      (yield* refusingNothingUnread(lastAdmin, 'who can administer the app')) ??
+      (yield* refusingNothingUnread(lastOwner, 'who owns what'))
     )
-    if (!bansAnAdmin(role, ban?.banned === true, app)) return undefined
-    return isLastAdmin(yield* countActiveAdmins(adminRoleNamesFor(app)))
-      ? lastAdminRemovalMessage(app)
-      : undefined
   }).pipe(Effect.withSpan('auth.account-removal-refusal'))
+
+/**
+ * {@link accountRemovalRefusal} for what erases before the account's own
+ * erasure asks again, and cannot be put back: it fails when either rail could
+ * not be read, since not knowing is no leave to erase.
+ */
+export const accountRemovalRefusalOrUnread = (
+  userId: string,
+  app: AdminRoleResolvable & OrganizationsAppLike
+): Effect.Effect<
+  AccountRemovalRefusal | undefined,
+  | Effect.Error<ReturnType<typeof lastAdminRefusal>>
+  | Effect.Error<ReturnType<typeof lastOwnerRefusal>>,
+  AuthRepository | OrganizationMemberRepository
+> =>
+  Effect.gen(function* () {
+    return (yield* lastAdminRefusal(userId, app)) ?? (yield* lastOwnerRefusal(userId, app))
+  }).pipe(Effect.withSpan('auth.account-removal-refusal-or-unread'))

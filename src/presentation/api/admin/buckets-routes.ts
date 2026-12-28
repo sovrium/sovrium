@@ -29,6 +29,7 @@ import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-buc
 import { buildUploadStorageKey } from '@/application/use-cases/buckets/upload-key'
 import { judgeBucketUpload } from '@/application/use-cases/buckets/upload-policy'
 import { isAnsweredRollback } from '@/domain/errors/answered-before-commit-error'
+import { writeOwnerGoneIn } from '@/domain/errors/organization-erasing-error'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
 import { bucketFileUploadResponseSchema } from '@/domain/models/api/admin/buckets/upload'
 import { bucketIdForName, declaredBucketNames } from '@/domain/models/app/buckets/bucket-identity'
@@ -172,11 +173,12 @@ const answerAdminUpload = <E extends object, R>(
   Effect.gen(function* () {
     const session = (c as ContextWithSession).var.session!
     const result = yield* Effect.result(program)
-    // Stopped because the request was answered: logged once where it stopped, never sent.
-    if (result._tag === 'Failure' && isAnsweredRollback(result.failure)) {
-      return toErrorResponse(c, result.failure)
-    }
     if (result._tag === 'Failure') {
+      // Stopped because the request was answered (logged once where it stopped, never sent),
+      // or because the account or the organisation it is recorded under is gone.
+      if (isAnsweredRollback(result.failure) || writeOwnerGoneIn(result.failure)) {
+        return toErrorResponse(c, result.failure)
+      }
       // Logged with its cause; answered with a fixed message, never the store's text.
       logError('[admin] bucket upload failed', result.failure, requestLogAttributes(c))
       return c.json({ success: false, message: 'Upload failed', code: 'STORAGE_ERROR' }, 500)

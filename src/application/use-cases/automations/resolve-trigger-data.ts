@@ -7,6 +7,7 @@
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
 import { hydratedFieldIdOf } from './hydrated-field-reference'
+import type { PresentedKeyFacts } from '@/application/ports/services/presented-key'
 import type { TemplateRenderer } from '@/application/ports/services/template-engine'
 import type { RunChainRoot } from '@/domain/models/app/automations/run-chain-root-service'
 import type { FolderTriggerFile } from '@/domain/models/app/automations/trigger/folder-trigger-service'
@@ -165,6 +166,16 @@ export interface TriggerData {
    * TOP-LEVEL key, never under `trigger.data`, so a payload cannot shadow it.
    */
   readonly project?: Readonly<Record<string, unknown>>
+  /** The API key it was started with, at `{{trigger.key.<field>}}`: the credential's, never a payload's. */
+  readonly key?: Pick<PresentedKeyFacts, 'id' | 'name' | 'scope'>
+  /** The customer organisation its start belongs to, at `{{trigger.organization}}`: never a payload's. */
+  readonly inOrganization?: string
+  /** Who started, by hand, the run of no organisation this one retries (`firstStarterOf`): read by no step. */
+  readonly firstStartedBy?: string
+  /** Whether it was started as staff, kept where the app asks them for a passkey: read by no step. */
+  readonly startedAsStaff?: true
+  /** Whether the operator's own start began it (a schedule, a webhook's secret): read by no step. */
+  readonly startedByOperator?: true
   /**
    * The trigger entry that started the run, as `{{trigger.type}}` and
    * `{{trigger.name}}`: set by the run loop on the data its steps read, never on
@@ -300,12 +311,17 @@ export const resolveRunContextValue = (
   return value
 }
 
-/** Keys read only at `trigger.<key>`, never under `trigger.data`. */
+/** Keys read only at `trigger.<key>`, or by no step at all, never under `trigger.data`. */
 const LIFTED_ONLY_KEYS: ReadonlySet<string> = new Set([
   'requester',
   'startedBy',
   'project',
   'chainRoot',
+  'key',
+  'inOrganization',
+  'firstStartedBy',
+  'startedAsStaff',
+  'startedByOperator',
 ])
 
 /**
@@ -324,14 +340,8 @@ const LIFTED_ONLY_KEYS: ReadonlySet<string> = new Set([
  * code sandbox).
  *
  * The pass-through is dynamic (uses `Object.keys(triggerData)`) rather
- * than a hardcoded allowlist so adding a new trigger type does not
- * require touching this builder — the previous allowlist regressed the
- * record-event trigger when it was introduced because `record` was not
- * on it (the value substituted to the empty string and downstream filters
- * matched zero rows).
- *
- * Future migration specs will extend this place with step outputs
- * (`{{step1.X}}`) and loop variables (`{{loop.item.X}}`).
+ * than a hardcoded allowlist, so a new trigger type is read without
+ * touching this builder.
  */
 export const buildAutomationContext = (
   triggerData: TriggerData
@@ -342,9 +352,8 @@ export const buildAutomationContext = (
     body !== undefined && body !== null && typeof body === 'object'
       ? { ...(body as Record<string, unknown>) }
       : {}
-  // Pass through every non-body key on triggerData. `body` itself is also
-  // re-exposed (so `{{trigger.data.body.X}}` keeps working) — only its
-  // already-flattened scalar children would otherwise duplicate. A telemetry
+  // Pass through every key on triggerData, `body` too (`{{trigger.data.body.X}}`):
+  // only its flattened scalar children would otherwise duplicate. A telemetry
   // protocol run (the only one carrying `project`) is normalised by definition:
   // its decoded item IS `trigger.data`, so it gets no raw `body` copy.
   const keptKeys =
@@ -354,15 +363,10 @@ export const buildAutomationContext = (
       .filter((key) => !LIFTED_ONLY_KEYS.has(key) && td[key] !== undefined && !(key in fromBody))
       .map((key) => [key, td[key]] as const)
   )
-  // Top-level keys exposed at `trigger.X` (in addition to `trigger.data.X`)
-  // for triggers whose specs assert paths like `{{trigger.comment.X}}` and
-  // `{{trigger.threadParticipants}}` — i.e. the Y-6 comment-posted trigger.
-  // The pass-through is intentionally narrow (an explicit allowlist) so
-  // legacy specs that read `{{trigger.data.X}}` continue to be the
-  // canonical path for the rest of the trigger families.
-  // `input` / `caller` / `depth` join the comment keys here: the
-  // automation-call trigger's specs read `{{trigger.input.X}}`,
-  // `{{trigger.caller}}`, `{{trigger.depth}}` (NOT `{{trigger.data.X}}`).
+  // Top-level keys exposed at `trigger.X` (in addition to `trigger.data.X`),
+  // the comment-posted trigger's first. An explicit allowlist, so that
+  // `{{trigger.data.X}}` stays the canonical path for the other families.
+  // An automation call reads `input`, `caller` and `depth` here too.
   const TOPLEVEL_KEYS = [
     'comment',
     'record',
@@ -379,7 +383,7 @@ export const buildAutomationContext = (
   const triggerTopLevel = Object.fromEntries(
     TOPLEVEL_KEYS.filter((key) => td[key] !== undefined).map((key) => [key, td[key]] as const)
   )
-  const { startedBy } = triggerData
+  const { startedBy, inOrganization } = triggerData
   return {
     trigger: {
       data: { ...fromBody, ...envelopeAdditions },
@@ -389,6 +393,8 @@ export const buildAutomationContext = (
       ...(startedBy === undefined ? {} : { type: startedBy.type, name: startedBy.name }),
       // The caller identity is read from the request's credential, never the body.
       ...(triggerData.requester === undefined ? {} : { user: triggerData.requester }),
+      ...(triggerData.key === undefined ? {} : { key: triggerData.key }),
+      ...(inOrganization === undefined ? {} : { organization: inOrganization }),
     },
   }
 }

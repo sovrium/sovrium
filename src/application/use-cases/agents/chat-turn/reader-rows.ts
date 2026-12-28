@@ -20,6 +20,7 @@ import {
 } from '@/application/use-cases/automations/build-guest-session'
 import { readerRowsOf, type ReaderRows } from '@/application/use-cases/tables/row-read-admission'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** The parts of a chat reader the list's admission is asked about. */
@@ -44,7 +45,7 @@ export const admitChatReaderRows = Effect.fn('agents.chat.admit-reader-rows')(fu
   readonly app: App | undefined
   readonly tableName: string
   readonly reader: AdmissionReader
-}): Effect.fn.Return<ReaderRows | undefined, never, DataSourceRepository> {
+}): Effect.fn.Return<ReaderRows | undefined, never, DataSourceRepository | OrganizationBoundary> {
   const { app, tableName, reader } = input
   if (app === undefined) return undefined
   const signedOut = isSignedOut(reader)

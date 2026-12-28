@@ -10,6 +10,12 @@ import { validateFormQuizReleases } from './app-form-quiz-release-validation'
 import { validateFormQuizTokens } from './app-form-quiz-token-validation'
 import { validateFormResults } from './app-form-results-validation'
 import { validateGatedFormPlacements } from './app-gated-form-placement-validation'
+import { validateOrganizationAutomations } from './app-organization-automation-validation'
+import { validateOrganizationBlocks } from './app-organization-block-validation'
+import { validateOrganizationCode } from './app-organization-code-validation'
+import { validateOrganizationLanding } from './app-organization-landing-validation'
+import { validateOrganizationReferences } from './app-organization-reference-validation'
+import { validateOrganizationTables } from './app-organization-table-validation'
 import { validateReadModelBindings } from './app-read-model-binding-validation'
 import { validateReadModels } from './app-read-model-validation'
 import { validateAssetReferences } from './asset-reference-validation'
@@ -21,6 +27,7 @@ import { validateDelayLimits } from './automations/actions/delay/delay-limits-va
 import { validateRecordAggregates } from './automations/actions/record/aggregate-validation'
 import { validateSshCommandSteps } from './automations/actions/ssh/ssh-command-validation'
 import { validateTransferSteps } from './automations/actions/transfer/transfer-trigger-path-validation'
+import { validateStepPrograms } from './automations/program-props-validation'
 import { validateRecordEventLoops } from './automations/record-loop-validation'
 import { collectTemplateCycleRefusals } from './automations/template-cycle-validation'
 import { entriesOfType } from './automations/trigger-entries-service'
@@ -165,6 +172,8 @@ export const APP_SEMANTIC_CHECKS: readonly AppSemanticCheck[] = [
   { id: 'transferSteps', run: (_, raw) => validateTransferSteps(raw) },
   // An ssh step's connection, and the secrets and public data it may not pass (`ssh-command-validation.ts`).
   { id: 'sshCommandSteps', run: (_, raw) => validateSshCommandSteps(raw) },
+  // A value of the run in a nested code source, or in an ssh command (`program-props-validation.ts`).
+  { id: 'stepPrograms', run: (_, raw) => validateStepPrograms(raw) },
   // A notification title written longer than it may be shown (`computer-notify-validation.ts`).
   { id: 'computerNotifySteps', run: (_, raw) => validateComputerNotifySteps(raw) },
   // A computer step's places under a public trigger (`computer-trigger-path-validation.ts`).
@@ -242,6 +251,14 @@ export const APP_SEMANTIC_CHECKS: readonly AppSemanticCheck[] = [
   { id: 'viewRelativeDates', run: (_, raw) => collectViewRelativeDateRefusals(raw) },
   // An engine interface text override under a key's former name, which is no longer read.
   { id: 'renamedEngineKeys', run: (_, raw) => collectRenamedEngineKeyRefusals(raw) },
+  // An app serving organisations: its role lists, its tables, its automations, its author code,
+  // the blocks its pages place, and where a sign-in lands.
+  { id: 'organizationReferences', run: (decoded) => validateOrganizationReferences(decoded) },
+  { id: 'organizationTables', run: (decoded) => validateOrganizationTables(decoded) },
+  { id: 'organizationAutomations', run: (decoded) => validateOrganizationAutomations(decoded) },
+  { id: 'organizationCode', run: (decoded) => validateOrganizationCode(decoded) },
+  { id: 'organizationBlocks', run: (decoded) => validateOrganizationBlocks(decoded) },
+  { id: 'organizationLanding', run: (decoded) => validateOrganizationLanding(decoded) },
 ]
 
 /** Every message the registry refuses a config with, in registry order. Pure. */

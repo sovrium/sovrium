@@ -272,7 +272,7 @@ export const handleSkillsCommand = async (options: SkillsCommandOptions = {}): P
   const projectDir = options.outputDir ?? process.cwd()
   const { targets, shared } = await distinctTargets(resolveTargets(options.target), projectDir)
   const force = options.force === true
-  const catalogue = await loadSkillsCatalogue()
+  const catalogue = await loadSkillsCatalogue(projectDir)
   if (isDevStamp(catalogue.version)) printStderr(devStampNotice(catalogue.version))
   const plans = await planAll(catalogue, targets, projectDir, force)
 

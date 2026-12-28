@@ -53,6 +53,8 @@ export interface PlannedDelivery {
   readonly payload: Readonly<Record<string, unknown>>
   /** The users the payload names, so erasing one removes the delivery. */
   readonly subjects: readonly string[]
+  /** The customer organisation of the record; absent when it has none. */
+  readonly organizationId?: string
 }
 
 /** Plans the deliveries a set of committed row changes owes. Pure: called inside a transaction. */

@@ -12,6 +12,10 @@ import {
   deletedByFieldNames,
   updatedByFieldNames,
 } from '@/domain/models/app/tables/authorship-fields'
+import {
+  fileNamingColumnsOf,
+  type FileNamingColumns,
+} from '@/domain/models/app/tables/file-naming-columns-service'
 import { userListFieldNames } from '@/domain/models/app/tables/user-list-field-service'
 import { forgetCascadedActivityValues } from '@/infrastructure/database/record-activity-values-sql'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
@@ -40,15 +44,12 @@ import type { RecordSet } from '@/infrastructure/database/record-cascade-closure
  * The authorship stamps that record an act performed ON a record rather than
  * authorship OF it — and which are therefore SHED rather than swept.
  *
- * `created_by` is the opposite case and is handled separately: a record the user
- * authored is their content, so the record itself is deleted. `updated_by` and
- * `deleted_by` stamp somebody else's record — by construction, since a record
- * the erased user authored has already been removed by the `created_by` step. To
- * delete a record because the erased user once edited it would destroy another
- * author's work in the name of the editor's privacy, which is over-deletion, not
- * erasure. So the identifier goes and the record stays, exactly as the
- * `ON DELETE SET NULL` on `record_comments.moderated_by` already decides for
- * moderating another user's comment.
+ * `created_by` is handled separately: a record the user authored is their
+ * content and is deleted, unless it belongs to an organisation
+ * (`account-purge-organization-records.ts`). `updated_by` and `deleted_by` stamp
+ * somebody else's record, since hers have already gone: deleting it because she
+ * once edited it would destroy another author's work. So the identifier goes
+ * and the record stays, as for a comment she moderated.
  *
  * Both columns are nullable bare `TEXT` — the foreign key that would have
  * carried a referential action is not generated — so nothing cascades and
@@ -66,18 +67,12 @@ const SHED_AUTHORSHIP_FIELDS = [AUTHORSHIP_FIELDS.UPDATED_BY, AUTHORSHIP_FIELDS.
  * One app table's authorship columns, RESOLVED FROM THE CONFIG rather than
  * assumed from the literal column names.
  *
- * The literal names are not a contract. `CreatedByFieldSchema` puts no
- * constraint on `name`, so `{ name: 'author', type: 'created-by' }` is a valid
- * table field and generates a column called `author`; nothing auto-creates a
- * `created_by` alongside it. Matching `created_by` by literal name would delete
- * ZERO app-table rows, silently, for a config that never uses that spelling —
- * `src/templates/retool-alternative` (a `requested_by` column) is exactly this shape —
- * behind an HTTP 200 and a truthful-looking `purgedCount: 1`.
- *
- * Resolution is by FIELD TYPE, via the same `authorship-fields` helpers the
- * WRITE path uses. A type-driven write path beside a name-driven erasure path
- * is what makes such a gap invisible: records stamped into `author` correctly
- * and then never swept.
+ * The literal names are not a contract: `{ name: 'author', type: 'created-by' }`
+ * is a valid field and generates a column called `author`, with no `created_by`
+ * beside it. Matching the literal alone would delete ZERO rows of such a table
+ * (`src/templates/retool-alternative` has a `requested_by`), silently. So
+ * resolution is by FIELD TYPE, via the `authorship-fields` helpers the WRITE
+ * path uses.
  *
  * The literal names stay in the candidate set alongside the resolved ones —
  * `auth.scopeTables` and other engine-generated tables carry a literal
@@ -106,6 +101,10 @@ export interface PurgeTableAuthorship {
   readonly signatureColumns?: readonly string[]
   /** The relationship columns this table stores, and the tables they point at. */
   readonly links?: readonly StoredLink[]
+  /** The columns whose cells name stored files. */
+  readonly files?: FileNamingColumns
+  /** Whether its records belong to organisations, so none goes for having been filed by her. */
+  readonly staysWithOrganization?: true
 }
 
 /**
@@ -169,6 +168,7 @@ export const resolvePurgeTableAuthorship = (
   cascadedBy: cascadingChildren(tables, tableName),
   signatureColumns: signatureFieldNames(tables, tableName),
   links: storedLinksOf(tables?.find((table) => table.name === tableName)?.fields ?? []),
+  files: fileNamingColumnsOf(tables?.find((table) => table.name === tableName)?.fields),
 })
 
 /**
@@ -287,6 +287,7 @@ async function deleteAuthoredTogether(
   const deletes = group.flatMap(([tableName, columns]) =>
     columns.createdBy.map((column) => ({ tableName, column, hasId: columns.hasId }))
   )
+  if (deletes.length === 0) return []
   const ctes = sql.join(
     deletes.map(
       ({ tableName, column, hasId }, index) =>

@@ -6,6 +6,7 @@
  */
 
 import { Effect, Option } from 'effect'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { StorageService, UNATTRIBUTED_BUCKET } from '@/application/ports/services/storage-service'
 import {
@@ -67,7 +68,7 @@ const decodeList = decodeDispatchedAction(FileListSettings)
 export const listFilesUnder = <R>(
   action: Readonly<Record<string, unknown>>,
   admit: (keys: readonly string[]) => Effect.Effect<readonly string[], never, R>
-): Effect.Effect<ActionOutcome, never, StorageService | R> =>
+): Effect.Effect<ActionOutcome, never, StorageService | OrganizationBoundary | R> =>
   Effect.gen(function* () {
     const decoded = decodeList(action)
     if (decoded._tag === 'Failure') return decoded.failure
@@ -155,7 +156,7 @@ export const recordedBucket = (
   storage: Storage,
   key: string,
   report: (key: string, cause: Cause.Cause<StorageError>) => void = logCatalogFailure
-): Effect.Effect<BucketBinding, never> =>
+): Effect.Effect<BucketBinding, never, OrganizationBoundary> =>
   storage.getMetadata(key, UNATTRIBUTED_BUCKET).pipe(
     Effect.map((meta): BucketBinding => meta.bucket ?? UNATTRIBUTED_BUCKET),
     Effect.tapCause((cause) =>
@@ -184,7 +185,7 @@ const copyBytes = (
 ): Effect.Effect<
   { readonly size: number; readonly bucket: BucketBinding } | ActionOutcome,
   never,
-  StorageService
+  StorageService | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     // The storage port has no copy of its own: the bytes pass through memory, so
@@ -232,7 +233,7 @@ const copyOrMove = (
   action: DecodedAction<typeof FileCopySettings> | DecodedAction<typeof FileMoveSettings>,
   automation: AutomationContext,
   deleteSource: boolean
-): Effect.Effect<ActionOutcome, never, StorageService> =>
+): Effect.Effect<ActionOutcome, never, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { sourceKey, destinationKey } = action.props
     if (!sourceKey || !destinationKey) {
@@ -316,6 +317,25 @@ export const handleFileDelete = decodedHandler(FileDeleteSettings, (action, _app
 // ---------------------------------------------------------------------------
 
 /**
+ * Whether the run may hand out a link to `key`. A link opens for whoever holds
+ * it, so in an app serving customer organisations the file must be one the run
+ * reads itself. Any other app links the key as it is.
+ */
+const mayBeLinked = (storage: Storage, key: string) =>
+  Effect.flatMap(OrganizationBoundary, (reach) =>
+    reach.kind === 'neutral'
+      ? Effect.succeed(true)
+      : storage.statObject(key).pipe(
+          Effect.as(true),
+          Effect.tapCause((cause) =>
+            isStorageMiss(cause) ? Effect.void : Effect.sync(() => logCatalogFailure(key, cause))
+          ),
+          // effect-swallow: a file the run cannot read gets no link; a failure other than a missing file is logged just above.
+          Effect.orElseSucceed(() => false)
+        )
+  )
+
+/**
  * Both links are Sovrium's own, served by the app on every storage provider. A
  * download link names the key ({@link signDownloadLink}). An upload link is
  * Sovrium's signed upload into the `system` bucket ({@link signUploadLink}), so
@@ -328,8 +348,11 @@ export const handleFileSignUrl = decodedHandler(FileSignUrlSettings, (action, ap
     if (!key) return softError('file.signUrl requires a key')
     const expiresIn = action.props.expiresIn ?? 3600
 
-    if (operation !== 'upload') return signDownloadLink(key, expiresIn, yield* ProcessEnv)
     const storage = yield* StorageService
+    if (operation !== 'upload') {
+      if (!(yield* mayBeLinked(storage, key))) return softError(`failed to sign url for ${key}`)
+      return signDownloadLink(key, expiresIn, yield* ProcessEnv)
+    }
     return yield* signUploadLink(storage, app, { key, expiresIn, contentType })
   }).pipe(
     Effect.withSpan('automations.handle-file-sign-url', { attributes: actionAttributes(action) })

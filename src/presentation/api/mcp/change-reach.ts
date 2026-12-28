@@ -23,16 +23,18 @@
  */
 
 import { Context as EffectContext } from 'effect'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { servesMcpHttpTools } from '@/domain/models/process-env/mcp-http-tools'
-import { loadPausedAutomations } from '@/presentation/api/mcp/automation-call'
+import { loadAutomationStanding } from '@/presentation/api/mcp/automation-call'
 import { mapUserRoleToMcpRole } from '@/presentation/api/mcp/caller-tier'
 import { resolvedMcpEnvOf } from '@/presentation/api/mcp/mount-env'
 import { toolChangesNothing } from '@/presentation/api/mcp/read-key-tools'
 import { compileToolCatalog } from '@/presentation/api/mcp/tool-catalog'
 import { filterToolsForCaller } from '@/presentation/api/mcp/tool-visibility'
 import type { App } from '@/domain/models/app'
-import type { DomainContext } from '@/infrastructure/logging/request-effect'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
+import type { RequestContext } from '@/infrastructure/logging/request-effect'
 import type { CompiledTool } from '@/presentation/api/mcp/tool-compiler'
 
 /** The account judged: its id, and the role its records are read with. */
@@ -52,18 +54,24 @@ interface JudgedAccount {
  * @param domainContext - the services the MCP mount reads with
  * @returns the judge
  */
-export const aiChangeJudgeOf = (app: App, domainContext: DomainContext) => {
+export const aiChangeJudgeOf = (app: App, domainContext: RequestContext) => {
   // The catalog, compiled once, on the first question.
   let tools: ReadonlyArray<CompiledTool> | undefined
-  return async (account: JudgedAccount): Promise<boolean | undefined> => {
+  return async (account: JudgedAccount, reach: OrganizationReach): Promise<boolean | undefined> => {
     const config = resolvedMcpEnvOf(EffectContext.get(domainContext, ProcessEnv))
     if (!servesMcpHttpTools(config)) return undefined
     const role = mapUserRoleToMcpRole(account.role, app)
     if (role === undefined) return true
     tools ??= compileToolCatalog(app, config)
     const caller = { role, userId: account.userId, accountRole: account.role }
-    const paused = await loadPausedAutomations(domainContext)
-    const offered = await filterToolsForCaller({ tools, app, domainContext }, caller, paused)
+    // Judged in the organisation she works in, where a grant may name her role.
+    const inside = EffectContext.add(domainContext, OrganizationBoundary, reach)
+    const standing = await loadAutomationStanding(inside, caller)
+    const offered = await filterToolsForCaller(
+      { tools, app, domainContext: inside },
+      caller,
+      standing
+    )
     return offered.every((tool) => toolChangesNothing(app, tool.name))
   }
 }

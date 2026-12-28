@@ -45,7 +45,8 @@ automations:
 
 - A step never sends to a destination read from the message: `email/send` recipients, `auth/inviteUser`, `notification/sms` numbers, or the host of an `http` or `webhook` URL. Write it in the step, use `$env`, or read it from a record the app already held.
 - Refused at validation: an `email/send` whose `to`, `cc`, `bcc` or `replyTo` reads `trigger.data`, including through a `$ref` template.
-- At run time the step sends nothing and fails with `MESSAGE_DERIVED_DESTINATION`, then follows its `onError`. A `code` step's outgoing `context.actions` calls reject with `message-derived-destination`: send from a later step.
+- At run time the step sends nothing and fails with `MESSAGE_DERIVED_DESTINATION`, then follows its `onError`.
+- In a `code` step, these `context.actions` calls send nothing, whatever the destination, and reject with `message-derived-destination`: `email.*`, `http.*`, `webhook.*`, a connection's, `auth.inviteUser`, `signature.send`, `notification.sms` and `notification.create`. So does one inside a loop or a branch the code builds, or in a named action. Send from a later step.
 - A `signature/send` signer read from a record the run created or updated is refused before any invitation.
 - Every message such a run sends carries `Auto-Submitted: auto-generated`.
 

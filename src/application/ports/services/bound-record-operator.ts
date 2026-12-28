@@ -31,4 +31,12 @@ export interface BoundRecordOperator {
   readonly readReaderRows: ReadReaderRows
   readonly loadRowRuleContext: LoadRowRuleContext
   readonly readRecordLabels: ReadRecordLabels
+  /**
+   * The name of each organisation by its id, `null` once erased, and `undefined`
+   * where they could not be read. Present only on a table whose records belong
+   * to the app's customers, for an operator who reads those of every one.
+   */
+  readonly readOrganizationNames?: (
+    ids: readonly string[]
+  ) => Promise<Readonly<Record<string, string | null>> | undefined>
 }

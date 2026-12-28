@@ -19,6 +19,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 /** Per-table aggregate row produced by the repository. */
@@ -41,13 +42,16 @@ export class TablesOverviewError extends Data.TaggedError('TablesOverviewError')
  * PostgreSQL identifiers) and returns one aggregate row per table. Missing
  * tables (newly created with no rows yet) produce a row with zeros and
  * `lastWriteAt: null`.
+ *
+ * Every count is of the records the caller reaches: those of one organisation
+ * for a key naming it, beside the tables every organisation shares.
  */
 export class TablesOverviewRepository extends Context.Service<
   TablesOverviewRepository,
   {
     readonly aggregateTables: (
       tableNames: ReadonlyArray<string>
-    ) => Effect.Effect<ReadonlyArray<TableAggregateRow>, TablesOverviewError>
+    ) => Effect.Effect<ReadonlyArray<TableAggregateRow>, TablesOverviewError, OrganizationBoundary>
 
     /**
      * Live row count per table — one entry per input table, in the same order.
@@ -61,7 +65,7 @@ export class TablesOverviewRepository extends Context.Service<
      */
     readonly countLiveRows: (
       tableNames: ReadonlyArray<string>
-    ) => Effect.Effect<ReadonlyArray<number>, TablesOverviewError>
+    ) => Effect.Effect<ReadonlyArray<number>, TablesOverviewError, OrganizationBoundary>
 
     /**
      * Per-table write count within `[windowStart, windowEnd)` — one entry per
@@ -76,7 +80,7 @@ export class TablesOverviewRepository extends Context.Service<
       tableNames: ReadonlyArray<string>,
       windowStart: Readonly<Date>,
       windowEnd: Readonly<Date> | undefined
-    ) => Effect.Effect<ReadonlyArray<number>, TablesOverviewError>
+    ) => Effect.Effect<ReadonlyArray<number>, TablesOverviewError, OrganizationBoundary>
 
     /**
      * Write count SUMMED across all input tables for each bucket window — one
@@ -91,6 +95,6 @@ export class TablesOverviewRepository extends Context.Service<
         readonly start: Readonly<Date>
         readonly end: Readonly<Date> | undefined
       }>
-    ) => Effect.Effect<ReadonlyArray<number>, TablesOverviewError>
+    ) => Effect.Effect<ReadonlyArray<number>, TablesOverviewError, OrganizationBoundary>
   }
 >()('TablesOverviewRepository') {}

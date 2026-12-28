@@ -59,6 +59,8 @@
  *    regresses for the common case.
  */
 
+import { escapeRegExp } from './escape-regexp'
+
 /**
  * Fixed-width redaction placeholder.
  *
@@ -80,6 +82,9 @@
  * relying on this comment being read.
  */
 const PLACEHOLDER = '***'
+
+/** A password shorter than this is masked only where it stands alone, never inside a longer word. */
+const LONG_ENOUGH = 8
 
 /** RFC 3986 scheme: ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) ":" */
 const SCHEME_RE = /^[A-Za-z][A-Za-z0-9+.-]*:/
@@ -154,3 +159,60 @@ export const redactConnectionUrl = (raw: string): string => {
 
   return `${prefix}${userinfo.slice(0, separator)}:${PLACEHOLDER}${hostPortAndAt}${tail}`
 }
+
+/** `value` with its percent escapes read; as it is when one of them is not an escape. */
+const decoded = (value: string): string => {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+/** The passwords an address can carry in its query, as libpq names them. */
+const PASSWORD_PARAMETER = /[?&](?:ssl)?password=([^&#]+)/gi
+
+/**
+ * Every spelling of the passwords in `address` a program may print. A password
+ * written without its escapes is cut by each program at a character of its own
+ * choice, so its pieces count too.
+ */
+const passwordsOf = (address: string): readonly string[] => {
+  const doubleSlash = address.indexOf('//')
+  const rest = doubleSlash === -1 ? address : address.slice(doubleSlash + 2)
+  const terminator = firstIndexOfAny(rest, AUTHORITY_TERMINATORS)
+  const authority = terminator === -1 ? rest : rest.slice(0, terminator)
+  // No `@` before the first `/`: the password may hold that `/`, so it runs to the last `@`.
+  const at = (authority.includes('@') ? authority : rest).lastIndexOf('@')
+  const userinfo = at === -1 ? '' : rest.slice(0, at)
+  const separator = userinfo.indexOf(':')
+  const written = [
+    ...(separator === -1 ? [] : [userinfo.slice(separator + 1)]),
+    ...[...address.matchAll(PASSWORD_PARAMETER)].map((match) => match[1] ?? ''),
+  ]
+  const spellings = written.flatMap((value) => [value, decoded(value), ...value.split(/[@:/?#]/)])
+  return [...new Set(spellings)]
+    .filter((value) => value !== '')
+    .toSorted((one, other) => other.length - one.length)
+}
+
+/** `text` without `password`, whatever is around it when it is long, alone when it is short. */
+const masked = (text: string, password: string): string =>
+  password.length >= LONG_ENOUGH
+    ? text.replaceAll(password, PLACEHOLDER)
+    : text.replace(
+        new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegExp(password)}(?![\\p{L}\\p{N}_])`, 'gu'),
+        PLACEHOLDER
+      )
+
+/**
+ * `text` with the password of `address` replaced by `***` wherever it is
+ * written, whole or in part: for what another program, or a driver, prints about
+ * an address it was given. Everything else of the text stays.
+ *
+ * @example
+ * withoutPasswordOf('postgres://admin:hunter2@db/app', 'invalid port: "hunter2"')
+ * // 'invalid port: "***"'
+ */
+export const withoutPasswordOf = (address: string, text: string): string =>
+  passwordsOf(address).reduce(masked, text)

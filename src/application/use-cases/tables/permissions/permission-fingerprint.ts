@@ -13,7 +13,7 @@
  * fingerprint carries every fact the evaluator reads about a caller, one
  * input per kind of `CALLER_FACT_KINDS` (her role, her groups, her assignment
  * roles, her email, her account attributes, her assignments in every scope the
- * app's rules name), beside her account itself, whether she is signed out, and
+ * app's rules name, the organisation she works in and her role there), beside her account itself, whether she is signed out, and
  * what the request alone says of her (the read passwords she unlocked, the
  * language she reads in).
  *
@@ -32,9 +32,14 @@
 import { Effect } from 'effect'
 import { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import { rememberedForCaller } from '@/application/ports/services/identity-stamp'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { findUserAttributesById } from '@/application/use-cases/auth/find-user-attributes'
 import { findUserEmailById } from '@/application/use-cases/auth/find-user-email'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
+import {
+  reachKeyOf,
+  type OrganizationReach,
+} from '@/domain/models/app/auth/organization-reach-service'
 import { assignmentScopeKeysOfRule } from '@/domain/models/app/tables/row-level-evaluator-service'
 import { logError } from '@/infrastructure/logging'
 import { getUserAccessRoles } from '../user-groups'
@@ -197,17 +202,22 @@ export const fingerprintFactsOf = Effect.fn('tables.permission-fingerprint-facts
     email: email ?? null,
     attributes,
     assignments,
+    organization: reachKeyOf(yield* OrganizationBoundary),
   } satisfies FingerprintFacts
 })
 
 /** The facts of a caller with no account: nothing about her resolves. */
-const SIGNED_OUT_FACTS = (caller: FingerprintCaller): FingerprintFacts => ({
+const signedOutFactsOf = (
+  caller: FingerprintCaller,
+  reach: OrganizationReach
+): FingerprintFacts => ({
   role: caller.role,
   groups: caller.groups.toSorted(),
   accessRoles: [],
   email: null,
   attributes: {},
   assignments: [],
+  organization: reachKeyOf(reach),
 })
 
 /**
@@ -227,7 +237,9 @@ export const permissionFingerprintOf = Effect.fn('tables.permission-fingerprint'
   options: { readonly account?: boolean } = {}
 ) {
   const signedOut = isGuestSession(caller.userId)
-  const facts = signedOut ? SIGNED_OUT_FACTS(caller) : yield* fingerprintFactsOf(caller, needs)
+  const facts = signedOut
+    ? signedOutFactsOf(caller, yield* OrganizationBoundary)
+    : yield* fingerprintFactsOf(caller, needs)
   const who = options.account === false ? 'user' : `user:${caller.userId}`
   return JSON.stringify([signedOut ? 'visitor' : who, facts, [...(caller.request ?? [])]])
 })

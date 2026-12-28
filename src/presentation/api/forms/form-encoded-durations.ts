@@ -14,6 +14,7 @@
  * body is left as sent (a JSON client sends the seconds as a number).
  */
 
+import { isJsonMediaType, mediaTypeOf } from '@/domain/kernel/format/media-type'
 import { dateTimeQuestionsOf } from '@/domain/models/app/forms/form-date-time-answer-service'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
@@ -25,7 +26,7 @@ export const withFormEncodedSeconds = (
   form: Readonly<Form>,
   body: Record<string, unknown>
 ): Record<string, unknown> => {
-  if ((c.req.header('content-type') ?? '').includes('application/json')) return body
+  if (isJsonMediaType(mediaTypeOf(c.req.header('content-type')))) return body
   const columns = app.tables?.find((table) => table.name === form.submitTo.table)?.fields ?? []
   const read = dateTimeQuestionsOf(form.fields, columns).flatMap(({ kind, name }) => {
     const posted = body[name]

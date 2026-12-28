@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { workerScriptUrl } from '@/domain/kernel/url/worker-script-url'
 import { logError } from '@/infrastructure/logging/logger'
 import {
   closeSetAside,
@@ -107,15 +108,13 @@ export interface SqliteReaderPool {
 /** How long a closing reader is given to close its connection before it is terminated. */
 const CLOSE_GRACE_MS = 1000
 
-/**
- * Where the reader's script is: beside this module in the source tree, at its
- * embedded path inside the compiled binary, where this module's
- * `import.meta.url` is the binary's own (`<root>/<outfile>`).
- */
-const readerUrl = (): URL =>
-  /\/\$bunfs\/|\/~BUN\//.test(import.meta.url)
-    ? new URL('./infrastructure/database/drizzle/sqlite-reader-worker.ts', import.meta.url)
-    : new URL('./sqlite-reader-worker.ts', import.meta.url)
+/** Where the reader's script is: beside this module, or embedded in the compiled binary. */
+const readerUrl = (): Readonly<URL> =>
+  workerScriptUrl(
+    import.meta.url,
+    new URL('./sqlite-reader-worker.ts', import.meta.url),
+    'infrastructure/database/drizzle/sqlite-reader-worker.ts'
+  )
 
 /** A failure a reader answered, rebuilt as the error the driver would have thrown. */
 const errorOf = (answer: Extract<ReaderAnswer, { readonly ok: false }>): Error =>

@@ -57,6 +57,7 @@ import { countRunningAutomations } from '@/infrastructure/server/idle-exit'
 import { registerLockFileCleanup } from '@/infrastructure/server/lock-file-cleanup'
 import { registerPostBindSchedulers } from '@/infrastructure/server/register-post-bind-schedulers'
 import { resolveMaxRequestBodySize } from '@/infrastructure/server/request-body-ceiling'
+import { servicesOfNobody } from '@/infrastructure/server/request-services'
 import { installSelfRequestHandler } from '@/infrastructure/server/self-request-handler'
 import { publishBoundOrigin } from '@/infrastructure/server/server-origin-live'
 import { createServerReload } from '@/infrastructure/server/server-reload'
@@ -276,6 +277,8 @@ const startServer = (
       bindListener(domain, config, hostname)
     )
     const ctx = domain.context
+    // What no request starts (timers, maintenance) begins reaching no organisation's records.
+    const nobody = servicesOfNobody(ctx, config.app)
     // The app this server serves now: a `--watch` swap replaces it, and the stop reads it.
     const served = new Map<'app', App>([['app', config.app]])
 
@@ -289,12 +292,12 @@ const startServer = (
 
     // The server answers now: on PostgreSQL the derived indexes are built from
     // here, in the background, and stopped with the server. Never awaited.
-    yield* Effect.provide(reconcileDerivedIndexesInBackground(config.app), ctx)
+    yield* Effect.provide(reconcileDerivedIndexesInBackground(config.app), nobody)
 
     // Post-bind arm-ups (crons, agent schedules, sweeps, retention), all on the
     // ONE scheduler the domain runtime carries — see register-post-bind-schedulers.ts —
     // then the apply of the configuration this process now runs.
-    yield* Effect.provide(armUpAndRecordApply(config, configPath), ctx)
+    yield* Effect.provide(armUpAndRecordApply(config, configPath), nobody)
 
     // AWAITED, not forked. The port is already bound above, so a health check
     // sees the process live while this runs. What must NOT move ahead of it is
@@ -305,7 +308,7 @@ const startServer = (
     // caller that boots a server and immediately asserts on backfilled URLs or
     // embedded knowledge raced a half-finished boot. Correctness outranks the
     // extra seconds.
-    yield* Effect.provide(runDeferredStartupMaintenance(config.app), ctx)
+    yield* Effect.provide(runDeferredStartupMaintenance(config.app), nobody)
 
     const durationMs = Date.now() - startTime
 
@@ -378,7 +381,7 @@ const startServer = (
             captureConfigApply(nextApp, { source: 'reload', configPath }).pipe(
               Effect.andThen(reconcileDerivedIndexesInBackground(nextApp))
             ),
-            domain.context
+            servicesOfNobody(domain.context, nextApp)
           ),
         configPath,
         silent: config.silent === true,

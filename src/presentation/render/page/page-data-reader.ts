@@ -70,6 +70,8 @@ const READS_IN_TURN = [
   'readRecordLabels',
   'readReadPosition',
   'readAnsweredForms',
+  'readOrganizationPages',
+  'readOrganizationFacts',
   'readCommentSummaries',
   'readInvitation',
   'readTwoFactorAttempt',

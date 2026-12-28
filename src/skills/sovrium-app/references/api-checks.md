@@ -18,7 +18,7 @@ For every table your change touched, call its records endpoint at least twice: o
 
 - `sovrium docs records/records-overview` — every records route and what it does.
 - `sovrium docs platform-apis/openapi` — the OpenAPI documents.
-- `GET /api/openapi.json` (application API) and `GET /api/auth/openapi.json` (authentication) exist **only when the app configures `auth`**, and answer only an **admin**: `401` without a session, `404` for a signed-in non-admin, `200` for an admin. `/api/scalar` is the interactive explorer over both, same rule.
+- `GET /api/openapi.json` (application API) and `GET /api/auth/openapi.json` (authentication) exist **only when the app configures `auth`**, and answer only an **admin**: `401` without a session, `404` for a signed-in non-admin, `200` for an admin. `/api/scalar` is the interactive explorer over both, same rule. With `auth.passkeys.requireForAdmin` on, an API key or a password session gets `404`: open the reference in a browser signed in with a passkey, or run `sovrium client` for a typed client.
 
 ## Records endpoints and expected answers
 
@@ -72,7 +72,7 @@ curl -s -b "$JAR" -H 'content-type: application/json' \
   -d '{"fields":{"email":"ada@example.com","name":"Ada Lovelace"}}' \
   "$BASE/api/tables/contacts/records"
 
-# The OpenAPI document, as an admin
+# The OpenAPI document, as an admin (404 with auth.passkeys.requireForAdmin on: see above)
 curl -s -H "x-api-key: $SOVRIUM_ADMIN_API_KEY" "$BASE/api/openapi.json" -o app.openapi.json
 
 # Done: delete the session cookie

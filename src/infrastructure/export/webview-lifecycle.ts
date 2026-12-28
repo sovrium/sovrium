@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { chromeEgressArgv, closeChromeEgress } from './chrome-egress'
 import { resolveCdpWebSocketUrl } from './renderer-cdp-endpoint'
 import type { Scope } from 'effect'
 
@@ -27,6 +28,8 @@ import type { Scope } from 'effect'
  * - **the backend**: how a view reaches Chrome — a spawned executable with the
  *   flags below, or a running one found over its DevTools endpoint
  *   ({@link backendSource});
+ * - **the way out**: a spawned Chrome reaches the network through the engine's
+ *   own proxy ({@link chromeEgressArgv}), stopped with it;
  * - **the launch failure**: a sandboxed Chrome that dies as it starts on Linux
  *   gets the switch that usually fixes it ({@link sandboxLaunchHint});
  * - **the close**: a view is closed once, and a close that throws never
@@ -95,7 +98,8 @@ export const spawnRefusalAfterClose = (
 
 /**
  * Hold the process's Chrome for the life of the calling scope: the release
- * closes it when this was its last holder and a view started it.
+ * closes it when this was its last holder and a view started it, and the proxy
+ * it went out through with it.
  */
 export const holdProcessChrome: Effect.Effect<void, never, Scope.Scope> = Effect.acquireRelease(
   Effect.sync(() => {
@@ -109,6 +113,7 @@ export const holdProcessChrome: Effect.Effect<void, never, Scope.Scope> = Effect
         processChrome.closedAt = Date.now()
         Bun.WebView.closeAll()
       }
+      if (processChrome.holders === 0) closeChromeEgress()
     })
 ).pipe(Effect.asVoid)
 
@@ -167,7 +172,7 @@ export const explainLaunchFailure = (
  * (measured on 156 and 159, with and without the switch). The profile is a
  * throwaway one, so a mock key costs nothing; other systems ignore the switch.
  */
-const chromeArgv = (sandboxOff: boolean): string[] => [
+const chromeArgv = (sandboxOff: boolean, egress: readonly string[]): string[] => [
   '--hide-scrollbars',
   '--dns-prefetch-disable',
   '--webrtc-ip-handling-policy=disable_non_proxied_udp',
@@ -176,6 +181,7 @@ const chromeArgv = (sandboxOff: boolean): string[] => [
   '--disable-extensions',
   '--mute-audio',
   '--use-mock-keychain',
+  ...egress,
   ...(sandboxOff ? ['--no-sandbox'] : []),
 ]
 
@@ -224,16 +230,11 @@ export const backendSource = (
     prefix = 'RENDERER',
   } = options
   if (target.kind === 'spawn') {
-    const backend: Bun.WebView.Backend = {
-      type: 'chrome',
-      path: target.path,
-      url: false,
-      argv: chromeArgv(sandboxOff),
-    }
     return {
       acquire: async () => {
+        const argv = chromeArgv(sandboxOff, await chromeEgressArgv())
         await settleAfterClose()
-        return backend
+        return { type: 'chrome', path: target.path, url: false, argv }
       },
       invalidate: () => undefined,
       explain: (message) => explainLaunchFailure(message, sandboxOff, process.platform, prefix),

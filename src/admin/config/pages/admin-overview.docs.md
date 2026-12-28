@@ -24,7 +24,7 @@ The overview itself has nothing to configure: it reads what the app declares.
 
 - The sidebar keeps every group open and marks the current page. A count of failures shows beside its page.
 - The account menu holds **My profile**, **My data**, **Open app**, **Keyboard shortcuts**, the colour theme and **Sign out**.
-- **⌘K search** jumps to any page, record, submission, run or file. Typing « report » or « help » offers **Report a problem**.
+- **⌘K search** jumps to any page, record, submission, run or file. A run is found by its automation's name and its status; to find one by its error, use the box of **Runs**. Typing « report » or « help » offers **Report a problem**.
 - With an AI provider configured, the palette's first row, **Ask about this app**, hands your text to the Overview's assistant, unsent. A read-only operator is not offered it.
 - A record matches on any of its text fields and reads by its first text value; a translatable field gives its value in the app's default language. Every record is found the moment it is written, however many the table holds.
 - A submission reads by its form's title, a file by its own name.

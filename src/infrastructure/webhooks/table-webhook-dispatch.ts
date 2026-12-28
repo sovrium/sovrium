@@ -10,8 +10,10 @@ import { redactHeadersNamed } from '@/domain/kernel/sanitize/http-header-redacti
 import { buildEnvLookup } from '@/domain/models/app/env-reference-service'
 import { type CustomizedWebhookData, type Webhook } from '@/domain/models/app/tables/webhooks'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { organizationColumnSql } from '@/infrastructure/database/table-queries/statement/owned-rows'
 import { buildAuthHeaders } from './auth-headers'
 import { deliverWebhook } from './dispatcher'
+import type { OutboxOn } from './webhook-outbox-leases'
 import type { TestDeliveryResult } from '@/application/ports/services/webhook-delivery-log'
 import type { EnvVar } from '@/domain/models/app/env'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
@@ -42,10 +44,12 @@ export type TableWebhookPayload = {
   readonly event: string
   readonly table: string
   readonly timestamp: string
+  /** The customer organisation of the record, in an app that serves several. */
+  readonly organization?: string
   readonly data: CustomizedWebhookData
 }
 
-interface LogDeliveryInput {
+export interface LogDeliveryInput {
   readonly webhookName: string
   readonly tableName: string
   readonly event: string
@@ -94,12 +98,13 @@ const toNullableParams = (input: LogDeliveryInput) => ({
 })
 
 export const logDelivery = async (
-  { client, dialect }: DatabaseService,
+  { client, dialect }: OutboxOn,
   input: LogDeliveryInput
 ): Promise<number | undefined> => {
   const { webhookName, tableName, event, url, payload, requestHeaders } = input
   const { status, durationMs, requestedAt, completedAt } = input
   const p = toNullableParams(input)
+  const filed = organizationColumnSql(payload.organization)
   // Dialect-aware: bare `_webhook_deliveries` (no `public.` qualifier) works
   // on both dialects — PG's `public` is the default search-path schema.
   // The PG-only `::jsonb` and `::timestamptz` casts are dropped: Drizzle's
@@ -117,7 +122,7 @@ export const logDelivery = async (
     INSERT INTO _webhook_deliveries
       (webhook_name, table_name, event, url, payload, request_headers, status,
        http_status, attempt_count, retry_strategy, error, response_body,
-       duration_ms, requested_at, completed_at, is_test, delivery_id)
+       duration_ms, requested_at, completed_at, is_test, delivery_id${filed.column})
     VALUES (
       ${webhookName},
       ${tableName},
@@ -135,7 +140,7 @@ export const logDelivery = async (
       ${requestedAt},
       ${completedAt},
       ${p.isTest},
-      ${p.deliveryId}
+      ${p.deliveryId}${filed.value}
     )
     RETURNING id
   `
@@ -258,51 +263,6 @@ export const attemptDelivery = async (
     ...outcome,
     requestHeaders: redactHeadersNamed(outcome.requestHeaders, Object.keys(credentials)),
   }
-}
-
-/**
- * Deliver a webhook for a pre-built payload and record the attempt in
- * `_webhook_deliveries`. Used by the manual delivery-retry handler — delivers
- * the exact payload exactly once over the wire and persists a single
- * delivery-log row.
- *
- * Returns the inserted delivery-log row id (when logging succeeds) so the
- * retry handler can surface it.
- *
- * @public
- */
-export const deliverAndLog = async (
-  database: DatabaseService,
-  input: {
-    readonly webhook: Webhook
-    readonly tableName: string
-    readonly payload: TableWebhookPayload
-    readonly appEnv: AppEnv
-    /** The outbox delivery being re-sent: its id rides on the retry, as on every attempt. */
-    readonly outboxDeliveryId: string | undefined
-  }
-): Promise<{ readonly deliveryId: number | undefined; readonly success: boolean }> => {
-  const { webhook, tableName, payload } = input
-  const requestedAt = new Date().toISOString()
-  const outboxDeliveryId = input.outboxDeliveryId ?? crypto.randomUUID()
-  const outcome = await attemptDelivery(
-    webhook,
-    payload,
-    envLookupFor(input.appEnv),
-    outboxDeliveryId
-  )
-  const deliveryId = await logDelivery(database, {
-    webhookName: webhook.name,
-    tableName,
-    event: payload.event,
-    url: webhook.url,
-    payload,
-    requestedAt,
-    completedAt: new Date().toISOString(),
-    deliveryId: input.outboxDeliveryId,
-    ...outcome,
-  })
-  return { deliveryId, success: outcome.status === 'success' }
 }
 
 /**

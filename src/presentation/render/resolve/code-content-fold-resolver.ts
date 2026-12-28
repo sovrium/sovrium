@@ -72,12 +72,12 @@
  */
 
 import { flattenRecordFields } from '@/domain/models/app/pages/record-envelope'
+import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
 import {
   componentFields,
   keyOf,
   synthesizedComponent,
 } from '@/presentation/render/resolve/component-rewrite'
-import { substituteRecordVars } from '@/presentation/render/resolve/data-source-contracts'
 import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
 import type { Page } from '@/domain/models/app/pages'
 import type { Component, ComponentOfType } from '@/domain/models/app/pages/components'

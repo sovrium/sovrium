@@ -46,6 +46,8 @@ pages:
 - The server stores the image, the signer, the time and the statement as read, so a later config edit cannot change what was signed. A signed field shows "Signed by … on …".
 - On a signing flow's page, the pad signs as the person the link was sent to, with the statement frozen when the request was sent. She may decline, with a reason, and the flow may ask for a six-digit code first.
 - Refused: a signer who is not signed in or may not write the field; a statement that no longer matches what was read.
+- A person signs only from a page she may open. A signature that is refused keeps no drawing.
+- Decide on the table which records can be signed, and by whom: a **Table Rules** lock on the signature field, its `when` listing the states in which nobody signs (`operator: in, value: [draft, withdrawn]`), and **Row-Level Permissions** on `write` for the people who may.
 - A field is signed once; afterwards the pad shows no well.
 - Reference: shadcn/ui Button, Item.
 

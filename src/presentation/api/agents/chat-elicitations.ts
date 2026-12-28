@@ -14,7 +14,9 @@
  * {@link ELICITATION_TTL_MS}; once answered or past that, it is CLOSED and
  * kept a while as such — without its turn — so its own person is told it can no longer be answered
  * (409) rather than that it does not exist. For anyone else it never exists
- * (404, S1). Bounded, oldest first out.
+ * (404, S1). In an app serving customer organisations the question belongs to
+ * the organisation it was asked in: from another one it does not exist either,
+ * and it waits there for her to come back. Bounded, oldest first out.
  */
 
 import { Effect } from 'effect'
@@ -25,11 +27,22 @@ import {
   type HeldChatTurn,
 } from '@/presentation/api/agents/chat-stream-events'
 import type { PendingElicitation } from '@/application/ports/services/agent-approval-store'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 
 /** A turn paused on a question: the turn, and the question it waits on. */
 export interface HeldChatElicitation extends HeldChatTurn {
   readonly elicitation: PendingElicitation
+  /** Where it was asked ({@link askingPlaceOf}). */
+  readonly place: string
 }
+
+/**
+ * Where a caller stands when a question is asked or answered: the organisation
+ * she works in, or what else she reaches. One place for every caller of an app
+ * serving no organisations. Her role is no part of it: it may change meanwhile.
+ */
+export const askingPlaceOf = (reach: OrganizationReach | undefined): string =>
+  reach?.kind === 'one' ? `one:${reach.organizationId}` : (reach?.kind ?? 'neutral')
 
 /**
  * A question by its id. An open one keeps its paused turn; a closed one keeps
@@ -41,13 +54,15 @@ type Entry =
   | {
       readonly state: 'answered' | 'expired'
       readonly userId: string
+      readonly place: string
       readonly expiresAtMs: number
     }
 
 const elicitations = new Map<string, Entry>()
 
-const ownerOf = (entry: Entry): string =>
-  entry.state === 'open' ? entry.held.userId : entry.userId
+/** Whose question it is, and where it was asked. */
+const askedOf = (entry: Entry): { readonly userId: string; readonly place: string } =>
+  entry.state === 'open' ? entry.held : entry
 
 /**
  * Drop the paused turn of every question past its lifetime, and forget a
@@ -61,6 +76,7 @@ const sweep = (nowMs: number): void => {
       elicitations.set(id, {
         state: 'expired',
         userId: entry.held.userId,
+        place: entry.held.place,
         expiresAtMs: entry.expiresAtMs,
       })
     }
@@ -102,14 +118,16 @@ export type ChatElicitationLookup =
   | { readonly kind: 'closed'; readonly reason: 'answered' | 'expired' }
   | { readonly kind: 'open'; readonly held: HeldChatElicitation }
 
-/** Find question `id` for `userId`: someone else's question is `none`. */
+/** Find question `id` for `asker`: someone else's question, or one asked elsewhere, is `none`. */
 export const findChatElicitation = (
   id: string,
-  userId: string,
+  asker: { readonly userId: string; readonly place: string },
   nowMs = Date.now()
 ): ChatElicitationLookup => {
   const entry = elicitations.get(id)
-  if (entry === undefined || ownerOf(entry) !== userId) return { kind: 'none' }
+  if (entry === undefined) return { kind: 'none' }
+  const asked = askedOf(entry)
+  if (asked.userId !== asker.userId || asked.place !== asker.place) return { kind: 'none' }
   if (entry.state !== 'open') return { kind: 'closed', reason: entry.state }
   if (nowMs >= entry.expiresAtMs) return { kind: 'closed', reason: 'expired' }
   return { kind: 'open', held: entry.held }
@@ -125,6 +143,7 @@ export const closeChatElicitation = (id: string): boolean => {
   elicitations.set(id, {
     state: 'answered',
     userId: entry.held.userId,
+    place: entry.held.place,
     expiresAtMs: entry.expiresAtMs,
   })
   return true

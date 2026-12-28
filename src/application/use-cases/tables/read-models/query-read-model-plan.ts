@@ -68,6 +68,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 import type { ReadModelQuery } from '@/domain/models/app/read-models'
 import type { ReadModelParamValue } from '@/domain/models/app/read-models/read-model-params-service'
@@ -158,7 +159,7 @@ const readerConditions = (
 ): Effect.Effect<
   QueryFilterNode | undefined,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     if (conditions === undefined) return undefined
@@ -319,7 +320,7 @@ export const planQueryReadModel = (
 ): Effect.Effect<
   ReadModelQueryPlan,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, model, base, baseAccess, reader, params } = input

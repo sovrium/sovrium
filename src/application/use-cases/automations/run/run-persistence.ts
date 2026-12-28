@@ -9,9 +9,9 @@
 
 import { Effect } from 'effect'
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import { withoutUnkeptMarks } from '@/domain/models/app/automations/replaced-values-service'
 import { boundStoredTriggerBody } from '@/domain/models/app/automations/stored-trigger-body-service'
 import {
-  dropsRunHistory,
   dropsRunRow,
   hasRunEnded,
   hasRunSucceeded,
@@ -21,21 +21,34 @@ import { triggerEntryName } from '@/domain/models/app/automations/trigger-list-v
 import { logError } from '@/infrastructure/logging/logger'
 import { onDevTimeline } from '@/infrastructure/process/server-boot-instant'
 import * as confidential from './confidential-run-storage'
-import { endHandOff } from './handed-values'
+import { minimalEnd, passwordsOf, withEndHidden, withoutPasswords, wordBy } from './ending-run'
+import { endHandOff, withHandedValuesMasked, withheldOf } from './handed-values'
+import { remaskedStep } from './replaced-in-record'
+import { cursorOf } from './resume-cursor'
 import { pausedLedgerOverlay } from './run-ledger-persistence'
-import { handRefsToCaller, readsOfRun, refsOverlay } from './run-refs-hand-over'
+import { organizationOfRun } from './run-organization-reach'
+import {
+  forgetsErasedOverlay,
+  handRefsToCaller,
+  readsOfRun,
+  refsOverlay,
+} from './run-refs-hand-over'
 import { runActorOverlay } from './run-row-start'
 import { toApiStatus, type EngineRunStatus } from './run-status'
 import { buildStepsInput } from './run-step-rows'
-import { withHandedMasked, type WriteOnlyInheritance } from './write-only-values'
 import type { TriggerData } from '../resolve-trigger-data'
 import type { RunLedgers } from './run-ledger-persistence'
 import type { ExecutedStep, RunAccumulator } from './types'
+import type { WriteOnlyInheritance } from './write-only-values'
 import type { PersistedRun } from '@/application/ports/repositories/automations/automation-run-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { RunHistoryJudge } from '@/application/ports/services/run-history-judge'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { App } from '@/domain/models/app'
 import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
 import type { RunRelay } from '@/domain/models/app/automations/run-relay-service'
+import type { KeptForResume } from '@/domain/models/app/automations/run-resume-cursor-service'
+import type { RunWithheldValues } from '@/domain/models/app/automations/run-withheld-values-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
 
 export type FinaliseRunInput = {
@@ -48,7 +61,14 @@ export type FinaliseRunInput = {
   /** A pausing run's file ledgers as stored (`run-ledger-persistence.ts`); absent, cleared. */
   readonly filesLedger?: unknown
   /** A resumed segment: the position its first new step row takes, and the active time before it. */
-  readonly segment?: { readonly stepIndexBase: number; readonly priorActiveMs: number }
+  readonly segment?: {
+    readonly stepIndexBase: number
+    readonly priorActiveMs: number
+    /** What the run kept for this segment, that a pause after it still needs. */
+    readonly kept?: KeptForResume
+    /** The path or the loop it went on inside, whose own row is rewritten apart. */
+    readonly completed?: readonly ExecutedStep[]
+  }
   /** The step executions the run performed, its segments before a pause included (`step-budget.ts`). */
   readonly stepExecutions?: number
   /** Its writes stay: its journal is deleted with its end, or the end is not written. */
@@ -57,6 +77,8 @@ export type FinaliseRunInput = {
   readonly startedAt: Date
   readonly finishedAt: Date
   readonly steps: ReadonlyArray<ExecutedStep>
+  /** What the steps answered, whole: a run that pauses keeps the passwords one of them made up. */
+  readonly outputs?: RunAccumulator['actions']
   /** Whoever drove the trigger (raw session id): only the fallback INSERT re-attributes with it. */
   readonly userId: string | undefined
   /** A person started the run by hand: the fallback row keeps the marker, as the queued row did. */
@@ -82,30 +104,48 @@ export type FinaliseRunInput = {
     /** The run's file ledgers, stored with it when it pauses (`run-ledger-persistence.ts`). */
     readonly ledgers?: RunLedgers
     /** What an in-process start handed the run, masked wherever its row stores the data. */
-    readonly writeOnly?: Pick<WriteOnlyInheritance, 'handed'> | undefined
+    readonly writeOnly?:
+      Partial<Pick<WriteOnlyInheritance, 'called' | 'handed' | 'before'>> | undefined
   }
 }
 
-/** The trigger data as the fallback insert stores it: bounded, the handed values masked. */
-const storedBodyOf = (input: FinaliseRunInput): unknown =>
-  boundStoredTriggerBody(withHandedMasked(input.triggerData, input.source?.writeOnly))
+/**
+ * What the run's row withholds of the data that started it, once this is written: one that
+ * keeps none of it still says what it knows of its passwords, for whoever reads its error.
+ */
+const withheldBy = (input: FinaliseRunInput): { readonly withheld?: RunWithheldValues } => {
+  if (confidential.confidentialEnd(input)) return {}
+  if (minimalEnd(input)) return { withheld: wordBy(input) }
+  const passwords = [...(passwordsOf(input) ?? [])]
+  return withheldOf(input.triggerData, input.source?.writeOnly, passwords, wordBy(input))
+}
 
 /**
- * Whether this finalisation ends a run of a `history: 'minimal'` trigger: its
- * trigger data and steps are then not kept (a paused run keeps both, since its
- * resume reads them).
+ * The trigger data as the fallback insert stores it: bounded, the handed values
+ * masked, and the passwords too once nothing can need them any more.
  */
-const minimalEnd = (input: FinaliseRunInput): boolean =>
-  dropsRunHistory(triggerOf(input), input.engineStatus)
+const storedBodyOf = (input: FinaliseRunInput): unknown => {
+  const { withheld = {} } = withheldBy(input)
+  const handed = { handedValues: withheld.handedValues }
+  const body = withoutUnkeptMarks(withHandedValuesMasked(handed, input.triggerData))
+  return boundStoredTriggerBody(
+    input.engineStatus === 'success' ? withoutPasswords(input, body) : body
+  )
+}
 
 /** The trigger entry that started the run, when the caller said. */
 const triggerOf = (input: FinaliseRunInput): Trigger | undefined => input.source?.trigger
+
+/** The run's step records as their rows keep them, each with what its record replaced. */
+export const recordedSteps = (input: FinaliseRunInput): readonly ExecutedStep[] =>
+  input.steps.map((step) => remaskedStep(step, withoutPasswords(input, step)))
 
 /** The step rows a finalisation appends from position `base`: none when a minimal or none run ends. */
 const storedSteps = (input: FinaliseRunInput, base: number) => {
   if (minimalEnd(input)) return []
   if (!confidential.confidentialEnd(input)) {
-    return buildStepsInput(input.steps, input.startedAt, input.finishedAt, base)
+    // A password an account was opened with after a step recorded it is masked there too.
+    return buildStepsInput(recordedSteps(input), input.startedAt, input.finishedAt, base)
   }
   const outlined = input.steps.map(confidential.outlinedComputerStep)
   return buildStepsInput(outlined, input.startedAt, input.finishedAt, base).map(
@@ -171,6 +211,7 @@ const finaliseRunFallback = (input: FinaliseRunInput) =>
     const fallback = yield* Effect.result(
       repo.create({
         automationId: input.automationId,
+        ...(yield* organizationOfRun),
         status: toApiStatus(input.engineStatus),
         triggerData:
           minimalEnd(input) || confidential.confidentialEnd(input) ? null : storedBodyOf(input),
@@ -184,7 +225,9 @@ const finaliseRunFallback = (input: FinaliseRunInput) =>
         ...(input.source?.relay === undefined ? {} : { relay: input.source.relay }),
         ...(confidential.confidentialOf(input) ? { confidential: true } : {}),
         ...confidential.errorOverlay(input),
+        ...withheldBy(input),
         ...keptRefsOverlay(input, reads, handed),
+        ...forgetsErasedOverlay(input),
         steps: storedSteps(input, 0),
       })
     )
@@ -210,21 +253,36 @@ const parkOverlay = (input: FinaliseRunInput) => ({
   // A minimal or none run pausing stores the body its resume reads, whole (`run-body-storage.ts`);
   // one ending drops it in this write, so no reader sees it ended with data it does not keep.
   ...(storesBodyOnPause(triggerOf(input), input.engineStatus)
-    ? { triggerData: boundStoredTriggerBody(input.triggerData) }
+    ? { triggerData: boundStoredTriggerBody(withoutUnkeptMarks(input.triggerData)) }
     : minimalEnd(input) && { triggerData: null }),
   ...parkedOrCompleted(input),
 })
 
-const parkedOrCompleted = (input: FinaliseRunInput) =>
-  input.park === undefined
-    ? { completedAt: input.finishedAt }
-    : {
-        park: {
-          // An approval's park has no resume time: only its resolution resumes it.
-          resumeAt: input.park.awaits === 'approval' ? null : new Date(input.park.resumeAt),
-          cursor: { v: 1, frames: input.park.frames },
-        },
-      }
+/** Where a pausing run stands and what it keeps to go on with (`resume-cursor.ts`). */
+const pausedCursorOf = (input: FinaliseRunInput) =>
+  cursorOf({
+    frames: input.park?.frames ?? [],
+    steps: recordedSteps(input),
+    base: input.segment?.stepIndexBase ?? 0,
+    before: input.segment?.kept,
+    called: input.source?.writeOnly?.called,
+    passwords: passwordsOf(input),
+  })
+
+const parkedOrCompleted = (input: FinaliseRunInput) => {
+  if (hasRunEnded(input.engineStatus)) return { completedAt: input.finishedAt }
+  const cursor = pausedCursorOf(input)
+  // A pause inside a step (a confirmation) has no frame: its row keeps its end time.
+  if (input.park === undefined) {
+    return {
+      completedAt: input.finishedAt,
+      ...(cursor === undefined ? {} : { park: { resumeAt: null, cursor } }),
+    }
+  }
+  // An approval's park has no resume time: only its resolution resumes it.
+  const resumeAt = input.park.awaits === 'approval' ? null : new Date(input.park.resumeAt)
+  return { park: { resumeAt, cursor: cursor ?? { v: 1, frames: input.park.frames } } }
+}
 
 /** An ended run keeps none of the values it was handed in plaintext (`handed-values.ts`). */
 const endedHandOff = (input: FinaliseRunInput, row: PersistedRun) =>
@@ -237,7 +295,7 @@ const endedHandOff = (input: FinaliseRunInput, row: PersistedRun) =>
  */
 export const finaliseRun = (
   raw: FinaliseRunInput
-): Effect.Effect<string | undefined, never, AutomationRunRepository> =>
+): Effect.Effect<string | undefined, never, AutomationRunRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const repo = yield* AutomationRunRepository
     // A pinned development host stamps the finish and the steps on its timeline;
@@ -258,9 +316,11 @@ export const finaliseRun = (
         ...(input.stepExecutions === undefined ? {} : { stepExecutions: input.stepExecutions }),
         ...(input.forgetsWrites === undefined ? {} : { forgetWrites: input.forgetsWrites }),
         ...parkOverlay(input),
+        ...withheldBy(input),
         ...confidential.withheldOverlay(input),
         steps: storedSteps(input, base),
         ...refsOverlay(reads),
+        ...forgetsErasedOverlay(input),
       })
     )
     if (finalised._tag === 'Failure') {
@@ -287,11 +347,17 @@ export const finaliseRun = (
 /**
  * {@link finaliseRun} for a run that may pause: one ending its segment waiting
  * on an approval, a confirmation or a long wait also stores the file ledgers
- * its `source` holds, so its resume starts with the same standing.
+ * its `source` holds, so its resume starts with the same standing. One that ends
+ * stores what a reader could not hide later as readers are shown it (`ending-run.ts`).
  */
 export const finalisePausableRun = (
   input: FinaliseRunInput
-): Effect.Effect<string | undefined, never, AutomationRunRepository | StorageService> =>
-  Effect.flatMap(pausedLedgerOverlay(input.engineStatus, input.source?.ledgers ?? {}), (overlay) =>
-    finaliseRun({ ...input, ...overlay })
-  ).pipe(Effect.withSpan('automations.finalise-pausable-run'))
+): Effect.Effect<
+  string | undefined,
+  never,
+  AutomationRunRepository | RunHistoryJudge | StorageService | OrganizationBoundary
+> =>
+  Effect.gen(function* () {
+    const overlay = yield* pausedLedgerOverlay(input.engineStatus, input.source?.ledgers ?? {})
+    return yield* finaliseRun({ ...(yield* withEndHidden(input)), ...overlay })
+  }).pipe(Effect.withSpan('automations.finalise-pausable-run'))

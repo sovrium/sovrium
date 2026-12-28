@@ -94,7 +94,7 @@ export const READER_HEADER = 'X-Sovrium-Reader'
  * The two spellings must agree; nothing but this comment
  * links them, because one is a config string and the other a server constant.
  */
-const ADMIN_CONTENT_REGION_ID = 'admin-surface-content'
+export const ADMIN_CONTENT_REGION_ID = 'admin-surface-content'
 
 /**
  * Whether a request is a content-only partial request — header form (primary)

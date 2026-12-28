@@ -21,7 +21,8 @@ tables:
 
 - All routes need a signed-in session and answer `Cache-Control: no-store`.
 - `GET /api/tables/{table}/records/{id}/shares` lists the record's live shares, to whoever may share it now, `full` recipients and admins, with `maxLevel`, the highest level the caller may give.
-- `POST /api/tables/{table}/records/{id}/shares` shares it with `{ email }` or `{ group }` at a `level`, with an optional `expiresAt`. The same recipient again changes her share (`200`, same id). Naming one recipient twice at once makes one share.
+- `POST /api/tables/{table}/records/{id}/shares` shares it with `{ email }` or `{ group }` at a `level`, with an optional `expiresAt`. The same recipient again changes her share (`200`, same id). Naming one recipient twice at once makes one share. Sharing again without `expiresAt` takes the end date away.
+- That request knows `email`, `group`, `level`, `expiresAt`, `notify` and `page`. Any other name answers `400` `VALIDATION_ERROR`, says which, and neither makes nor changes a share.
 - `DELETE /api/tables/{table}/records/{id}/shares/{shareId}` removes one share (`204`).
 - `GET /api/shares` lists the live shares naming the caller, as a person or through a group.
 - A person recipient gets one mail naming the sharer, the record and the level, with a link to the record, unless the request sends `notify: false`. A group is not mailed.
@@ -36,7 +37,7 @@ tables:
 ## Constraints on share activity
 
 - Each share writes a `share` entry on the record's activity, each removal an `unshare` entry, naming who acted, the recipient and the level.
-- Only an admin reads them, on `GET /api/activity` (`action=share`, `action=unshare`) and in the record's history.
+- Only an admin reads them, with a passkey when `auth.passkeys.requireForAdmin` is on, on `GET /api/activity` (`action=share`, `action=unshare`) and in the record's history.
 
 ## Prove it live
 

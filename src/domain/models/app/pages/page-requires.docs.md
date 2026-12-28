@@ -23,7 +23,7 @@ pages:
 
 - A page whose `requires` the app does not meet is not registered: its path answers `404` and it leaves the sitemap, the command palette and the sidebar.
 - A sidebar group left empty by it draws no heading.
-- Accepted capabilities: `auth`, `auth.apiKeys`, `auth.twoFactor`, `auth.groups`, `auth.passkeys`, `auth.magicLink`, `auth.oauth`, `auth.sso`, `auth.signUp`, `auth.passwordReset`, `auth.scopeTables`, `tables`, `forms`, `links`, `automations`, `agents`, `buckets`, `connections`, `analytics`, `analytics.full`, `decisions`, `signatures`, `pages`, `components`, `assets.templates`, `design.brand`, `design.voice`, `data`.
+- Accepted capabilities: `auth`, `auth.apiKeys`, `auth.twoFactor`, `auth.groups`, `auth.organizations`, `auth.passkeys`, `auth.magicLink`, `auth.oauth`, `auth.sso`, `auth.signUp`, `auth.passwordReset`, `auth.scopeTables`, `tables`, `forms`, `links`, `automations`, `agents`, `buckets`, `connections`, `analytics`, `analytics.full`, `decisions`, `signatures`, `pages`, `components`, `assets.templates`, `design.brand`, `design.voice`, `data`.
 - Refused at startup: any other capability name.
 - `analytics.full` needs `analytics` with `profile: full`.
 - `assets.templates` needs at least one template asset (html, svg, partial, text, docx, xlsx, pptx).

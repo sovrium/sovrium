@@ -54,10 +54,14 @@ const SYSTEM_DRAWN_ON_SERVER =
 const NOT_PLANNED_VARIANTS = {
   'table: grouped (groupBy) or read as a feed (loadMore, infinite)':
     'not-planned: a group summary with per-group pages, or a cursor protocol the planned query does not share (wave 2b)',
-  'table: bound to a control (bindTo, sharedFilter)':
+  'table: over a table, bound to a control (bindTo, sharedFilter)':
     'not-planned: its first question waits on the control’s value in the browser (wave 2b)',
-  'table: bound to a system endpoint':
-    'not-planned: its first page adds paging, sort and search to the endpoint and its footer re-reads the endpoint unwindowed (wave 2b)',
+  'table: bound to a system endpoint, declaring no pagination':
+    'not-planned: it asks for the endpoint’s whole answer, of a size the page cannot bound: read at mount (decided behaviour)',
+  'table: bound to a system endpoint, with a summary':
+    'not-planned: its footer re-reads the endpoint unwindowed (wave 2b)',
+  'table: bound to a system endpoint, on a channel a control opens on a value of its own':
+    'not-planned: the channel’s opening value is worked out in the browser (wave 2b)',
   'table: a switcher whose default view the server could not resolve, or a view picked in the address (?view=)':
     'not-planned: the opening view is decided in the browser (wave 2b)',
   'kpi, chart: reduced from a page of records in the browser (no aggregate read)':

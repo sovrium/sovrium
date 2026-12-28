@@ -83,6 +83,7 @@ import {
 import { isGivableRole } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { roleChangeOf } from '@/domain/models/app/auth/roles/role-write-validation'
 import { endConnectionsBeforeUnban, mutateUser, unbanKept } from './auth-account-writes'
+import { createUserRefusal, notePassword } from './auth-new-account'
 import { unknownAccountOutcome } from './record/caller-gate'
 import { actionAttributes, stringProp } from './shared'
 import type { ActionHandler, ActionOutcome, AutomationContext } from './shared'
@@ -347,7 +348,7 @@ const provisionUser = (
 /**
  * `auth/createUser` — provision a new user account.
  */
-export const handleAuthCreateUser: ActionHandler = (action, app, _automation) =>
+export const handleAuthCreateUser: ActionHandler = (action, app, automation) =>
   Effect.gen(function* () {
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
     const email = stringProp(props, 'email').trim()
@@ -357,26 +358,11 @@ export const handleAuthCreateUser: ActionHandler = (action, app, _automation) =>
     const rawRole = stringProp(props, 'role').trim()
     const role = rawRole === '' ? undefined : rawRole
 
-    if (email === '') {
-      return {
-        status: 'failure',
-        error: 'auth.createUser requires a non-empty `email`',
-      } as const satisfies ActionOutcome
+    const refusal = createUserRefusal(app, { email, name, password, role })
+    if (refusal !== undefined) {
+      return { status: 'failure', error: refusal } as const satisfies ActionOutcome
     }
-
-    if (name === '') {
-      return {
-        status: 'failure',
-        error: 'auth.createUser requires a non-empty `name`',
-      } as const satisfies ActionOutcome
-    }
-
-    if (role !== undefined && !isGivableRole(role, app)) {
-      return {
-        status: 'failure',
-        error: `auth.createUser: '${role}' is not a valid role name (expected a built-in role, an admin-tier role, or one declared in auth.roles, never the guest role of the anonymous strategy)`,
-      } as const satisfies ActionOutcome
-    }
+    yield* Effect.sync(() => notePassword(automation, password))
 
     const created = yield* Effect.result(provisionUser(app, { email, name, password, role }))
     if (created._tag === 'Failure') {

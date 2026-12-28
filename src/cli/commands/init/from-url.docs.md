@@ -28,6 +28,8 @@ For a whole repository use `--template owner/repo`; for an archive, see **Openin
 - When the URL carried a signature or token (an `X-Amz-*`, `X-Goog-*` or Azure SAS query, a `token`, `access_token`, `key`, `apikey`, `auth` or `sig` parameter, or credentials before the host), `source` drops those parts and the sidecar adds `"signedSource": true`. Error messages never print a signature either.
 - Redirects are followed, up to five hops, and `source` records the URL you gave. Each hop must be `https` and must not point at a private, loopback or link-local host, whether written that way or resolved to one.
 
+- A config someone else wrote is their work: read it before you start it (**Project Commands**).
+
 ## Look first, then pin the bytes
 
 ```bash

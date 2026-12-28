@@ -10,11 +10,16 @@
  *
  * A run carries what started it — a webhook's payload, a form's answers — and
  * what each step produced, so it is read only by:
- *   - an admin (a role equivalent to the app's top role), who reads every run;
+ *   - an admin (a role equivalent to the app's top role), who reads every run,
+ *     on a session opened with a passkey where the app requires one of its
+ *     admins: held without it, she reads what the two below read;
  *   - the person who started it by hand (a manual trigger, a record button),
  *     unless another run started it on her behalf (a call names its parent);
- *   - an approver a request on that run names (`isPersistedApprover`, the rule
- *     the approval endpoints apply), who must read what they are asked to approve.
+ *   - an approver a request on that run names (`requestAsks`, `all-admins`
+ *     naming every admin), who must read what they are asked to approve.
+ *
+ * In an app serving several customer organisations, each of them reads the runs of
+ * the organisation she works in, and staff those of all.
  *
  * Anyone else is answered as if the run did not exist — and so is everyone but
  * an admin for the runs of an automation whose webhook runs as the system for a
@@ -36,10 +41,10 @@ import {
   type RunReaderScope,
 } from '@/application/ports/repositories/automations/automation-run-repository'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
+import { administratorAdmits } from '@/domain/models/app/auth/passkeys-service'
 import {
   isApprovalAdmin,
-  isPersistedApprover,
+  requestAsks,
 } from '@/domain/models/app/automations/actions/approval/approver-validation'
 import { relayNamesRun } from '@/domain/models/app/automations/run-relay-service'
 import { runsReadByAdminOnly } from '@/domain/models/app/automations/run-starter-service'
@@ -47,7 +52,15 @@ import type {
   AuthDatabaseError,
   AuthRepository,
 } from '@/application/ports/repositories/auth/auth-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
+
+/** Who asks for runs: the account, and how the session it asks from was opened. */
+export interface RunReader {
+  readonly userId: string
+  /** `undefined` or `null` for a password's session and for an API key. */
+  readonly signInMethod: string | null | undefined
+}
 
 /** What one caller may read: every run, or only the runs of a scope. */
 export type RunAccess =
@@ -65,9 +78,7 @@ const approvedRunIds = (
   caller: { readonly userId: string; readonly role: string },
   app: App
 ): readonly string[] => [
-  ...new Set(
-    rows.filter((row) => isPersistedApprover(row.approvers, caller, app)).map((row) => row.runId)
-  ),
+  ...new Set(rows.filter((row) => requestAsks(row.approvers, caller, app)).map((row) => row.runId)),
 ]
 
 /**
@@ -77,17 +88,22 @@ const approvedRunIds = (
  *
  * The approver read is narrowed in the query to the requests whose approvers
  * mention the caller's role or account id — the only two ways a list can name
- * them — so a member's run list does not read the whole approval history. A
- * built-in `admin` below the app's top role is an approver of EVERY request
- * that names `all-admins`, so that caller reads them all, unnarrowed.
+ * them — so a member's run list does not read the whole approval history. An
+ * admin held without her passkey is an approver of EVERY request that names
+ * `all-admins`, so that caller reads them all, unnarrowed.
  */
-export const loadRunAccess = (input: {
-  readonly userId: string
-  readonly app: App
-}): Effect.Effect<RunAccess, RunAccessError, AuthRepository | AutomationApprovalRepository> =>
+export const loadRunAccess = (
+  input: RunReader & { readonly app: App }
+): Effect.Effect<
+  RunAccess,
+  RunAccessError,
+  AuthRepository | AutomationApprovalRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const role = yield* getUserRole(input.userId, input.app)
-    if (isAdminEquivalent(role, input.app)) return { kind: 'every-run' as const }
+    if (administratorAdmits({ role, signInMethod: input.signInMethod }, input.app)) {
+      return { kind: 'every-run' as const }
+    }
     const approvals = yield* AutomationApprovalRepository
     const rows = yield* approvals.listRunApprovers(
       isApprovalAdmin(role, input.app) ? {} : { mentioning: [role, input.userId] }
@@ -131,28 +147,26 @@ export interface ReadableRun {
  * made whatever the answer, and together: a missing run that answered after
  * one read while a denied one took three would let a stopwatch tell them apart.
  */
-export const findReadableRun = (input: {
-  readonly runId: string
-  readonly userId: string
-  readonly app: App
-}): Effect.Effect<
+export const findReadableRun = (
+  input: RunReader & { readonly runId: string; readonly app: App }
+): Effect.Effect<
   ReadableRun | undefined,
   RunAccessError | AutomationRunDatabaseError,
-  AuthRepository | AutomationApprovalRepository | AutomationRunRepository
+  AuthRepository | AutomationApprovalRepository | AutomationRunRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const runs = yield* AutomationRunRepository
     const approvals = yield* AutomationApprovalRepository
     const [run, role, rows] = yield* Effect.all(
       [
-        runs.findById(input.runId),
+        runs.findReadable(input.runId),
         getUserRole(input.userId, input.app),
         approvals.listRunApprovers({ runId: input.runId }),
       ],
       { concurrency: 3 }
     )
     if (run === undefined) return undefined
-    const readsEveryRun = isAdminEquivalent(role, input.app)
+    const readsEveryRun = administratorAdmits({ role, signInMethod: input.signInMethod }, input.app)
     if (!readsEveryRun && adminOnlyAutomations(input.app).includes(run.automationName)) {
       return undefined
     }

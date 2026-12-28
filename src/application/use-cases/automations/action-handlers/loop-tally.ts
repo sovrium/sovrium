@@ -15,7 +15,7 @@ import { haltedOutcome } from './nested-sequence'
 import { CALLER_REFUSAL } from './record/caller-gate'
 import { itemLoopOutcome } from './shared'
 import type { ExecutedStep } from '../run/types'
-import type { SequenceResume } from './nested-sequence'
+import type { FailureFacts, SequenceResume } from './nested-sequence'
 import type { ContainerResume } from './run-park'
 import type { ActionOutcome } from './shared'
 import type { RefusedWrite } from '@/domain/models/app/agents/agent-action-failure-service'
@@ -30,8 +30,8 @@ export interface LoopTally {
   readonly results: readonly unknown[]
   readonly failed: number
   readonly firstError: string | undefined
-  /** What the database refused in the first failed item, when it refused a value. */
-  readonly firstRefusedWrite?: RefusedWrite | undefined
+  /** What the first failed item says of its failure: a value the database refused, a call's code. */
+  readonly firstFacts?: FailureFacts | undefined
   readonly stopped: boolean
   /** A `flow/stop`, a stopping filter, a pause or a park an item reached: it ends the run. */
   readonly halt: ActionOutcome | undefined
@@ -276,10 +276,8 @@ const settledLoopOutcome = (tally: LoopTally, continueOnItemError: boolean): Act
             ? {}
             : { responseOverride: tally.responseOverride }),
         })
-  // The first refused item's facts ride with the loop's failure, so its starter is
-  // shown what that item's own step shows her (`step-record.ts`).
-  const refused =
-    tally.firstRefusedWrite === undefined ? {} : { refusedWrite: tally.firstRefusedWrite }
+  // The first failed item's facts ride with the loop's failure: its starter is shown what
+  // that item's own step shows her (`step-record.ts`), a script that built the loop its code.
   const loopFailure = itemLoopOutcome({
     failed: tally.failed,
     firstError: tally.firstError,
@@ -290,7 +288,7 @@ const settledLoopOutcome = (tally: LoopTally, continueOnItemError: boolean): Act
   return (
     halted ?? {
       ...loopFailure,
-      ...(loopFailure.status === 'failure' ? refused : {}),
+      ...(loopFailure.status === 'failure' ? tally.firstFacts : {}),
       nestedSteps,
       ...tolerated,
     }

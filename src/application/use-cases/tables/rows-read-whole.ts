@@ -31,6 +31,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 
 type Row = Readonly<Record<string, unknown>>
@@ -44,7 +45,7 @@ const allReadable = (
 ): Effect.Effect<
   boolean,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   readableKeys(app, table, keys, reader).pipe(
     Effect.map((readable) => readable === undefined || keys.every((key) => readable.has(key)))
@@ -88,7 +89,7 @@ export const rowsReadWholeBy = (
 ): Effect.Effect<
   boolean,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const table = findTableByName(app.tables, tableName)

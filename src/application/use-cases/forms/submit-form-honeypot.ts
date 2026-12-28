@@ -7,7 +7,7 @@
 
 import { Data, Effect } from 'effect'
 import { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
-import { ledgerAnswersOf } from '@/domain/models/app/app-form-ledger-answers-service'
+import { spamLedgerData } from './judge-form-files'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -67,9 +67,7 @@ export const checkHoneypot = (input: {
         formId: form.id,
         status: 'spam',
         statusReason: 'honeypot',
-        data: {
-          ...ledgerAnswersOf({ tables: input.tables }, form, spamData),
-        },
+        data: yield* spamLedgerData({ tables: input.tables }, form, spamData),
         ...(submitterIpHash !== undefined ? { submitterIpHash } : {}),
         ...(userAgent !== undefined ? { userAgent } : {}),
       })

@@ -24,8 +24,9 @@
  *
  * A field bound to a `user` column offers the app's accounts, named by their
  * label, to a SIGNED-IN visitor only — a public form does not publish the
- * account directory. The directory is read once per render, bounded, whatever
- * the number of user fields.
+ * account directory; in an app serving several organisations, those of the one
+ * she works in. The directory is read once per render, bounded, whatever the
+ * number of user fields.
  */
 
 import { Effect } from 'effect'
@@ -85,6 +86,7 @@ import type {
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
 import type { BusyTimesCache } from '@/application/ports/services/busy-times-cache'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { OutboundHttp } from '@/application/ports/services/outbound-http'
 import type { App, Table } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
@@ -320,6 +322,7 @@ export const resolveFormOptionSources = (
   | BookingRepository
   | BusyTimesCache
   | OutboundHttp
+  | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const plans = collectFormOptionSources(input.form, input.app.tables ?? [])

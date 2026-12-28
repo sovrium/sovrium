@@ -6,7 +6,9 @@
  */
 
 import { Effect, Layer } from 'effect'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { sweepRecordShares } from '@/application/use-cases/tables/record-share-received-programs'
+import { reachOfInstanceJob } from '@/domain/models/app/auth/organization-reach-service'
 import { RecordShareRepositoryLive } from '@/infrastructure/database/repositories/tables/record-share-repository-live'
 import { logError } from '@/infrastructure/logging/logger'
 import type { App } from '@/domain/models/app'
@@ -25,6 +27,7 @@ export const makeRecordShareSweepLayer = (
   options.atServerBoot
     ? Layer.effectDiscard(
         sweepRecordShares(app?.tables ?? []).pipe(
+          withinReach(reachOfInstanceJob(app ?? {})),
           Effect.tapCause((cause) =>
             Effect.sync(() =>
               logError('[tables] the shares of unshared tables could not be swept', cause)

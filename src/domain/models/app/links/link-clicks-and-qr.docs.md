@@ -35,6 +35,7 @@ links:
 ## Constraints on runtime links
 
 - The operator console and the `link` automation action create links at runtime. Config always wins: neither may take a slug `links` declares, and a declared link can only be enabled or disabled in the console.
+- Over HTTP (`POST /api/admin/links`), `validUntil` and `maxClicks` bound a link and `enabled` turns it off. A name the route does not know answers `400` naming it, and nothing is written.
 - Deleting a runtime link stops it resolving and keeps its click history.
 
 ## Prove it live

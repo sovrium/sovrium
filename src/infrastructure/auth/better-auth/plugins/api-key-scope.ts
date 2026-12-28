@@ -19,7 +19,12 @@
  * request, so neither `metadata` nor `/api-key/update` can reach it, and the
  * scope a key was minted with is the one it keeps. The create, get, update and
  * list answers show it with its defaults written out. The device flow mints
- * through the server path with no scope, so its keys carry the full scope.
+ * through the server path, naming the owner in the body, and is judged alike.
+ *
+ * LIMITS. What a scope's limits name is judged as its owner before any key
+ * exists (`judgeKeyLimits`): an automation or a table the app lacks and a
+ * record she cannot read are refused with 400, an organisation she is not in
+ * with 404. The judged scope, its organisation written out, is the one stored.
  *
  * TRACE. Before any key route runs (each of them sweeps expired keys away) the
  * expired keys are traced (`api-key-tombstones.ts`), and a revocation is traced
@@ -43,11 +48,21 @@ import {
   traceRevokedKey,
   untraceLiveKey,
 } from '../api-key-tombstones'
+import type {
+  AuthHookPolicies,
+  KeyLimitsJudgement,
+} from '@/application/ports/contracts/auth-hook-policies'
+import type { ApiKeyScopeAnswer } from '@/domain/models/api/auth/api-keys'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
-/** The field Sovrium adds to the plugin's `apikey` model: server-only, never taken from a request. */
+/**
+ * The fields Sovrium adds to the plugin's `apikey` model: server-only, never
+ * taken from a request. `organizationId` repeats the scope's organisation, for
+ * the list of the keys working in one; no key route shows it.
+ */
 export const API_KEY_SCOPE_FIELD = {
   scope: { type: 'string', required: false, input: false },
+  organizationId: { type: 'string', required: false, input: false },
 } as const
 
 const KEY_ROUTE_PREFIX = '/api-key/'
@@ -85,19 +100,68 @@ const traceBeforeKeyRoutes = (database: DatabaseService) => ({
   }),
 })
 
-/** Refuse a create whose `scope` the contract does not know, before any key exists. */
-const refuseUnknownScope = {
+/** The scope judged for a create under way, by its request, for the hook that stores it. */
+const judgedScopes = new WeakMap<object, ApiKeyScopeAnswer>()
+
+const unusableScope = (message: string): APIError =>
+  new APIError('BAD_REQUEST', { message, code: 'INVALID_API_KEY_SCOPE' })
+
+/** Why limits are refused, as the create route answers it. */
+const limitsRefusal = (
+  reason: Extract<KeyLimitsJudgement, { readonly ok: false }>['reason']
+): APIError => {
+  if (reason === 'unknown-organization') {
+    return new APIError('NOT_FOUND', { message: 'Organization not found' })
+  }
+  return unusableScope(
+    reason === 'no-organizations'
+      ? 'scope.organization names an organisation, and this app serves none'
+      : 'scope.records must name records you can read, of a table of this app, and scope.automations automations of this app'
+  )
+}
+
+/**
+ * Who a create mints for: the signed-in person, or on the server's own path
+ * (no request, no headers) the owner its body names. `undefined` for a caller
+ * the route itself refuses.
+ */
+const ownerOf = async (
+  ctx: HookCtx
+): Promise<Omit<Parameters<AuthHookPolicies['judgeKeyLimits']>[0], 'scope'> | undefined> => {
+  if (ctx.request === undefined && ctx.headers === undefined) {
+    const { userId } = bodyOf(ctx)
+    return typeof userId === 'string'
+      ? { ownerId: userId, activeOrganizationId: undefined }
+      : undefined
+  }
+  const found = await getSessionFromCtx(ctx, { disableRefresh: true })
+  const ownerId = sessionUserId(found)
+  if (ownerId === undefined) return undefined
+  const { activeOrganizationId } = (found?.session ?? {}) as { activeOrganizationId?: unknown }
+  return {
+    ownerId,
+    activeOrganizationId:
+      typeof activeOrganizationId === 'string' ? activeOrganizationId : undefined,
+  }
+}
+
+/** Refuse a create whose `scope` the contract or its owner's reach does not allow, before any key exists. */
+const refuseUnusableScope = (policies: Pick<AuthHookPolicies, 'judgeKeyLimits'>) => ({
   matcher: (ctx: { readonly path?: string }) => ctx.path === CREATE_PATH,
   handler: createAuthMiddleware(async (ctx) => {
-    if (!decodeRequestedApiKeyScope(bodyOf(ctx)['scope']).ok) {
-      throw new APIError('BAD_REQUEST', {
-        message:
-          "scope must be { access?: 'read' | 'full', surfaces?: ('api' | 'mcp')[] }, with at least one surface, each once",
-        code: 'INVALID_API_KEY_SCOPE',
-      })
+    const requested = decodeRequestedApiKeyScope(bodyOf(ctx)['scope'])
+    if (!requested.ok) {
+      throw unusableScope(
+        "scope must be { access?: 'read' | 'full', surfaces?: ('api' | 'mcp')[], organization?: string, records?: { table: string, ids: string[] }, automations?: string[] }, each list with at least one name, each once, and no automations beside access 'read'"
+      )
     }
+    const owner = await ownerOf(ctx)
+    if (owner === undefined) return
+    const judged = await policies.judgeKeyLimits({ ...owner, scope: requested.scope })
+    if (!judged.ok) throw limitsRefusal(judged.reason)
+    judgedScopes.set(ctx.context, judged.scope)
   }),
-}
+})
 
 /** Trace the key a revocation names, as its caller's own, before the plugin deletes it. */
 const traceRevocation = (database: DatabaseService) => ({
@@ -112,10 +176,27 @@ const traceRevocation = (database: DatabaseService) => ({
 })
 
 /** The before hooks, in the order they run, after the plugin's own session hook. */
-export const scopeAndTraceBeforeHooks = (database: DatabaseService | undefined) =>
-  database === undefined
-    ? [refuseUnknownScope]
-    : [traceBeforeKeyRoutes(database), refuseUnknownScope, traceRevocation(database)]
+export const scopeAndTraceBeforeHooks = (
+  consulted:
+    | {
+        readonly database: DatabaseService
+        readonly policies: Pick<AuthHookPolicies, 'judgeKeyLimits'>
+      }
+    | undefined
+) =>
+  consulted === undefined
+    ? []
+    : [
+        traceBeforeKeyRoutes(consulted.database),
+        refuseUnusableScope(consulted.policies),
+        traceRevocation(consulted.database),
+      ]
+
+/** A key as its routes answer it: `organizationId` is said by its scope, in an app that has any. */
+const shownKey = ({
+  organizationId: _organizationId,
+  ...key
+}: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => key
 
 /**
  * Once a key exists, store the scope it was asked for (the full scope when
@@ -133,16 +214,20 @@ const storeScopeOnCreate = {
     const created = asRecord(returned)
     if (!endpointSucceeded(returned) || created === undefined) return
     if (typeof created['id'] !== 'string') return
-    const requested = decodeRequestedApiKeyScope(bodyOf(ctx)['scope'])
-    if (!requested.ok) return
+    const scope = judgedScopes.get(ctx.context)
+    if (scope === undefined) return
     const { createdAt } = devTimelineCreatedAt()
     const stamp = createdAt === undefined ? {} : { createdAt, updatedAt: createdAt }
     await ctx.context.adapter.update({
       model: 'apikey',
       where: [{ field: 'id', value: created['id'] }],
-      update: { scope: encodeStoredApiKeyScope(requested.scope), ...stamp },
+      update: {
+        scope: encodeStoredApiKeyScope(scope),
+        ...(scope.organization === undefined ? {} : { organizationId: scope.organization }),
+        ...stamp,
+      },
     })
-    return ctx.json({ ...created, ...stamp, scope: requested.scope })
+    return ctx.json({ ...shownKey(created), ...stamp, scope })
   }),
 }
 
@@ -153,7 +238,7 @@ const showScopeOfOneKey = {
     const { returned } = ctx.context
     const key = asRecord(returned)
     if (!endpointSucceeded(returned) || key === undefined) return
-    return ctx.json({ ...key, scope: parseStoredApiKeyScope(key['scope']) })
+    return ctx.json({ ...shownKey(key), scope: parseStoredApiKeyScope(key['scope']) })
   }),
 }
 
@@ -175,7 +260,7 @@ const showScopesAndTracesOnList = (database: DatabaseService | undefined) => ({
     const keys = Array.isArray(listed['apiKeys']) ? (listed['apiKeys'] as readonly unknown[]) : []
     const apiKeys = keys.map((key) => {
       const row = asRecord(key) ?? {}
-      return { ...row, scope: parseStoredApiKeyScope(row['scope']) }
+      return { ...shownKey(row), scope: parseStoredApiKeyScope(row['scope']) }
     })
     if (!wantsRevoked(ctx) || database === undefined) return ctx.json({ ...listed, apiKeys })
     const ownerId = sessionUserId(await getSessionFromCtx(ctx, { disableRefresh: true }))

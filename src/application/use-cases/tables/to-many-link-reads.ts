@@ -28,6 +28,7 @@ import {
 } from './many-to-many-fields'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** The link map `recordId -> fieldName -> relatedIds` (records with no links absent). */
@@ -132,7 +133,7 @@ export const readManyToManyLinks = (
 ): Effect.Effect<
   ManyToManyLinkMap,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { reader } = options
@@ -183,7 +184,7 @@ export const readWrittenLinkLists = (
 ): Effect.Effect<
   ManyToManyLinkMap,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > => {
   const named = getManyToManyFieldSpecs(app?.tables, tableName)
     .map((spec) => spec.fieldName)

@@ -23,7 +23,7 @@ AI_MEMORY_MAX_AGE_DAYS=30   # delete conversations 30 days after their last mess
 - `AI_API_KEY`: the provider's key, required for every provider except `ollama`. `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `MISTRAL_API_KEY` and `GOOGLE_API_KEY` stand in for it; the generic name wins when both are set.
 - `AI_BASE_URL` (per provider): required for `ollama` and `openai-compatible`; optional for `openai`, `anthropic`, `google` and `mistral`, whose public API is the default. `OLLAMA_BASE_URL` stands in for it.
 - `AI_MODEL` (per provider): the model identifier.
-- `AI_TEMPERATURE` (`0.7`): sampling temperature, 0 to 1 inclusive.
+- `AI_TEMPERATURE` (`0.7`): sampling temperature, 0 to 1 inclusive; not sent to Claude models later than 4.6, which refuse it.
 - `AI_MAX_TOKENS` (`4096`): most output tokens of one answer, a positive whole number, on every provider; an agent's `maxTokens` overrides it.
 - `AI_VISION` (unset: off): `1` declares the model able to read pictures.
 - `AI_EMBEDDING_MODEL`, `AI_EMBEDDING_DIMENSIONS`: the embedding model and its vector dimensions.

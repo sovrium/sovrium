@@ -26,9 +26,11 @@ import {
   AiEmbeddingDatabaseError,
   AiEmbeddingRepository,
 } from '@/application/ports/repositories/ai/ai-embedding-repository'
-import { Database, layerOverDatabase } from '@/infrastructure/database/drizzle/layer'
+import { Database, dialectOf, layerOverDatabase } from '@/infrastructure/database/drizzle/layer'
 import { getPgDb } from '@/infrastructure/database/drizzle/portable-db'
+import { aiEmbeddings as aiEmbeddingsPg } from '@/infrastructure/database/drizzle/schema/ai'
 import { aiEmbeddings as aiEmbeddingsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/ai'
+import { writeRowsStillOpen } from '@/infrastructure/database/organizations/organization-batch-write'
 import {
   chunkFieldsOf,
   cosineSimilarity,
@@ -38,15 +40,25 @@ import {
 import { makeDbWrap, SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
 import { searchSqliteVec } from '@/infrastructure/database/sql/sqlite-vec-search'
+import {
+  andOwned,
+  ownedOrNobodys,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  withinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type {
   EmbeddingSearchResult,
   NewEmbedding,
 } from '@/application/ports/repositories/ai/ai-embedding-repository'
 import type { PgDb, PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { aiEmbeddings as aiEmbeddingsPg } from '@/infrastructure/database/drizzle/schema/ai'
+import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+
+const failed = (cause: unknown) => new AiEmbeddingDatabaseError({ cause })
 
 /** Wrap a DB promise, adapting failures to AiEmbeddingDatabaseError. */
-const wrap = makeDbWrap((cause) => new AiEmbeddingDatabaseError({ cause }))
+const wrap = makeDbWrap(failed)
 
 // ── Postgres (pgvector) implementation ───────────────────────────────────────
 
@@ -77,14 +89,14 @@ const toVectorLiteral = (embedding: ReadonlyArray<number>): string =>
   `[${padVector(embedding).join(',')}]`
 
 /** The `VALUES` tuple of one embedding chunk. */
-const embeddingValuesTuple = (row: Readonly<NewEmbedding>) => {
+const embeddingValuesTuple = (row: Readonly<NewEmbedding>, perOrganization: boolean) => {
   const metadata =
     row.metadata !== undefined ? sql`${JSON.stringify(row.metadata)}::jsonb` : sql`NULL`
   return sql`(
     ${row.sourceType}, ${row.sourceId}, ${row.agentName}, ${row.sourceRef},
     ${row.chunkIndex}, ${row.content},
     ${toVectorLiteral(row.embedding)}::vector,
-    ${metadata}
+    ${metadata}${perOrganization ? sql`, ${row.organizationId ?? null}` : sql.empty()}
   )`
 }
 
@@ -98,14 +110,25 @@ const embeddingValuesTuple = (row: Readonly<NewEmbedding>) => {
  * (`AiEmbeddingRepositoryLive`), and pgvector has no SQLite equivalent. The
  * SQLite arm below stores the vector as a `Float32Array` BLOB instead.
  */
-const insertEmbeddingBatch = (db: PgDb, batch: ReadonlyArray<NewEmbedding>): Promise<unknown> =>
-  db.execute(
+const insertEmbeddingBatch = (
+  client: PortableDb,
+  batch: ReadonlyArray<NewEmbedding>
+): Promise<unknown> => {
+  const db = getPgDb({ client, dialect: dialectOf('postgres') })
+  // The column is named only when a chunk has one: no organisation, no change to the statement.
+  const perOrganization = batch.some((row) => row.organizationId !== undefined)
+  const column = perOrganization ? sql`, organization_id` : sql.empty()
+  return db.execute(
     sql`
       INSERT INTO system.ai_embeddings
-        (source_type, source_id, agent_name, source_ref, chunk_index, content, embedding, metadata)
-      VALUES ${sql.join(batch.map(embeddingValuesTuple), sql`, `)}
+        (source_type, source_id, agent_name, source_ref, chunk_index, content, embedding, metadata${column})
+      VALUES ${sql.join(
+        batch.map((row) => embeddingValuesTuple(row, perOrganization)),
+        sql`, `
+      )}
     `
   )
+}
 
 /**
  * Rows per `INSERT`. Eight bound parameters a row keeps a batch far under
@@ -127,11 +150,10 @@ const toInsertBatches = (
  * {@link INSERT_BATCH_SIZE} chunks.
  *
  * FAN-OUT WIDTH: `SHARED_POOL_FANOUT_CONCURRENCY`. Every statement runs on the
- * database client — the SHARED pool — and the number of statements grows with the
- * size of the ingested document or table. A wide unbounded fan-out against the
- * ten default pool slots was the mechanism of a production 504 incident. Knowledge sync is best-effort (every caller pipes
- * `Effect.catch(() => Effect.void)`), but "best-effort" bounds the
- * CONSEQUENCE of a failure, not the CONNECTIONS it holds while succeeding.
+ * SHARED pool, and their number grows with the size of the ingested document or
+ * table: a wide unbounded fan-out against the ten default pool slots was the mechanism
+ * of a production 504 incident. Knowledge sync is best-effort for every caller, which
+ * bounds the CONSEQUENCE of a failure, not the CONNECTIONS it holds while succeeding.
  *
  * ATOMICITY: the rows of one batch appear together. A single record's chunks
  * fit one batch, so a search never sees some of a record's chunk sequences and
@@ -143,10 +165,12 @@ const toInsertBatches = (
  *
  * An empty `rows` needs no special case — no batch, `Effect.all([])` succeeds.
  */
-const insertManyEffect = (db: PgDb, rows: ReadonlyArray<NewEmbedding>) =>
-  Effect.forEach(toInsertBatches(rows), (batch) => wrap(() => insertEmbeddingBatch(db, batch)), {
-    concurrency: SHARED_POOL_FANOUT_CONCURRENCY,
-  }).pipe(Effect.asVoid)
+const insertManyEffect = (database: DatabaseService, rows: ReadonlyArray<NewEmbedding>) =>
+  Effect.forEach(
+    toInsertBatches(rows),
+    (batch) => writeRowsStillOpen(database, batch, insertEmbeddingBatch, failed),
+    { concurrency: SHARED_POOL_FANOUT_CONCURRENCY }
+  ).pipe(Effect.asVoid)
 
 interface SearchRow {
   readonly agent_name: string | null
@@ -166,6 +190,7 @@ const agentPredicate = (agentName: string | undefined, includeGlobal: boolean | 
 
 const searchImpl = async (
   db: PgDb,
+  dialect: TenantDialect,
   input: {
     readonly embedding: ReadonlyArray<number>
     readonly agentName: string | undefined
@@ -188,7 +213,7 @@ const searchImpl = async (
         1 - (embedding <=> ${queryVector}::vector) AS similarity
       FROM system.ai_embeddings
       WHERE embedding IS NOT NULL
-        ${agentFilter}
+        ${agentFilter}${andOwned(ownedOrNobodys(dialect, aiEmbeddingsPg.organizationId))}
       ORDER BY embedding <=> ${queryVector}::vector
       LIMIT ${input.maxResults}
     `
@@ -213,9 +238,11 @@ const deleteBySourceIdPrefixImpl = async (db: PgDb, prefix: string): Promise<voi
  * `system.ai_embeddings` (pgvector). Mirrors `AiMemoryRepositoryLive`.
  */
 export const AiEmbeddingRepositoryLive = layerOverDatabase(AiEmbeddingRepository, {
-  insertMany: (client, dialect) => (rows) => insertManyEffect(getPgDb({ client, dialect }), rows),
+  insertMany: (client, dialect) => (rows) => insertManyEffect({ client, dialect }, rows),
   search: (client, dialect) => (input) =>
-    wrap(() => searchImpl(getPgDb({ client, dialect }), input)),
+    withinBoundary(dialect, (own) =>
+      wrap(() => searchImpl(getPgDb({ client, dialect }), own, input))
+    ),
   deleteBySourceIdPrefix: (client, dialect) => (prefix) =>
     wrap(() => deleteBySourceIdPrefixImpl(getPgDb({ client, dialect }), prefix)),
 })
@@ -247,6 +274,7 @@ const insertManySqliteImpl = async (
     // number[]; the runtime is bun-sqlite, so the BLOB is cast at this seam.
     embedding: serializeEmbedding(row.embedding) as unknown as ReadonlyArray<number>,
     metadata: row.metadata ?? undefined,
+    ...(row.organizationId === undefined ? {} : { organizationId: row.organizationId }),
   }))
   await db.insert(aiEmbeddingsSqliteTyped).values(values)
 }
@@ -269,8 +297,16 @@ interface SqliteSearchInput {
   readonly maxResults: number
 }
 
+/** The Drizzle twin of {@link agentPredicate}. */
+const agentCondition = (agentName: string | undefined, includeGlobal: boolean | undefined) => {
+  if (agentName === undefined) return undefined
+  const own = eq(aiEmbeddingsSqliteTyped.agentName, agentName)
+  return includeGlobal === true ? or(own, isNull(aiEmbeddingsSqliteTyped.agentName)) : own
+}
+
 const searchSqliteImpl = async (
   db: PortableDb,
+  dialect: TenantDialect,
   input: SqliteSearchInput
 ): Promise<ReadonlyArray<EmbeddingSearchResult>> => {
   // Phase 2 acceleration: when `RAG_SQLITE_VEC=on` and the extension
@@ -284,6 +320,7 @@ const searchSqliteImpl = async (
     includeGlobal: input.includeGlobal === true,
     minSimilarity: input.minSimilarity,
     maxResults: input.maxResults,
+    reach: dialect.reach,
   })
   if (accelerated !== undefined) return accelerated
 
@@ -297,17 +334,11 @@ const searchSqliteImpl = async (
     })
     .from(aiEmbeddingsSqliteTyped)
     .where(
-      input.agentName !== undefined
-        ? and(
-            sql`${aiEmbeddingsSqliteTyped.embedding} IS NOT NULL`,
-            input.includeGlobal === true
-              ? or(
-                  eq(aiEmbeddingsSqliteTyped.agentName, input.agentName),
-                  isNull(aiEmbeddingsSqliteTyped.agentName)
-                )
-              : eq(aiEmbeddingsSqliteTyped.agentName, input.agentName)
-          )
-        : sql`${aiEmbeddingsSqliteTyped.embedding} IS NOT NULL`
+      and(
+        sql`${aiEmbeddingsSqliteTyped.embedding} IS NOT NULL`,
+        agentCondition(input.agentName, input.includeGlobal),
+        ownedOrNobodys(dialect, aiEmbeddingsSqliteTyped.organizationId)
+      )
     )) as ReadonlyArray<CandidateRow>
 
   const scored = candidates
@@ -334,8 +365,10 @@ const deleteBySourceIdPrefixSqliteImpl = async (db: PortableDb, prefix: string):
  * similarity computed in application code.
  */
 export const AiEmbeddingRepositorySqlite = layerOverDatabase(AiEmbeddingRepository, {
-  insertMany: (db) => (rows) => wrap(() => insertManySqliteImpl(db, rows)),
-  search: (db) => (input) => wrap(() => searchSqliteImpl(db, input)),
+  insertMany: (client, dialect) => (rows) =>
+    writeRowsStillOpen({ client, dialect }, rows, insertManySqliteImpl, failed),
+  search: (db, dialect) => (input) =>
+    withinBoundary(dialect, (own) => wrap(() => searchSqliteImpl(db, own, input))),
   deleteBySourceIdPrefix: (db) => (prefix) =>
     wrap(() => deleteBySourceIdPrefixSqliteImpl(db, prefix)),
 })

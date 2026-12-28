@@ -37,6 +37,8 @@ import { decideStepRetry, resolveRetryForAction, type RetryWaitPolicy } from './
 import { clientErrorOf } from './step-record'
 import { type ResolvedRetryConfig, type StepContext, type StepRequirements } from './types'
 import { undoRunWrites } from './undo-run-writes'
+import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -273,7 +275,9 @@ const priorAttemptUndo = (
   runContext: Parameters<ActionHandler>[3],
   retry: ResolvedRetryConfig | undefined,
   app: App
-): Effect.Effect<(attempt: number) => Effect.Effect<void>> =>
+): Effect.Effect<
+  (attempt: number) => Effect.Effect<void, never, TableRepository | OrganizationBoundary>
+> =>
   Effect.gen(function* () {
     const journal = retry === undefined ? undefined : runContext?.writeJournal
     if (journal === undefined) return () => Effect.void

@@ -34,6 +34,7 @@ curl -X POST --cookie "$SOVRIUM_SESSION" https://your-app.example.com/api/connec
 - Only an admin who may edit operations creates one, for an app-scoped OAuth2 connection.
 - The answer is `201` with `{ id, connection, url, expiresAt, replacesConnected }`. The link is shown once; only a hash of its secret is stored.
 - `expiresIn` runs from 1 hour to 7 days, 72 hours by default. Outside that range: `400`.
+- The body takes `expiresIn` alone. Another name answers `400` naming it; the earlier link still works.
 - A connection has one live link. A new one revokes the old, and a link stops working when its admin loses the right to edit operations.
 
 ## Constraints on following a link

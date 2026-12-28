@@ -358,10 +358,17 @@ fn a_bad_folders_entry_is_dropped_never_the_store() {
         #[serde(default, deserialize_with = "lenient")]
         folders: BTreeMap<String, StoredGrant>,
     }
+    // A whole path on the system the test runs on, so that "Bad Name" is
+    // dropped for its name and "relative" alone for its path.
+    let folder = if cfg!(windows) {
+        "C:\\Users\\a\\Invoices"
+    } else {
+        "/Users/a/Invoices"
+    };
     let entry: Entry = serde_json::from_value(serde_json::json!({
         "folders": {
-            "invoices": { "path": "/Users/a/Invoices", "note": "kept" },
-            "Bad Name": { "path": "/x" },
+            "invoices": { "path": folder, "note": "kept" },
+            "Bad Name": { "path": folder },
             "relative": { "path": "x/y" },
             "scans": 42
         }

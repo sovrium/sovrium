@@ -34,7 +34,7 @@ sovrium init my-app --template airtable-alternative --no-demo
 
 ## Constraints
 
-- The templates were first named after the tool alone (`airtable`, `notion`…). Those names still scaffold the template that replaced them, with a notice saying to pass the new name, until the next minor release (0.52).
+- The templates were first named after the tool alone (`airtable`, `notion`…). Those names still scaffold the template that replaced them, with a notice saying to pass the new name, until a later release.
 - Older names such as `crm` or `blog` are retired: `--template` answers them as unknown templates. **Start a Template From Your Own Tool** maps each to the template that took it over.
 
 ## Learning path

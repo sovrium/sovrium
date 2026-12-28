@@ -54,6 +54,7 @@ import { rowsAsReaderReads } from './rows-as-reader-reads'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type {
   AiComputeProjection as Projection,
   AiComputeProjectionServices,
@@ -180,13 +181,17 @@ const titledGroups = (
     )
   )
 
+/** What listing records for a reader needs. */
+type ListRequirements =
+  | TableRepository
+  | AuthRepository
+  | DataSourceRepository
+  | AiComputeProjectionServices
+  | OrganizationBoundary
+
 export function createListRecordsProgram(
   input: ListRecordsConfig
-): Effect.Effect<
-  ListRecordsResponse,
-  TableReadError | NotFoundError,
-  TableRepository | AuthRepository | DataSourceRepository | AiComputeProjectionServices
-> {
+): Effect.Effect<ListRecordsResponse, TableReadError | NotFoundError, ListRequirements> {
   return Effect.gen(function* () {
     const repo = yield* TableRepository
     const { reader } = linkReadOptions(input)

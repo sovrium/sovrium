@@ -11,7 +11,7 @@ import {
   AutomationApprovalRepository,
 } from '@/application/ports/repositories/automations/automation-approval-repository'
 import {
-  isApprovalAdmin,
+  releasesAnyApproval,
   type ApprovalCaller,
 } from '@/domain/models/app/automations/actions/approval/approver-validation'
 import { cannotAnswerOf } from './approval-quorum-judgement'
@@ -22,7 +22,10 @@ import type {
   ResolveApprovalResult,
   ResolveRequirements,
 } from './resolve-automation-approval'
-import type { ApprovalVoteOutcome } from '@/application/ports/repositories/automations/automation-approval-repository'
+import type {
+  ApprovalVoteOutcome,
+  AutomationApprovalRow,
+} from '@/application/ports/repositories/automations/automation-approval-repository'
 
 /** How a decided request is applied: `applyApprovalOutcome` of `resolve-automation-approval.ts`. */
 type ApplyOutcome = (
@@ -48,8 +51,8 @@ export const answerQuorum = (
   input: Omit<ApplyApprovalOutcomeInput, 'resolver' | 'claimed'>,
   answering: {
     readonly caller: ApprovalCaller | undefined
-    /** The persisted `approvers`: who may still answer. */
-    readonly approvers: unknown
+    /** The request as persisted: who may still answer it. */
+    readonly request: Pick<AutomationApprovalRow, 'approvers' | 'organizationId'>
     /** `applyApprovalOutcome`, handed in so the two modules do not import each other. */
     readonly applyOutcome: ApplyOutcome
   }
@@ -60,12 +63,12 @@ export const answerQuorum = (
 > =>
   Effect.gen(function* () {
     const { runId, approvalId, decision, app } = input
-    const { caller, approvers, applyOutcome } = answering
+    const { caller, request, applyOutcome } = answering
     const userId = caller?.userId
     if (userId === undefined)
       return yield* Effect.fail({ _tag: 'ApprovalNotFound' as const, approvalId })
     const repo = yield* AutomationApprovalRepository
-    const cannotAnswer = yield* cannotAnswerOf({ id: approvalId, approvers }, app).pipe(
+    const cannotAnswer = yield* cannotAnswerOf({ ...request, id: approvalId }, app).pipe(
       Effect.mapError((cause) => new AutomationApprovalDatabaseError({ cause }))
     )
     const vote = yield* repo.castVote({ requestId: approvalId, userId, decision, cannotAnswer })
@@ -87,8 +90,8 @@ export const answerQuorum = (
 /**
  * An answer that was not counted: refused because the request is closed (409),
  * because the account answered already with another answer (409), or because
- * it is not an approver (what an unknown id gets), unless it is an admin,
- * whose answer releases the whole request.
+ * it is not an approver (what an unknown id gets), unless it is an admin
+ * (`releasesAnyApproval`), whose answer releases the whole request.
  */
 const uncountedVote = (
   input: Omit<ApplyApprovalOutcomeInput, 'resolver' | 'claimed'>,
@@ -108,7 +111,7 @@ const uncountedVote = (
     return Effect.fail({ _tag: 'ApprovalAlreadyAnswered' as const, approvalId })
   }
   // An admin's release decides the whole request, as for any request.
-  if (caller !== undefined && isApprovalAdmin(caller.role, app)) {
+  if (caller !== undefined && releasesAnyApproval(caller, app)) {
     return applyOutcome({ ...input, resolver: { by: 'user', userId: caller.userId } })
   }
   return Effect.fail({ _tag: 'ApprovalNotFound' as const, approvalId })

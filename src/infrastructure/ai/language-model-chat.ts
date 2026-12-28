@@ -105,6 +105,17 @@ const toArguments = (params: unknown): Record<string, unknown> =>
     ? (params as Record<string, unknown>)
     : {}
 
+/** A tool-call part in the port's shape, with what the provider attached to it, unread. */
+const toToolCall = (part: Response.ToolCallPart<string, unknown>): ChatToolCall => {
+  const attached = part.metadata['openai-compat']?.extraContent ?? undefined
+  return {
+    id: part.id,
+    name: part.name,
+    arguments: toArguments(part.params),
+    ...(attached !== undefined && { attached }),
+  }
+}
+
 /** Model-requested (never provider-executed) tool calls, in the port's shape. */
 const toToolCalls = (
   parts: ReadonlyArray<Response.AnyPart>
@@ -112,7 +123,7 @@ const toToolCalls = (
   const calls = parts
     .filter((part): part is Response.ToolCallPart<string, unknown> => part.type === 'tool-call')
     .filter((part) => part.providerExecuted !== true)
-    .map((part) => ({ id: part.id, name: part.name, arguments: toArguments(part.params) }))
+    .map(toToolCall)
   return calls.length > 0 ? calls : undefined
 }
 
@@ -265,16 +276,7 @@ const toChunks = (model: string) => {
       return part.delta.length > 0 ? [{ type: 'reasoning', delta: part.delta }] : []
     }
     if (part.type === 'tool-call') {
-      return part.providerExecuted === true
-        ? []
-        : [
-            {
-              type: 'tool_call',
-              id: part.id,
-              name: part.name,
-              arguments: toArguments(part.params),
-            },
-          ]
+      return part.providerExecuted === true ? [] : [{ type: 'tool_call', ...toToolCall(part) }]
     }
     if (part.type !== 'finish') return []
     const usage = toUsage(part.usage)

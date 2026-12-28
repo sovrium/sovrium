@@ -9,6 +9,7 @@ import { Effect } from 'effect'
 import { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import { NotFoundError } from '@/domain/errors'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 
 /**
@@ -22,7 +23,11 @@ export const countPublishedCommentsProgram = (config: {
   readonly tableName: string
   readonly tableKeys: readonly string[]
   readonly recordId: string
-}): Effect.Effect<{ readonly count: number }, DatabaseError | NotFoundError, CommentRepository> =>
+}): Effect.Effect<
+  { readonly count: number },
+  DatabaseError | NotFoundError,
+  CommentRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const comments = yield* CommentRepository
     const { session, tableName, tableKeys, recordId } = config

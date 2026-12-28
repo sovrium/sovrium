@@ -18,6 +18,7 @@ import {
   loadRunAccess,
   type ReadableRun,
   type RunAccess,
+  type RunReader,
 } from '@/application/use-cases/automations/run-access'
 import {
   listRunsOfAutomation,
@@ -32,6 +33,7 @@ import {
 } from '@/domain/models/api/automations/runs'
 import { logError } from '@/infrastructure/logging/logger'
 import { notFound, requireSession } from '@/presentation/api/runtime/auth-helpers'
+import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
   answerFailures,
   respondWith,
@@ -64,6 +66,12 @@ import type { Context } from 'hono'
 export type Gated<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly response: Response }
 
+/** The signed-in caller as a reader of runs: her account, and how her session was opened. */
+const runReaderOf = (c: Context, userId: string): RunReader => ({
+  userId,
+  signInMethod: getSessionContext(c)?.signInMethod,
+})
+
 /**
  * The run `id` when the signed-in caller may read it (an admin, the person who
  * started it by hand, an approver a request on it names). No session → 401; a
@@ -72,18 +80,17 @@ export type Gated<T> =
  */
 export const gateReadableRun = (c: Context, app: App, id: string) =>
   Effect.gen(function* (): Effect.fn.Return<
-    Gated<ReadableRun & { readonly userId: string }>,
+    Gated<ReadableRun & { readonly reader: RunReader }>,
     never,
     Effect.Services<ReturnType<typeof findReadableRun>>
   > {
     const auth = requireSession(c)
     if (!auth.ok) return { ok: false, response: auth.response }
-    const found = yield* Effect.result(
-      findReadableRun({ runId: id, userId: auth.session.userId, app })
-    )
+    const reader = runReaderOf(c, auth.session.userId)
+    const found = yield* Effect.result(findReadableRun({ ...reader, runId: id, app }))
     if (found._tag === 'Failure') return { ok: false, response: toErrorResponse(c, found.failure) }
     if (found.success === undefined) return { ok: false, response: notFound(c, 'Run not found') }
-    return { ok: true, value: { ...found.success, userId: auth.session.userId } }
+    return { ok: true, value: { ...found.success, reader } }
   })
 
 /**
@@ -98,7 +105,8 @@ export const gateRunAccess = (c: Context, app: App) =>
   > {
     const auth = requireSession(c)
     if (!auth.ok) return { ok: false, response: auth.response }
-    const loaded = yield* Effect.result(loadRunAccess({ userId: auth.session.userId, app }))
+    const reader = runReaderOf(c, auth.session.userId)
+    const loaded = yield* Effect.result(loadRunAccess({ ...reader, app }))
     if (loaded._tag === 'Failure') {
       return { ok: false, response: toErrorResponse(c, loaded.failure) }
     }
@@ -137,7 +145,7 @@ const runsByNameProgram = (c: Context, app: App, name: string) =>
     // DB-backed read: list runs by name, then enrich each with its steps.
     // Returns a flat array (newest first; `listByAutomationName` already
     // orders by created_at DESC at the SQL level).
-    const program = Effect.map(listRunsOfAutomation(name, readableBy), (runs) =>
+    const program = Effect.map(listRunsOfAutomation(app, name, readableBy), (runs) =>
       runs.map(({ run, steps }) => ({
         run,
         steps,
@@ -218,7 +226,7 @@ const listRunsProgram = (c: Context, app: App) =>
     // (an API automation runs spec reads `run.attempt`). The N+1 cost is acceptable
     // for the runs API (typically paginated to ≤50 rows); a JOIN-based reader
     // could replace this if the cost becomes material.
-    const program = listRunsPage(listRunsOptionsOf(app, query, readableBy))
+    const program = listRunsPage(app, listRunsOptionsOf(app, query, readableBy))
 
     const result = yield* Effect.result(program)
     if (result._tag === 'Failure') {
@@ -302,7 +310,7 @@ const runDetailProgram = (c: Context, app: App, id: string) =>
     if (!gate.ok) return gate.response
 
     // effect-swallow: a detail that cannot be read answers the 404 an unknown id does.
-    const dbResult = yield* Effect.result(loadRunDetail(id))
+    const dbResult = yield* Effect.result(loadRunDetail(app, id))
     if (dbResult._tag === 'Failure' || dbResult.success === undefined) {
       return notFound(c, 'Run not found')
     }
@@ -318,7 +326,7 @@ const runDetailProgram = (c: Context, app: App, id: string) =>
     })
     // The runs it called and the run that called it, named only as far as the caller reads them.
     const links = yield* Effect.result(
-      loadRunLinks({ run, app, userId: gate.value.userId, readsEveryRun: gate.value.readsEveryRun })
+      loadRunLinks({ run, app, reader: gate.value.reader, readsEveryRun: gate.value.readsEveryRun })
     )
     if (links._tag === 'Failure') return toErrorResponse(c, links.failure)
     return yield* respondWith(

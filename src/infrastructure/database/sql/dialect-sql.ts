@@ -131,3 +131,22 @@ export const jsonTextAtOn = (
   // sql-literal: keyword -- every key is checked to be a plain identifier above.
   return sql`(${column}${sql.raw(`${through} ->> ${steps.at(-1) ?? ''}`)})`
 }
+
+/**
+ * The conflict target of a unique key the customer organisation joins. The key
+ * holds one row per organisation, and one for rows of no organisation:
+ * PostgreSQL declares it over the bare column with `NULLS NOT DISTINCT`, while
+ * SQLite, which has no such clause, indexes `coalesce(organization_id, '')`. A
+ * target must name the key as it was declared, or the engine refuses the write.
+ */
+export const organizationKeyTargetOn = <C extends Column, O extends Column>(
+  dialect: DatabaseDialect,
+  columns: readonly C[],
+  organizationId: O
+): (C | O)[] => [
+  ...columns,
+  dialect === 'sqlite'
+    ? // eslint-disable-next-line sovrium/no-double-assertion -- SQLite's `target` accepts an expression; the shared typing is PostgreSQL's, which names columns only
+      (sql`coalesce(${sql.identifier(organizationId.name)}, '')` as unknown as O)
+    : organizationId,
+]

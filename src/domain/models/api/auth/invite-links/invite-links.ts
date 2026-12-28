@@ -7,11 +7,13 @@
 
 import { Schema } from 'effect'
 import { looseIsoDateTime } from '@/domain/kernel/config-parsing/formats'
+import { strictKeysAnnotation } from '@/domain/kernel/config-parsing/strict-keys'
 
 /**
  * `POST /api/auth/invite-links` body. Every field is read as it comes and
  * judged by the invite-link rules, which answer each refusal with its own
- * sentence; a body that is not an object is refused here.
+ * sentence; a body that is not an object, or that holds another name, is
+ * refused here.
  */
 export const createInviteLinkBodySchema = Schema.Struct({
   role: Schema.optional(Schema.Unknown).annotate({
@@ -26,7 +28,7 @@ export const createInviteLinkBodySchema = Schema.Struct({
   allowedEmailDomains: Schema.optional(Schema.Unknown).annotate({
     description: 'The email domains an address must belong to, on top of the app-wide list',
   }),
-}).annotate({ identifier: 'CreateInviteLinkBody' })
+}).annotate(strictKeysAnnotation('CreateInviteLinkBody'))
 
 /** One link as its creators see it: never its secret. @public */
 export const inviteLinkSchema = Schema.Struct({

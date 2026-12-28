@@ -57,6 +57,7 @@ export const cliMaintenance: DocSection = defineSection({
   articles: take([
     'cli-advise-rules',
     'cli-automations-held',
+    'cli-organizations',
     'cli-secrets',
     'cli-update',
     'restore',

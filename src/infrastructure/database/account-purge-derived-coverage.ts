@@ -21,9 +21,10 @@ export const DERIVED_ERASURE_COVERAGE: Readonly<Record<string, ErasureCoverageEn
     columns: [],
     reason:
       'A DERIVED projection rebuilt by an upsert: her `user` row holds her address ' +
-      "(`type = 'user' AND entity_id`). Records are no longer indexed here, but a `record` " +
-      'row an older version stored (keyed `<table>:<id>`) stays until the next rebuild, so ' +
-      'the erasure deletes those of the records it removes.',
+      "(`type = 'user' AND entity_id`), and a `file` or `conversation` row the name of one " +
+      'deleted with her (`account-purge-search.ts`). Records are no longer indexed here, but a ' +
+      '`record` row an older version stored (keyed `<table>:<id>`) stays until the next ' +
+      'rebuild, so the erasure deletes those of the records it removes.',
   },
   'system.ai_embeddings': {
     verdict: 'delete',

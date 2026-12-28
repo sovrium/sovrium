@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { unfixedPartOf } from '../../program-props-service'
 import { TemplateStringSchema } from '../../template'
 import { ActionBaseFields } from '../base'
 
@@ -35,20 +36,19 @@ export const SSH_COMMAND_OUTPUT_CAP_BYTES = 1_048_576
 const commandField = Schema.String.pipe(
   Schema.annotate({
     description:
-      'The command, fixed in the config: a program and the words it always takes, read by the POSIX shell of the host. It holds no template expression and no $env reference; run data reaches the command through args or stdin only.',
+      'The command, fixed in the config: a program and the words it always takes, read by the POSIX shell of the host. It holds no template expression and no $env reference; run data reaches the command through args or stdin only. In a named action it may read a variable the config writes: a default, or a word in $vars.',
     examples: ['/opt/reports/build-report.sh', 'systemctl status nginx'],
   }),
   Schema.check(
     Schema.isMinLength(1),
     Schema.isMaxLength(MAX_SSH_COMMAND_LENGTH),
-    Schema.makeFilter((command: string) =>
-      command.includes('{{') || command.includes('$env.')
-        ? 'an ssh command is fixed in the config: pass run data as args or stdin, never inside the command text'
-        : // eslint-disable-next-line no-control-regex -- the refusal is exactly the control characters
-          /[\u0000-\u001f\u007f]/.test(command)
-          ? 'an ssh command is one line: a control character (a newline, a tab, a NUL) is refused'
-          : true
-    )
+    Schema.makeFilter((command: string) => {
+      const unfixed = unfixedPartOf(command)
+      if (unfixed === undefined) return true
+      return unfixed === 'control character'
+        ? 'an ssh command is one line: a control character (a newline, a tab, a NUL) is refused'
+        : 'an ssh command is fixed in the config: pass run data as args or stdin, never inside the command text'
+    })
   )
 )
 

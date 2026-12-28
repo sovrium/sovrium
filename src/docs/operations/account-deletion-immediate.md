@@ -35,7 +35,13 @@ There is no grace period and nothing undoes it. The trail records `account.delet
 ## Constraints
 
 - With `auth.immediateAccountDeletion: false`, or without email, `POST /api/auth/delete-user` returns `404`.
-- The last admin who can still sign in is refused with `409`.
+- The last admin who can still sign in is refused with `409`, before any row in another database is touched.
+- So is the only owner of an open organisation, by either way, and no link is mailed. A button of yours calling `/api/auth/delete-user` then opens the dialog described in **GDPR & Privacy**.
+- A refused or failed erasure, from either way, leaves the account and its sessions as they were. Ask again; by mailed link, ask for a new link first.
+- `500` with a message: the account was not erased. The message says whether rows in another database were.
+- `503` saying the account was not erased: a table with `personalData` reads a database that could not be reached. Ask again after `Retry-After`. The server log names the connection.
+- `504`, or a `503` saying the server did not answer in time: the erasure has not ended, and goes on. Look for the account a moment later, or ask again: both are safe. A link followed a second time answers `404`.
+- An email never verified: the account is erased, and rows with that address in such a table stay. The trail records `account.erasure_elsewhere_skipped`.
 - Upgrading from 0.29.1 or earlier: immediate deletion is on by default as soon as the new version starts. To keep only the seven-day window, add `auth.immediateAccountDeletion: false` after `sovrium update` (0.29.1 refuses the key), check it with `sovrium validate`, then restart.
 - The confirmation email uses the `accountDeletion` template: review it if you customised it.
 

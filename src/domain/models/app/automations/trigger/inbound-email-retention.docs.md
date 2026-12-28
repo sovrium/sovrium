@@ -40,10 +40,10 @@ curl -fsS -X POST https://<app>/api/admin/inbound-mail/erase -d '{ "address": "l
 ## Constraints
 
 - Each accepted message leaves one ledger line (ids, sender, subject cut at 200 characters, size, time, outcome), never its body or token.
-- After `retentionDays` the line, its stored files and the runs it started are deleted. A removed automation's mail is deleted after 30 days.
+- After `retentionDays` the line and the run it started are deleted, with its stored files that no record names. A file a record names stays with that record. A removed automation's mail follows the same rule after 30 days.
 - Only administrators may call the routes; anyone else gets `404`.
 - `export` lists every stored message from the address, oldest first, with its attachments and `verified`. An unverified message may have been sent by someone else.
-- `erase` hard-deletes the messages, verified or not, their files and their runs, and answers `{ "erased": { "messages", "files", "runs" } }`.
+- `erase` hard-deletes the messages, verified or not, their files and their runs, and answers `{ "erased": { "messages", "files", "runs" } }`. Their files go even when a record names them. It finds only messages still kept: a file whose message already left by age is erased with its record.
 - Each writes an audit entry (`inbound_mail.exported`, `inbound_mail.erased`) with counts, never the address.
 - An account's own export lists the mail its verified address sent, under `inboundEmails`; erasing the account erases it.
 

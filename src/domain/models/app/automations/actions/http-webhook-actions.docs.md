@@ -51,6 +51,7 @@ automations:
 ## Constraints
 
 - `request` takes `url` and `method`; `get` takes `url`; `post`, `put` and `patch` take `url` and `body`; `delete` takes `url` and an optional `body`. All take `query`, `headers` and `timeout`; all but `request` take `connection`; `request`, `post`, `put` and `patch` take `contentType`.
+- A credential header (`Authorization`, an API key) is sent as written and reads `***` in the run history, whichever action sends it.
 - `timeout` is 1000 to 120000 ms, 15000 by default. Out of range, or written as text, it is refused at load; from code, the step fails naming `timeout`.
 - A `connection`'s credential goes only to its own service: the `url` must write its scheme and host, on the origin of the connection's `baseUrl` or an `allowedOrigins` entry.
 - `search`, `readPage` and `readFeed`: see **Web Search & Reading**. Failures, limits and calls to the app's own address: see **HTTP Failures & Limits**. Outgoing webhooks: see **Outgoing Webhooks & Responses**.
@@ -64,9 +65,10 @@ automations:
 ## Constraints on the body
 
 - `contentType` sets the `Content-Type` and encodes the body to match: `form` URL-encodes it. Without it, `post`, `put` and `patch` send JSON; `request` and `delete` send no `Content-Type`. A `Content-Type` in `headers` wins over both.
-- A `body` written as a string is sent as written; in a JSON request, each value placed in it is escaped as a JSON string.
+- A `body` written as a string is sent as written; in a JSON request, each value in it is escaped.
 - An object `body` is serialised for you. A value in it that is exactly one template keeps its type: a number, a boolean, `null`, a list or an object. A text field holding digits stays text. A template that names nothing leaves its key out.
-- Text around the template, or a helper, makes it a string: `'{{trim steps.order.id}}'` sends an id as text.
+- Text around the template, or a helper, makes it a string: `'{{trim steps.order.id}}'`.
+- For GraphQL, write the query as is, data in `variables`: `{ query: '…', variables: { id: '{{trigger.data.id}}' } }`.
 
 ## Prove it live
 

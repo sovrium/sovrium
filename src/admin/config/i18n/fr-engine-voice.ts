@@ -61,6 +61,8 @@ export default {
   'sovrium.form.uploadFailed': 'L’envoi du fichier a échoué. Réessaie.',
   'sovrium.form.uploadTypeRefused':
     'Ce type de fichier n’est pas accepté. Choisis un autre fichier.',
+  'sovrium.organizations.open.taken':
+    'Cette combinaison de valeurs est déjà utilisée. Change l’une d’elles, puis réessaie.',
   'sovrium.rateLimit.message': 'Trop de requêtes. Patiente un instant, puis réessaie.',
   'sovrium.rateLimit.retryIn': 'Trop de requêtes, réessaie dans {seconds} s.',
   'sovrium.recordDrawer.browse': 'parcours',

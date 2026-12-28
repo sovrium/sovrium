@@ -6,9 +6,14 @@
  */
 
 import { Effect, Ref } from 'effect'
+import {
+  withinReach,
+  type OrganizationBoundary,
+} from '@/application/ports/services/organization-boundary'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { UNATTRIBUTED_BUCKET } from '@/application/ports/services/storage-service'
 import { logStorageFailure } from '@/application/use-cases/buckets/storage-failure-log'
+import { NEUTRAL_REACH } from '@/domain/models/app/auth/organization-reach-service'
 import { TEMP_STORAGE_PREFIX } from '@/domain/models/app/automations/actions/file/shared'
 import { parseStorageTempCleanupAfter } from '@/domain/models/process-env/storage/storage-temp-cleanup-after'
 import type { StorageService } from '@/application/ports/services/storage-service'
@@ -101,7 +106,7 @@ const reclaimIfAged = (
   storage: StoragePort,
   key: string,
   cutoff: number
-): Effect.Effect<void, never> =>
+): Effect.Effect<void, never, OrganizationBoundary> =>
   Effect.gen(function* () {
     // effect-swallow: fail-soft — a temp file whose age cannot be read is kept for a later sweep; a failure other than a missing row is logged.
     const metadata = yield* Effect.result(
@@ -156,4 +161,8 @@ export const sweepAgedTempFiles = (
     yield* Effect.forEach(candidates, (key) => reclaimIfAged(storage, key, cutoff), {
       discard: true,
     })
-  }).pipe(Effect.withSpan('storage.sweep-aged-temp-files'))
+  }).pipe(
+    // Housekeeping by age alone, whoever's write set it off: it answers nobody.
+    withinReach(NEUTRAL_REACH),
+    Effect.withSpan('storage.sweep-aged-temp-files')
+  )

@@ -11,10 +11,21 @@
  * handed back in a cookie. Visitors behind one address each hold their own
  * keys, and no visitor can name another's browser: the id is the server's,
  * random and unreadable by a page script.
+ *
+ * Where the app requires a passkey of its administrators, one account's
+ * sessions are not all answered alike, so the way a session was opened is part
+ * of whose key it is ({@link accountScope}).
  */
 
 import { generateCookie, getCookie } from 'hono/cookie'
+import {
+  adminPlaneNeedsPasskey,
+  DESKTOP_SIGN_IN_METHOD,
+  PASSKEY_SIGN_IN_METHOD,
+} from '@/domain/models/app/auth/passkeys-service'
+import { publishedReach } from '@/infrastructure/logging/request-effect'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
+import { getSessionContext } from './context-helpers'
 import type { Context } from 'hono'
 
 /** The cookie that names an anonymous visitor's browser to the keys it sends. */
@@ -25,6 +36,9 @@ const VISITOR_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/
 
 const mintVisitorId = (): string =>
   Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
+
+/** What of the app decides whose a key is: its sign-in rules. */
+export type KeyedApp = { readonly auth?: object }
 
 /** Who a key belongs to, and what a browser that had no id yet is handed. */
 export interface CallerScope {
@@ -38,13 +52,32 @@ export interface CallerScope {
   readonly joinScope?: string
 }
 
+/** The sessions of one account the passkey rule may answer differently, by how they were opened. */
+const OWN_ANSWERS: ReadonlySet<string> = new Set([PASSKEY_SIGN_IN_METHOD, DESKTOP_SIGN_IN_METHOD])
+
 /**
- * The caller a key is scoped to: the signed-in user, else the anonymous
+ * The scope of a signed-in account's keys: the account. Where the app requires
+ * a passkey of its administrators, a session a passkey opened and the desktop
+ * app's own session each hold their own keys, apart from every other session of
+ * the account and its API keys: an answer given to one is never repeated to
+ * another that would not have been given it.
+ */
+const accountScope = (app: KeyedApp, userId: string, signInMethod: string | undefined): string =>
+  adminPlaneNeedsPasskey(app, undefined) &&
+  signInMethod !== undefined &&
+  OWN_ANSWERS.has(signInMethod)
+    ? `${userId}@${signInMethod}`
+    : userId
+
+/**
+ * The caller a key is scoped to: the signed-in user ({@link accountScope}), else the anonymous
  * visitor's browser — the id its cookie carries, or one minted now when it
  * carries none (or one the server could not have minted).
  */
-export const callerScope = (c: Context, userId: string | undefined): CallerScope => {
-  if (userId !== undefined) return { scope: userId }
+export const callerScope = (c: Context, app: KeyedApp, userId: string | undefined): CallerScope => {
+  if (userId !== undefined) {
+    return { scope: accountScope(app, userId, getSessionContext(c)?.signInMethod ?? undefined) }
+  }
   const sent = getCookie(c, IDEMPOTENCY_VISITOR_COOKIE)
   if (sent !== undefined && VISITOR_ID_PATTERN.test(sent)) return { scope: `anonymous:${sent}` }
   const fresh = mintVisitorId()
@@ -58,6 +91,15 @@ export const callerScope = (c: Context, userId: string | undefined): CallerScope
     }),
     joinScope: `unidentified@${getRequestRateLimitKey(c)}`,
   }
+}
+
+/**
+ * What a key is scoped to beside its caller: the organisation the request works
+ * in, in an app serving several. Nothing elsewhere, nor for who works in none.
+ */
+export const organizationScope = (c: Context): string => {
+  const reach = publishedReach(c)
+  return reach?.kind === 'one' ? `:${reach.organizationId}` : ''
 }
 
 /** `response` handing the browser its newly minted id, or `response` itself. */

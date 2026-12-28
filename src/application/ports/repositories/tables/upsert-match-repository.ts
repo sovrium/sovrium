@@ -6,6 +6,7 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 
 /** Database error for an upsert's merge-field lookup. */
 export class UpsertMatchDatabaseError extends Data.TaggedError('UpsertMatchDatabaseError')<{
@@ -19,7 +20,7 @@ export class UpsertMatchDatabaseError extends Data.TaggedError('UpsertMatchDatab
  */
 export class UpsertMatchRepository extends Context.Service<
   UpsertMatchRepository,
-  {
+  WithinOrganization<{
     /**
      * Whether any record's merge fields match a stored row, the rows the
      * caller's read rule hides (`hiddenIds`) never matching. A record missing
@@ -41,5 +42,5 @@ export class UpsertMatchRepository extends Context.Service<
       readonly fields: Readonly<Record<string, unknown>>
       readonly fieldsToMergeOn: readonly string[]
     }) => Effect.Effect<readonly string[], UpsertMatchDatabaseError>
-  }
+  }>
 >()('UpsertMatchRepository') {}

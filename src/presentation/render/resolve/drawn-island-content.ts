@@ -21,9 +21,11 @@
  *
  * Only a binding the island would read exactly as the server does is drawn: a
  * declared table, read directly, and, for a list, one of its views, read
- * through the view's own records route as the reader. A KPI or a grid bound to
- * a view, a system endpoint and a binding a filter control narrows are read in
- * the browser alone; their host draws its skeleton and its island mounts at once.
+ * through the view's own records route as the reader. A grid's numbered page of
+ * a system endpoint is drawn too, by its own pass (`system-grid-first-page.ts`).
+ * A KPI or a grid bound to a view, any other read of a system endpoint and a
+ * table a filter control narrows are read in the browser alone; their host draws
+ * its skeleton and its island mounts at once.
  *
  * What reaches the island is SHAPED, never a raw row: the record's id and the
  * plain values of the fields the component prints, as the records API answers
@@ -145,8 +147,18 @@ function editsInPlace(component: Component): boolean {
   return Array.isArray(columns) && columns.some((column) => keyOf(column, 'editable') === true)
 }
 
+/** The text one cell of a drawn grid prints: `field` of `row`. */
+export type CellText = (row: Row, field: string) => string
+
+/** A record's field as `$record.` prints it. */
+const recordText: CellText = (row, field) => printed(`$record.${field}`, row)
+
 /** A grid's first page: its reader's columns of its first rows; none when her sort reorders them. */
-function drawnGrid(component: Component, rows: readonly Row[]): DrawnRows | undefined {
+function drawnGrid(
+  component: Component,
+  rows: readonly Row[],
+  text: CellText = recordText
+): DrawnRows | undefined {
   const fields = gridFieldsOf(component)
   const unread = fields.length === 0 || rows.length === 0 || editsInPlace(component)
   if (unread || reordersKeptPage(component.props, gridFirstPage(component))) return undefined
@@ -155,7 +167,7 @@ function drawnGrid(component: Component, rows: readonly Row[]): DrawnRows | unde
   return {
     records: page.map((row) => shapedRecord(row, fields)),
     total: limit === undefined ? rows.length : Math.min(rows.length, limit),
-    text: page.map((row) => fields.map((field) => printed(`$record.${field}`, row))),
+    text: page.map((row) => fields.map((field) => text(row, field))),
   }
 }
 
@@ -220,14 +232,16 @@ export function withDrawnContent(component: Component, rows: readonly Row[]): Co
 /**
  * A grid carrying the first page of a read it answered (`rows`, and the `total`
  * the read reported), drawn as {@link withDrawnContent} draws one, unless it
- * edits in place or shows no column.
+ * edits in place or shows no column. `text` prints its cells, where a record's
+ * own text (`$record.`) is not what its columns show.
  */
 export function withDrawnGridPage(
   component: Component,
   rows: readonly Row[],
-  total: number
+  total: number,
+  text?: CellText
 ): Component {
-  const drawn = drawnGrid(component, rows)
+  const drawn = drawnGrid(component, rows, text)
   if (drawn === undefined) return component
   const limit = tableBindingOf(component)?.limit
   return rewriteComponent(component, {

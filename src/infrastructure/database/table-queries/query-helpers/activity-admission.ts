@@ -7,14 +7,13 @@
 
 import { inArray, sql, type Column, type SQL } from 'drizzle-orm'
 import { tableIdentifier } from '@/infrastructure/database/table-queries/statement/validation'
+import { andWithinReach, type TenantDialect } from '../statement/tenant-relation'
 import { buildUserFilterConditions } from './aggregation-helpers'
 import type {
   ActivityTableAdmission,
   ActivityLogFilters,
 } from '@/application/ports/repositories/analytics/activity-log-repository'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/table-repository'
-import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * The SQL that admits activity entries to a reader, one table at a time.
@@ -56,14 +55,16 @@ export const adaptRuleToColumns = (
  * all, and to pass `rule` when one is given: not in the trash.
  */
 export const liveRowCondition = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   columns: ReadonlySet<string>,
   rule: QueryFilterNode | undefined
 ): Readonly<SQL> => {
   const ruleConditions =
     rule === undefined
       ? []
-      : buildUserFilterConditions(dialect, { and: [adaptRuleToColumns(rule, columns)] })
+      : buildUserFilterConditions(dialect, {
+          and: [adaptRuleToColumns(rule, columns)],
+        })
   const live = columns.has('deleted_at') ? [sql`${sql.identifier('deleted_at')} IS NULL`] : []
   const conditions = [...ruleConditions, ...live]
   return conditions.length === 0 ? sql`(1 = 1)` : sql`(${sql.join(conditions, sql` AND `)})`
@@ -71,15 +72,15 @@ export const liveRowCondition = (
 
 /**
  * The ids (as text, as the activity log stores them) of the live rows of
- * `tableName` that pass `rule`.
+ * `tableName` that pass `rule`, in the reader's organisation.
  */
 export const admittedRecordIds = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   tableName: string,
   columns: ReadonlySet<string>,
   rule: QueryFilterNode
 ): Readonly<SQL> =>
-  sql`SELECT CAST(${sql.identifier('id')} AS TEXT) FROM ${tableIdentifier(tableName)} WHERE ${liveRowCondition(dialect, columns, rule)}`
+  sql`SELECT CAST(${sql.identifier('id')} AS TEXT) FROM ${tableIdentifier(tableName)} WHERE ${liveRowCondition(dialect, columns, rule)}${andWithinReach(dialect, tableName)}`
 
 /** The activity-log columns the admission reads. */
 export interface ActivityColumns {
@@ -92,7 +93,7 @@ export interface ActivityColumns {
  * `columnsOf` answers, for each `rule` table, the columns it holds.
  */
 export const admissionCondition = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   admission: readonly ActivityTableAdmission[],
   activity: ActivityColumns,
   columnsOf: (tableName: string) => ReadonlySet<string>
@@ -103,7 +104,7 @@ export const admissionCondition = (
     if (scope.rows === 'all') return []
     const rows =
       scope.rows === 'rule'
-        ? sql`${activity.recordId} IN (${admittedRecordIds(dialect.kind, scope.tableName, columnsOf(scope.tableName), scope.rule)})`
+        ? sql`${activity.recordId} IN (${admittedRecordIds(dialect, scope.tableName, columnsOf(scope.tableName), scope.rule)})`
         : dialect.sql.isInValueSet(activity.recordId, scope.recordIds)
     return [sql`(${activity.tableName} = ${scope.tableName} AND ${rows})`]
   })

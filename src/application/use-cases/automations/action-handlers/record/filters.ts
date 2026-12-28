@@ -24,6 +24,7 @@ import type {
   QueryFilter,
   QueryFilterNode,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 import type { App } from '@/domain/models/app'
 
@@ -240,7 +241,11 @@ export const resolveIdsByFilter = (
   app: App,
   tableName: string,
   filter: unknown
-): Effect.Effect<readonly string[], DatabaseError | FilterRefusal, TableRepository> =>
+): Effect.Effect<
+  readonly string[],
+  DatabaseError | FilterRefusal,
+  TableRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const declared = declaredFilterFields(app, tableName)
     const queryFilter = toQueryFilter(filter, declared.table)
@@ -307,7 +312,7 @@ export const resolveIdsByFilterLenient = (
   app: App,
   tableName: string,
   filter: unknown
-): Effect.Effect<readonly string[], FilterRefusal, TableRepository> =>
+): Effect.Effect<readonly string[], FilterRefusal, TableRepository | OrganizationBoundary> =>
   resolveIdsByFilter(app, tableName, filter).pipe(
     Effect.catchTag('DatabaseError', () => Effect.succeed([] as const)),
     Effect.withSpan('automations.resolve-ids-by-filter-lenient')
@@ -348,7 +353,7 @@ export const resolveActionTargetIds = (input: {
   readonly filter: unknown
   /** An explicit id that pre-empts the filter (only `record/upsert` has one). */
   readonly idFastPath?: string | undefined
-}): Effect.Effect<ActionTargets, never, TableRepository> =>
+}): Effect.Effect<ActionTargets, never, TableRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const explicit = input.idFastPath
     const fastPath =

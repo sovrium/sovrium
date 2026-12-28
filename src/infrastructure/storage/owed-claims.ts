@@ -50,13 +50,13 @@ export const releaseStaleClaim = (
     client,
     async (tx) => {
       const released = await deleteStaleClaims(tx as PortableDb, key, nowMs)
-      const sent = released.filter((claim) => isSentClaim(claim.provider))
-      // Each claim is owed on the store it recorded its bytes go to.
-      const stores = [
-        ...new Set(sent.map((claim) => owingStoreOf(claim.provider, store, claim.store))),
-      ]
-      for (const owing of stores) await oweByteDeletes(tx, owing, [key])
-      await releaseStaleHoldsIn(tx, nowMs, key)
+      // A claim is owed on the store it recorded its bytes go to, for whose file it was.
+      for (const claim of released.filter(({ provider }) => isSentClaim(provider))) {
+        await oweByteDeletes(tx, owingStoreOf(claim.provider, store, claim.store), [key], {
+          organizationId: claim.organizationId,
+        })
+      }
+      await releaseStaleHoldsIn(tx, nowMs, { key })
     },
     toStorageError
   ).pipe(Effect.withSpan('storage.release-stale-claim'))
@@ -102,29 +102,39 @@ export const releaseClaimOwingBytes = (
     client,
     async (tx) => {
       const files = fileStorageMetadataTable()
-      const released = await tx
-        .delete(files)
-        .where(claimRow(claim))
-        .returning({ provider: files.storageProvider, store: files.store })
+      const released = await tx.delete(files).where(claimRow(claim)).returning({
+        provider: files.storageProvider,
+        store: files.store,
+        organizationId: files.organizationId,
+      })
       if (released.length === 0) {
         if (debt.sendRecorded === true) {
-          await oweByteDeletes(tx, store.identity, [claim.key], debt.notBefore)
+          await oweByteDeletes(tx, store.identity, [claim.key], {
+            notBefore: debt.notBefore,
+            organizationId: claim.organizationId,
+          })
         }
         return false
       }
       const sent = released.find((row) => isSentClaim(row.provider))
       if (sent !== undefined) {
-        await oweByteDeletes(tx, sent.store ?? store.identity, [claim.key], debt.notBefore)
+        await oweByteDeletes(tx, sent.store ?? store.identity, [claim.key], {
+          notBefore: debt.notBefore,
+          organizationId: sent.organizationId,
+        })
       }
       return true
     },
     toStorageError
   ).pipe(Effect.withSpan('storage.release-claim-owing-bytes'))
 
+/** Bytes a write sent to a key, and the customer organisation it wrote them for, if any. */
+export type WrittenBytes = Pick<CatalogClaim, 'key' | 'organizationId'>
+
 /**
- * Owe `key`'s bytes a delete on `store`: a write sent them, but the claim or the
- * row that was to describe them went before they were in place (a delete
- * or an erasure took it while the bytes were on their way). That removal owed
+ * Owe the bytes written at a key a delete on `store`: a write sent them, but the
+ * claim or the row that was to describe them went before they were in place (a
+ * delete or an erasure took it while the bytes were on their way). That removal owed
  * the key only for what was there THEN, and its delete may have run before
  * these bytes landed, so the write owes them itself. Safe whatever happened
  * since: a retry deletes nothing a row or a write in flight holds
@@ -133,10 +143,10 @@ export const releaseClaimOwingBytes = (
  */
 export const oweBytesWithoutRow = (
   client: Readonly<PortableDb>,
-  key: string,
+  { key, organizationId }: WrittenBytes,
   store: Readonly<OwingStore>
 ): Effect.Effect<void> =>
-  attemptStorage(() => oweByteDeletes(client, store.identity, [key])).pipe(
+  attemptStorage(() => oweByteDeletes(client, store.identity, [key], { organizationId })).pipe(
     // effect-swallow: the write already answers for itself (a refusal, or a stored file whose row a delete removed meanwhile); the failure is logged, without the key.
     logThenSwallow((cause) =>
       logError(

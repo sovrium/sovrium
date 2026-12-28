@@ -77,6 +77,7 @@ tables:
 - `paths` needs at least two branches; one is refused at load. Use a filter instead.
 - Every branch's `condition` is judged before any branch runs, so it reads only steps before the path.
 - Step names are unique in an automation, so any later step reads `{{vipEmail.<key>}}`. `actions: []` means "do nothing in this case".
+- A `code` step reads the run through `inputData`. A `{{…}}` in its code, below its top comment lines, is refused at load.
 - A failing action ends its branch and fails the step, unless it has `continueOnError: true`. A `flow/stop` or a stopping filter in a branch ends the whole run.
 - Repeating steps: **Loop Actions**. Jumping back or stopping early: **Jump Back & Stop**.
 

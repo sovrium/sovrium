@@ -15,6 +15,7 @@
  * deciding its status at an instant. Where records are kept is process state.
  */
 
+import { originAskedBy } from './unasked-call-service'
 import type { Agent } from './agent'
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'expired'
@@ -28,6 +29,10 @@ export interface ApprovalOrigin {
   readonly runId?: string | undefined
   readonly automation?: string | undefined
   readonly messageId?: string | undefined
+  /** Whether staff were behind the call, kept where the app asks them for a passkey; never shown. */
+  readonly asStaff?: true | undefined
+  /** Asked for in a chat by somebody who was not signed in: there is no asker to name. */
+  readonly visitor?: true | undefined
 }
 
 /** What happened when an approved call ran, written after it ran. */
@@ -51,13 +56,14 @@ export interface ApprovalRecord {
   readonly escalated: boolean
   readonly escalatedTo: string | undefined
   readonly escalateAfterMs: number | undefined
-  readonly approvedByEmail: string | undefined
   /**
    * The user who started the run that opened this request — the one non-admin
    * besides its approver who reads its decision in the activity feed.
    * `undefined` for a run nobody started (a schedule, an automation).
    */
   readonly requestedById: string | undefined
+  /** The customer organisation the held call works in; absent for none. */
+  readonly organizationId?: string | undefined
   /** Where the held call came from; absent on a request read back from before it was kept. */
   readonly origin?: ApprovalOrigin | undefined
   /** What happened when the approved call ran; absent until it has. */
@@ -75,6 +81,7 @@ export const buildApprovalRecord = (input: {
   readonly action: string
   readonly payload: Readonly<Record<string, unknown>>
   readonly requestedById: string | undefined
+  readonly organizationId?: string | undefined
   readonly origin?: ApprovalOrigin | undefined
 }): ApprovalRecord => {
   const { agent, nowMs } = input
@@ -95,9 +102,11 @@ export const buildApprovalRecord = (input: {
     escalated: false,
     escalatedTo: agent.approval?.escalation?.to,
     escalateAfterMs: escalateAfter === undefined ? undefined : nowMs + escalateAfter * 1000,
-    approvedByEmail: undefined,
     requestedById: input.requestedById,
-    ...(input.origin === undefined ? {} : { origin: input.origin }),
+    ...(input.organizationId === undefined ? {} : { organizationId: input.organizationId }),
+    ...(input.origin === undefined
+      ? {}
+      : { origin: originAskedBy(input.origin, input.requestedById) }),
   }
 }
 
@@ -122,12 +131,15 @@ const boundedValue = (value: unknown, depth: number): unknown => {
 
 /**
  * The arguments of the held call as the agent wrote them, as a reader is
- * shown them: each text cut at 2,000 characters and each list at 100 items.
+ * shown them: each text cut at 2,000 characters and each list at 100 items,
+ * except those of code the agent wrote. A script is read to its last line, with
+ * what it is handed, by the person who lets it run.
  */
 export const approvalArguments = (
   record: Pick<ApprovalRecord, 'actionPayload'>
 ): Readonly<Record<string, unknown>> => {
-  const { action: _action, ...args } = record.actionPayload
+  const { action, ...args } = record.actionPayload
+  if (action === 'code.runTypescript') return args
   return boundedValue(args, 0) as Readonly<Record<string, unknown>>
 }
 
@@ -145,9 +157,22 @@ export interface StoredApproval {
   readonly createdAtMs: number
   readonly expiresAtMs: number | undefined
   readonly requestedById: string | undefined
+  readonly organizationId?: string | undefined
   readonly origin: ApprovalOrigin | undefined
   readonly execution: ApprovalExecution | undefined
+  /** Its row keeps no call any more: the person it was about was erased. */
+  readonly emptied?: boolean
 }
+
+/**
+ * Whether the row of a request says more than the server holding it: it was
+ * closed there while still pending here, or its call was erased. A row merely
+ * behind (a decision just taken here) says nothing new.
+ */
+export const isOvertakenByRow = (
+  held: Pick<ApprovalRecord, 'status'>,
+  stored: Pick<StoredApproval, 'status' | 'emptied'>
+): boolean => stored.emptied === true || (held.status === 'pending' && stored.status !== 'pending')
 
 const STATUSES: ReadonlySet<string> = new Set(['pending', 'approved', 'rejected', 'expired'])
 
@@ -170,6 +195,7 @@ const storedTimes = (stored: StoredApproval, agent: Agent) => {
 
 /** Where a request read back came from, and what its approved call did. */
 const storedOutcome = (stored: StoredApproval) => ({
+  ...(stored.organizationId === undefined ? {} : { organizationId: stored.organizationId }),
   ...(stored.origin === undefined ? {} : { origin: stored.origin }),
   ...(stored.execution === undefined ? {} : { execution: stored.execution }),
 })
@@ -188,7 +214,6 @@ export const approvalRecordFromStored = (stored: StoredApproval, agent: Agent): 
     actionExecuted: stored.actionExecuted,
     executedAs: stored.executedAs,
     escalated: stored.escalated,
-    approvedByEmail: undefined,
     requestedById: stored.requestedById,
     ...storedTimes(stored, agent),
     ...storedOutcome(stored),

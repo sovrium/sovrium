@@ -14,12 +14,14 @@
 export default {
   'admin.tables.heading': 'Enregistrements',
   'admin.tables.blurb':
-    'Parcours et modifie les enregistrements de tes tables. Choisis une table pour ouvrir sa grille — cherche, trie, filtre, puis ouvre un enregistrement pour le modifier.',
-  'admin.tables.blurbTable': 'Trouve un enregistrement, puis ouvre-le pour le lire ou le modifier.',
+    'Choisis une table pour chercher, trier et filtrer ses enregistrements, puis ouvres-en un.',
+  'admin.tables.blurbTable': 'Trouve un enregistrement, puis ouvre-le.',
   'admin.tables.toolbar': 'Contrôles des enregistrements',
   'admin.records.backTo': 'Retour à',
   'admin.records.pageBlurb': 'Tout ce que cet enregistrement contient et que tu peux lire.',
   'admin.records.openInSheet': 'Ouvrir dans le panneau',
+  'admin.records.keptByLaw': 'Lecture seule. Conservé parce que la loi le demande.',
+  'admin.records.readOnly': 'Lecture seule. Ses membres le modifient dans l’app.',
   'admin.tables.search': 'Trouver un enregistrement',
   'admin.tables.export': 'Télécharger une copie',
   'admin.tables.import': 'Importer un fichier',
@@ -229,7 +231,8 @@ export default {
     'Déconnecte la personne de tous ses appareils. Elle peut se reconnecter.',
   'admin.users.account.danger.ban':
     'Déconnecte la personne et l’empêche de se connecter jusqu’à ce que tu lèves le bannissement.',
-  'admin.users.account.danger.delete': 'Supprime le compte et ses sessions. Action irréversible.',
+  'admin.users.account.danger.delete':
+    'Supprime le compte tout de suite, avec ses fichiers et les enregistrements qu’il a créés. Action irréversible.',
   'admin.users.account.danger.body':
     'Bannir déconnecte cette personne et l’empêche de se reconnecter jusqu’à ce que tu lèves le bannissement. Supprimer efface le compte, sans retour possible.',
   'admin.users.account.danger.self':

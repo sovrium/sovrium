@@ -47,6 +47,7 @@ import {
 import { readableName } from '@/domain/models/app/auth/readable-name-service'
 import { isSystemBucketName } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { ConsoleLanguage } from '@/application/use-cases/admin/operator-language'
 import type { App } from '@/domain/models/app'
 
@@ -311,7 +312,7 @@ export const buildBucketFiles = (
 ): Effect.Effect<
   BucketFilesBuildOutcome,
   AdminBucketFilesDatabaseError,
-  AdminBucketFilesRepository
+  AdminBucketFilesRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminBucketFilesRepository
@@ -374,7 +375,7 @@ export const buildBucketFiles = (
 export const readBucketUsage: Effect.Effect<
   ReadonlyMap<string, { readonly fileCount: number; readonly totalBytes: number }>,
   AdminBucketFilesDatabaseError,
-  AdminBucketFilesRepository
+  AdminBucketFilesRepository | OrganizationBoundary
 > = Effect.gen(function* () {
   const repo = yield* AdminBucketFilesRepository
   const rows = yield* repo.usageByBucket

@@ -23,6 +23,7 @@ automations: [] # the same as no automations: no Runs page
 
 - `/_admin/records` (with `tables`) opens on the first table. `/_admin/records/:table`: find, sort, filter, open a row in a drawer (Access and, for an administrator, Permissions tabs), **Add a record**, **Import a file**, **Download a copy**.
 - `/_admin/records/:table/:id`: one record on its own page, read-only, as the records API returns it to you. **More** opens it in the drawer. A record or table that does not exist answers the console's Page not found.
+- In an app declaring `auth.organizations`, the list and the page of a customer table name the organisation of each record. The list filters on one, or on the erased ones, and **Download a copy** holds what it keeps. You read these records and change none: their people do, in the app. A table in `sharedTables` keeps the pages above.
 - On a record page, a value copied or counted from a record you may not read is left out, and a write-only field reads set or not set.
 
 ## Constraints on runs and submissions

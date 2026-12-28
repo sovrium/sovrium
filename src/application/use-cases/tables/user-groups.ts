@@ -27,12 +27,17 @@ import { Effect } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import { rememberedForCaller } from '@/application/ports/services/identity-stamp'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { toGroupReference } from '@/domain/models/app/auth/groups/group-reference'
+import { organizationReferencesOf } from '@/domain/models/app/auth/organization-reach-service'
 import { effectiveRolesOnTable } from '@/domain/models/app/tables/caller-record-gate-service'
 import { logError } from '@/infrastructure/logging/logger'
 
 /**
- * Resolve the names of every group the given user belongs to.
+ * Resolve the names of every group the given user belongs to, and the roles she
+ * holds inside the organisation the current request works in, carried as the
+ * `organization:<role>` entries they satisfy. Every permission list matches both
+ * against this one answer, so no gate learns a second question.
  *
  * Yields a bare list of group names (NOT `group:`-prefixed). An empty array is
  * returned when the user belongs to no groups, or when the read fails (logged
@@ -42,10 +47,17 @@ import { logError } from '@/infrastructure/logging/logger'
  */
 export const getUserGroups = (
   userId: string
-): Effect.Effect<readonly string[], never, AuthRepository> =>
+): Effect.Effect<readonly string[], never, AuthRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const repo = yield* AuthRepository
-    return yield* rememberedForCaller({ kind: 'groups' }, userId, repo.getUserGroups(userId))
+    const reach = yield* OrganizationBoundary
+    const groups = yield* rememberedForCaller(
+      { kind: 'groups' },
+      userId,
+      repo.getUserGroups(userId)
+    )
+    const held = organizationReferencesOf(reach, userId).filter((entry) => !groups.includes(entry))
+    return held.length === 0 ? groups : [...groups, ...held]
   }).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() =>
@@ -74,7 +86,7 @@ export const getUserGroups = (
  */
 export const getUserAccessRoles = (
   userId: string
-): Effect.Effect<readonly string[], never, DataSourceRepository> =>
+): Effect.Effect<readonly string[], never, DataSourceRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const repo = yield* DataSourceRepository
     return yield* rememberedForCaller(

@@ -8,6 +8,7 @@
 import { Context, Data } from 'effect'
 import type { UserMetadata } from '@/application/ports/contracts/user-metadata'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/table-repository'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
 import type { Effect } from 'effect'
 
@@ -102,12 +103,13 @@ export interface LiveRecordsQuery {
 /**
  * Activity Log Repository Port
  *
- * Provides type-safe database operations for activity logs.
+ * Provides type-safe database operations for activity logs: an entry is kept for
+ * the organisation of its record, and read within the reader's.
  * Implementation lives in infrastructure layer (activity-log-repository-live.ts).
  */
 export class ActivityLogRepository extends Context.Service<
   ActivityLogRepository,
-  {
+  WithinOrganization<{
     /** One page of the activity of the last year, admitted and filtered in the database. */
     readonly listPage: (
       query: ActivityLogPageQuery
@@ -133,5 +135,5 @@ export class ActivityLogRepository extends Context.Service<
       readonly ipAddress?: string
       readonly userAgent?: string
     }) => Effect.Effect<ActivityLog, ActivityLogDatabaseError>
-  }
+  }>
 >()('ActivityLogRepository') {}

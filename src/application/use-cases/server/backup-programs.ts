@@ -12,6 +12,7 @@ import {
   type BackupArchiveEntry,
   type BackupIoError,
 } from '@/application/ports/services/backup-workspace'
+import { isEnvironmentFileOfProject } from '@/domain/kernel/identity/left-out-path'
 import {
   BACKUP_FORMAT,
   BACKUP_FORMAT_VERSION,
@@ -28,6 +29,7 @@ import {
   type BackupManifestStorage,
 } from './backup-manifest'
 import { collectConfigEntries, toEntryPath } from './config-tree-entries'
+import { missingPostgresTool, unusablePostgresAddress } from './postgres-tools'
 
 /** Where the database lives, as the process environment resolved it. */
 export type BackupDatabaseSource =
@@ -196,12 +198,26 @@ const collectKeyEntries = (encryptionKey: BackupKeySource) =>
     return [{ path: KEY_ENTRY, bytes }]
   })
 
+/**
+ * Whether a file of the uploads folder is an environment file of the project,
+ * which that folder is or holds: never included. `projects` are the places of
+ * the project inside the uploads folder, none when it is elsewhere.
+ * An upload of that name, in a folder of its own, is kept like any other.
+ */
+const isProjectEnvironmentFile = (file: string, projects: readonly string[]): boolean =>
+  projects.some((place) => isEnvironmentFileOfProject(file, place))
+
 /** The uploads entries and the manifest's storage record. */
-const collectStorage = (storage: BackupStorageSource, database: BackupDatabaseSource) =>
+const collectStorage = ({ storage, database, configPath, workingDirectory }: BackupRequest) =>
   Effect.gen(function* () {
     const workspace = yield* BackupWorkspace
     if (storage.provider === 'local') {
-      const files = yield* workspace.listFiles(storage.directory)
+      const projects = (yield* Effect.forEach([dirname(configPath), workingDirectory], (project) =>
+        workspace.placesWithin(storage.directory, project)
+      )).flat()
+      const files = (yield* workspace.listFiles(storage.directory)).filter(
+        (file) => !isProjectEnvironmentFile(file, projects)
+      )
       const entries = yield* Effect.forEach(files, (file) =>
         Effect.map(workspace.readFileIfExists(join(storage.directory, file)), (bytes) => ({
           path: `${STORAGE_PREFIX}${file}`,
@@ -222,14 +238,13 @@ const collectStorage = (storage: BackupStorageSource, database: BackupDatabaseSo
 /** Refuse what cannot be backed up BEFORE anything is read or any connection opened. */
 const preflight = (database: BackupDatabaseSource) =>
   Effect.gen(function* () {
-    const workspace = yield* BackupWorkspace
-    if (database.dialect === 'postgres' && !(yield* workspace.hasExecutable('pg_dump'))) {
-      return yield* refuse(
-        'The PostgreSQL client tool pg_dump is not on PATH, so the database cannot be dumped',
-        "Install the PostgreSQL client tools (pg_dump and psql), then run 'sovrium backup' again."
-      )
+    if (database.dialect === 'postgres') {
+      const problem =
+        (yield* unusablePostgresAddress('backup', database.url)) ??
+        (yield* missingPostgresTool('backup'))
+      return problem === undefined ? undefined : yield* refuse(problem.reason, problem.guidance)
     }
-    if (database.dialect === 'sqlite' && database.path === ':memory:') {
+    if (database.path === ':memory:') {
       return yield* refuse(
         'The database is in memory and has nothing on disk to copy',
         'Point DATABASE_URL at a file, or leave it unset for the default SQLite file.'
@@ -286,7 +301,7 @@ export const createBackup = (
       request.outputPath ?? join(request.workingDirectory, defaultArchiveName(appName, request.now))
     return yield* withDatabaseEntry(request.database, archivePath, (database) =>
       Effect.gen(function* () {
-        const storage = yield* collectStorage(request.storage, request.database)
+        const storage = yield* collectStorage(request)
         const entries = [
           database,
           ...[...keyEntries, ...config.entries, ...storage.entries].map((entry) => ({

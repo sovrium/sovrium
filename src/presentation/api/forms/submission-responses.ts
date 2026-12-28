@@ -24,13 +24,17 @@ import {
 } from '@/application/use-cases/forms/submit-form-booking'
 import { CONSTRAINT_MESSAGES } from '@/domain/errors/constraint-violation-error'
 import { findConstraintViolation } from '@/domain/errors/driver-failure'
+import { writeOwnerGoneIn } from '@/domain/errors/organization-erasing-error'
 import { RecordEventDepthLimitError } from '@/domain/errors/record-event-depth-limit-error'
 import { ValidationError } from '@/domain/errors/validation-error'
+import { isJsonMediaType, mediaTypeOf } from '@/domain/kernel/format/media-type'
 import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { FORM_RETURN_PARAM } from '@/domain/models/app/forms/submission-ledger-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { FieldValidationError } from '@/presentation/api/middleware/validation'
+import { sanitizeError, statusOf } from '@/presentation/api/runtime/error-sanitizer'
+import { toErrorResponse } from '@/presentation/api/runtime/run-effect'
 import { timesUnavailable } from './booking-times-unavailable'
 import { valueRefusalOf } from './data-protection-refusal'
 import { renderSubmissionErrorHtml, respondValidation400 } from './submission-error-page'
@@ -290,11 +294,28 @@ const bookingUnanswered = (
     : c.html(renderSubmissionErrorHtml(named, '400 — validation failed'), 400)
 }
 
+/**
+ * A submission whose author's account, or whose organisation, is gone answers
+ * what every write answers then, status and words read off the one error road; a
+ * page reads the words.
+ */
+const respondOwnerGone = (c: Context, isJsonClient: boolean, failure: unknown): Response => {
+  if (isJsonClient) return toErrorResponse(c, failure)
+  const answer = sanitizeError(failure)
+  const status = statusOf(answer)
+  const page = renderSubmissionErrorHtml(
+    answer.message ?? answer.error,
+    `${String(status)} — ${answer.error}`
+  )
+  return c.html(page, status)
+}
+
 export function respondSubmissionFailure(
   c: Context,
   isJsonClient: boolean,
   failure: unknown
 ): Response {
+  if (writeOwnerGoneIn(failure)) return respondOwnerGone(c, isJsonClient, failure)
   if (failure instanceof FormNotFoundError) {
     return formNotFound(c)
   }
@@ -339,7 +360,7 @@ export function detectJsonClient(c: Context): boolean {
   const contentType = c.req.header('content-type') ?? ''
   const acceptHeader = c.req.header('accept') ?? ''
   return (
-    contentType.includes('application/json') ||
+    isJsonMediaType(mediaTypeOf(contentType)) ||
     (contentType.includes('multipart/form-data') && !acceptHeader.includes('text/html')) ||
     acceptHeader.includes('application/json')
   )

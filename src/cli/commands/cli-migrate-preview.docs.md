@@ -42,8 +42,9 @@ $ sovrium migrate app.yaml --check
 
 It reports the engine, the migration folder and the journal position, then a verdict. A current database reads `No pending migrations. This database is at the current schema.` Pending config changes are listed and read `Safe to migrate.` Both exit 0. A clean report means no known blocker was found, not that the migration will succeed.
 
-It exits 1 when the upgrade would abort or not start. Each case names the rows; nothing is repaired for you:
+It exits 1 when the upgrade would abort or not start. Each case names what stops it; nothing is repaired for you:
 
+- a PostgreSQL older than 15, with the version found: nothing else is checked, upgrade the database first;
 - duplicate account identities that a later uniqueness constraint cannot both keep: choose which survives;
 - duplicate OAuth client ids;
 - a rewritten released migration: a stored checksum that no longer matches the shipped file;

@@ -34,11 +34,13 @@ import { DatabaseError } from '@/infrastructure/database'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import { activityLogs as activityLogsPg } from '@/infrastructure/database/drizzle/schema/activity-log'
 import { activityLogs as activityLogsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/activity-log'
+import { InTransactionBody } from '@/infrastructure/database/drizzle/transaction-body-guard'
 import { logError } from '@/infrastructure/logging/logger'
+import { organizationBesideRecord } from '../statement/owned-rows'
 import { rowChangeEntries } from './row-change-entries'
+import type { TenantDatabase, TenantDialect } from '../statement/tenant-relation'
 import type { App } from '@/domain/models/app'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
-import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { PortableQueries } from '@/infrastructure/database/drizzle/portable-db'
 
 /**
@@ -83,7 +85,7 @@ const surfaceOf = (changes: ActivityEntry['changes']): Readonly<Record<string, s
   )
 
 /** The audit row of one entry. */
-const activityRow = (actor: Readonly<Session>, entry: ActivityEntry) => {
+const activityRow = (dialect: TenantDialect, actor: Readonly<Session>, entry: ActivityEntry) => {
   // Get table ID from app schema if available
   const table = entry.app?.tables?.find((t) => t.name === entry.tableName)
   return {
@@ -95,6 +97,8 @@ const activityRow = (actor: Readonly<Session>, entry: ActivityEntry) => {
     tableName: entry.tableName,
     tableId: table?.id ? String(table.id) : '1',
     recordId: entry.recordId,
+    // The entry is its record's organisation's, which wrote it.
+    ...organizationBesideRecord(dialect, entry.tableName),
     // The engine's hidden columns (hand colours, sheet summaries) are no field: no entry records them.
     changes: {
       // The surface a change was made through names itself (a form edit, a booking's link).
@@ -125,10 +129,10 @@ const ENTRIES_PER_INSERT = 500
 
 /** {@link insertActivityEntries}, once the entries of unaudited tables are dropped. */
 const insertAuditedEntries = (
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   actor: Readonly<Session>,
   entries: readonly ActivityEntry[]
-): Effect.Effect<void, never> => {
+): Effect.Effect<void, DatabaseError> => {
   const first = entries[0]
   if (first === undefined) return Effect.void
   const chunks = Array.from({ length: Math.ceil(entries.length / ENTRIES_PER_INSERT) }, (_, i) =>
@@ -137,7 +141,7 @@ const insertAuditedEntries = (
   return Effect.forEach(chunks, (chunk) =>
     Effect.tryPromise({
       try: async () => {
-        const rows = chunk.map((entry) => activityRow(actor, entry))
+        const rows = chunk.map((entry) => activityRow(dialect, actor, entry))
         const [only] = rows
         // A lone entry is inserted as a row, a batch as a multi-row INSERT.
         await (rows.length === 1 && only !== undefined
@@ -159,8 +163,13 @@ const insertAuditedEntries = (
     // `Effect.ignore(program.pipe(tapCause(…)))` the logging is just as real,
     // but it sits inside the swallow's argument rather than before it — which
     // reads to a reviewer, and to `sovrium/no-effect-swallow-without-log`, as an
-    // unlogged discard.
-    Effect.ignore
+    // unlogged discard. Inside an open transaction there is nothing to swallow:
+    // PostgreSQL refuses every statement after a failed one, so the write fails
+    // here, with its cause, and never later on a statement that is not at fault.
+    Effect.catch((failure) =>
+      Effect.flatMap(InTransactionBody, (inside) => (inside ? Effect.fail(failure) : Effect.void))
+    ),
+    Effect.asVoid
   )
 }
 
@@ -269,11 +278,13 @@ const recordsItsOwn = (own: Omit<ActivityEntry['changes'], 'before' | 'after'>):
  * sheet field as its version ({@link withSheetVersions}).
  */
 const insertActivityEntries = (
-  db: PortableDb,
+  database: TenantDatabase,
   actor: Readonly<Session>,
   entries: readonly ActivityEntry[]
-): Effect.Effect<void, never> =>
-  Effect.flatMap(auditedEntriesOf, (audited) => insertAuditedEntries(db, actor, audited(entries)))
+): Effect.Effect<void, DatabaseError> =>
+  Effect.flatMap(auditedEntriesOf, (audited) =>
+    insertAuditedEntries(database, actor, audited(entries))
+  )
 
 /** What the announcing scope keeps of entries, read once ({@link insertActivityEntries}). */
 const auditedEntriesOf = Effect.gen(function* () {
@@ -298,30 +309,37 @@ const auditedEntriesOf = Effect.gen(function* () {
  * it. Unlike {@link logActivity} a failure is the write's own (the
  * transaction cannot carry on past a failed statement).
  */
-export const activityEntryWriter: Effect.Effect<
-  (tx: Readonly<PortableQueries>, entry: ActivityEntry) => Promise<void>
-> = Effect.map(auditedEntriesOf, (audited) => async (tx, entry) => {
-  const [kept] = audited([entry])
-  if (kept !== undefined) await tx.insert(activityLogs).values(activityRow(entry.session, kept))
-})
+export const activityEntryWriter = (
+  dialect: TenantDialect
+): Effect.Effect<(tx: Readonly<PortableQueries>, entry: ActivityEntry) => Promise<void>> =>
+  Effect.map(auditedEntriesOf, (audited) => async (tx, entry) => {
+    const [kept] = audited([entry])
+    if (kept !== undefined)
+      await tx.insert(activityLogs).values(activityRow(dialect, entry.session, kept))
+  })
 
 /**
  * {@link activityEntryWriter} for the entries of a batch: one multi-row INSERT
  * per {@link ENTRIES_PER_INSERT} entries, on the batch's own transaction.
  */
-export const activityEntriesWriter: Effect.Effect<
+export const activityEntriesWriter = (
+  dialect: TenantDialect
+): Effect.Effect<
   (tx: Readonly<PortableQueries>, entries: readonly ActivityEntry[]) => Promise<void>
-> = Effect.map(auditedEntriesOf, (audited) => async (tx, entries) => {
-  const kept = audited(entries)
-  const chunks = Array.from({ length: Math.ceil(kept.length / ENTRIES_PER_INSERT) }, (_, i) =>
-    kept.slice(i * ENTRIES_PER_INSERT, (i + 1) * ENTRIES_PER_INSERT)
-  )
-  // One statement at a time: a transaction handle runs its statements in order.
-  await chunks.reduce<Promise<void>>(async (previous, chunk) => {
-    await previous
-    await tx.insert(activityLogs).values(chunk.map((entry) => activityRow(entry.session, entry)))
-  }, Promise.resolve())
-})
+> =>
+  Effect.map(auditedEntriesOf, (audited) => async (tx, entries) => {
+    const kept = audited(entries)
+    const chunks = Array.from({ length: Math.ceil(kept.length / ENTRIES_PER_INSERT) }, (_, i) =>
+      kept.slice(i * ENTRIES_PER_INSERT, (i + 1) * ENTRIES_PER_INSERT)
+    )
+    // One statement at a time: a transaction handle runs its statements in order.
+    await chunks.reduce<Promise<void>>(async (previous, chunk) => {
+      await previous
+      await tx
+        .insert(activityLogs)
+        .values(chunk.map((entry) => activityRow(dialect, entry.session, entry)))
+    }, Promise.resolve())
+  })
 
 /**
  * Common activity logging helper
@@ -337,9 +355,15 @@ export const activityEntriesWriter: Effect.Effect<
  * and records the cause, so the operation still cannot fail while the reason
  * stays visible. It taps the CAUSE rather than the error so a defect thrown
  * inside the promise is logged too, not just the mapped `DatabaseError`.
+ *
+ * Inside an open transaction (a form submission, a batch written as one) the
+ * failure is the write's own: the transaction cannot carry on past it.
  */
-export function logActivity(db: PortableDb, config: ActivityEntry): Effect.Effect<void, never> {
-  return insertActivityEntries(db, config.session, [config])
+export function logActivity(
+  database: TenantDatabase,
+  config: ActivityEntry
+): Effect.Effect<void, DatabaseError> {
+  return insertActivityEntries(database, config.session, [config])
 }
 
 /**
@@ -354,10 +378,14 @@ export function logActivity(db: PortableDb, config: ActivityEntry): Effect.Effec
  * wait for its own transaction.
  */
 export function logCommittedRowChanges(
-  db: PortableDb,
+  database: TenantDatabase,
   session: Readonly<Session>,
   changes: readonly CommittedRowChange[],
   acceptedProposals: Readonly<Record<string, readonly string[]>> = {}
-): Effect.Effect<void, never> {
-  return insertActivityEntries(db, session, rowChangeEntries(session, changes, acceptedProposals))
+): Effect.Effect<void, DatabaseError> {
+  return insertActivityEntries(
+    database,
+    session,
+    rowChangeEntries(session, changes, acceptedProposals)
+  )
 }

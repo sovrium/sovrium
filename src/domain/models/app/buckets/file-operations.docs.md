@@ -26,7 +26,7 @@ Every bucket takes uploads, serves downloads and deletes files at `/api/buckets/
 - `400`: no `file` field, an unsafe filename, or a type the bucket does not allow.
 - `401`: no session, where the bucket needs one. `404`: a role the bucket excludes.
 - `413`: over the bucket's or the global size cap. `507`: over the total-storage quota.
-- `404` for an unknown bucket, on every route.
+- `404` for an unknown bucket, on every route, to a signed-in caller. Signed out, an upload or a delete answers as for a bucket that exists: `401`.
 - A delete does not clear an attachment field pointing at the file. Remove the attachment from the record instead.
 
 ## Constraints on a chosen path

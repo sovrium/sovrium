@@ -31,6 +31,7 @@
  * | read model | 20 s (a `GET`) | 20 s |
  * | the three chat turns | none (always sent a message) | until the stream opens |
  * | realtime presence | none (streams at once) | none |
+ * | erasing a customer organisation | none (always sent its name) | none |
  *
  * The two bucket upload routes are the other exception: they own their BODY
  * phase (a stall limit and a ceiling of their own, `upload-deadline.ts`).
@@ -103,7 +104,8 @@ export interface RouteDeadline {
   readonly waitMs: (apiTimeoutMs: number) => number | undefined
   /**
    * The `/api/*` timeout layer's ceiling for the route, from arrival;
-   * `undefined` exempts it (a response that streams for long). Unused outside
+   * `undefined` exempts it (a response that streams for long, a write that
+   * finishes whoever waits for it). Unused outside
    * `/api/*`. `env` is the server's environment, for a ceiling an operator tunes.
    */
   readonly apiCeilingMs: (apiTimeoutMs: number, env: ProcessEnvShape) => number | undefined
@@ -166,6 +168,16 @@ export const ROUTE_DEADLINES: readonly RouteDeadline[] = [
   {
     name: 'realtime presence',
     matches: (path) => path.startsWith('/api/realtime/presence'),
+    waitMs: () => undefined,
+    apiCeilingMs: () => undefined,
+  },
+  // Erasing deletes every record and file of a customer, however many: it
+  // runs to its end whoever waits, so a deadline would only tell the
+  // administrator it failed while it goes on. It is always sent the name typed.
+  {
+    name: 'erasing a customer organisation',
+    method: 'POST',
+    matches: (path) => /^\/api\/admin\/organizations\/[^/]+\/erase$/.test(path),
     waitMs: () => undefined,
     apiCeilingMs: () => undefined,
   },

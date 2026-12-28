@@ -27,7 +27,7 @@
  * written: the caller prepares the store again once the database answers.
  */
 
-import { desc, eq, like } from 'drizzle-orm'
+import { desc, eq, like, sql } from 'drizzle-orm'
 import { Data, Effect } from 'effect'
 import { StorageError } from '@/application/ports/services/storage-service'
 import { collectCauseChain, driverErrorCodeOf } from '@/domain/errors/driver-failure'
@@ -206,7 +206,10 @@ const adoptPathRecords = (
       owed: await unlessUnmigrated(
         () =>
           client
-            .select({ store: owed.store })
+            // Whose file it was is carried too: a ledger without that column yet waits for the
+            // migration. Named with its table, since SQLite reads a bare quoted name it does
+            // not know as text instead of failing.
+            .select({ owner: sql`${owed}.${sql.identifier(owed.organizationId.name)}` })
             .from(owed)
             .limit(1)
             .then(() => true),

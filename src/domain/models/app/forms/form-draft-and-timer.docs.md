@@ -27,7 +27,7 @@ forms:
 ## Constraints on drafts
 
 - To visitors, a draft answers every address exactly as an unknown form does.
-- A signed-in admin previews it: every check runs, then nothing is kept, and the page says so. Other gates, such as a password, still apply.
+- A signed-in admin previews it: every check runs, then nothing is kept, and the page says so. Other gates, such as a password, still apply. With `auth.passkeys.requireForAdmin` on, the preview needs a session opened with a passkey.
 - An edit or resume link issued while the form was published answers `404`, and works again once it is published.
 - A page placing a draft with `formRef` draws nothing of it.
 

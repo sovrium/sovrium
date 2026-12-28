@@ -13,7 +13,8 @@
  * inlined, a TypeScript config evaluated, `$env` references kept as
  * references), the static files as `public/` and the seed files as `seed/` —
  * each listed in `manifest.json` with its sha256. The `.env` file and the
- * config sources never travel.
+ * config sources never travel, and an environment file, a data directory or a
+ * version control folder under `public/` or `seed/` is left out and named.
  *
  * This file reads the config and the environment and prints the result; the
  * order of the work and every refusal after validation live in the
@@ -23,8 +24,10 @@
 import { dirname, resolve } from 'node:path'
 import { Effect } from 'effect'
 import { createBundle } from '@/application/use-cases/server/bundle-programs'
+import { notCarriedNotices } from '@/cli/runtime/left-out-notice'
 import { refuseCommand } from '@/cli/runtime/run-command'
-import { BackupWorkspaceLive } from '@/infrastructure/filesystem/backup-workspace-live'
+import { serverFilesOf } from '@/cli/runtime/server-files'
+import { backupWorkspaceFor } from '@/infrastructure/filesystem/backup-workspace-live'
 import { formatBytes, inflect, printLine, printStderr } from '@/infrastructure/logging/cli-output'
 import { discoverConfigFile } from './app-prelude'
 import { appDatabaseEnv } from './app-prelude-record-counts'
@@ -102,8 +105,9 @@ export const buildValidatedBundle = async (request: BuildBundleRequest): Promise
       publicDirectory: resolvePublicDirectory(configPath),
       engineVersion: await getCurrentVersion(),
       env: await appDatabaseEnv(dirname(configPath), process.env),
+      serverFiles: await serverFilesOf(dirname(configPath)),
       now: new Date(),
-    }).pipe(Effect.provide(BackupWorkspaceLive), Effect.result)
+    }).pipe(Effect.provide(backupWorkspaceFor(dirname(configPath))), Effect.result)
   )
 
   if (result._tag === 'Failure') {
@@ -121,7 +125,7 @@ export const buildValidatedBundle = async (request: BuildBundleRequest): Promise
 
 /** Handle `sovrium bundle`. Exits 1 on any refusal; returns on success. */
 export const handleBundleCommand = async (options: BundleCommandOptions): Promise<void> => {
-  const { archivePath, archiveBytes, manifest } = await buildValidatedBundle({
+  const { archivePath, archiveBytes, manifest, leftOut } = await buildValidatedBundle({
     configFile: options.configFile,
     outputPath: options.outputPath,
     command: 'bundle',
@@ -130,4 +134,5 @@ export const handleBundleCommand = async (options: BundleCommandOptions): Promis
   printLine(
     `Bundle written to ${archivePath} (${inflect(manifest.entries.length, 'file')}, ${formatBytes(archiveBytes)}).`
   )
+  notCarriedNotices(leftOut).forEach(printLine)
 }

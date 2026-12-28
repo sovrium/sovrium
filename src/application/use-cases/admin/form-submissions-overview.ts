@@ -32,6 +32,7 @@ import {
   type FormSubmissionAdminItem,
   type FormSubmissionStatus,
 } from '@/domain/models/api/admin/forms/submissions-list'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { FormsBuildOutcome } from '@/application/use-cases/admin/forms-overview'
 
 // ─── Pure submission-item helpers ───────────────────────────────────────────
@@ -149,7 +150,7 @@ export const buildSubmissionsList = (
     readonly appliedQuery: string | null
   }>,
   AdminFormsDatabaseError,
-  AdminFormsRepository
+  AdminFormsRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminFormsRepository
@@ -248,7 +249,11 @@ export interface SubmissionDetailInput {
  */
 export const buildSubmissionDetail = (
   input: SubmissionDetailInput
-): Effect.Effect<SubmissionDetailOutcome, AdminFormsDatabaseError, AdminFormsRepository> =>
+): Effect.Effect<
+  SubmissionDetailOutcome,
+  AdminFormsDatabaseError,
+  AdminFormsRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* AdminFormsRepository
 
@@ -298,7 +303,7 @@ export const buildSubmissionsBulk = (
 ): Effect.Effect<
   FormsBuildOutcome<{ readonly items: readonly FormSubmissionAdminItem[] }>,
   AdminFormsDatabaseError,
-  AdminFormsRepository
+  AdminFormsRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AdminFormsRepository

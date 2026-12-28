@@ -4,7 +4,7 @@
 
 > Generated from the Sovrium schema by scripts/build/generate-skill-references.ts — do not edit. It carries no version on purpose: when it and the binary you run disagree, the binary is right.
 
-Every verb the `sovrium` binary dispatches (50), with its usage line and what it is for. `sovrium <verb> --help` prints the full options of one verb; `sovrium docs cli-api` is the manual section about them.
+Every verb the `sovrium` binary dispatches (51), with its usage line and what it is for. `sovrium <verb> --help` prints the full options of one verb; `sovrium docs cli-api` is the manual section about them.
 
 ## Verbs
 
@@ -37,6 +37,7 @@ Every verb the `sovrium` binary dispatches (50), with its usage line and what it
 | `mcp` | `sovrium mcp [--project <dir> \| --apps <file> [--app <id>]]` | Serve the config read tools to an AI client over stdio |
 | `migrate` | `sovrium migrate [config] [options]` | Bring the database schema forward, without booting |
 | `op` | `sovrium op <operation>` | Change the app by one edit operation (--json '<arguments>'; --list) |
+| `organizations` | `sovrium organizations list [config] [--json]`<br>`sovrium organizations create <name> [config] --owner <email>`<br>`sovrium organizations assign <id> [config]`<br>`sovrium organizations export <id> [config] --output <file>`<br>`sovrium organizations close <id> [config]`<br>`sovrium organizations erase <id> [config] [--yes]` | Customer organisations (list, create, assign, export, close, erase) |
 | `preview` | `sovrium preview [config] [--app <slug>] [options]`<br>`sovrium preview [config] --branch <name> [--seed] [--delete] [--ci]` | Share a preview of the app on your Sovrium cloud |
 | `refresh` | `sovrium refresh [config] [options]` | Recompute the materialized views, or one with --view <id> |
 | `reindex` | `sovrium reindex [config] [options]` | Rebuild the AI knowledge index from documents and tables |

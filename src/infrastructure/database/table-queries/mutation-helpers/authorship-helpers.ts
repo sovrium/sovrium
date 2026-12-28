@@ -8,7 +8,7 @@
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { getExistingColumnNames } from '@/infrastructure/database/sql/dialect-introspection'
 import { databaseTableName } from '../statement/validation'
-import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
+import type { TenantTransactionOn } from '../statement/tenant-relation'
 
 /**
  * Authorship field names used across the system
@@ -31,7 +31,7 @@ export const AUTHORSHIP_FIELDS = {
  * @returns Set of existing column names
  */
 async function checkAuthorshipColumns(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   columnNames: readonly string[]
 ): Promise<ReadonlySet<string>> {
@@ -67,7 +67,7 @@ function normalizeUserIdForDb(userId: string | undefined): string | null {
 export async function injectCreateAuthorship(
   fields: Readonly<Record<string, unknown>>,
   userId: string | undefined,
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string
 ): Promise<Record<string, unknown>> {
   // Check which authorship columns exist
@@ -103,7 +103,7 @@ export async function injectCreateAuthorship(
 export async function injectUpdateAuthorship(
   fields: Readonly<Record<string, unknown>>,
   userId: string | undefined,
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string
 ): Promise<Record<string, unknown>> {
   // Check if updated_by column exists
@@ -128,7 +128,10 @@ export async function injectUpdateAuthorship(
  * @param tableName - Table name
  * @returns True if deleted_by column exists
  */
-export async function hasDeletedByColumn(on: TransactionOn, tableName: string): Promise<boolean> {
+export async function hasDeletedByColumn(
+  on: TenantTransactionOn,
+  tableName: string
+): Promise<boolean> {
   const existingColumns = await checkAuthorshipColumns(on, tableName, [
     AUTHORSHIP_FIELDS.DELETED_BY,
   ])

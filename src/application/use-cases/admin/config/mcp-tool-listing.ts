@@ -71,7 +71,7 @@ export function buildMcpToolsResponse(
 ): McpToolsResponse {
   if (category === 'admin') {
     const tools: ReadonlyArray<McpToolListing> = options.exposeInternals
-      ? listAdminReadTools(app.name).map((tool) => ({
+      ? listAdminReadTools(app).map((tool) => ({
           ...tool,
           name: servedEngineToolName(tool.name),
           category: 'admin' as const,

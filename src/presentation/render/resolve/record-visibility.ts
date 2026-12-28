@@ -33,7 +33,8 @@
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { COMPONENT_LENGTH_RULES } from '@/domain/models/app/pages/components/component-types/component-xor-rules'
-import { satisfiesFieldCondition } from '@/domain/models/app/tables/condition-operators'
+import { satisfiesFieldCondition } from '@/domain/models/app/tables/condition-match-service'
+import { readRecordPath } from '@/domain/models/app/tables/record-path-service'
 import {
   componentField,
   componentFields,
@@ -79,14 +80,20 @@ function readRecordCondition(
  * A string child (raw text in a template) declares nothing and is never gated.
  * A gate on a presence flag (`_writeOnly.<field>`) reads the record's
  * `_writeOnly` block in the shared matcher, and draws under no operator when
- * the reader was given no flag for that field.
+ * the reader was given no flag for that field. A dotted field
+ * (`record.id`) reads the path a `$record.record.id` token walks.
  */
 export function isVisibleForRecord(
   node: object | string,
   record: Readonly<Record<string, unknown>>
 ): boolean {
   if (typeof node === 'string') return true
-  return satisfiesFieldCondition(readRecordCondition(node), record)
+  const condition = readRecordCondition(node)
+  const field = condition?.field
+  return satisfiesFieldCondition(
+    condition,
+    field?.includes('.') === true ? { ...record, [field]: readRecordPath(record, field) } : record
+  )
 }
 
 /**

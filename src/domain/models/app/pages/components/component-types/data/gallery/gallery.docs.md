@@ -55,7 +55,7 @@ pages:
 - `coverImage` shows the first image in an attachment field. A file that is not an image (a PDF, a Word document) is never a cover; a text field used as an image shows only an `http`/`https` address or a path on this site.
 - A card holds `text`, `badge`, `avatar`, `image` and `qr-code` children, inside a `flex` or a `grid` if you like. `hoverOverlay: { children }` draws over the card on hover.
 - `$record.<field>` reads from the card's record, and so does a template placed with `$ref`.
-- Refused by `sovrium validate`: a list, a table, a chart or any other data component in `galleryCard.children`. Link to a page that shows it. One a template brings in, or one in `hoverOverlay.children`, is left out with a warning naming where it is placed, and refused from 0.52.0.
+- Refused by `sovrium validate`: a list, a table, a chart or any other data component in `galleryCard.children`. Link to a page that shows it. One a template brings in, or one in `hoverOverlay.children`, is left out with a warning naming where it is placed, and refused from 0.53.0.
 - `visibility.record` on a child is read against each card's record. Every other gate (`roles`, `when`, `capability`) is judged once for the reader: a child it excludes is on no card.
 - `onClick` takes `{ type: navigate, path }` (the card becomes a link) or `{ action: openSheet, component }`. Refused: any other `onClick`; put richer actions in the sheet's footer. A path to another site or a script draws no link.
 

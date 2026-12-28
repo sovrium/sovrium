@@ -24,9 +24,12 @@
 
 import { and, asc, eq } from 'drizzle-orm'
 import { Effect } from 'effect'
+import { holdNamedPeople } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
+import { dialectOf } from '@/infrastructure/database/drizzle/layer'
 import { userAccess as userAccessPg } from '@/infrastructure/database/drizzle/schema/user-access'
 import { userAccess as userAccessSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/user-access'
+import { openOrganizationsAmong } from '@/infrastructure/database/organizations/organization-hold'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import {
   lockGrantsOfOn,
@@ -51,13 +54,22 @@ const inheritOne = async (
     readonly role: string
     readonly tableSlug: string
     readonly recordIds: readonly string[]
+    readonly organizationId: string | null
   }
 ): Promise<boolean> => {
   await lockGrantsOfOn(dialect, tx, { userId: grant.inviteeId, tableSlug: grant.tableSlug })
   const [held] = await tx
     .select({ id: userAccess.id })
     .from(userAccess)
-    .where(and(eq(userAccess.userId, grant.inviteeId), eq(userAccess.tableSlug, grant.tableSlug)))
+    .where(
+      and(
+        eq(userAccess.userId, grant.inviteeId),
+        eq(userAccess.tableSlug, grant.tableSlug),
+        grant.organizationId === null
+          ? undefined
+          : eq(userAccess.organizationId, grant.organizationId)
+      )
+    )
     .limit(1)
   if (held !== undefined) return false
   await tx.insert(userAccess).values({
@@ -66,6 +78,7 @@ const inheritOne = async (
     recordIds: [...grant.recordIds],
     role: grant.role,
     createdBy: grant.inviterId,
+    ...(grant.organizationId === null ? {} : { organizationId: grant.organizationId }),
   })
   return true
 }
@@ -118,12 +131,9 @@ export const inheritScopeAssignments = async (
       .orderBy(asc(userAccess.createdAt))
     if (inviterGrants.length === 0) return 0
 
-    const reachByTable = inviterGrants.reduce(
-      (reach, grant) =>
-        new Map(reach).set(grant.tableSlug, [
-          ...new Set([...(reach.get(grant.tableSlug) ?? []), ...grant.recordIds]),
-        ]),
-      new Map<string, readonly string[]>()
+    // One grant per scope table, and per organisation in an app serving several.
+    const reachByTable = Map.groupBy(inviterGrants, ({ tableSlug, organizationId }) =>
+      JSON.stringify([tableSlug, organizationId])
     )
     // Through the one transaction door (`withPromiseTransaction`): its span,
     // its transaction counter and the guard that refuses a body reaching the
@@ -132,10 +142,20 @@ export const inheritScopeAssignments = async (
       withPromiseTransaction(
         db,
         async (tx) => {
+          // An account gone meanwhile, hers or the inviter's, leaves nothing to inherit.
+          const people = [params.inviterId, params.inviteeId]
+          if (!(await holdNamedPeople({ tx, dialect: dialectOf(dialect) }, people))) return 0
           // One table after the other: a transaction's statements run in sequence.
           let written = 0
-          for (const [tableSlug, recordIds] of reachByTable) {
-            if (await inheritOne(dialect, tx, { ...params, tableSlug, recordIds })) written += 1
+          // A scope in an organisation being erased is inherited by nobody.
+          const named = [...new Set(inviterGrants.flatMap((grant) => grant.organizationId ?? []))]
+          const open = await openOrganizationsAmong(tx, dialectOf(dialect), named)
+          for (const [first, ...rest] of reachByTable.values()) {
+            const { tableSlug, organizationId } = first!
+            if (organizationId !== null && !open.has(organizationId)) continue
+            const recordIds = [...new Set([first!, ...rest].flatMap((grant) => grant.recordIds))]
+            const grant = { ...params, tableSlug, recordIds, organizationId }
+            if (await inheritOne(dialect, tx, grant)) written += 1
           }
           return written
         },

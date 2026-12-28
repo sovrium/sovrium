@@ -55,6 +55,7 @@ import designSystemStrings from './config/i18n/design-system'
 import developerStrings from './config/i18n/developers'
 import engineVoiceStrings from './config/i18n/engine-voice'
 import frStrings from './config/i18n/fr'
+import organizationStrings from './config/i18n/organizations'
 import signatureStrings from './config/i18n/signatures'
 import surfaceStrings from './config/i18n/surfaces'
 import acceptInvitation from './config/pages/accept-invitation'
@@ -124,6 +125,7 @@ export default {
         ...chromeStrings,
         ...consoleStrings,
         ...dataStrings,
+        ...organizationStrings,
         ...signatureStrings,
         ...developerStrings,
         ...commonStrings,

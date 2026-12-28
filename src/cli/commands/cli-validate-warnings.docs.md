@@ -30,6 +30,7 @@ tables:
 - **Muted text under 4.5:1 on its background**, per scheme, naming the colour, the ratio and which way to move it. A scheme declaring neither `background` nor `muted-foreground` is not measured.
 - **Sign-in on and no page at the sign-in path** (`auth.loginPage`, `/login` unless set), from `validate` and `start`, naming the path. The app still works: the engine serves its own sign-in page there. To brand it, declare a page at that path, or set `auth.loginPage` to the page that signs in.
 - **A session-authenticated webhook answering `Cache-Control: public` or `s-maxage`**, from `validate` and `start`. A shared cache could serve one person's answer to the next caller: declare `private`.
+- **A fixed file of a private bucket, in an app serving several organisations**, once for each page, shared component or step naming it. Staff alone read a file they put there: a customer finds nothing on the page, and a run she starts is refused the file. A page or a component only administrators see gets no warning. Make the bucket public, or name the file in a record of a shared table.
 
 ## Constraints on `$currentUser`
 

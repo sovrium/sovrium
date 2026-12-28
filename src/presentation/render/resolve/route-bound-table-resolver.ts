@@ -6,7 +6,12 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
-import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
+import { isTableOfCustomers } from '@/domain/models/app/auth/console-table-view-service'
+import { ORGANIZATION_RECORD_KEY } from '@/domain/models/app/auth/organizations-service'
+import {
+  resolveInterpreterString,
+  resolveTranslationPattern,
+} from '@/domain/models/app/languages/translation-resolver'
 import { normalizeRouteParamRef } from '@/domain/models/app/pages/route-param-ref'
 import {
   callerReaderFromSession,
@@ -287,11 +292,35 @@ function deriveColumns(
 
   const fields = columnFields(table, ctx)
   if (fields === undefined || fields.names.length === 0) return undefined
-  return fields.names.map((field) =>
+  const [first, ...rest] = fields.names.map((field) =>
     fields.presence.has(field)
       ? presenceColumn(field)
       : { field, editable: false, ...linkLabelOf(ctx.hostApp ?? ctx.app, table, field) }
   )
+  const whose = isTableOfCustomers(ctx.app.tables, tableName) ? [organizationColumn(ctx)] : []
+  return [first!, ...whose, ...rest]
+}
+
+/**
+ * Whose each record is, second in the grid of a table whose records belong to
+ * the app's customers: the name the records answer gives of its organisation
+ * (`organizations`), or the words of an erased one. No order nor filter of the
+ * grid's own compares a name the table does not hold.
+ */
+const organizationColumn = (ctx: ResolutionContext): Readonly<Record<string, unknown>> => {
+  const word = (key: string): string =>
+    resolveInterpreterString(
+      `organizations.records.${key}`,
+      ctx.lang,
+      (ctx.hostApp ?? ctx.app).languages
+    )
+  return {
+    field: ORGANIZATION_RECORD_KEY,
+    label: word('organization'),
+    editable: false,
+    _unordered: true,
+    valueLabels: { '': word('nameErased') },
+  }
 }
 
 /**

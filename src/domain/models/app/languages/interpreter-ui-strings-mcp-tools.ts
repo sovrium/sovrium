@@ -174,6 +174,14 @@ export const MCP_TOOL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string
     fr: 'lister les clients IA connectés',
   },
   'mcpTool.console.mcp_tools_list': { en: 'list MCP tools', fr: 'lister les outils MCP' },
+  'mcpTool.console.customer_organizations_get': {
+    en: 'read a customer organisation',
+    fr: 'lire une organisation cliente',
+  },
+  'mcpTool.console.customer_organizations_list': {
+    en: 'list customer organisations',
+    fr: 'lister les organisations clientes',
+  },
   'mcpTool.console.organisation_graph': {
     en: 'read the organisation chart',
     fr: 'lire l’organigramme',

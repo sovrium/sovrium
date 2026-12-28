@@ -12,7 +12,7 @@
  * check and the delete.
  */
 
-import { eq } from 'drizzle-orm'
+import { inArray } from 'drizzle-orm'
 import { Clock, Effect } from 'effect'
 import { StorageError, UNATTRIBUTED_BUCKET } from '@/application/ports/services/storage-service'
 import { areDifferentStores } from '@/domain/kernel/identity/store-identity'
@@ -58,17 +58,29 @@ export const rowAt = async (
   client: Readonly<PortableDb>,
   key: string,
   store?: string
-): Promise<'none' | 'settled' | 'claimed' | 'elsewhere'> => {
+): Promise<RowAtKey> => (await rowsAt(client, [key], store)).get(key) ?? 'none'
+
+/** What {@link rowAt} answers of a key. */
+export type RowAtKey = 'none' | 'settled' | 'claimed' | 'elsewhere'
+
+/** {@link rowAt} for each of `keys`, asked in one statement; a key that holds no row is absent. */
+export const rowsAt = async (
+  client: Readonly<PortableDb>,
+  keys: readonly string[],
+  store?: string
+): Promise<ReadonlyMap<string, RowAtKey>> => {
   const files = fileStorageMetadataTable()
   const rows = await client
-    .select({ provider: files.storageProvider, store: files.store })
+    .select({ key: files.key, provider: files.storageProvider, store: files.store })
     .from(files)
-    .where(eq(files.key, key))
-    .limit(1)
-  const row = rows[0]
-  if (row === undefined) return 'none'
-  if (row.provider.startsWith(CLAIM_PROVIDER_PREFIX)) return 'claimed'
-  return store !== undefined && areDifferentStores(row.store, store) ? 'elsewhere' : 'settled'
+    .where(inArray(files.key, [...keys]))
+  return new Map(
+    rows.map((row): readonly [string, RowAtKey] => {
+      if (row.provider.startsWith(CLAIM_PROVIDER_PREFIX)) return [row.key, 'claimed']
+      const elsewhere = store !== undefined && areDifferentStores(row.store, store)
+      return [row.key, elsewhere ? 'elsewhere' : 'settled']
+    })
+  )
 }
 
 /**
@@ -76,8 +88,7 @@ export const rowAt = async (
  * claim is a write in flight, and a row gone by the time it is read is a
  * delete in flight, so the delete stays owed and the next pass decides.
  */
-const ownerOf = (row: 'none' | 'settled' | 'claimed' | 'elsewhere'): GuardedByteDelete =>
-  row === 'settled' ? 'held' : 'busy'
+const ownerOf = (row: RowAtKey): GuardedByteDelete => (row === 'settled' ? 'held' : 'busy')
 
 /** The key a guarded delete is for, its delete, and the instant it looks at holds. */
 interface ForeignRowDelete {
@@ -166,7 +177,8 @@ export const deleteBytesUnlessHeld = (
     const now = yield* Clock.currentTimeMillis
     const token = yield* Effect.sync(() => crypto.randomUUID())
     const marker = claimProviderOf(store.provider, token)
-    const claim: CatalogClaim = { key, provider: store.provider, marker }
+    // Never sent, so it owes nothing on release: it names nobody.
+    const claim: CatalogClaim = { key, provider: store.provider, marker, organizationId: null }
     const hold = { key, mimeType: 'application/octet-stream', size: 0, storageProvider: marker }
     const takeClaim = attemptStorage(() =>
       insertFileMetadataOnly(db, { ...hold, bucket: UNATTRIBUTED_BUCKET })

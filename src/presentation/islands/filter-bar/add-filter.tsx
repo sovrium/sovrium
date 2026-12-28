@@ -5,13 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   FILTER_BAR_ADD_CLASSES,
   FILTER_BAR_ADD_ROW_CLASSES,
   FILTER_BAR_ANCHOR_CLASSES,
   FILTER_BAR_COMBINE_CLASSES,
-  FILTER_BAR_POPOVER_PLACEMENT_CLASSES,
   FILTER_BAR_REMOVE_CLASSES,
   FILTER_BAR_RESET_CLASSES,
   FILTER_BAR_ROW_GROUP_CLASSES,
@@ -28,9 +27,9 @@ import {
   WITHIN_WINDOWS,
   withinLabel,
 } from '@/presentation/design/filter-expression'
-import { computePopoverContentClasses } from '../overlays/popover-default-classes'
 import { placementAttributes, useInViewPlacement } from '../parts/in-view-placement'
 import { AddGlyph } from './add-glyph'
+import { barPopoverClasses, useLazyPanel } from './bar-popover'
 import { operatorsOf } from './filter-rows'
 import type { OfferedField, RowClasses, RowWords } from './condition-builder'
 import type FilterRowsPanelOf from './filter-rows-panel'
@@ -57,35 +56,8 @@ const loadRowsPanel = (): Promise<RowsPanel> => {
   return rowsPanelChunk
 }
 
-/**
- * The rows panel once loaded, and `warm`, which asks for it: on pointing at or
- * focusing « Add filter », and on opening it. Nothing is fetched at mount.
- */
-function useRowsPanel(): { readonly panel: RowsPanel | undefined; readonly warm: () => void } {
-  const [panel, setPanel] = useState<RowsPanel | undefined>(undefined)
-  const alive = useRef(true)
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-    }
-  }, [])
-  const warm = useCallback(() => {
-    void loadRowsPanel().then((loaded) => {
-      if (alive.current) setPanel(() => loaded)
-    })
-  }, [])
-  return { panel, warm }
-}
-
-// Without the popover's side slide: the panel is placed by the engine, not by a
-// positioner, and grows from the edge facing its button (`--transform-origin`,
-// set with its side), so that edge sits at its gap from the first frame. As wide
-// as a row needs rather than the popover's own width, never wider than the screen.
-const POPOVER_CLASSES = `${computePopoverContentClasses()
-  .split(' ')
-  .filter((token) => !token.includes(':slide-in-from-') && token !== 'w-72')
-  .join(' ')} ${FILTER_BAR_ROWS_PANEL_WIDTH_CLASSES} ${FILTER_BAR_POPOVER_PLACEMENT_CLASSES}`
+// As wide as a row needs rather than the popover's own width, never wider than the screen.
+const POPOVER_CLASSES = barPopoverClasses(FILTER_BAR_ROWS_PANEL_WIDTH_CLASSES)
 
 /**
  * The panel's classes, handed to its chunk so it shares no module with the
@@ -256,7 +228,7 @@ export function AddFilter({
   /** The bar's buttons' classes, resolved by the server. */
   readonly drawn?: Readonly<Record<string, string>> | undefined
 }): ReactElement {
-  const { panel: FilterRowsPanel, warm } = useRowsPanel()
+  const { panel: FilterRowsPanel, warm } = useLazyPanel(loadRowsPanel)
   const { toggleOpen } = state
   const open = useCallback(() => {
     warm()

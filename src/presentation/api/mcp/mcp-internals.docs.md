@@ -19,10 +19,12 @@ The arguments of a raw list:
 ## Constraints on reading
 
 - Admins only, by default. Members and viewers are never offered them, and a call by name is refused. Prefer an admin read where one exists: it answers a redacted body and writes its audit event.
+- In an app serving organisations, a key or a connection answers the rows of its own organisation alone. A table whose rows carry none, such as `auth.user`, and an admin read of the whole app, such as the accounts, are not offered to it and answer `-32601 Tool not found`.
 - A raw list answers newest first. `limit`: rows per page, `1` to `1000`, default `50`. `after`: the `id` of the last row of the previous page; an empty page is the end.
 - `since`: an ISO 8601 instant, keeping rows whose time column is at or after it. Refused on a table with no time column, or when it is not an instant.
 - `where`: `column: value` pairs, each an equality, all of which must hold. A column the rows do not answer, withheld or unknown, is refused with the same message.
 - A `where` value its column cannot hold is refused as invalid arguments, repeating neither value nor column. A flag takes `true` or `false` (`0` or `1` too on SQLite), a number column a number or numeric string, a text column a string or number. `null` matches an empty value. A JSON column cannot be filtered.
+- A `where` on an error that shows `***` answers no row. Filter on `status` instead.
 - A time column takes a date-time with a zone (`Z` or `+02:00`) or a bare date read as midnight UTC; a time without a zone, or an epoch number, is refused. The match is exact to the millisecond, so ask a window with `since`.
 - Times come back as UTC instants with milliseconds (`2026-03-14T09:30:00.125Z`) on both engines; a time copied from an answer finds its row again in `where`.
 

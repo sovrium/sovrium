@@ -39,7 +39,7 @@ automations:
 ## Constraints
 
 - The output is the object itself: `{{steps.parseInvoice.total}}`, and `{{steps.parseInvoice.lines}}` for a `loop/each`.
-- It is always asked with temperature 0, so the same text gives the same object.
+- It is always asked with temperature 0 (with none on a model that refuses one), so the same text gives the same object.
 - `schema` must be full JSON Schema (`type: object`, `properties`). A bare property map is not.
 - A reply that is not a JSON object fails with `parse_error`; no half-extracted field reaches a later step. A `retry` policy asks again.
 - The answer budget is 128 tokens plus 64 per declared property (the `items` properties for a list), at most 4096. A very wide schema can run out of it: split the extraction in two steps.

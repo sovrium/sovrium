@@ -1,0 +1,746 @@
+{
+  "id": "dashboard-data-organization",
+  "name": "dashboard-data-organization",
+  "path": "/organizations/:id",
+  "meta": {
+    "title": "$t:admin.meta.organization"
+  },
+  "requires": ["auth.organizations"],
+  "dataSource": {
+    "system": {
+      "endpoint": "/api/admin/organizations/:id",
+      "param": "id",
+      "recordKey": "organization"
+    }
+  },
+  "components": [
+    {
+      "component": "console-shell",
+      "key": "container-1",
+      "vars": {
+        "bodyClass": "flex min-w-0 flex-1 flex-col gap-6 px-4 py-4 lg:px-6 md:py-6"
+      },
+      "slots": {
+        "trail": [
+          {
+            "type": "breadcrumb",
+            "separator": "›",
+            "props": {
+              "id": "organization-breadcrumb",
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "data-testid": "breadcrumb"
+            },
+            "derive": "path",
+            "home": {
+              "label": "$app.label"
+            },
+            "labels": {
+              "organizations": "$t:admin.crumb.organizations"
+            },
+            "currentLabel": "$record.nameLabel"
+          },
+          {
+            "component": "console-header-end",
+            "key": "chrome-end"
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "link",
+          "key": "organization-back-link",
+          "props": {
+            "href": "/organizations",
+            "className": "inline-flex min-h-6 w-fit items-center gap-2 text-sm font-medium text-foreground no-underline hover:underline underline-offset-4",
+            "data-testid": "organization-back-link"
+          },
+          "children": [
+            {
+              "type": "icon",
+              "props": {
+                "name": "arrow-left",
+                "size": 20,
+                "aria-hidden": "true"
+              }
+            },
+            {
+              "type": "text",
+              "element": "span",
+              "content": "$t:admin.common.back.organizations"
+            }
+          ]
+        },
+        {
+          "type": "container",
+          "key": "organization-header",
+          "element": "header",
+          "props": {
+            "id": "organization-header",
+            "className": "flex min-w-0 flex-col gap-1"
+          },
+          "children": [
+            {
+              "type": "text",
+              "element": "h1",
+              "props": {
+                "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight break-words"
+              },
+              "content": "$record.nameLabel"
+            }
+          ]
+        },
+        {
+          "type": "container",
+          "key": "facts-region",
+          "element": "section",
+          "props": {
+            "aria-label": "$t:admin.organizations.facts.region",
+            "className": "rounded-xl ring-1 ring-foreground/10"
+          },
+          "children": [
+            {
+              "type": "container",
+              "key": "facts",
+              "element": "div",
+              "props": {
+                "id": "organization-facts",
+                "className": "flex flex-wrap gap-x-8 gap-y-4 px-4 py-3"
+              },
+              "children": [
+                {
+                  "type": "description-list",
+                  "layout": "stacked",
+                  "props": {
+                    "className": "sm:w-auto sm:[&_dl>div]:min-w-24 [&_dd]:break-words"
+                  },
+                  "items": [
+                    {
+                      "term": "$t:admin.organizations.state",
+                      "detail": "$record.statusLabel"
+                    },
+                    {
+                      "term": "$t:admin.organizations.people",
+                      "detail": "$record.memberCount"
+                    },
+                    {
+                      "term": "$t:admin.organizations.owners",
+                      "detail": "$record.ownerCount"
+                    },
+                    {
+                      "term": "$t:admin.organizations.opened",
+                      "detail": "$record.createdAt",
+                      "format": "long-date"
+                    }
+                  ]
+                },
+                {
+                  "type": "description-list",
+                  "layout": "stacked",
+                  "visibility": {
+                    "record": {
+                      "field": "closedAt",
+                      "isNotEmpty": true
+                    }
+                  },
+                  "props": {
+                    "className": "sm:w-auto sm:[&_dl>div]:min-w-24 [&_dd]:break-words"
+                  },
+                  "items": [
+                    {
+                      "term": "$t:admin.organizations.closed",
+                      "detail": "$record.closedAt",
+                      "format": "long-date"
+                    }
+                  ]
+                },
+                {
+                  "type": "description-list",
+                  "layout": "stacked",
+                  "visibility": {
+                    "record": {
+                      "field": "record.id",
+                      "isNotEmpty": true
+                    }
+                  },
+                  "props": {
+                    "className": "min-w-0 sm:w-auto [&_a]:h-auto [&_a]:max-w-full [&_a]:p-0 [&_a]:text-sm [&_a]:whitespace-normal [&_a]:text-foreground [&_a]:underline"
+                  },
+                  "items": [
+                    {
+                      "term": "$t:admin.organizations.record",
+                      "detail": "",
+                      "action": {
+                        "label": "$record.record.title",
+                        "href": "/records/$record.record.table/$record.record.id"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "container",
+          "key": "organization-standing",
+          "element": "div",
+          "props": {
+            "id": "organization-standing",
+            "className": "contents"
+          },
+          "children": [
+            {
+              "type": "text",
+              "element": "p",
+              "visibility": {
+                "record": {
+                  "field": "status",
+                  "eq": "erased"
+                }
+              },
+              "props": {
+                "className": "text-muted-foreground max-w-3xl text-sm"
+              },
+              "content": "$t:admin.organizations.erasedNote"
+            },
+            {
+              "type": "container",
+              "key": "ownerless",
+              "element": "div",
+              "visibility": {
+                "record": {
+                  "field": "status",
+                  "eq": "open"
+                }
+              },
+              "props": {
+                "className": "contents"
+              },
+              "children": [
+                {
+                  "type": "container",
+                  "key": "ownerless-open",
+                  "element": "div",
+                  "visibility": {
+                    "record": {
+                      "field": "ownerCount",
+                      "eq": 0
+                    }
+                  },
+                  "props": {
+                    "className": "contents"
+                  },
+                  "children": [
+                    {
+                      "type": "container",
+                      "key": "ownerless-choose",
+                      "element": "div",
+                      "visibility": {
+                        "when": "authenticated",
+                        "capability": "administer-accounts",
+                        "record": {
+                          "field": "memberCount",
+                          "neq": 0
+                        }
+                      },
+                      "props": {
+                        "className": "flex gap-3 rounded-xl px-4 py-3 ring-1 ring-foreground/10"
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "props": {
+                            "name": "circle-alert",
+                            "size": 16,
+                            "aria-hidden": "true",
+                            "className": "mt-0.5 shrink-0"
+                          }
+                        },
+                        {
+                          "type": "container",
+                          "key": "ownerless-choose-words",
+                          "element": "div",
+                          "props": {
+                            "className": "flex min-w-0 flex-col gap-1"
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "element": "p",
+                              "props": {
+                                "className": "text-foreground text-sm font-medium"
+                              },
+                              "content": "$t:admin.organizations.noOwner"
+                            },
+                            {
+                              "type": "text",
+                              "element": "p",
+                              "props": {
+                                "className": "text-muted-foreground max-w-3xl text-sm"
+                              },
+                              "content": "$t:admin.organizations.noOwner.choose"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "container",
+                      "key": "ownerless-nobody",
+                      "element": "div",
+                      "visibility": {
+                        "record": {
+                          "field": "memberCount",
+                          "eq": 0
+                        }
+                      },
+                      "props": {
+                        "className": "flex gap-3 rounded-xl px-4 py-3 ring-1 ring-foreground/10"
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "props": {
+                            "name": "circle-alert",
+                            "size": 16,
+                            "aria-hidden": "true",
+                            "className": "mt-0.5 shrink-0"
+                          }
+                        },
+                        {
+                          "type": "container",
+                          "key": "ownerless-nobody-words",
+                          "element": "div",
+                          "props": {
+                            "className": "flex min-w-0 flex-col gap-1"
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "element": "p",
+                              "props": {
+                                "className": "text-foreground text-sm font-medium"
+                              },
+                              "content": "$t:admin.organizations.noOwner"
+                            },
+                            {
+                              "type": "text",
+                              "element": "p",
+                              "props": {
+                                "className": "text-muted-foreground max-w-3xl text-sm"
+                              },
+                              "content": "$t:admin.organizations.noOwner.nobody"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "container",
+          "key": "people-region",
+          "element": "section",
+          "visibility": {
+            "when": "authenticated"
+          },
+          "props": {
+            "aria-label": "$t:admin.organizations.people",
+            "className": "flex flex-col gap-3"
+          },
+          "children": [
+            {
+              "type": "text",
+              "element": "h2",
+              "props": {
+                "className": "text-foreground text-lg font-semibold tracking-tight"
+              },
+              "content": "$t:admin.organizations.people"
+            },
+            {
+              "type": "table",
+              "props": {
+                "id": "organization-people",
+                "aria-label": "$t:admin.organizations.people"
+              },
+              "dataSource": {
+                "system": {
+                  "endpoint": "/api/admin/organizations/$param.id/members",
+                  "rowsKey": "members",
+                  "idKey": "id",
+                  "totalKey": "total"
+                }
+              },
+              "columns": [
+                {
+                  "field": "nameLabel",
+                  "label": "$t:admin.common.name",
+                  "truncate": true,
+                  "width": 220
+                },
+                {
+                  "field": "email",
+                  "label": "$t:admin.common.email",
+                  "width": 280
+                },
+                {
+                  "field": "role",
+                  "label": "$t:admin.common.role",
+                  "width": 120,
+                  "valueLabels": {
+                    "owner": "$t:admin.organizations.role.owner",
+                    "member": "$t:admin.organizations.role.member"
+                  }
+                },
+                {
+                  "field": "joinedAt",
+                  "label": "$t:admin.organizations.joined",
+                  "format": "long-date",
+                  "width": 150
+                },
+                {
+                  "type": "actions",
+                  "label": "",
+                  "actions": [
+                    {
+                      "label": "$t:admin.organizations.makeOwner",
+                      "variant": "secondary",
+                      "visibleWhen": {
+                        "field": "mayBecomeOwner",
+                        "eq": true
+                      },
+                      "confirm": {
+                        "title": "$t:admin.organizations.makeOwner.ask",
+                        "message": "$t:admin.organizations.makeOwner.message",
+                        "role": "alertdialog",
+                        "confirmLabel": "$t:admin.organizations.makeOwner",
+                        "cancelLabel": "$t:admin.common.cancel"
+                      },
+                      "action": {
+                        "type": "fetch",
+                        "url": "/api/organizations/$param.id/members/$record.id",
+                        "method": "PATCH",
+                        "body": {
+                          "role": "owner"
+                        },
+                        "onSuccess": {
+                          "type": "toast",
+                          "variant": "success",
+                          "message": "$t:admin.organizations.makeOwner.done"
+                        },
+                        "onError": {
+                          "type": "toast",
+                          "variant": "destructive",
+                          "message": "$t:admin.organizations.makeOwner.failed"
+                        }
+                      }
+                    }
+                  ],
+                  "capability": "administer-accounts"
+                }
+              ],
+              "emptyMessage": "$t:admin.organizations.people.empty",
+              "pagination": {
+                "pageSize": 25
+              },
+              "countLabel": {
+                "one": "$t:admin.count.people.one",
+                "other": "$t:admin.count.people.other"
+              },
+              "phoneLayout": "rows",
+              "rowActions": {
+                "display": "inline"
+              }
+            }
+          ]
+        },
+        {
+          "type": "container",
+          "key": "acts-region",
+          "element": "div",
+          "visibility": {
+            "when": "authenticated",
+            "capability": "administer-accounts"
+          },
+          "props": {
+            "className": "flex flex-col gap-3"
+          },
+          "children": [
+            {
+              "type": "container",
+              "key": "acts",
+              "element": "div",
+              "props": {
+                "id": "organization-acts",
+                "className": "contents"
+              },
+              "children": [
+                {
+                  "type": "container",
+                  "key": "acts-section",
+                  "element": "section",
+                  "visibility": {
+                    "record": {
+                      "field": "status",
+                      "neq": "erased"
+                    }
+                  },
+                  "props": {
+                    "aria-label": "$t:admin.organizations.acts",
+                    "className": "flex flex-col gap-3"
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "element": "h2",
+                      "props": {
+                        "className": "text-foreground text-lg font-semibold tracking-tight"
+                      },
+                      "content": "$t:admin.organizations.acts"
+                    },
+                    {
+                      "type": "container",
+                      "key": "acts-box",
+                      "element": "div",
+                      "props": {
+                        "className": "rounded-xl ring-1 ring-destructive/40"
+                      },
+                      "children": [
+                        {
+                          "type": "container",
+                          "key": "act-close-body",
+                          "element": "div",
+                          "visibility": {
+                            "record": {
+                              "field": "status",
+                              "eq": "open"
+                            }
+                          },
+                          "props": {
+                            "className": "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border px-4 py-3 first:border-t-0"
+                          },
+                          "children": [
+                            {
+                              "type": "container",
+                              "key": "act-close-body-words",
+                              "element": "div",
+                              "props": {
+                                "className": "flex min-w-0 flex-1 basis-60 flex-col gap-1"
+                              },
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "element": "p",
+                                  "props": {
+                                    "className": "text-foreground text-sm font-medium"
+                                  },
+                                  "content": "$t:admin.organizations.close.line"
+                                },
+                                {
+                                  "type": "text",
+                                  "element": "p",
+                                  "props": {
+                                    "className": "text-muted-foreground text-sm"
+                                  },
+                                  "content": "$t:admin.organizations.close.body"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "button",
+                              "label": "$t:admin.organizations.close",
+                              "variant": "destructive",
+                              "props": {
+                                "type": "button"
+                              },
+                              "confirm": {
+                                "title": "$t:admin.organizations.close.ask",
+                                "message": "$t:admin.organizations.close.message",
+                                "role": "alertdialog",
+                                "input": {
+                                  "label": "$t:admin.organizations.typeName",
+                                  "matchValue": "$record.name"
+                                },
+                                "confirmLabel": "$t:admin.organizations.close.confirm",
+                                "cancelLabel": "$t:admin.common.cancel"
+                              },
+                              "action": {
+                                "type": "fetch",
+                                "url": "/api/admin/organizations/$record.id/close",
+                                "method": "POST",
+                                "pendingLabel": "$t:admin.organizations.close.pending",
+                                "body": {
+                                  "name": "$record.name"
+                                },
+                                "onSuccess": {
+                                  "type": "toast",
+                                  "variant": "success",
+                                  "message": "$t:admin.organizations.close.done"
+                                },
+                                "onError": {
+                                  "status": {
+                                    "target": "organization-refusal",
+                                    "message": "$response.message"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "container",
+                          "key": "act-erase-body-open",
+                          "element": "div",
+                          "visibility": {
+                            "record": {
+                              "field": "status",
+                              "eq": "open"
+                            }
+                          },
+                          "props": {
+                            "className": "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border px-4 py-3 first:border-t-0"
+                          },
+                          "children": [
+                            {
+                              "type": "container",
+                              "key": "act-erase-body-open-words",
+                              "element": "div",
+                              "props": {
+                                "className": "flex min-w-0 flex-1 basis-60 flex-col gap-1"
+                              },
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "element": "p",
+                                  "props": {
+                                    "className": "text-foreground text-sm font-medium"
+                                  },
+                                  "content": "$t:admin.organizations.erase.line"
+                                },
+                                {
+                                  "type": "text",
+                                  "element": "p",
+                                  "props": {
+                                    "className": "text-muted-foreground text-sm"
+                                  },
+                                  "content": "$t:admin.organizations.erase.bodyOpen"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "button",
+                              "label": "$t:admin.organizations.erase",
+                              "variant": "destructive",
+                              "props": {
+                                "type": "button",
+                                "disabled": true
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "container",
+                          "key": "act-erase-body",
+                          "element": "div",
+                          "visibility": {
+                            "record": {
+                              "field": "status",
+                              "eq": "closed"
+                            }
+                          },
+                          "props": {
+                            "className": "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border px-4 py-3 first:border-t-0"
+                          },
+                          "children": [
+                            {
+                              "type": "container",
+                              "key": "act-erase-body-words",
+                              "element": "div",
+                              "props": {
+                                "className": "flex min-w-0 flex-1 basis-60 flex-col gap-1"
+                              },
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "element": "p",
+                                  "props": {
+                                    "className": "text-foreground text-sm font-medium"
+                                  },
+                                  "content": "$t:admin.organizations.erase.line"
+                                },
+                                {
+                                  "type": "text",
+                                  "element": "p",
+                                  "props": {
+                                    "className": "text-muted-foreground text-sm"
+                                  },
+                                  "content": "$t:admin.organizations.erase.body"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "button",
+                              "label": "$t:admin.organizations.erase",
+                              "variant": "destructive",
+                              "props": {
+                                "type": "button"
+                              },
+                              "confirm": {
+                                "title": "$t:admin.organizations.erase.ask",
+                                "message": "$t:admin.organizations.erase.message",
+                                "role": "alertdialog",
+                                "input": {
+                                  "label": "$t:admin.organizations.typeName",
+                                  "matchValue": "$record.name"
+                                },
+                                "confirmLabel": "$t:admin.organizations.erase.confirm",
+                                "cancelLabel": "$t:admin.common.cancel"
+                              },
+                              "action": {
+                                "type": "fetch",
+                                "url": "/api/admin/organizations/$record.id/erase",
+                                "method": "POST",
+                                "pendingLabel": "$t:admin.organizations.erase.pending",
+                                "body": {
+                                  "name": "$record.name"
+                                },
+                                "onSuccess": {
+                                  "type": "toast",
+                                  "variant": "success",
+                                  "message": "$t:admin.organizations.erase.done"
+                                },
+                                "onError": {
+                                  "status": {
+                                    "target": "organization-refusal",
+                                    "message": "$response.message"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "element": "p",
+              "props": {
+                "id": "organization-refusal",
+                "className": "text-destructive max-w-3xl text-sm empty:hidden"
+              },
+              "content": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

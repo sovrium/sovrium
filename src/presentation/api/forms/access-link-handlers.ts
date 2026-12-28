@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import {
   autosaveFormDraftProgram,
   autosavesDrafts,
@@ -62,7 +63,7 @@ import {
 import type { ReadTableAsCaller } from '@/application/ports/services/page-renderer'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
 
 /**
@@ -72,8 +73,10 @@ import type { Context } from 'hono'
  * kept — exactly as on a first submission.
  */
 export interface SubmissionRequestReaders {
-  /** The body, or the refusal of a multipart one that could not be read whole. */
-  readonly read: (c: Context, isJsonClient: boolean) => Promise<Record<string, unknown> | Response>
+  /** The body, or the refusal of a multipart one: not read whole, or a file `offered` does not take. */
+  readonly read: (
+    ...request: readonly [c: Context, app: App, offered: Readonly<Form>, isJsonClient: boolean]
+  ) => Promise<Record<string, unknown> | Response>
   readonly readTableAsCaller: ((c: Context) => ReadTableAsCaller) | undefined
 }
 
@@ -156,7 +159,10 @@ export const reopenAt = (
 export const handleGetEditPage = <E>(
   c: Context,
   app: App,
-  respond: (form: Readonly<Form>, link: FormLinkState) => Effect.Effect<Response, E, DomainServices>
+  respond: (
+    form: Readonly<Form>,
+    link: FormLinkState
+  ) => Effect.Effect<Response, E, RequestServices>
 ): Promise<Response> =>
   runFormProgram(
     c,
@@ -215,6 +221,7 @@ const uploadedEditBody = (
  * `PUT /api/forms/:name/submissions/edit/:token` (and `POST`, which a native
  * form can send) — save an edit. Refused like a first submission; an unknown
  * or expired link, or a form without `editAfterSubmit`, answers the one 404.
+ * The files stored for an edit that is not kept are removed.
  */
 export const handleEditSubmission = (
   c: Context,
@@ -237,15 +244,12 @@ export const handleEditSubmission = (
       const tokenHash = hashAccessToken(c.req.param('token') ?? '')
       const uploaded = yield* uploadedEditBody(c, {
         ...{ app, declared: form, offered, tokenHash, session, isJsonClient },
-        body: yield* awaitForm(() => readers.read(c, isJsonClient)),
+        body: yield* awaitForm(() => readers.read(c, app, offered, isJsonClient)),
       })
       if (uploaded instanceof Response) return uploaded
       const result = yield* Effect.result(
         forgettingImageVariants(editFormSubmissionProgram)({
-          app,
-          formName: form.name,
-          form: offered,
-          tokenHash,
+          ...{ app, formName: form.name, form: offered, tokenHash, editor: session },
           body: uploaded,
           lang: c.req.query('lang'),
         })
@@ -256,7 +260,7 @@ export const handleEditSubmission = (
       }
       if (!isJsonClient) return c.redirect(resolveSubmitRedirectTarget(c), 303)
       return shapedJson(c, result.success, submissionEditResponseSchema)
-    })
+    }).pipe(removingFilesOfRefusedWrite)
   )
 
 /** Read a draft request: an address and the answers so far, each of the expected kind. */
@@ -287,7 +291,11 @@ export const handlePostDraft = (
       const { decision, session } = yield* evaluateFormAccessForRequest(c, form, app)
       const denied = denyFormAccess(c, form.name, decision, 'json')
       if (denied !== undefined) return yield* awaitForm(() => denied)
-      const body = yield* awaitForm(() => readers.read(c, true))
+      const offered = yield* formForCaller(c, app, form, {
+        session,
+        read: readers.readTableAsCaller,
+      })
+      const body = yield* awaitForm(() => readers.read(c, app, offered, true))
       if (body instanceof Response) return body
       const draft = readDraftRequest(body)
       const { email, step } = draft
@@ -295,10 +303,6 @@ export const handlePostDraft = (
       const answers = mergeStepDraftIntoBody(c, form, form.name, { ...draft.answers })
       const issued = issueAccessToken()
       const userAgent = c.req.header('user-agent')
-      const offered = yield* formForCaller(c, app, form, {
-        session,
-        read: readers.readTableAsCaller,
-      })
       return yield* saveFormDraftProgram({
         app,
         formName: form.name,
@@ -372,13 +376,13 @@ export const handlePutAutosave = (
       if (session === undefined) return formNotFound(c)
       const budget = autosaves.consume(`${form.name}\u0000${session.userId}`, AUTOSAVE_WINDOW)
       if (budget.limited) return rateLimitedResponse(c, budget.retryAfter)
-      const body = yield* awaitForm(() => readers.read(c, true))
-      if (body instanceof Response) return body
-      const draft = readDraftRequest(body)
       const offered = yield* formForCaller(c, app, form, {
         session,
         read: readers.readTableAsCaller,
       })
+      const body = yield* awaitForm(() => readers.read(c, app, offered, true))
+      if (body instanceof Response) return body
+      const draft = readDraftRequest(body)
       return yield* autosaveFormDraftProgram({
         app,
         form: offered,

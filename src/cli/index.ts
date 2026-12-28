@@ -114,6 +114,7 @@ const HELP_TEXT = [
   '  sovrium automations <verb>    Test an automation on chosen data, or release held runs (test, held)',
   '  sovrium automations test <automation> [config] (--from-run <id> | --input <file>)',
   '  sovrium automations held <automation> [config] [--release | --discard] [--run <id>]',
+  '  sovrium organizations <verb>  Customer organisations (list, create, assign, export, close, erase)',
   "  sovrium translations <verb>   Check or lock the app's translations (check, lock)",
   '  sovrium bundle [config]       Package the validated config, public/ and seed/ for deployment',
   '  sovrium mcp [--project <dir>] Serve the config read tools to an AI client over stdio',
@@ -347,6 +348,10 @@ const exitCommands: Readonly<Record<string, CommandHandler>> = {
   automations: lazyProgram(
     () => import('@/cli/commands/automations'),
     (module, args) => module.handleAutomationsCommand(args)
+  ),
+  organizations: lazyProgram(
+    () => import('@/cli/commands/organizations'),
+    (module, args) => module.handleOrganizationsCommand(args)
   ),
   // An EXIT command: it reads the config's translations, reports or writes the
   // lock beside it, and stops — no server, no database, no network.

@@ -12,18 +12,26 @@ import {
   ChatAttachmentRepository,
   type ChatAttachmentRecord,
 } from '@/application/ports/repositories/ai/chat-attachment-repository'
+import { writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import { aiChatAttachments as attachmentsPg } from '@/infrastructure/database/drizzle/schema/ai'
 import { aiChatAttachments as attachmentsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/ai'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import {
+  organizationOfOwnedRow,
+  ownedOrNobodys,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 const attachments = resolveDialectSchema(attachmentsPg, attachmentsSqlite)
 
-const wrap = makeDbWrap((cause) => new ChatAttachmentDatabaseError({ cause }))
+const failed = (cause: unknown) => new ChatAttachmentDatabaseError({ cause })
+
+const wrap = makeDbWrap(failed)
 
 /** The row as Drizzle returns it, on either dialect. */
 type AttachmentRow = typeof attachments.$inferSelect
@@ -41,65 +49,78 @@ const toRecord = (row: Readonly<AttachmentRow>): ChatAttachmentRecord => ({
   createdAt: new Date(row.createdAt),
 })
 
-const ownedAmong = (ids: readonly string[], userId: string) =>
-  and(inArray(attachments.id, [...ids]), eq(attachments.userId, userId))
+/** Her own attachments, given in the organisation she works in. */
+const hers = (dialect: TenantDialect, userId: string) =>
+  and(eq(attachments.userId, userId), ownedOrNobodys(dialect, attachments.organizationId))
 
-const members: MembersOverDatabase<typeof ChatAttachmentRepository> = {
-  insert: (db) => (row) =>
-    wrap(async (): Promise<void> => {
-      await db.insert(attachments).values({ ...row, createdAt: new Date() })
-    }),
+const ownedAmong = (dialect: TenantDialect, ids: readonly string[], userId: string) =>
+  and(inArray(attachments.id, [...ids]), hers(dialect, userId))
+
+const members: MembersWithinBoundary<typeof ChatAttachmentRepository> = {
+  insert: (db, dialect) => (row) =>
+    writeWhileOrganizationOpen(
+      { client: db, dialect },
+      async (held): Promise<void> => {
+        await held
+          .insert(attachments)
+          .values({ ...row, ...organizationOfOwnedRow(dialect), createdAt: new Date() })
+      },
+      failed
+    ),
 
   findOwned:
-    (db) =>
+    (db, dialect) =>
     ({ id, userId }) =>
       wrap(async () => {
         const rows = await db
           .select()
           .from(attachments)
-          .where(and(eq(attachments.id, id), eq(attachments.userId, userId)))
+          .where(and(eq(attachments.id, id), hers(dialect, userId)))
           .limit(1)
         const [row] = rows
         return row === undefined ? Option.none() : Option.some(toRecord(row))
       }),
 
   findManyOwned:
-    (db) =>
+    (db, dialect) =>
     ({ ids, userId }) =>
       wrap(async (): Promise<readonly ChatAttachmentRecord[]> => {
         if (ids.length === 0) return []
-        const rows = await db.select().from(attachments).where(ownedAmong(ids, userId))
+        const rows = await db
+          .select()
+          .from(attachments)
+          .where(ownedAmong(dialect, ids, userId))
         return rows.map(toRecord)
       }),
 
   bindToSession:
-    (db) =>
+    (db, dialect) =>
     ({ ids, userId, sessionId }) =>
       wrap(async (): Promise<void> => {
         if (ids.length === 0) return
         await db
           .update(attachments)
           .set({ sessionId })
-          .where(and(ownedAmong(ids, userId), isNull(attachments.sessionId)))
+          .where(and(ownedAmong(dialect, ids, userId), isNull(attachments.sessionId)))
       }),
 
   listForSession:
-    (db) =>
+    (db, dialect) =>
     ({ userId, sessionId }) =>
       wrap(async (): Promise<readonly ChatAttachmentRecord[]> => {
         const rows = await db
           .select()
           .from(attachments)
-          .where(and(eq(attachments.userId, userId), eq(attachments.sessionId, sessionId)))
+          .where(and(hers(dialect, userId), eq(attachments.sessionId, sessionId)))
         return rows.map(toRecord)
       }),
 
   deleteOwned:
-    (db) =>
+    (db, dialect) =>
     ({ ids, userId }) =>
       wrap(async (): Promise<void> => {
         if (ids.length === 0) return
-        await db.delete(attachments).where(ownedAmong(ids, userId))
+        await db.delete(attachments).where(ownedAmong(dialect, ids, userId))
       }),
 }
 
@@ -107,4 +128,7 @@ const members: MembersOverDatabase<typeof ChatAttachmentRepository> = {
  * Chat attachments repository (Drizzle), on `system.ai_chat_attachments`.
  * Every statement carries the caller's `user_id`.
  */
-export const ChatAttachmentRepositoryLive = layerOverDatabase(ChatAttachmentRepository, members)
+export const ChatAttachmentRepositoryLive = layerWithinOrganization(
+  ChatAttachmentRepository,
+  members
+)

@@ -51,6 +51,7 @@
 
 import { Effect } from 'effect'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
+import { isAgentClosedTo } from '@/domain/models/app/agents/administrator-act-validation'
 import {
   classifyPermissionRung,
   DENY_WHEN_UNDECLARED,
@@ -59,6 +60,7 @@ import {
   SESSION_WITH_UNRESOLVED_ROLE,
 } from '@/domain/models/app/auth/permission-evaluation'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { agentNotFound, findAgent } from '@/presentation/api/runtime/agent-lookup'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import type {
@@ -84,6 +86,16 @@ const UNDECLARED_TRIGGER: PermissionValue = 'authenticated'
  * (its approvals alone open to admins: {@link checkApprovalsPermission}).
  */
 type AgentGrant = PermissionValue | 'none'
+
+/** One question the guard answers: a grant, and the agent it opens when it opens one. */
+interface AgentQuestion {
+  readonly grant: AgentGrant
+  /**
+   * The agent to reach. One holding a `computer.*` tool admits administrators
+   * alone, on a session its app accepts of them (`isAgentClosedTo`).
+   */
+  readonly agent?: Agent | undefined
+}
 
 /**
  * `admin-outranks-role-list` mirrors the table-permission behaviour this path
@@ -150,13 +162,17 @@ const needsRole = (permissions: readonly AgentGrant[]): boolean =>
  */
 const judgeAll = (
   c: Readonly<Context>,
-  permissions: readonly AgentGrant[],
+  questions: readonly AgentQuestion[],
   app: AdminRoleResolvable | undefined
 ): Effect.Effect<readonly boolean[], AuthDatabaseError, AuthRepository> => {
   const session = getSessionContext(c as Context)
   const decideAll = (role: string | undefined): readonly boolean[] =>
-    permissions.map((permission) => decide(permission, session, role, app))
-  return session && needsRole(permissions)
+    questions.map(
+      ({ grant, agent }) =>
+        decide(grant, session, role, app) &&
+        !isAgentClosedTo(agent, { role, signInMethod: session?.signInMethod }, app)
+    )
+  return session && needsRole(questions.map((question) => question.grant))
     ? Effect.map(getUserRole(session.userId, app ?? {}), decideAll)
     : Effect.sync(() => decideAll(undefined))
 }
@@ -164,6 +180,9 @@ const judgeAll = (
 /** The `trigger` grant an agent effectively declares, undeclared normalised. */
 const triggerGrantOf = (agent: Agent): AgentGrant =>
   agent.permissions?.trigger ?? UNDECLARED_TRIGGER
+
+/** May the caller reach this agent: its trigger grant, and what its tools ask of her. */
+const reaching = (agent: Agent): AgentQuestion => ({ grant: triggerGrantOf(agent), agent })
 
 /**
  * May this request's caller reach the agent the app declares as `name`? `false`
@@ -176,8 +195,18 @@ export const mayTriggerAgentNamed = (
 ): Effect.Effect<boolean, AuthDatabaseError, AuthRepository> => {
   const agent = findAgent(app, name)
   if (agent === undefined) return Effect.succeed(false)
-  return Effect.map(judgeAll(c, [triggerGrantOf(agent)], app), ([verdict]) => verdict === true)
+  return Effect.map(judgeAll(c, [reaching(agent)], app), ([verdict]) => verdict === true)
 }
+
+/** The 404 an undeclared agent gets, unless `question` is answered yes. */
+const refuseUnless = (
+  c: Context,
+  question: AgentQuestion,
+  app: AdminRoleResolvable | undefined
+): Effect.Effect<Response | undefined, AuthDatabaseError, AuthRepository> =>
+  Effect.map(judgeAll(c, [question], app), ([verdict]) =>
+    verdict === true ? undefined : agentNotFound(c)
+  )
 
 /**
  * The gate itself: a 404 refusal when the caller may not reach the agent,
@@ -198,29 +227,29 @@ export const checkTriggerPermission = (
   agent: Agent,
   app: AdminRoleResolvable | undefined
 ): Effect.Effect<Response | undefined, AuthDatabaseError, AuthRepository> =>
-  Effect.map(judgeAll(c, [triggerGrantOf(agent)], app), ([verdict]) =>
-    verdict === true ? undefined : agentNotFound(c)
-  )
+  refuseUnless(c, reaching(agent), app)
 
 /**
  * The gate of an agent's APPROVALS routes (list, read, approve, reject): its
  * trigger grant, except for an agent no person may address
  * (`permissions.trigger: 'none'`), whose held calls are decided by
- * admin-equivalent callers alone (the built-in `admin`, or the app's top
- * role). Anyone else gets the 404 an undeclared agent gets. Every other route
- * of such an agent stays closed to every person through
- * {@link checkTriggerPermission}.
+ * administrators alone (`callerAdministers`). Anyone else gets the 404 an
+ * undeclared agent gets. Every other route of such an agent stays closed to every
+ * person through {@link checkTriggerPermission}. The grant alone is asked here: an
+ * administrator reads and rejects the calls of an agent whose tools close it to
+ * her session, and approves none (`isApprovalForSomeoneElse`).
  */
 export const checkApprovalsPermission = (
   c: Context,
   agent: Agent,
   app: AdminRoleResolvable | undefined
 ): Effect.Effect<Response | undefined, AuthDatabaseError, AuthRepository> => {
-  if (triggerGrantOf(agent) !== 'none') return checkTriggerPermission(c, agent, app)
+  if (triggerGrantOf(agent) !== 'none')
+    return refuseUnless(c, { grant: triggerGrantOf(agent) }, app)
   const session = getSessionContext(c)
   if (session === undefined || app === undefined) return Effect.succeed(agentNotFound(c))
   return Effect.map(getUserRole(session.userId, app), (role) =>
-    isAdminEquivalent(role, app) ? undefined : agentNotFound(c)
+    callerAdministers(c, role, app) ? undefined : agentNotFound(c)
   )
 }
 
@@ -233,7 +262,7 @@ export const judgeAgentTriggers = (
   agents: readonly Agent[],
   app: AdminRoleResolvable | undefined
 ): Effect.Effect<readonly boolean[], AuthDatabaseError, AuthRepository> =>
-  judgeAll(c, agents.map(triggerGrantOf), app)
+  judgeAll(c, agents.map(reaching), app)
 
 /**
  * The gate for the agent COLLECTION (`GET /api/agents`), which names no agent
@@ -249,6 +278,4 @@ export const checkAgentListPermission = (
   c: Context,
   app: AdminRoleResolvable | undefined
 ): Effect.Effect<Response | undefined, AuthDatabaseError, AuthRepository> =>
-  Effect.map(judgeAll(c, [UNDECLARED_TRIGGER], app), ([verdict]) =>
-    verdict === true ? undefined : agentNotFound(c)
-  )
+  refuseUnless(c, { grant: UNDECLARED_TRIGGER }, app)

@@ -31,7 +31,7 @@ export interface RunWriteEntry {
   /** Absent while the write that creates the record has not answered its id. */
   readonly recordId: string | undefined
   readonly kind: RunWriteKind
-  /** JSON text: `{ before, after, children? }`, the columns the write changed. */
+  /** JSON text: `{ before, after, children?, filesLetGo? }`, the columns the write changed. */
   readonly previous: string
 }
 
@@ -140,10 +140,14 @@ export interface RunWriteJournalMethods {
   }) => Effect.Effect<void, AutomationRunDatabaseError>
   /** Drop one entry: its write did not happen. */
   readonly dropRunWrite: (id: string) => Effect.Effect<void, AutomationRunDatabaseError>
-  /** The run's entries past `afterSeq` (all of them when absent), newest first. */
+  /**
+   * The run's entries past `afterSeq` (all of them when absent), newest first;
+   * with `replacingFiles`, only those listing files their write replaced.
+   */
   readonly listRunWrites: (input: {
     readonly runId: string
     readonly afterSeq?: number
+    readonly replacingFiles?: true
   }) => Effect.Effect<readonly RunWriteEntry[], AutomationRunDatabaseError>
   /**
    * Delete the run's entries past `afterSeq` (all of them when absent). With
@@ -160,12 +164,14 @@ export interface RunWriteJournalMethods {
   /**
    * One record of an app table as stored, every column, read where the
    * records API reads it, each value so that two different stored values never
-   * read the same; `undefined` when no row has the id or the app has no such table.
+   * read the same; `undefined` when no row has the id, the app has no such
+   * table, or the row belongs to another organisation than `organizationId`.
    */
   readonly readStoredRecord: (input: {
     readonly tables: RunWriteTables
     readonly tableName: string
     readonly recordId: string
+    readonly organizationId?: string | undefined
   }) => Effect.Effect<Readonly<Record<string, unknown>> | undefined, AutomationRunDatabaseError>
   /** The records the config deletes with a record (`onDelete: 'cascade'`), with their deletion stamps. */
   readonly readCascadeChildren: (input: {
@@ -196,6 +202,11 @@ export interface RunWriteJournalMethods {
     readonly seq: number
     /** The app the record belongs to, which keys its AI-field statuses. */
     readonly appId: string
+    /**
+     * Whether the app serves several organisations: only a record of the run's
+     * own is then changed back, and its activity entry is filed there.
+     */
+    readonly servesOrganizations?: boolean
     readonly tables: RunWriteTables
     readonly tableName: string
     /** The table's id in the app, for the activity entry of a record changed back. */

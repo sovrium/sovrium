@@ -14,8 +14,8 @@ import { Effect } from 'effect'
 import { runErrorAsSeenBy } from '@/application/use-cases/automations/run-admin-only-output'
 import { lastOutputAsSeenBy } from '@/application/use-cases/automations/run-person-address-mask'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import { logError } from '@/infrastructure/logging/logger'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import type { RunAutomationResult } from '@/application/use-cases/automations/run-automation'
 import type { App } from '@/domain/models/app'
@@ -63,15 +63,16 @@ const triggerResultBody = (
 })
 
 /**
- * True when the signed-in caller of this request is an admin-equivalent. The
- * run has already happened by the time this is asked, so a role that cannot be
- * read is not a failed request — it is a reader shown the masked body.
+ * True when the signed-in caller of this request administers the app, with a
+ * passkey where the app requires one. The run has already happened by the time
+ * this is asked, so a role that cannot be read is not a failed request — it is a
+ * reader shown the masked body.
  */
 const callerIsAdmin = (c: Context, app: App) => {
   const userId = getSessionContext(c)?.userId
   if (userId === undefined) return Effect.succeed(false)
   return getUserRole(userId, app).pipe(
-    Effect.map((role) => role !== undefined && isAdminEquivalent(role, app)),
+    Effect.map((role) => callerAdministers(c, role, app)),
     Effect.catchCause((cause) =>
       Effect.sync(() => {
         logError('[automation] trigger response: caller role unreadable, masking the output', cause)
@@ -83,7 +84,7 @@ const callerIsAdmin = (c: Context, app: App) => {
 
 /**
  * The trigger-response body of a run started by hand, as its starter reads
- * it: whole for an admin-equivalent; for anyone else, each person a record
+ * it: whole for an administrator; for anyone else, each person a record
  * step expanded keeps its id and name and has its address masked, as the run
  * history shows it to her (`run-step-output-reach.ts`). The run itself
  * already read — and mailed — the full address.

@@ -40,7 +40,9 @@ agents:
 
 - The agent decides what is worth remembering, and recalls facts by relevance to the task.
 - Facts are partitioned by `namespace`, so two agents never read each other's facts, and one customer's facts never reach another's conversation.
+- In an app serving several customer organisations, `maxFacts` is counted in each one, and apart for staff working in none.
 - `POST /api/ai/agents/{name}/recall` returns only facts learned from tables the user still lists. A fact from a table she lost access to stays stored, and comes back if she regains it.
+- With `auth.passkeys.requireForAdmin` on, what an agent that reads files on the server learned is recalled to an admin only in a passkey session, through any agent sharing its `namespace`. A password session or an API key gets the other facts.
 - Chat history is not set here: every signed-in user's conversations are kept (**AI Conversation History**).
 
 ## Prove it live

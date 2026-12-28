@@ -54,17 +54,19 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 import {
   TablesOverviewError,
   TablesOverviewRepository,
   type TableAggregateRow,
 } from '@/application/ports/repositories/tables/tables-overview-repository'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
-import { Database } from '@/infrastructure/database/drizzle/layer'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
-import { tableIdentifier } from '@/infrastructure/database/table-queries/statement/validation'
-import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import {
+  layerWithinOrganization,
+  tenantRelation,
+  type TenantDatabase,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /**
  * Width of every per-table fan-out in this file.
@@ -156,14 +158,14 @@ function normalizeLastWrite(raw: Readonly<Date> | string | null | undefined): st
  * created the table, or the table was removed at config time).
  */
 async function aggregateOneTable(
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   tableName: string
 ): Promise<TableAggregateRow> {
   try {
     const rows = await executeRawTypedOn<AggregateQueryRow>(
       dialect.kind,
       db,
-      sql`SELECT SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END) AS live_count, SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS soft_deleted_count, MAX(updated_at) AS last_write FROM ${tableIdentifier(tableName)}`
+      sql`SELECT SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END) AS live_count, SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS soft_deleted_count, MAX(updated_at) AS last_write FROM ${tenantRelation(dialect, tableName)}`
     )
     const row = rows[0]
     return {
@@ -187,7 +189,7 @@ async function aggregateOneTable(
  * the inner catch already resolves every failure to 0.
  */
 const countLiveRowsOne = (
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   tableName: string
 ): Effect.Effect<number, TablesOverviewError> =>
   Effect.tryPromise({
@@ -196,7 +198,7 @@ const countLiveRowsOne = (
         const result = await executeRawTypedOn<{ readonly count: number | string }>(
           dialect.kind,
           db,
-          sql`SELECT COUNT(*) AS count FROM ${tableIdentifier(tableName)} WHERE deleted_at IS NULL`
+          sql`SELECT COUNT(*) AS count FROM ${tenantRelation(dialect, tableName)} WHERE deleted_at IS NULL`
         )
         return toFiniteCount(result[0]?.count)
       } catch {
@@ -215,7 +217,7 @@ const countLiveRowsOne = (
  * validated table name and parameter binding for the window bounds (S3).
  */
 async function countWritesInWindow(
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   tableName: string,
   start: Readonly<Date>,
   end: Readonly<Date> | undefined
@@ -224,7 +226,7 @@ async function countWritesInWindow(
     const result = await executeRawTypedOn<{ readonly count: number | string }>(
       dialect.kind,
       db,
-      sql`SELECT COUNT(*) AS count FROM ${tableIdentifier(tableName)} WHERE ${writtenIn(start, end)}`
+      sql`SELECT COUNT(*) AS count FROM ${tenantRelation(dialect, tableName)} WHERE ${writtenIn(start, end)}`
     )
     return toFiniteCount(result[0]?.count)
   } catch {
@@ -253,7 +255,7 @@ const bucketAlias = (index: number): string => `bucket_${index}`
  * column alias; parameter binding for every date bound. Nothing is interpolated.
  */
 async function countWritesPerBucketOneTable(
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   tableName: string,
   buckets: ReadonlyArray<BucketWindow>
 ): Promise<ReadonlyArray<number>> {
@@ -278,7 +280,7 @@ async function countWritesPerBucketOneTable(
     const rows = await executeRawTypedOn(
       dialect.kind,
       db,
-      sql`SELECT ${sql.join(bucketColumns, sql.raw(', '))} FROM ${tableIdentifier(tableName)} WHERE ${writtenIn(windowStart, windowEnd)}`
+      sql`SELECT ${sql.join(bucketColumns, sql.raw(', '))} FROM ${tenantRelation(dialect, tableName)} WHERE ${writtenIn(windowStart, windowEnd)}`
     )
     const row = rows[0]
     return buckets.map((_bucket, index) => toFiniteCount(row?.[bucketAlias(index)]))
@@ -294,57 +296,52 @@ async function countWritesPerBucketOneTable(
  * every table costs exactly one query — see the QUERY BUDGET note at the top of
  * this file for why both halves of that sentence are load-bearing.
  */
-export const TablesOverviewRepositoryLive = Layer.effect(
-  TablesOverviewRepository,
-  Effect.map(Database, ({ client: db, dialect }) =>
-    TablesOverviewRepository.of({
-      aggregateTables: (tableNames) =>
-        Effect.forEach(
-          tableNames,
-          (name) =>
-            Effect.tryPromise({
-              try: () => aggregateOneTable({ client: db, dialect }, name),
-              catch: (cause) => new TablesOverviewError({ cause }),
-            }),
-          { concurrency: TABLE_FANOUT_CONCURRENCY }
-        ),
-
-      countLiveRows: (tableNames) =>
-        Effect.forEach(tableNames, (name) => countLiveRowsOne({ client: db, dialect }, name), {
-          concurrency: TABLE_FANOUT_CONCURRENCY,
+export const TablesOverviewRepositoryLive = layerWithinOrganization(TablesOverviewRepository, {
+  aggregateTables: (client, dialect) => (tableNames) =>
+    Effect.forEach(
+      tableNames,
+      (name) =>
+        Effect.tryPromise({
+          try: () => aggregateOneTable({ client, dialect }, name),
+          catch: (cause) => new TablesOverviewError({ cause }),
         }),
+      { concurrency: TABLE_FANOUT_CONCURRENCY }
+    ),
 
-      countWritesPerTable: (tableNames, windowStart, windowEnd) =>
-        Effect.forEach(
+  countLiveRows: (client, dialect) => (tableNames) =>
+    Effect.forEach(tableNames, (name) => countLiveRowsOne({ client, dialect }, name), {
+      concurrency: TABLE_FANOUT_CONCURRENCY,
+    }),
+
+  countWritesPerTable: (client, dialect) => (tableNames, windowStart, windowEnd) =>
+    Effect.forEach(
+      tableNames,
+      (name) =>
+        Effect.tryPromise({
+          try: () => countWritesInWindow({ client, dialect }, name, windowStart, windowEnd),
+          catch: (cause) => new TablesOverviewError({ cause }),
+        }),
+      { concurrency: TABLE_FANOUT_CONCURRENCY }
+    ),
+
+  countWritesPerBucket: (client, dialect) => (tableNames, buckets) =>
+    buckets.length === 0
+      ? Effect.succeed([])
+      : Effect.forEach(
           tableNames,
           (name) =>
             Effect.tryPromise({
-              try: () => countWritesInWindow({ client: db, dialect }, name, windowStart, windowEnd),
+              try: () => countWritesPerBucketOneTable({ client, dialect }, name, buckets),
               catch: (cause) => new TablesOverviewError({ cause }),
             }),
           { concurrency: TABLE_FANOUT_CONCURRENCY }
+        ).pipe(
+          // Transpose: one row per table, each holding one count per bucket →
+          // one summed count per bucket, in bucket order (the port's contract).
+          Effect.map((perTable) =>
+            buckets.map((_bucket, index) =>
+              perTable.reduce((sum, counts) => sum + (counts[index] ?? 0), 0)
+            )
+          )
         ),
-
-      countWritesPerBucket: (tableNames, buckets) =>
-        buckets.length === 0
-          ? Effect.succeed([])
-          : Effect.forEach(
-              tableNames,
-              (name) =>
-                Effect.tryPromise({
-                  try: () => countWritesPerBucketOneTable({ client: db, dialect }, name, buckets),
-                  catch: (cause) => new TablesOverviewError({ cause }),
-                }),
-              { concurrency: TABLE_FANOUT_CONCURRENCY }
-            ).pipe(
-              // Transpose: one row per table, each holding one count per bucket →
-              // one summed count per bucket, in bucket order (the port's contract).
-              Effect.map((perTable) =>
-                buckets.map((_bucket, index) =>
-                  perTable.reduce((sum, counts) => sum + (counts[index] ?? 0), 0)
-                )
-              )
-            ),
-    })
-  )
-)
+})

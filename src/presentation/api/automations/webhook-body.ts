@@ -6,7 +6,11 @@
  */
 
 import { parseJsonText } from '@/domain/kernel/format/json-text'
-import { isJsonMediaType, mediaTypeOf } from '@/domain/kernel/format/media-type'
+import {
+  isJsonMediaType,
+  isMultipartFormData,
+  mediaTypeOf,
+} from '@/domain/kernel/format/media-type'
 
 /** Whether the request sent no `Content-Type` at all (absent, or blank). */
 const sentNoContentType = (contentType: string | undefined): boolean =>
@@ -22,16 +26,17 @@ interface FilePart {
 type FieldValue = string | FilePart
 type Fields = Readonly<Record<string, FieldValue | readonly FieldValue[]>>
 
-/** Collect named values; a name sent more than once is the list of its values. */
+/**
+ * Collect named values, in one pass; a name sent more than once is the list of
+ * its values. Any name is data, `__proto__` and `constructor` included.
+ */
 const collectFields = (entries: Iterable<readonly [string, FieldValue]>): Fields =>
-  [...entries].reduce<Fields>((fields, [key, value]) => {
-    const seen = fields[key]
-    if (seen === undefined) return { ...fields, [key]: value }
-    return {
-      ...fields,
-      [key]: Array.isArray(seen) ? [...seen, value] : [seen as FieldValue, value],
-    }
-  }, {})
+  Object.fromEntries(
+    Array.from(
+      Map.groupBy(entries, ([name]) => name),
+      ([name, sent]) => [name, sent.length === 1 ? sent[0]![1] : sent.map(([, value]) => value)]
+    )
+  )
 
 /** The fields of a form-encoded body; a field sent more than once is the list of its values. */
 const decodeFormFields = (raw: string): Fields => collectFields(new URLSearchParams(raw))
@@ -98,6 +103,6 @@ export const readWebhookBody = (
   raw: string,
   contentType: string | undefined
 ): Promise<unknown> =>
-  raw !== '' && mediaTypeOf(contentType) === 'multipart/form-data'
+  raw !== '' && isMultipartFormData(contentType)
     ? decodeMultipartParts(bytes, raw, contentType ?? '')
     : Promise.resolve(decodeWebhookBody(raw, contentType))

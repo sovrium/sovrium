@@ -3,6 +3,559 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "0.52.0",
+      "date": "2026-12-27",
+      "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.51.0...v0.52.0",
+      "sections": [
+        {
+          "kind": "breaking",
+          "heading": "BREAKING CHANGES",
+          "entries": [
+            {
+              "scope": "ai",
+              "text": "an app on Anthropic, OpenAI or Google that names no AI_MODEL calls a newer model by default"
+            },
+            {
+              "scope": "auth",
+              "text": "with requireForAdmin on, only a session opened with a passkey reaches what only administrators reach; an API key never does"
+            },
+            {
+              "scope": "auth",
+              "text": "answer 400 to a request that signs in, makes a key or a link, or gives an access when it holds a name its route does not know"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse an ssh command that reads a variable filled from the run or from $env"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse {{…}} in the code of a step inside a loop or a branch; pass the run's data in inputData"
+            },
+            {
+              "scope": "database",
+              "text": "Sovrium needs PostgreSQL 15 or later and refuses to start on an older one"
+            }
+          ]
+        },
+        {
+          "kind": "features",
+          "heading": "Features",
+          "entries": [
+            {
+              "scope": "pages",
+              "text": "offer a way on when a form was opened in another organisation"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse a landing on a page of organisations"
+            },
+            {
+              "scope": "auth",
+              "text": "draw the page where a person approves a sign-in of the command line"
+            },
+            {
+              "scope": "admin",
+              "text": "list the people of a customer organisation in the console, name an owner, close it and erase it"
+            },
+            {
+              "scope": "pages",
+              "text": "list, make and revoke the API keys of an organisation from a page"
+            },
+            {
+              "scope": "pages",
+              "text": "let an owner rename, download and close her organisation from a page"
+            },
+            {
+              "scope": "pages",
+              "text": "say why the only owner of an organisation cannot delete her account"
+            },
+            {
+              "scope": "pages",
+              "text": "draw the people of a customer organisation on a page"
+            },
+            {
+              "scope": "admin",
+              "text": "download the records of the organisation kept in the list"
+            },
+            {
+              "scope": "admin",
+              "text": "keep the records of the console to one customer organisation"
+            },
+            {
+              "scope": "admin",
+              "text": "show whose each record is in the console of an app serving customers"
+            },
+            {
+              "scope": "pages",
+              "text": "let a person change the organisation she works in"
+            },
+            {
+              "scope": "auth",
+              "text": "choose or open an organisation when working in none"
+            },
+            {
+              "scope": "admin",
+              "text": "list the customer organisations in the console and open one"
+            },
+            {
+              "scope": "tables",
+              "text": "draw the first page of a list of system data with the page"
+            },
+            {
+              "scope": "auth",
+              "text": "let a program name the key it asks for when it signs in"
+            },
+            {
+              "scope": "auth",
+              "text": "an administrator signed in by password reads only the organisation she works in, where the app asks for a passkey"
+            },
+            {
+              "scope": "cli",
+              "text": "say in migrate --check that a PostgreSQL older than 15 is refused"
+            },
+            {
+              "scope": "cli",
+              "text": "test an automation in one customer organisation"
+            },
+            {
+              "scope": "automations",
+              "text": "run a stopped run again from the step it was in"
+            },
+            {
+              "scope": "auth",
+              "text": "keep an organisation's records when the person who filed them is erased"
+            },
+            {
+              "scope": "automations",
+              "text": "start an automation by the role held inside a customer organization"
+            },
+            {
+              "scope": "cli",
+              "text": "manage the customer organisations of an app from its host"
+            },
+            {
+              "scope": "automations",
+              "text": "close and erase a customer organisation with nobody at the keyboard"
+            },
+            {
+              "scope": "auth",
+              "text": "connect a client to one organisation"
+            },
+            {
+              "scope": "auth",
+              "text": "let a program's sign-in carry key limits and the organisation it was approved for"
+            },
+            {
+              "scope": "auth",
+              "text": "hold an API key to the organisation, records and automations it was limited to"
+            },
+            {
+              "scope": "automations",
+              "text": "name the organization on the record steps of a job"
+            },
+            {
+              "scope": "tables",
+              "text": "hold a unique value once in each organization"
+            },
+            {
+              "scope": "tables",
+              "text": "keep the records of each customer organization apart"
+            },
+            {
+              "scope": "auth",
+              "text": "let the owner of a customer organisation invite, promote and remove its people"
+            },
+            {
+              "scope": "auth",
+              "text": "open, list, rename and choose customer organisations in an app that declares them"
+            }
+          ]
+        },
+        {
+          "kind": "fixes",
+          "heading": "Bug Fixes",
+          "entries": [
+            {
+              "scope": "ai",
+              "text": "refuse to remove a choice that records still hold in a detail that accepts several choices"
+            },
+            {
+              "scope": "signatures",
+              "text": "a signed document and its proof are read by the people their request is for"
+            },
+            {
+              "scope": "ai",
+              "text": "refuse to remove or rename a choice that records still hold, instead of leaving the app unable to start"
+            },
+            {
+              "scope": "docs",
+              "text": "say that an SQLite app with many past automation runs pauses briefly once after updating to 0.52.0"
+            },
+            {
+              "scope": "mcp",
+              "text": "show the arguments of an older call to an unknown tool as masked"
+            },
+            {
+              "scope": "cli",
+              "text": "say which database and role run a PostgreSQL backup before restoring it"
+            },
+            {
+              "scope": "tables",
+              "text": "keep serving when a config change interrupts an index build"
+            },
+            {
+              "scope": "account",
+              "text": "answer 500 and keep the account when the app's own database cannot be read for an erasure"
+            },
+            {
+              "scope": "account",
+              "text": "ask whether an account may go before erasing its outside rows"
+            },
+            {
+              "scope": "automations",
+              "text": "hold what a script runs in a loop or a branch to the rules of its own calls"
+            },
+            {
+              "scope": "automations",
+              "text": "judge an argument that begins with - by its origin in every call from code"
+            },
+            {
+              "scope": "ai",
+              "text": "read the answer of a model that replies with a list of parts"
+            },
+            {
+              "scope": "automations",
+              "text": "pass a text to a named code action as the text it is"
+            },
+            {
+              "scope": "account",
+              "text": "an account erased at once takes its rows in an outside database with it"
+            },
+            {
+              "scope": "ai",
+              "text": "keep an agent's call waiting when the decision on it cannot be saved"
+            },
+            {
+              "scope": "account",
+              "text": "the AI activity of an account follows it to its new email address"
+            },
+            {
+              "scope": "admin",
+              "text": "a run whose steps cannot be read shows less of its texts"
+            },
+            {
+              "scope": "automations",
+              "text": "a run emptied by the erasure of an account is not replayed"
+            },
+            {
+              "scope": "webhooks",
+              "text": "a delivery about an erased account is not tried again, nor logged"
+            },
+            {
+              "scope": "account",
+              "text": "an erased account leaves the console search and the approval requests"
+            },
+            {
+              "scope": "admin",
+              "text": "the console search finds a run by its automation's name and its status"
+            },
+            {
+              "scope": "automations",
+              "text": "name a record purged just after a run wrote it among those left as they are"
+            },
+            {
+              "scope": "automations",
+              "text": "undo a run's writes without the people erased since"
+            },
+            {
+              "scope": "automations",
+              "text": "show no text of a run whose starting data is not kept"
+            },
+            {
+              "scope": "cli",
+              "text": "give psql and pg_dump the database and TLS mode Sovrium itself opens, and refuse an address they cannot be given"
+            },
+            {
+              "scope": "cli",
+              "text": "refuse a psql older than version 15 when a PostgreSQL backup is restored"
+            },
+            {
+              "scope": "buckets",
+              "text": "check every stored file a record or a form answer names on the value it stores"
+            },
+            {
+              "scope": "automations",
+              "text": "give back the files a run replaced when its writes are undone"
+            },
+            {
+              "scope": "pages",
+              "text": "keep no drawing of a refused signature, and sign only from a page the signer may open"
+            },
+            {
+              "scope": "automations",
+              "text": "tell a failed run the way its own page shows it"
+            },
+            {
+              "scope": "account",
+              "text": "say that nothing was erased when an erasure fails, and record an erasure once"
+            },
+            {
+              "scope": "cli",
+              "text": "start git, psql and pg_dump from the machine only, on the database Sovrium opens"
+            },
+            {
+              "scope": "cli",
+              "text": "leave every file a server keeps out of a bundle, wherever its settings put it"
+            },
+            {
+              "scope": "cli",
+              "text": "keep the right to run of a template's files in a new project"
+            },
+            {
+              "scope": "ai",
+              "text": "send Anthropic, OpenAI and Google requests their current models accept"
+            },
+            {
+              "scope": "account",
+              "text": "refuse a write still under way when its author's account is erased"
+            },
+            {
+              "scope": "agents",
+              "text": "the activity names who decided an agent's call from the account, and nobody once it is erased"
+            },
+            {
+              "scope": "automations",
+              "text": "a past run shows *** for what a step no configuration names answered"
+            },
+            {
+              "scope": "automations",
+              "text": "a run shows *** for what started it until it knows which value was the password"
+            },
+            {
+              "scope": "cli",
+              "text": "keep a restored PostgreSQL dump only when it arrived whole, and say what a stopped restore leaves"
+            },
+            {
+              "scope": "cli",
+              "text": "judge a bundle asset by the file it leads to and by where a server keeps its files"
+            },
+            {
+              "scope": "cli",
+              "text": "make the first commit of a new project with no git setting of the person or the machine"
+            },
+            {
+              "scope": "agents",
+              "text": "a waiting call nobody is known to have asked for reads as rejected and never runs"
+            },
+            {
+              "scope": "buckets",
+              "text": "remove a file a record lets go of only for a person who may delete it"
+            },
+            {
+              "scope": "admin",
+              "text": "search the run history's failure text as the list shows it"
+            },
+            {
+              "scope": "mcp",
+              "text": "keep three stars in the tool-call log for the password an automation's tool was sent or answered"
+            },
+            {
+              "scope": "agents",
+              "text": "code an agent writes reaches only the actions and tables its tools list"
+            },
+            {
+              "scope": "automations",
+              "text": "after a wait the steps read the real values, and a replayed step that needs a value the history hides says it is not kept"
+            },
+            {
+              "scope": "auth",
+              "text": "with requireForAdmin on, what an agent that reads the server's files remembers is recalled only from a passkey session"
+            },
+            {
+              "scope": "cli",
+              "text": "say at the backup when psql is too old to restore it"
+            },
+            {
+              "scope": "cli",
+              "text": "name the psql a PostgreSQL restore needs before anything changes"
+            },
+            {
+              "scope": "buckets",
+              "text": "answer for a bucket somebody may not use as for one that does not exist"
+            },
+            {
+              "scope": "forms",
+              "text": "hold every file of a form to its size as it arrives"
+            },
+            {
+              "scope": "tables",
+              "text": "hold a batch write to the number of files a column takes"
+            },
+            {
+              "scope": "cli",
+              "text": "replay a PostgreSQL dump as SQL only"
+            },
+            {
+              "scope": "cli",
+              "text": "start the programs init and restore use in a folder of their own"
+            },
+            {
+              "scope": "cli",
+              "text": "bring back every project file but a server's own, and leave version control folders out"
+            },
+            {
+              "scope": "ai",
+              "text": "take a file for a chat from the people the chat is for"
+            },
+            {
+              "scope": "tables",
+              "text": "keep no file of a record create that was refused"
+            },
+            {
+              "scope": "auth",
+              "text": "with requireForAdmin on, a past conversation with an agent that reads the server's files opens only from a passkey session"
+            },
+            {
+              "scope": "automations",
+              "text": "show three stars in the run history for the password an account was opened with"
+            },
+            {
+              "scope": "cli",
+              "text": "leave .sovrium folders and links out of a project made from a template, and refuse a restore that would write uploads over the project"
+            },
+            {
+              "scope": "agents",
+              "text": "close a call that waits for approval when the account of the person who asked for it is erased"
+            },
+            {
+              "scope": "agents",
+              "text": "show three stars for the password, the write-only field or the credential of a call an agent holds"
+            },
+            {
+              "scope": "forms",
+              "text": "take as many files as a field says, and keep none of a refused submission"
+            },
+            {
+              "scope": "agents",
+              "text": "an account, a role or a ban an agent waits for is approved by an administrator alone"
+            },
+            {
+              "scope": "cli",
+              "text": "print the code of a sign-in in two halves"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a button's confirm closed while its request is on its way"
+            },
+            {
+              "scope": "pages",
+              "text": "fill the record into the request of a button on a page bound to one record"
+            },
+            {
+              "scope": "auth",
+              "text": "with requireForAdmin on, changing or deleting a registered application asks an administrator for a passkey session"
+            },
+            {
+              "scope": "tables",
+              "text": "with requireForAdmin on, a record's history names who it was shared with only in an administrator's passkey session"
+            },
+            {
+              "scope": "agents",
+              "text": "with requireForAdmin on, an agent opens accounts, gives roles, bans or reaches the server's files for an administrator only from a passkey session"
+            },
+            {
+              "scope": "agents",
+              "text": "record the run of a call held after an earlier approval"
+            },
+            {
+              "scope": "cli",
+              "text": "leave environment files out of a project made from a remote template, a bundle or a backup"
+            },
+            {
+              "scope": "server",
+              "text": "read forms, uploads and answers in time with their size"
+            },
+            {
+              "scope": "tables",
+              "text": "hold the JSON of a record write to the size a request is held to"
+            },
+            {
+              "scope": "tables",
+              "text": "read a comment as a form post whenever its label says so"
+            },
+            {
+              "scope": "account",
+              "text": "stop the waiting runs that name an erased person as her account goes"
+            },
+            {
+              "scope": "agents",
+              "text": "close a held call once the automation run that raised it is gone"
+            },
+            {
+              "scope": "admin",
+              "text": "say why an account could not be deleted, and what deleting removes"
+            },
+            {
+              "scope": "auth",
+              "text": "with requireForAdmin on, an administrator who holds a passkey changes her passkeys from a passkey session"
+            },
+            {
+              "scope": "auth",
+              "text": "with requireForAdmin on, a scheduled automation, an application's registration and the whole activity feed ask for a passkey session"
+            },
+            {
+              "scope": "auth",
+              "text": "with requireForAdmin on, a password administrator is told of a run what a member is told"
+            },
+            {
+              "scope": "auth",
+              "text": "with requireForAdmin on, deciding other people's requests asks for a passkey session"
+            },
+            {
+              "scope": "account",
+              "text": "empty and close what the agents of an erased person's runs hold for approval"
+            },
+            {
+              "scope": "agents",
+              "text": "answer a held call as its stored request says"
+            },
+            {
+              "scope": "signatures",
+              "text": "empty the automation run a signer's act started once she is erased"
+            },
+            {
+              "scope": "account",
+              "text": "empty the automation runs that name a person once her account is erased"
+            },
+            {
+              "scope": "auth",
+              "text": "ask for the required passkey to make an invite link or decide agent requests, and offer Approve in a chat only to who may approve"
+            },
+            {
+              "scope": "server",
+              "text": "hold every request body to its size limit on every address"
+            },
+            {
+              "scope": "automations",
+              "text": "hold every request a browser run makes to its list of allowed hosts"
+            },
+            {
+              "scope": "desktop",
+              "text": "give the app window's sign-in cookie the same attributes on macOS as on Windows and Linux"
+            },
+            {
+              "scope": "ai",
+              "text": "keep comparisons and web addresses whole in the desktop chat's replies"
+            },
+            {
+              "scope": "server",
+              "text": "start apps on the default SQLite database again on Windows, and run code steps there"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.51.0",
       "date": "2026-12-23",
       "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.50.0...v0.51.0",

@@ -50,6 +50,7 @@ export const applySubmissionAccessLinks = (input: {
       const draft = yield* repo.findByAccessToken({
         formName: form.name,
         accessTokenHash: resumeTokenHash,
+        toWrite: true,
       })
       if (draft?.status === 'draft') yield* repo.deleteById({ id: draft.id })
     }

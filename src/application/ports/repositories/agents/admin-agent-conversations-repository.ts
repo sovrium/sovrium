@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 /**
@@ -138,7 +139,11 @@ export class AdminAgentConversationsRepository extends Context.Service<
      */
     readonly listConversations: (
       filters: AdminAgentConversationsListFilters
-    ) => Effect.Effect<readonly AdminAgentConversationRow[], AdminAgentConversationsDatabaseError>
+    ) => Effect.Effect<
+      readonly AdminAgentConversationRow[],
+      AdminAgentConversationsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * Fetch the conversation header for a single `(agentName, conversationId)`
@@ -150,7 +155,11 @@ export class AdminAgentConversationsRepository extends Context.Service<
     readonly getConversation: (
       agentName: string,
       conversationId: string
-    ) => Effect.Effect<AdminAgentConversationRow | undefined, AdminAgentConversationsDatabaseError>
+    ) => Effect.Effect<
+      AdminAgentConversationRow | undefined,
+      AdminAgentConversationsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * Every message of a conversation, ordered chronologically
@@ -164,6 +173,6 @@ export class AdminAgentConversationsRepository extends Context.Service<
     /** How many conversations the agent holds, every person included. */
     readonly countConversations: (
       agentName: string
-    ) => Effect.Effect<number, AdminAgentConversationsDatabaseError>
+    ) => Effect.Effect<number, AdminAgentConversationsDatabaseError, OrganizationBoundary>
   }
 >()('AdminAgentConversationsRepository') {}

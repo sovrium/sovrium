@@ -41,6 +41,7 @@ import type {
   QueryFilter,
   TableReadError,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { App } from '@/domain/models/app'
 
@@ -84,7 +85,7 @@ export const keysTheSelectionHolds = (input: {
 }): Effect.Effect<
   readonly string[] | undefined,
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, tableName, keys, visitor } = input

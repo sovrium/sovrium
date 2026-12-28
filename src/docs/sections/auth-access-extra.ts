@@ -7,12 +7,32 @@
 
 import authAccessGrantsBody from '@/domain/models/app/auth/auth-access-grants.docs.md' with { type: 'file' }
 import authNetworkAccessBody from '@/domain/models/app/auth/auth-network-access.docs.md' with { type: 'file' }
+import authOrganizationRecordsStaffBody from '@/domain/models/app/auth/auth-organization-records-staff.docs.md' with { type: 'file' }
 import authUserAttributesBody from '@/domain/models/app/auth/auth-user-attributes.docs.md' with { type: 'file' }
 import { defineArticle } from './define'
 import type { DocArticle } from './define'
 
-/** The Access Control articles split from roles and assignments: account values, network limits and record grants. */
+/** The Access Control articles split from roles and assignments: account values, network limits, record grants and what staff read. */
 export const accessExtraArticles: readonly DocArticle[] = [
+  defineArticle({
+    slug: 'auth-organization-records-staff',
+    title: 'Organization Records for Staff',
+    description:
+      'What an administrator reads in an app serving several customer companies: the records of every one, whose each is, and one company at a time.',
+    keywords: [
+      'sovrium',
+      'organizations',
+      'administrator',
+      'staff',
+      'organization filter',
+      'multi-tenant',
+    ],
+    order: 7213.5,
+    sidebarLabel: 'Records for Staff',
+    body: authOrganizationRecordsStaffBody,
+    documents: [],
+    stories: ['US-TABLES-PERMISSIONS-ORGANIZATION-STAFF'],
+  }),
   defineArticle({
     slug: 'auth-user-attributes',
     title: 'User Attributes',

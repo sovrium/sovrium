@@ -29,7 +29,7 @@ SOVRIUM_AUTOMATION_DISABLED_ACTIONS=code,http.post
 
 - `SOVRIUM_AUTOMATION_DISABLED_ACTIONS` lists action kinds this instance never runs, whatever an app declares: a `type` turns off all its operators (`code`), a `type.operator` one of them (`http.post`).
 - An app that uses a listed action anywhere, or an agent whose `tools.actions` names one, stops at start, naming where.
-- A script that calls one through `context.actions` fails its step.
+- A script's call to one through `context.actions`, straight or inside a loop or a branch the script builds, is refused before anything is sent. The call rejects naming the action, and fails the step unless the script catches it.
 - An unknown entry stops the start.
 
 ## Constraints that always hold

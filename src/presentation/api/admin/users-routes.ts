@@ -36,10 +36,12 @@ import {
   buildUsersDirectory,
   type UsersDirectoryOutcome,
 } from '@/application/use-cases/admin/users-directory'
+import { wholeAppIsWithheld } from '@/application/use-cases/admin/whole-app-read'
 import { buildCsvAttachmentDisposition } from '@/domain/kernel/url/csv-attachment'
 import { isAdminTier } from '@/domain/models/app/auth/roles'
 import { exportRecordsToCsv } from '@/infrastructure/export/csv-exporter'
 import { logError } from '@/infrastructure/logging/logger'
+import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { chainAdminReadRoutes } from '@/presentation/api/admin/read-operation-routes'
 import { requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
 import { answerFailures, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
@@ -109,6 +111,8 @@ async function handleUsersDirectoryFormat(
 ): Promise<Response | void> {
   const format = c.req.query('format')
   if (format === undefined) return next()
+  // Withheld from a key naming one organisation: the registry's read refuses it, the download too.
+  if (await runDomainPromise(c, wholeAppIsWithheld)) return next()
   const decoded = decodeUsersDirectoryQuery({
     q: c.req.query('q'),
     page: c.req.query('page'),

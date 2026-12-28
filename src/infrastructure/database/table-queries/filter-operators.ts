@@ -13,7 +13,7 @@ import { notContainsFragment } from './not-contains-condition'
 import { serverOperatorFragment } from './server-operator-fragment'
 import { translatedTextFragment, type Condition } from './translated-text-fragment'
 import { unknownOperator } from './unknown-operator'
-import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
+import type { TenantDialect } from './statement/tenant-relation'
 
 /** A column a condition reads: a `sql.identifier()` chunk, or an expression over one. */
 type SqlIdentifier = Readonly<ReturnType<typeof sql.identifier>> | Readonly<SQL>
@@ -220,7 +220,7 @@ const buildInFragment = (
  * @param value - Filter value (bound as a query parameter)
  */
 export const generateSqlConditionFragment = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   field: string,
   operator: string,
   value: unknown
@@ -229,12 +229,12 @@ export const generateSqlConditionFragment = (
 
 /** {@link generateSqlConditionFragment} over `column`: the field, or an expression over it. */
 const conditionFragmentOver = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   leaf: Condition,
   column: SqlIdentifier
 ): Readonly<SQL> => {
   const { field, operator, value } = leaf
-  const translated = translatedTextFragment(dialect, leaf, (inner, over) =>
+  const translated = translatedTextFragment(dialect.kind, leaf, (inner, over) =>
     conditionFragmentOver(dialect, inner, over)
   )
   if (translated) return translated

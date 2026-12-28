@@ -23,7 +23,7 @@ import { countRows } from './table-rows'
 import { SeedWriteError } from './write-error'
 import type { SeedPlan } from '@/application/use-cases/seed/seed-plan'
 import type { SeedMode } from '@/domain/models/seed'
-import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type { TenantDatabase } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /** The refusal of a run that would write into the frozen table `name`. */
 export const frozenTableRefusal = (name: string): string =>
@@ -31,7 +31,7 @@ export const frozenTableRefusal = (name: string): string =>
 
 /** The tables the run would write, in seed order. */
 const tablesWritten = async (
-  database: DatabaseService,
+  database: TenantDatabase,
   plan: SeedPlan,
   mode: SeedMode
 ): Promise<readonly string[]> => {
@@ -45,11 +45,12 @@ const tablesWritten = async (
  * frozen. Throws {@link SeedWriteError}; resolves when the run may go ahead.
  */
 export const refuseFrozenTables = async (
-  database: DatabaseService,
+  database: TenantDatabase,
   plan: SeedPlan,
   mode: SeedMode
 ): Promise<void> => {
-  if (mode === 'replace') return
+  // Replacing the rows of one organisation leaves the table's freeze as it is.
+  if (mode === 'replace' && database.dialect.reach.kind !== 'one') return
   const written = await tablesWritten(database, plan, mode)
   const frozen = await tablesFrozenAmong(database, written)
   const first = written.find((name) => frozen.has(name))

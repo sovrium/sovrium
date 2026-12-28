@@ -336,6 +336,14 @@ export const COMPONENT_TYPE_PURPOSES: Readonly<Record<string, string>> = {
   'field-specimen': 'One field type drawn in every state the console documents it in.',
   'file-upload': 'Files into a bucket, dropped or picked.',
   'language-switcher': 'Change the language of the page.',
+  'organization-switcher':
+    'The customer organisation the reader works in, and a menu to work in another of hers.',
+  'organization-people':
+    'The people of the reader’s organisation: an owner invites and removes, a member reads and may leave.',
+  'organization-settings':
+    'The settings of the reader’s organisation, for its owners: its name, its data, its closing.',
+  'organization-api-keys':
+    'The API keys that work in the reader’s organisation: all of them for an owner, her own for a member.',
   'number-input': 'A number, typed or stepped one unit at a time.',
   preview:
     'One option of one type, drawn at the value you name, so a setting can be seen rather than described.',

@@ -91,7 +91,7 @@ interface TimeoutCapableServer {
  * A no-op off the Bun adapter (unit tests drive this through `app.request()`,
  * where there is no server in `c.env`).
  */
-const armSocketIdleTimeout = (c: Context, lifetimeMs: number): void => {
+export const armSocketIdleTimeout = (c: Context, lifetimeMs: number): void => {
   // `getBunServer` reaches straight into `c.env` with an `in` check, which
   // throws on a non-object — and `app.request()` in the unit tests supplies
   // none. Guard before the call, not after.

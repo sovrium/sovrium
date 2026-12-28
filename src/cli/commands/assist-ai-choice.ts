@@ -20,6 +20,8 @@
 
 import { Cause, Effect, Exit } from 'effect'
 import { AiService } from '@/application/ports/services/ai-service'
+import { withinReach } from '@/application/ports/services/organization-boundary'
+import { NEUTRAL_REACH } from '@/domain/models/app/auth/organization-reach-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { dropProvider, forgetIfMoved } from './assist-no-ai'
 import {
@@ -162,7 +164,12 @@ export const runOn = async (
   const { service } = hold
   if (core.hold !== hold || hold.refused !== undefined || service === undefined) return undefined
   const exit = await Effect.runPromiseExit(
-    effect.pipe(Effect.provideService(AiService, service), Effect.provide(BuilderTurnServices)),
+    effect.pipe(
+      Effect.provideService(AiService, service),
+      Effect.provide(BuilderTurnServices),
+      // The editor works on a config file: there is no record, so no organisation.
+      withinReach(NEUTRAL_REACH)
+    ),
     { signal }
   )
   if (Exit.isSuccess(exit)) return exit.value

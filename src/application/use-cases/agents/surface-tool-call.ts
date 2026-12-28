@@ -24,6 +24,7 @@ import type {
   PendingElicitation,
 } from '@/application/ports/services/agent-approval-store'
 import type { ChatToolCall } from '@/application/ports/services/ai-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /**
  * Best-effort bookkeeping: an activity row or a mirror write that fails is
@@ -75,7 +76,7 @@ export const runOtherTool = <R>(
   call: ChatToolCall,
   context: AgentToolContext<R>,
   continuation?: Omit<ApprovalContinuation, 'call' | 'surface'>
-): Effect.Effect<AgentToolResult, never, R | AiActivityLogRepository> =>
+): Effect.Effect<AgentToolResult, never, R | AiActivityLogRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const { runOther } = context.tools
     if (runOther === undefined) {

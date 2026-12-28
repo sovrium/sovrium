@@ -114,29 +114,30 @@ export const heldElsewhereOf = (
 /** How many of her rows are erased at once: the default pool of a source. */
 const ERASURE_CONCURRENCY = 5
 
-/** A page of her rows that came back and none of which could be erased: the loop would not end. */
+/** Rows of hers found twice and erased neither time: the loop would not end. */
 const stalled = (table: OutsideTable) =>
   new SourceRefusedStatement({ connection: table.source.connection, kind: 'refused statement' })
 
-/**
- * Erase one page of the person's rows, the first 1,000 that still hold her
- * address: `true` when a page was found (another may follow), `false` once
- * none matches.
- */
+/** One page of her rows an erasure went through: the ids it found, and whether it erased any. */
+interface ErasedPage {
+  readonly ids: readonly string[]
+  readonly erased: boolean
+}
+
+/** Erase one page of the person's rows, the first 1,000 that still hold her address. */
 const erasePage = (
   table: OutsideTable,
   email: string
-): Effect.Effect<boolean, TableSourceError, TableSource> =>
+): Effect.Effect<ErasedPage, TableSourceError, TableSource> =>
   Effect.gen(function* () {
     const rows = authorisePersonalRows(
       table,
       email,
       table.fields.map((field) => field.name)
     )
-    if (rows === undefined) return false
+    if (rows === undefined) return { ids: [], erased: false }
     const source = yield* TableSource
     const page = yield* source.list(rows)
-    if (page.rows.length === 0) return false
     // As many statements at once as the source's pool runs; the rest wait their turn there.
     const erased = yield* Effect.forEach(
       page.rows,
@@ -149,45 +150,90 @@ const erasePage = (
       },
       { concurrency: ERASURE_CONCURRENCY }
     )
-    if (!erased.some(Boolean)) return yield* stalled(table)
-    return true
+    return { ids: page.rows.map((row) => row.id), erased: erased.some(Boolean) }
   })
 
-/** Every page of her rows in one table, erased until none is left. */
+/**
+ * Every page of her rows in one table, erased until none is left; answers whether any was
+ * found. `stuck` is the page before, when none of it could be erased. Its rows were erased at
+ * the same moment by another erasure of the same account, so they are gone and that is no
+ * failure, unless one of them is found again: that one cannot be erased.
+ */
 const eraseTable = (
   table: OutsideTable,
-  email: string
-): Effect.Effect<void, TableSourceError, TableSource> =>
-  Effect.flatMap(erasePage(table, email), (more) => (more ? eraseTable(table, email) : Effect.void))
+  email: string,
+  before: { readonly found: boolean; readonly stuck: readonly string[] } = {
+    found: false,
+    stuck: [],
+  }
+): Effect.Effect<boolean, TableSourceError, TableSource> =>
+  Effect.gen(function* () {
+    const page = yield* erasePage(table, email)
+    if (page.ids.length === 0) return before.found
+    const stuckBefore = new Set(before.stuck)
+    if (!page.erased && page.ids.some((id) => stuckBefore.has(id))) return yield* stalled(table)
+    return yield* eraseTable(table, email, { found: true, stuck: page.erased ? [] : page.ids })
+  })
+
+/** The outside tables whose source declares how a person's rows are found. */
+const personalTablesOf = (app: Pick<App, 'tables'>) =>
+  outsideTablesOf(app.tables).filter((table) => table.source.personalData !== undefined)
+
+/** Whether erasing an account reaches rows in an outside database. */
+export const erasesRowsElsewhere = (app: Pick<App, 'tables'>): boolean =>
+  personalTablesOf(app).length > 0
 
 /**
  * Erase the person's rows from every outside table whose source declares how
  * to find them, as it declares: deleted, or emptied but for the primary key.
  * Each statement reads at most 1,000 of them and the erasure loops until none
- * is left; it succeeds only then. Every other outside row is the database
- * operator's and is left alone.
+ * is left; it succeeds only then, and answers whether there was any. Every other
+ * outside row is the database operator's and is left alone.
  */
 export const eraseHeldElsewhere = (
-  app: App,
+  app: Pick<App, 'tables'>,
   email: string
-): Effect.Effect<void, TableSourceError, TableSource> =>
-  Effect.forEach(
-    outsideTablesOf(app.tables).filter((table) => table.source.personalData !== undefined),
-    (table) => eraseTable(table, email)
-  ).pipe(Effect.asVoid, Effect.withSpan('tables.outside.erase-held-elsewhere'))
+): Effect.Effect<boolean, TableSourceError, TableSource> =>
+  Effect.forEach(personalTablesOf(app), (table) => eraseTable(table, email)).pipe(
+    Effect.map((found) => found.some(Boolean)),
+    Effect.withSpan('tables.outside.erase-held-elsewhere')
+  )
+
+/** Nothing of hers is left to erase elsewhere: her account is gone. */
+const NOTHING_ELSEWHERE = { status: 'erased', rows: false } as const
+
+/** The source that stopped an outside step, as a deferral names it: never a value, nor its database's words. */
+const deferralOf = (failure: Readonly<TableSourceError>) =>
+  ({
+    status: 'deferred',
+    connection: failure.connection,
+    kind: sourceFailureKindOf(failure),
+  }) as const
+
+/** Whether her account is gone by now; `false` when that cannot be read. */
+const goneMeanwhile = (userId: string): Effect.Effect<boolean, never, AuthRepository> =>
+  AuthRepository.use((auth) => auth.findUserEmailById(userId)).pipe(
+    Effect.map((email) => email === undefined),
+    // Not knowing whether she is gone leaves the step's own failure told, which its caller logs.
+    // effect-swallow: read only to excuse that failure; unread, it stands and her account stays.
+    Effect.orElseSucceed(() => false)
+  )
 
 /**
  * The erasure of an account's rows in the app's outside tables, run before the
  * account itself is erased, while her address still names her rows there. An
  * account that has not verified its address reads and touches no outside row:
- * the outcome names the tables left, and her account is erased all the same. Any
- * failure DEFERS her erasure to a later sweep, naming the connection and the
- * kind of failure (never a value, never the outside database's words): erasing
+ * the outcome names the tables left, and her account is erased all the same. A
+ * source's failure DEFERS her erasure to a later sweep, naming the connection and
+ * the kind of failure (never a value, never the outside database's words): erasing
  * her account first would leave her outside rows with nothing left to find
- * them by. `undefined` for an app that reads no outside table.
+ * them by. A failure of the app's own database names no source and is raised:
+ * her address is read before the first outside row, so none was touched. A
+ * failure met as another erasure of the same account ended is none: she is gone,
+ * and so are her rows. `undefined` for an app that reads no outside table.
  */
 export const heldElsewhereErasure = (
-  app: App
+  app: Pick<App, 'tables'>
 ): Effect.Effect<HeldElsewhereErasure | undefined, never, TableSource | AuthRepository> =>
   Effect.gen(function* () {
     if (!declaresOutsideTables(app)) return undefined
@@ -196,27 +242,23 @@ export const heldElsewhereErasure = (
       Effect.gen(function* () {
         const auth = yield* AuthRepository
         const email = yield* auth.findUserEmailById(userId)
-        if (email === undefined) return { status: 'erased' } as const
+        if (email === undefined) return NOTHING_ELSEWHERE
         // Read from the account now: her rows follow only an address she verified.
         const verified = yield* auth.findConfirmedEmailById(userId)
         if (verified === undefined) {
           return {
             status: 'skipped',
             reason: 'address-not-verified',
-            tables: outsideTablesOf(app.tables)
-              .filter((table) => table.source.personalData !== undefined)
-              .map((table) => table.name),
+            tables: personalTablesOf(app).map((table) => table.name),
           } as const
         }
-        yield* eraseHeldElsewhere(app, verified)
-        return { status: 'erased' } as const
+        return { status: 'erased', rows: yield* eraseHeldElsewhere(app, verified) } as const
       }).pipe(
-        Effect.catch((failure: unknown) =>
-          Effect.succeed({
-            status: 'deferred',
-            connection: isTableSourceError(failure) ? failure.connection : 'unknown',
-            kind: isTableSourceError(failure) ? sourceFailureKindOf(failure) : 'unreachable',
-          } as const)
+        Effect.catch((failure) =>
+          Effect.gen(function* () {
+            if (yield* goneMeanwhile(userId)) return NOTHING_ELSEWHERE
+            return isTableSourceError(failure) ? deferralOf(failure) : yield* failure
+          })
         ),
         Effect.provideContext(context)
       )

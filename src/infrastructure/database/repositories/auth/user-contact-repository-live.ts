@@ -13,10 +13,14 @@
 
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
-import { AuthDatabaseError } from '@/application/ports/repositories/auth/auth-repository'
+import {
+  AuthDatabaseError,
+  type AuthRepository,
+} from '@/application/ports/repositories/auth/auth-repository'
 import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { storedAttributesOf } from '@/domain/models/app/auth/attributes-validation'
 import { authUsersTable } from '@/infrastructure/database/drizzle/dialect-schema'
+import { belongsTo } from '@/infrastructure/database/sql/auth-user-predicates'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import type { PortableDb } from '@/infrastructure/database'
 
@@ -185,20 +189,34 @@ export const findUserIdsByEmails = (db: PortableDb) => (emails: readonly string[
 /**
  * The accounts holding any of `roles`, not banned, with an email, ordered by
  * email and at most `limit`: who an approval request naming those roles is
- * emailed to. An empty `roles` reads nothing.
+ * emailed to. With `inside`, those holding one of its roles count too, while
+ * they belong to its organisation. Naming no role reads nothing.
  */
 export const findActiveAccountsWithRoles =
   (db: PortableDb) =>
-  ({ roles, limit }: { readonly roles: readonly string[]; readonly limit: number }) =>
+  ({
+    roles,
+    inside,
+    limit,
+  }: Parameters<(typeof AuthRepository)['Service']['findActiveAccountsWithRoles']>[0]) =>
     Effect.gen(function* () {
-      if (roles.length === 0) return []
+      const held = inside === undefined || inside.roles.length === 0 ? undefined : inside
+      if (roles.length === 0 && held === undefined) return []
       const rows = yield* wrap(async () => {
         const users = authUsersTable()
         return await db
           .select({ id: users.id, email: users.email })
           .from(users)
           .where(
-            and(inArray(users.role, [...roles]), or(isNull(users.banned), eq(users.banned, false)))
+            and(
+              held === undefined
+                ? inArray(users.role, [...roles])
+                : or(
+                    inArray(users.role, [...roles]),
+                    and(inArray(users.role, [...held.roles]), belongsTo(db, held.organizationId))
+                  ),
+              or(isNull(users.banned), eq(users.banned, false))
+            )
           )
           .orderBy(asc(users.email))
           .limit(limit)

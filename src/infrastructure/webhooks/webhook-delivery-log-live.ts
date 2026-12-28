@@ -11,8 +11,10 @@ import {
   WebhookDeliveryLogError,
 } from '@/application/ports/services/webhook-delivery-log'
 import { Database } from '@/infrastructure/database/drizzle/layer'
+import { withinBoundary } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { getDelivery, getDeliveryOutboxId, listDeliveries } from './delivery-log-queries'
-import { deliverAndLog, deliverTestWebhook } from './table-webhook-dispatch'
+import { deliverTestWebhook } from './table-webhook-dispatch'
+import { deliverAndLog } from './webhook-delivery-resend'
 
 /** One step of the delivery log, with its failure named. */
 const attempt = <A>(run: () => Promise<A>): Effect.Effect<A, WebhookDeliveryLogError> =>
@@ -23,8 +25,18 @@ export const WebhookDeliveryLogLive = Layer.effect(
   WebhookDeliveryLog,
   Effect.map(Database, (database) =>
     WebhookDeliveryLog.of({
-      list: (options) => attempt(() => listDeliveries(database, options)),
-      get: (address) => attempt(() => getDelivery(database, address)),
+      list: (options) =>
+        withinBoundary(database.dialect, (dialect) =>
+          attempt(() => listDeliveries({ ...database, dialect }, options))
+        ),
+      get: (address) =>
+        withinBoundary(database.dialect, (dialect) =>
+          attempt(() => getDelivery({ ...database, dialect }, address))
+        ),
+      getToResend: (address) =>
+        withinBoundary(database.dialect, (dialect) =>
+          attempt(() => getDelivery({ ...database, dialect }, address, { toResend: true }))
+        ),
       outboxIdOf: (logId) => attempt(() => getDeliveryOutboxId(database, logId)),
       resend: ({ app, ...input }) =>
         attempt(() => deliverAndLog(database, { ...input, appEnv: app.env })),

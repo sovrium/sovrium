@@ -11,7 +11,7 @@ import {
   SCRIPT_OUTBOUND_REFUSED,
 } from '@/domain/models/app/automations/script-outbound-service'
 import { logWarning } from '@/infrastructure/logging/logger'
-import { callRejectionError } from './call-rejection'
+import { callRejectionError, type CallRejection } from './call-rejection'
 import type { AutomationContext } from './shared'
 import type { App } from '@/domain/models/app'
 
@@ -28,15 +28,41 @@ export interface ScriptDispatchers {
   ) => Promise<unknown>
 }
 
-/** A refused call: logged without its values, rejected with a code the script may read. */
-const refused = (automation: string, type: string, operator: string | undefined) => {
-  logWarning(
-    `[inbound-email] ${automation}: a script's ${type}${operator === undefined ? '' : `.${operator}`} call refused, ${SCRIPT_OUTBOUND_REFUSED}`
-  )
-  return Promise.reject(
-    callRejectionError(scriptOutboundRefusal(type, operator), { code: SCRIPT_OUTBOUND_REFUSED })
-  )
+/** Why a call a script asked for does not run, with the code the script may read. */
+export interface ScriptCallRefusal {
+  readonly error: string
+  readonly rejection: CallRejection
 }
+
+/**
+ * The refusal of a call that leaves the app, asked by a script of a run
+ * received mail started, logged without its values; none otherwise. Asked of
+ * the script's own calls ({@link mailRunScriptDispatchers}) and of each action
+ * a loop or a path the script called runs (`run/nested-step-refusal.ts`).
+ */
+export const scriptMailRefusal = (
+  automation: AutomationContext,
+  type: string,
+  operator: string | undefined
+): ScriptCallRefusal | undefined => {
+  if (automation.mailOrigin === undefined || !isOutboundAction(type, operator)) return undefined
+  logWarning(
+    `[inbound-email] ${automation.name}: a script's ${type}${operator === undefined ? '' : `.${operator}`} call refused, ${SCRIPT_OUTBOUND_REFUSED}`
+  )
+  return {
+    error: scriptOutboundRefusal(type, operator),
+    rejection: { code: SCRIPT_OUTBOUND_REFUSED },
+  }
+}
+
+/** Run `call`, unless it is refused: it then rejects with the code. */
+const unlessRefused = (
+  refusal: ScriptCallRefusal | undefined,
+  call: () => Promise<unknown>
+): Promise<unknown> =>
+  refusal === undefined
+    ? call()
+    : Promise.reject(callRejectionError(refusal.error, refusal.rejection))
 
 /** The kind of action a named template runs, as the config declares it. */
 const templateKind = (app: App, name: string) => {
@@ -63,13 +89,13 @@ export const mailRunScriptDispatchers = (
     ? dispatchers
     : {
         invokeNativeAction: (type, operator, props) =>
-          isOutboundAction(type, operator)
-            ? refused(automation.name, type, operator)
-            : dispatchers.invokeNativeAction(type, operator, props),
+          unlessRefused(scriptMailRefusal(automation, type, operator), () =>
+            dispatchers.invokeNativeAction(type, operator, props)
+          ),
         invokeTemplate: (name, vars) => {
           const kind = templateKind(app, name)
-          return kind !== undefined && isOutboundAction(kind.type, kind.operator)
-            ? refused(automation.name, kind.type, kind.operator)
-            : dispatchers.invokeTemplate(name, vars)
+          const refusal =
+            kind === undefined ? undefined : scriptMailRefusal(automation, kind.type, kind.operator)
+          return unlessRefused(refusal, () => dispatchers.invokeTemplate(name, vars))
         },
       }

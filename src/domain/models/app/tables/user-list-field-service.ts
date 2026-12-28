@@ -16,7 +16,7 @@
  * less its repeats — whichever door it came through.
  */
 
-import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { parseSentJson } from '@/domain/kernel/format/sent-json-text'
 import {
   comparedValuesOf,
   heldComparisonOf,
@@ -64,7 +64,7 @@ const entriesOf = (value: unknown): readonly unknown[] | undefined => {
   if (typeof value !== 'string') return undefined
   const trimmed = value.trim()
   if (trimmed === '') return []
-  const parsed = trimmed.startsWith('[') ? parseJsonText(trimmed) : undefined
+  const parsed = trimmed.startsWith('[') ? parseSentJson(trimmed) : undefined
   return Array.isArray(parsed) ? parsed : [value]
 }
 
@@ -78,13 +78,14 @@ export const distinctAccountIds = (value: unknown): unknown => {
   if (value === null || value === undefined) return value
   const entries = entriesOf(value)
   if (entries === undefined) return value
+  // One pass, however long the list: a sender chooses how many people it names.
   const ids = entries
     .filter(
       (entry): entry is string | number => typeof entry === 'string' || typeof entry === 'number'
     )
     .map(String)
     .filter((id) => id !== '')
-  return ids.filter((id, index) => ids.indexOf(id) === index)
+  return [...new Set(ids)]
 }
 
 /**

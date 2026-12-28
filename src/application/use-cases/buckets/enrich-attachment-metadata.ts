@@ -33,6 +33,7 @@ import {
 } from './attachment-fields'
 import { storageUnavailable } from './errors'
 import type { AttachmentStorageUnavailable } from './errors'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** Enrich every `single-attachment` column declaring `storeMetadata: true`. */
 /** The type the catalogue recorded when the file was stored (its judged content); the key's suffix only for a file with no row. */
@@ -45,7 +46,11 @@ const storedTypeOf = (key: string, bucket: string) =>
 export const enrichAttachmentMetadata = (input: {
   readonly scope: AttachmentScope
   readonly fields: Record<string, unknown>
-}): Effect.Effect<Record<string, unknown>, AttachmentStorageUnavailable, StorageService> =>
+}): Effect.Effect<
+  Record<string, unknown>,
+  AttachmentStorageUnavailable,
+  StorageService | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { scope, fields } = input
     const table = scopedTable(scope)

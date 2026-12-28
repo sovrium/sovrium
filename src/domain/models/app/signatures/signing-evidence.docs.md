@@ -54,6 +54,7 @@ The signed document and proof file then carry a PAdES seal, and the status answe
 - The proof file lists the request, both document fingerprints, each signer with her statement, instant and method, and every event in order. Its attached `evidence.json` is the authoritative record; the pages are a readable copy.
 - A character the built-in font lacks prints as its code point, such as `U+674E`.
 - When a request completes, each signer is mailed her own link to the signed document and the proof file. It works for 7 days and opens nothing else.
+- The signed document and the proof file open for whoever reads the record and the field each is in, and for administrators. Anyone else gets `404`, even from a public bucket. A bucket listing leaves them out.
 
 ## Constraints on the seal
 

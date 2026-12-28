@@ -19,7 +19,8 @@
  *
  * Only an admin-equivalent caller. The `/api/admin/*` tier guard 404s a
  * stranger and a signed-in non-admin; this handler 404s the read-only console
- * tier too, and an account id naming nobody — the same answer every time, so
+ * tier too, a key naming one organisation (the copy gathers what the person did
+ * in all of them) and an account id naming nobody — the same answer every time, so
  * the route confirms neither itself nor an account to whoever probes it (S1).
  * A person's own export stays on her account page.
  *
@@ -28,10 +29,10 @@
  */
 
 import { Effect } from 'effect'
+import { administersWholeApp } from '@/application/use-cases/admin/whole-app-read'
 import { recordUserDataExport } from '@/application/use-cases/auth/record-user-acts'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { accountExportResponseSchema } from '@/domain/models/api/auth/account/account'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { exportPersonData } from '@/presentation/api/auth/person-data-export'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
@@ -57,8 +58,11 @@ function handleUserExport(c: Context, app: App): Promise<Response> | Response {
       c,
       Effect.gen(function* () {
         const role = yield* getUserRole(session.userId, app)
-        if (!isAdminEquivalent(role, app)) return notFound(c)
-        const outcome = yield* exportPersonData(app, userId, WITHHOLDS_NOTHING)
+        if (!(yield* administersWholeApp(role, app))) return notFound(c)
+        const outcome = yield* exportPersonData(app, userId, {
+          reader: 'staff',
+          withheldOf: WITHHOLDS_NOTHING,
+        })
         if (outcome._tag === 'Unauthorized') return notFound(c)
         yield* recordUserDataExport({ adminId: session.userId, userId })
         return yield* respondWith(c, Effect.succeed(outcome.body), accountExportResponseSchema)

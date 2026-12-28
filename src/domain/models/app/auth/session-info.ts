@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import type { OrganizationStanding } from './organization-reach-service'
+
 /**
  * Lightweight session information for page access control
  *
@@ -84,6 +86,31 @@ export interface SessionInfo {
   readonly twoFactorEnabled?: boolean
   readonly isUnrestricted?: boolean
   readonly groups?: readonly string[]
+  /**
+   * What she is to the app's customer organisations, on an app serving several:
+   * the one she works in, staff, or nobody. Whose records the page reads is
+   * judged from it and from the surface the page belongs to (`reachOfCaller`).
+   */
+  readonly standing?: OrganizationStanding
+  /**
+   * `true` when an API key naming one organisation asks for the page: it is held
+   * to that one on every page, the console's included, where its owner signed in
+   * reads them all. Absent for anyone else.
+   */
+  readonly heldToOrganization?: true
+  /**
+   * `true` for a guest account (`auth.strategies[].type: anonymous`), one no
+   * person has signed up for yet. Absent for anyone else. Read it through
+   * `isGuestReader`, which knows the signed-out visitor's session too.
+   */
+  readonly guestAccount?: true
+  /**
+   * `true` when an API key asks for the page, whichever organisation it names or
+   * none: it reads her records there, and neither a block of an organisation nor
+   * a part of the console for a person signed in (`visibility.when:
+   * authenticated`) is drawn for it. Absent for a person signed in.
+   */
+  readonly byKey?: true
   /**
    * Effective roles for page access decisions: the user's Better Auth
    * `role` overlaid with every distinct role they hold in

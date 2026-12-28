@@ -12,6 +12,7 @@ import {
 } from '@/application/use-cases/buckets/bucket-file-programs'
 import { uploadReceivers } from '@/application/use-cases/buckets/upload-receiving'
 import { authorizeComment } from '@/application/use-cases/tables/permissions/authorize-record-verbs'
+import { isMultipartFormData } from '@/domain/kernel/format/media-type'
 import { MAX_COMMENT_ATTACHMENTS } from '@/domain/models/api/tables/comments'
 import { isAuthenticatedSession } from '@/domain/models/app/auth/guest-session'
 import { resolveGlobalMaxFileSize } from '@/domain/models/process-env/storage/storage-file-size'
@@ -49,8 +50,7 @@ const MULTIPART_ENVELOPE_BYTES = 64 * 1024
 /** The one field a comment's files are posted under. */
 const FILES_FIELD = 'files'
 
-const isMultipart = (c: Context): boolean =>
-  (c.req.header('content-type') ?? '').toLowerCase().startsWith('multipart/form-data')
+const isMultipart = (c: Context): boolean => isMultipartFormData(c.req.header('content-type'))
 
 /**
  * The table a comment is posted on, when the caller may comment there, or the

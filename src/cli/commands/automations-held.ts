@@ -45,8 +45,8 @@ export const runHeldCommand = async (input: {
   readonly verb: HeldVerb
   readonly runId: string | undefined
 }): Promise<HeldOutcome> => {
-  const { createDomainRuntime, runOnDomain } =
-    await import('@/infrastructure/server/domain-runtime')
+  const { createDomainRuntime } = await import('@/infrastructure/server/domain-runtime')
+  const { runOnDomain, servicesOfNobody } = await import('@/infrastructure/server/request-services')
   const held = await import('@/application/use-cases/automations/held-runs')
   const runtime = createDomainRuntime(input.app)
   const target: HeldRunsTarget = {
@@ -55,7 +55,7 @@ export const runHeldCommand = async (input: {
     ...(input.runId === undefined ? {} : { runId: input.runId }),
   }
   try {
-    const context = await runtime.context()
+    const context = servicesOfNobody(await runtime.context(), input.app)
     const listed = await runOnDomain(context, Effect.result(held.listHeldRuns(target)))
     if (listed._tag === 'Failure') return refuse(`Error: ${describeError(listed.failure)}`)
     const heldAt = new Map(listed.success.map((row) => [row.id, row.createdAt.toISOString()]))

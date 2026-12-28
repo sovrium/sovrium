@@ -43,7 +43,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { platform } from 'node:os'
 import { Effect, Metric } from 'effect'
 import { postgresPoolWaiting, sqliteReaderFigures } from '@/infrastructure/database/drizzle/db-bun'
-import { statementFigures } from '@/infrastructure/database/sql/statement-abandonment'
+import { statementFigures } from '@/infrastructure/database/sql/statement-figures'
 import { ADMISSION_CLASSES } from '@/infrastructure/server/admission-classes'
 import type { AdmissionFigures } from '@/infrastructure/server/request-admission-queue'
 

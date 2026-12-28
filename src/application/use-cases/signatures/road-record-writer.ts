@@ -25,6 +25,6 @@ import type { FlowRecordWrite } from './signature-request-effects'
 export const roadRecordWriter = (write: FlowRecordWrite) =>
   updateRecordWithSideEffects({
     ...{ session: buildSystemSession(), app: write.app, tableName: write.tableName },
-    ...{ recordId: write.recordId, fields: write.fields },
-    replacedAttachments: 'keep',
+    ...{ recordId: write.recordId, fields: write.fields, filesNamedBy: write.filesNamedBy },
+    replacedFiles: 'keep',
   }).pipe(Effect.withSpan('signatures.write-record-as-engine'))

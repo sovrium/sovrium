@@ -32,6 +32,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** `row` with each key of `field` the selection did not offer taken out. */
@@ -64,7 +65,7 @@ export const keepOfferedLinkTargets = (input: {
 }): Effect.Effect<
   readonly Readonly<Record<string, unknown>>[],
   TableReadError,
-  TableRepository | DataSourceRepository | AuthRepository
+  TableRepository | DataSourceRepository | AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, session, tableName, rows, reader } = input

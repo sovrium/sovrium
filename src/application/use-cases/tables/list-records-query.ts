@@ -44,6 +44,7 @@ import type {
   QueryFilter,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { RowGrants } from '@/domain/models/app/tables/row-read-admission-service'
 
@@ -232,7 +233,7 @@ const countMatchingRecords = (
     readonly tables?: App['tables']
   },
   fallback: number
-): Effect.Effect<number, TableReadError> =>
+): Effect.Effect<number, TableReadError, OrganizationBoundary> =>
   Effect.gen(function* () {
     const rows = { ...params, aggregate: { count: true } }
     // A figure counting the same rows within the same page plan reads this same statement.

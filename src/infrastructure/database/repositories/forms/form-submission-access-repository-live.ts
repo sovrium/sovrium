@@ -24,10 +24,19 @@ import { formSubmissionsTable } from '@/infrastructure/database/drizzle/dialect-
 import { inReadWriteTransaction } from '@/infrastructure/database/read-write-sweep'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { dialectSqlStrategyFor } from '@/infrastructure/database/sql/dialect-sql-strategy'
+import {
+  ownedAsFiled,
+  ownedByLink,
+  ownedByLinkToWrite,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
 import { recordDbRowsReturned } from '@/infrastructure/telemetry/db-query-counter'
 import type { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
-import type { DatabaseService, MembersOverDatabase } from '@/infrastructure/database/drizzle/layer'
+import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import type {
+  MembersWithinBoundary,
+  UnboundedMember,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 /** Wrap a DB promise, adapting failures to FormSubmissionDatabaseError. */
 const wrap = makeDbWrap((cause) => new FormSubmissionDatabaseError({ cause }))
@@ -49,7 +58,9 @@ const readStoredData = (value: unknown): Record<string, unknown> => {
  * PostgreSQL that has gone read-only for lack of disk.
  */
 const deleteDraftsSavedBefore =
-  (database: DatabaseService): FormSubmissionRepository['Service']['deleteDraftsSavedBefore'] =>
+  (
+    database: DatabaseService
+  ): UnboundedMember<FormSubmissionRepository['Service']['deleteDraftsSavedBefore']> =>
   ({ formName, savedBefore }) =>
     wrap(async () => {
       const submissions = formSubmissionsTable()
@@ -69,7 +80,9 @@ const deleteDraftsSavedBefore =
     })
 
 const deleteDraftsOutside =
-  (database: DatabaseService): FormSubmissionRepository['Service']['deleteDraftsOutside'] =>
+  (
+    database: DatabaseService
+  ): UnboundedMember<FormSubmissionRepository['Service']['deleteDraftsOutside']> =>
   ({ formNames }) =>
     wrap(async () => {
       const submissions = formSubmissionsTable()
@@ -132,7 +145,7 @@ const answersStampOf = (
  * repository's own members, and spread into them.
  */
 export const FormSubmissionAccessQueries: Pick<
-  MembersOverDatabase<typeof FormSubmissionRepository>,
+  MembersWithinBoundary<typeof FormSubmissionRepository>,
   | 'setAccessTokenHash'
   | 'findByAccessToken'
   | 'deleteById'
@@ -156,10 +169,11 @@ export const FormSubmissionAccessQueries: Pick<
       }),
 
   findByAccessToken:
-    (db) =>
-    ({ formName, accessTokenHash }) =>
+    (db, dialect) =>
+    ({ formName, accessTokenHash, toWrite }) =>
       wrap(async () => {
         const submissions = formSubmissionsTable()
+        const opened = toWrite === true ? ownedByLinkToWrite : ownedByLink
         const [row] = await db
           .select({
             id: submissions.id,
@@ -174,7 +188,8 @@ export const FormSubmissionAccessQueries: Pick<
             and(
               eq(submissions.formName, formName),
               eq(submissions.accessTokenHash, accessTokenHash),
-              isNull(submissions.deletedAt)
+              isNull(submissions.deletedAt),
+              opened(dialect, submissions.organizationId)
             )
           )
           .limit(1)
@@ -205,7 +220,7 @@ export const FormSubmissionAccessQueries: Pick<
   deleteDraftsOutside: (client, dialect) => deleteDraftsOutside({ client, dialect }),
 
   listAcceptedAnswers:
-    (db) =>
+    (db, dialect) =>
     ({ formName, statuses, limit }) =>
       wrap(async () => {
         if (statuses.length === 0) return []
@@ -217,7 +232,8 @@ export const FormSubmissionAccessQueries: Pick<
             and(
               eq(submissions.formName, formName),
               inArray(submissions.status, [...statuses]),
-              isNull(submissions.deletedAt)
+              isNull(submissions.deletedAt),
+              ownedAsFiled(dialect, submissions.organizationId)
             )
           )
           .orderBy(desc(submissions.submittedAt), desc(submissions.id))
@@ -246,7 +262,8 @@ export const FormSubmissionAccessQueries: Pick<
             and(
               eq(submissions.formName, formName),
               inArray(submissions.status, [...statuses]),
-              isNull(submissions.deletedAt)
+              isNull(submissions.deletedAt),
+              ownedAsFiled(dialect, submissions.organizationId)
             )
           )
         recordDbRowsReturned(row === undefined ? 0 : 1)

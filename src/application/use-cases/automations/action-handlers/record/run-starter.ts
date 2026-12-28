@@ -20,6 +20,7 @@ import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { EngineNameWriter } from '@/domain/models/app/tables/field-name-write-validation'
 
@@ -49,7 +50,7 @@ export const engineNameWriterOf = (
 ): Effect.Effect<
   EngineNameWriter,
   never,
-  AuthRepository | DataSourceRepository | TableRepository
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 > => {
   if (automation.startedByHand !== true) return Effect.succeed('system')
   const session = starterSessionOf(automation)

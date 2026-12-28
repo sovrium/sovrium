@@ -37,6 +37,9 @@ The bundle stops, names the file, and writes nothing when:
 
 It warns, carries nothing for that page, and still exits `0` when a `contentDir` directory does not exist yet, or a `markdown.file` names a missing file. A page file or content folder below a name starting with a dot, or in the data directory, counts as missing.
 
+- An environment file, a `.sovrium` folder or a version control folder (`.git`, `.hg`) under `public/` or `seed/` is left out and named; `.env.example`, `.env.sample` and `.env.template` travel. One listed under `assets` is refused: remove it from the list. A link that leads to one is refused too.
+- The files a server keeps are left out and named wherever `SOVRIUM_DATA_DIR`, `DATABASE_URL` or `STORAGE_LOCAL_DIRECTORY` puts them under `public/` or `seed/`; an asset or a page that names one is refused. Keep the pictures the site shows in another folder of `public/`.
+- Refused: `STORAGE_LOCAL_DIRECTORY` is `public/` or `seed/` itself. Set it to a folder of its own, like `./uploads`.
 - A file two pages read, or also declared as an asset, is carried once.
 - A `source.file` that is not `.md` is neither carried nor checked.
 - An engine older than 0.38 refuses a bundle that carries an asset.

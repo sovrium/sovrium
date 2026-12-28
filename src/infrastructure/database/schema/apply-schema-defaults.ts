@@ -18,13 +18,19 @@ import {
   tableConstraintPrefix,
   type TableWithReferencedKeys,
 } from '../sql/sql-key-constraints'
+import { stampOrganizationColumn } from '../sql/sql-organization-column'
 import { stampPostgresColumnTypes } from '../sql/sql-postgres-column-types'
 import {
   SHARED_UNIQUE_NAME_COLUMNS,
   type TableWithSharedUniqueNames,
 } from '../sql/sql-shared-unique-names'
 import { stampRecordLanguages } from '../sql/sql-translatable-columns'
-import { UNIQUE_INDEXES, type TableWithUniqueIndexes } from '../sql/sql-unique-indexes'
+import {
+  ACROSS_ORGANIZATIONS_COLUMNS,
+  UNIQUE_INDEXES,
+  type TableWithAcrossColumns,
+  type TableWithUniqueIndexes,
+} from '../sql/sql-unique-indexes'
 import type { App } from '@/domain/models/app'
 import type { Table } from '@/domain/models/app/tables'
 
@@ -123,6 +129,7 @@ interface UniqueEntry {
   readonly fields: ReadonlyArray<string>
   readonly where?: string | undefined
   readonly name?: string | undefined
+  readonly across?: string | undefined
 }
 
 /**
@@ -156,6 +163,8 @@ const uniqueIndexCondition = (
  *     those columns: a reference needs a key unique over every row, so that
  *     index keeps no live-rows condition. An entry's `where` joins the
  *     condition, so the rule holds among the live records meeting it.
+ *   - a rule saying `across` holds over every organisation of the app; any
+ *     other holds inside each one (`organizationKeyOf`).
  *
  * Unknown field names are silently dropped — they would have failed
  * upstream Effect Schema validation if the author meant a real column.
@@ -181,15 +190,21 @@ const normalizeTopLevelUnique = (
         : f
     )
 
+    const acrossFields = groups
+      .filter((g) => isFieldUnique(g) && g.across !== undefined)
+      .map((g) => g.fields[0]!)
     const indexGroups = groups.filter((g) => !isFieldUnique(g))
     const compositeIndexes = indexGroups.map((g, idx) => ({
+      // A key a `foreignKeys` entry references is unique over every row.
+      across: g.across !== undefined || isReferencedKey(references, t.name, g.fields),
       name: g.name ?? `uq_${sanitizeTableName(t.name)}_${g.fields.join('_')}__${idx}`.slice(0, 60),
       fields: g.fields,
       ...uniqueIndexCondition(g, isReferencedKey(references, t.name, g.fields)),
     }))
-    const normalized: TableWithUniqueIndexes = {
+    const normalized: TableWithUniqueIndexes & TableWithAcrossColumns = {
       ...t,
       fields: newFields,
+      ...(acrossFields.length === 0 ? {} : { [ACROSS_ORGANIZATIONS_COLUMNS]: acrossFields }),
       ...(compositeIndexes.length === 0 ? {} : { [UNIQUE_INDEXES]: compositeIndexes }),
     }
     return normalized
@@ -285,5 +300,7 @@ export const applySchemaDefaults = (
   // The column types the app's `postgres` block declares, on the fields they name.
   const withColumnTypes = stampPostgresColumnTypes(withLanguages, app.postgres)
   // The key the AI-field triggers record a field's `pending` mark under.
-  return stampAiStatusKeys(applyUniqueDefaults(withColumnTypes), app.name)
+  const withAiKeys = stampAiStatusKeys(applyUniqueDefaults(withColumnTypes), app.name)
+  // Which tables hold the records of each organisation, for the column they carry.
+  return stampOrganizationColumn(withAiKeys, app)
 }

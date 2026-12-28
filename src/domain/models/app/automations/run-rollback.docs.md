@@ -40,8 +40,10 @@ automations:
 
 - Undone, newest first: the record writes since the run started or since its last `flow/commit`. It runs when the run fails, times out or is exhausted, and before each retry.
 - A created record is deleted, an updated one gets its old values back, a deleted one comes back from the trash. A record written several times goes back to how it was before the run.
-- The run's error ends with a line such as `2 record writes undone, 1 left as it was: stock 12`.
-- Never undone: emails, requests, files, writes by called automations (a replay of a rolled-back run resends them); a record someone else wrote after the run, even another field; a record another record now points to, a purged record, a record the database refuses to change.
+- A file the run replaces is removed when the run succeeds; an undone run gives it back.
+- A person whose account was erased since is not put back: the field is left empty, a list goes without them, and a required field keeps who it holds. The rest of the write is undone.
+- The run's error ends with a line such as `2 record writes undone, 1 left as it was: stock 12`. An undo met by another write is tried twice; a record then marked `(its undo was stopped twice by another write)` still holds what the run wrote: correct it by hand.
+- Never undone: emails, requests, files a `file` or `document` step wrote, writes by called automations (a replay of a rolled-back run resends them); a record someone else wrote after the run, even another field; a record another record now points to, a purged record, a record the database refuses to change. A file carried in a record step's own value is removed with the write.
 - Kept: the writes of a rejected approval, a `status: error` stop, a cancellation, a run completed with errors.
 - Not a transaction: other readers see the writes until they are undone. A server stopping mid-undo finishes it at the next start, or within minutes on a server still running.
 - `SOVRIUM_AUTOMATION_MAX_UNDO_WRITES` (1000 per run) and `SOVRIUM_AUTOMATION_MAX_UNDO_BYTES` (10 MiB per run) bound what a run keeps; the write past either fails its step, naming the variable.

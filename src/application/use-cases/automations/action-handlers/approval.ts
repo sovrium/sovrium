@@ -55,7 +55,9 @@ import {
 import { resolveAutomationApprovalEmailsPerHour } from '@/domain/models/process-env/automation-run-ceilings'
 import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import { logError } from '@/infrastructure/logging/logger'
-import { approverAccountsOf, emailApprovalRequest } from '../approval-email'
+import { electorateOf } from '../approval-electorate'
+import { emailApprovalRequest } from '../approval-email'
+import { emailedAtRaise } from '../request-message'
 import { startInTrackedBackground } from '../tracked-background'
 import {
   approvalRecordOf,
@@ -70,7 +72,8 @@ import {
   type ApprovalTablesTarget,
 } from './approval-tables'
 import { actionAttributes, stringProp } from './shared'
-import type { ActionHandler, ActionOutcome } from './shared'
+import type { ActionHandler, ActionOutcome, ActionRunContext } from './shared'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** What the insert answers when another waiting request already locks the record. */
 const RECORD_LOCKED = 'record-locked' as const
@@ -104,7 +107,7 @@ export const insertApprovalRequest = (input: {
 }): Effect.Effect<
   string | undefined | typeof RECORD_LOCKED | TableFrozen,
   never,
-  AutomationApprovalRepository
+  AutomationApprovalRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const repo = yield* AutomationApprovalRepository
@@ -193,8 +196,8 @@ export const pinRequestApprovers = (
 /**
  * The quorum a request is raised with under `require`: `undefined` under
  * `any` (the first answer decides), else the approvals it needs and its
- * electorate, the accounts it reaches now that are not banned, in their fixed
- * order (the same its email reaches, at most 50), or why it cannot be raised.
+ * electorate, the accounts that may answer it now and are not banned, in their
+ * fixed order (at most 50), or why it cannot be raised.
  * A failed read of the approvers raises no request: its electorate could not
  * be fixed.
  */
@@ -206,11 +209,11 @@ const quorumOf = (
   | { readonly quorum?: { readonly required: number; readonly electorate: readonly string[] } }
   | { readonly refused: string },
   never,
-  AuthRepository
+  AuthRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     if (require === undefined || require === 'any') return {}
-    const accounts = yield* approverAccountsOf({ app, approvers })
+    const accounts = yield* electorateOf(app, approvers)
     // A banned account cannot answer: it is no voter, and `all` does not wait on it.
     const auth = yield* AuthRepository
     const active = yield* Effect.filter(accounts, (account) => auth.isActiveUser(account.id))
@@ -229,11 +232,18 @@ const quorumOf = (
     Effect.withSpan('automations.approval-quorum')
   )
 
+/** A request's message as it is kept: no secret the run knows of in it. Each reader judges it again. */
+export const messageAsRead = (
+  runContext: Pick<ActionRunContext, 'maskForReaders'> | undefined,
+  message: string
+): string => runContext?.maskForReaders?.(message) ?? message
+
 /**
- * The request's `message` as approvers read it: masked as the run history
- * masks the step that raised it (`maskForReaders`), before it is stored, so
- * the approvals list, the email and every reminder show the stored text and no
- * more. A handler run outside a run loop has no run to mask against.
+ * The request's `message` as it is stored: masked as the run history masks the
+ * step that raised it (`maskForReaders`). The approvals lists, the email and
+ * every reminder show no more than it, and hide in it what the page of its run
+ * hides (`request-message.ts`). A handler run outside a run loop has no run to
+ * mask against.
  */
 const approvalMessageOf = (
   props: Readonly<Record<string, unknown>>,
@@ -241,7 +251,7 @@ const approvalMessageOf = (
 ): string => {
   // Rendered from listed values already `***`, then masked as the step's record is.
   const message = stringProp(runContext?.recordedProps ?? props, 'message')
-  return runContext?.maskForReaders === undefined ? message : runContext.maskForReaders(message)
+  return messageAsRead(runContext, message)
 }
 
 /**
@@ -354,8 +364,9 @@ export const handleApprovalRequest: ActionHandler = (action, app, automation, ru
     const insertRefused = insertRefusal(action, requestId, raised.record)
     if (insertRefused !== undefined) return insertRefused
     if (typeof requestId === 'string') {
-      const { name: automationName } = automation
-      const email = { app, automationName, requestId, message, approvers, props, expiresAt }
+      const { name: automationName, runId } = automation
+      const told = yield* emailedAtRaise(app, { runId, message, runContext })
+      const email = { app, automationName, requestId, message: told, approvers, props, expiresAt }
       yield* emailInBackground(email, runContext?.env)
     }
 

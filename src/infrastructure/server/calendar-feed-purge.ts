@@ -6,7 +6,9 @@
  */
 
 import { Effect } from 'effect'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { purgeCalendarFeedAddresses } from '@/application/use-cases/tables/calendar-feed'
+import { reachOfInstanceJob } from '@/domain/models/app/auth/organization-reach-service'
 import { CalendarFeedTokenRepositoryLive } from '@/infrastructure/database/repositories/tables/calendar-feed-token-repository-live'
 import { logError, logInfo } from '@/infrastructure/logging/logger'
 import type { App } from '@/domain/models/app'
@@ -27,6 +29,7 @@ import type { Database } from '@/infrastructure/database/drizzle/layer'
  */
 export const purgeStaleCalendarFeedAddresses = (app: App): Effect.Effect<void, never, Database> =>
   purgeCalendarFeedAddresses(app).pipe(
+    withinReach(reachOfInstanceJob(app)),
     Effect.provide(CalendarFeedTokenRepositoryLive),
     Effect.tap((deleted) =>
       deleted > 0

@@ -36,12 +36,12 @@ import {
   type ValueCountFields,
 } from '@/domain/models/app/tables/aggregate-value-count-service'
 import { windowRelationSql } from '@/infrastructure/database/lookup/lookup-window-columns'
-import { tableIdentifier } from '../statement/validation'
+import { markOrganizationTables } from '@/infrastructure/database/sql/sql-organization-column'
+import { tenantRows, type TenantDialect } from '../statement/tenant-relation'
 import { isAndGroup, isLeaf, isOrGroup, type FilterNode } from './aggregation-helpers'
 import { isWordSearchLeaf } from './word-search-fragments'
 import type { OrderByPrimaryKey } from './order-by-helpers'
 import type { Table } from '@/domain/models/app/tables'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /** What a read needs to choose its rows on the stored table. */
 export interface StoredRowsScope {
@@ -79,6 +79,12 @@ const sortFieldNames = (sort: string | undefined): readonly string[] =>
     return field ? [field] : []
   })
 
+/** The app's tables, those holding records of an organisation marked when the app has any. */
+const tablesWithOwners = <T extends NonNullable<StoredRowsScope['tables']>>(
+  { reach }: TenantDialect,
+  tables: T
+) => (reach.kind === 'neutral' ? tables : markOrganizationTables(tables, reach.tables))
+
 /**
  * The relation a read of `scope` chooses its rows from, aliased to the table's
  * name so the clauses built for the view apply unchanged: the stored rows plus
@@ -87,11 +93,12 @@ const sortFieldNames = (sort: string | undefined): readonly string[] =>
  * search, or a named column only the view computes.
  */
 export const storedRowsRelation = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   scope: StoredRowsScope
 ): Readonly<SQL> | undefined => {
-  const { tableName, tables } = scope
-  if (tables === undefined || (scope.lookupMasks ?? []).length > 0) return undefined
+  const { tableName } = scope
+  if (scope.tables === undefined || (scope.lookupMasks ?? []).length > 0) return undefined
+  const tables = tablesWithOwners(dialect, scope.tables)
   const table = tables.find((t) => sanitizeTableName(t.name) === sanitizeTableName(tableName))
   if (table === undefined) return undefined
   const filterNames = filterFieldNames(scope.filter?.and ?? [])
@@ -100,7 +107,7 @@ export const storedRowsRelation = (
   const relation = windowRelationSql(table, tables, dialect.kind, names)
   if (relation === undefined) return undefined
   // sql-literal: ddl -- the view's own column expressions, generated from the app's table definitions; no value
-  return sql`${sql.raw(relation)} AS ${tableIdentifier(tableName)}`
+  return tenantRows(dialect, tableName, sql.raw(relation))
 }
 
 /**
@@ -119,7 +126,7 @@ export const keyedByIdAlone = (primaryKey?: OrderByPrimaryKey): boolean =>
  * or rows only the view can choose ({@link storedRowsRelation}).
  */
 export const windowIdsCondition = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   scope: StoredRowsScope & {
     readonly limit?: number | undefined
     readonly keyedById: boolean
@@ -152,7 +159,7 @@ export const windowIdsCondition = (
  * back by `id`).
  */
 export const aggregateRelationOf = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   scope: Omit<StoredRowsScope, 'sort'>
 ): Readonly<SQL> | undefined => storedRowsRelation(dialect, scope)
 

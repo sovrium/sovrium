@@ -28,7 +28,7 @@
 
 import { Option, Schema } from 'effect'
 import { ValidationError } from '@/domain/errors'
-import { parseJsonOr } from '@/domain/kernel/format/json-text'
+import { parseSentJsonOr } from '@/domain/kernel/format/sent-json-text'
 import type { SignatureValueV2 } from '@/domain/models/api/signatures/common'
 
 /** A non-empty text part of a signature. */
@@ -45,7 +45,7 @@ const SignatureWriteSchema = Schema.Struct({
 
 /** A stored cell parsed: SQLite holds the JSON as text. */
 const parsedCell = (value: unknown): unknown =>
-  typeof value === 'string' && value.startsWith('{') ? parseJsonOr(value, value) : value
+  typeof value === 'string' && value.startsWith('{') ? parseSentJsonOr(value, value) : value
 
 /** The signature `value` describes, or `undefined` when it is not a complete signature. */
 const decodeSignatureWrite = (value: unknown) =>

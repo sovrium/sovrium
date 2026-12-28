@@ -41,6 +41,7 @@ import { Effect } from 'effect'
 import { resolveFormOptionSources } from '@/application/use-cases/forms/resolve-form-option-sources'
 import { withoutWithheldAnswers } from '@/application/use-cases/forms/submit-form-field-shaping'
 import { withServedOptionStock } from '@/application/use-cases/forms/submit-form-ledger'
+import { isMultipartFormData } from '@/domain/kernel/format/media-type'
 import { formStepAdvanceResponseSchema } from '@/domain/models/api/forms'
 import {
   buildConditionValueMap,
@@ -98,9 +99,11 @@ export interface StepFragmentRenderer {
 
 /**
  * Read the JSON body posted by the runtime's advance fetch. Falls back
- * to an empty object when the body is missing or malformed.
+ * to an empty object when the body is missing or malformed. A post labelled
+ * multipart is never read as JSON: it may be as large as the files it carries.
  */
 async function readJsonBody(c: Context): Promise<Record<string, unknown>> {
+  if (isMultipartFormData(c.req.header('content-type'))) return {}
   const json = await c.req.json().catch(() => undefined)
   return ((json as Record<string, unknown> | undefined) ?? {}) as Record<string, unknown>
 }

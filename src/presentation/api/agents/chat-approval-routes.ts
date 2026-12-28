@@ -17,14 +17,18 @@
  * agent's gates) and the agent goes on; rejected, nothing runs, the model is
  * told so, and it answers.
  *
- * Only she decides, and an email, a web request or a file change she asked
- * for she may only reject: someone else approves it (`refusesOwnApproval`),
- * unless she is admin-equivalent. For anyone else — another member, an admin, a visitor —
- * the approval does not exist: 404, as for an unknown id (S1). An approval
- * decided elsewhere (the agent approvals API), or past its timeout, answers
- * 409 and runs nothing. The paused turn lives in this process: a decision
- * takes it, so a second decision finds nothing (404), and so does one made
- * after the server restarted.
+ * Only she decides, and some calls she may only reject: someone else approves
+ * them (`refusesApproval`). A call on somebody's account waits for an
+ * administrator, and an email, a web request or a file change she asked for
+ * waits for somebody else unless she administers the app from this session. What
+ * follows her decision has the powers of the session she decided from. For anyone
+ * else — another member, an admin, a visitor — the approval does not exist: 404,
+ * as for an unknown id (S1). An approval decided elsewhere (the agent approvals
+ * API), closed by an erasure, or past its timeout, answers 409 and runs nothing.
+ * The paused turn lives in this process: a decision takes it, so a second
+ * decision finds nothing (404), and so does one made after the server restarted.
+ * A decision that could not be saved answers 503 and gives the turn back: the
+ * call waits on, and she decides again.
  *
  * The decision lands where every approval decision does: on the approval
  * itself, its database mirror and the activity feed.
@@ -36,18 +40,23 @@ import {
   type HeldCallDecision,
 } from '@/application/use-cases/agents/agent-approval-decision-stream'
 import { forwardChatTurnStream } from '@/application/use-cases/agents/chat-turn/stream-chat-turn'
+import { readKeptApproval } from '@/application/use-cases/agents/kept-approvals'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import {
-  ownApprovalRefused,
+  isAgentClosedTo,
+  type PersonStanding,
+} from '@/domain/models/app/agents/administrator-act-validation'
+import {
+  approvalRefused,
   recordApprovalOutcome,
-  refusesOwnApproval,
+  refusesApproval,
 } from '@/presentation/api/agents/approval-decision'
-import { approverIdentityOrBlank } from '@/presentation/api/agents/approval-mirror'
-import { readApproval } from '@/presentation/api/agents/approval-store-access'
+import { answerUnsavedDecision } from '@/presentation/api/agents/approval-presenter'
 import { withChatTurnReads } from '@/presentation/api/agents/chat-reader-rows'
 import { respondWithTurnStream } from '@/presentation/api/agents/chat-stream'
 import {
+  holdChatTurn,
   holdsChatTurn,
   takeHeldChatTurn,
   type HeldChatTurn,
@@ -71,27 +80,6 @@ const decisionBodySchema = Schema.Struct({
 
 const NOT_FOUND = 'Approval not found.'
 
-/**
- * Record the person's decision on the approval, its mirror and the activity
- * feed: the approval as it now reads, or `undefined` when a concurrent decision
- * (the agent approvals API, or its expiry) took it first and nothing was
- * recorded.
- */
-const recordDecision = (input: {
-  readonly record: ApprovalRecord
-  readonly decision: HeldCallDecision
-  readonly userId: string
-}) =>
-  Effect.gen(function* () {
-    const { record, decision, userId } = input
-    const { name, email } = yield* approverIdentityOrBlank(userId)
-    return yield* recordApprovalOutcome({
-      record,
-      decision,
-      approver: { id: userId, name, email },
-    })
-  })
-
 /** The 409 for an approval that is no longer pending: nothing runs. */
 const noLongerPending = (c: Context, status: ApprovalRecord['status']) =>
   c.json(
@@ -110,6 +98,9 @@ const streamDecidedTurn = (
     readonly approvalId: string
     readonly decision: HeldCallDecision
     readonly held: HeldChatTurn
+    /** The session she decided from, and whether the agent is closed to it: the turn then ends here. */
+    readonly session: Pick<PersonStanding, 'signInMethod'>
+    readonly endsHere: boolean
   }
 ) => {
   const { held } = input
@@ -120,6 +111,8 @@ const streamDecidedTurn = (
         resumed: resumeDecidedTurn({
           approvalId: input.approvalId,
           decision: input.decision,
+          session: input.session,
+          endsHere: input.endsHere,
           spec: held.spec,
         }),
       },
@@ -129,7 +122,7 @@ const streamDecidedTurn = (
 }
 
 /**
- * Decide on the held call. Her own approval of a held side effect is refused
+ * Decide on the held call. An approval that is not hers to give is refused
  * (403) before the turn is taken, so the turn stays held for whoever may
  * approve it, or for her to reject.
  */
@@ -150,6 +143,12 @@ const handleChatApproval = async (
   )
 }
 
+/** The answer of a decision that came too late: what the approval reads as now, if it is there. */
+const answerClosed = (c: Context, app: App | undefined, approvalId: string) =>
+  Effect.map(readKeptApproval(approvalId, app), (current) =>
+    current === undefined ? notFound(c, NOT_FOUND) : noLongerPending(c, current.status)
+  )
+
 /** The decision on a call held for this person, once her turn is known to be held. */
 const decideHeldCall = (
   c: Context,
@@ -163,24 +162,30 @@ const decideHeldCall = (
 ) =>
   Effect.gen(function* () {
     const { app, approvalId, userId, decision } = input
-    const record = yield* readApproval(approvalId)
+    const record = yield* readKeptApproval(approvalId, app)
     if (record === undefined) return notFound(c, NOT_FOUND)
     if (record.status !== 'pending') return noLongerPending(c, record.status)
     const role = yield* getUserRole(userId, app ?? {})
-    if (refusesOwnApproval({ app, record, decision, approver: { id: userId, role } })) {
-      return ownApprovalRefused(c)
+    const approver = { id: userId, role }
+    if (refusesApproval(c, { app, record, decision, approver })) {
+      return approvalRefused(c, record, approver)
     }
     const held = takeHeldChatTurn(approvalId, userId)
     if (held === undefined) return notFound(c, NOT_FOUND)
     // The pending check above was read before two awaits: a decision made
-    // meanwhile on the agent approvals API wins, and this one runs nothing. A
-    // rejected call must not run here, and an approved one runs only there.
-    const decided = yield* recordDecision({ record, decision, userId })
-    if (decided === undefined) {
-      const current = yield* readApproval(approvalId)
-      return noLongerPending(c, current?.status ?? record.status)
+    // meanwhile on the agent approvals API wins, as its expiry or an erasure
+    // does, and this one runs nothing. A rejected call must not run here, and an
+    // approved one runs only there.
+    const decided = yield* recordApprovalOutcome({ app, record, decision, decidedById: userId })
+    if (decided === 'unwritten') {
+      holdChatTurn(approvalId, held)
+      return answerUnsavedDecision(c)
     }
-    return yield* streamDecidedTurn(c, handle, { approvalId, decision, held })
+    if (decided === 'closed') return yield* answerClosed(c, app, approvalId)
+    const signInMethod = getSessionContext(c)?.signInMethod
+    const endsHere = isAgentClosedTo(held.spec.agent, { role, signInMethod }, app)
+    const session = { signInMethod }
+    return yield* streamDecidedTurn(c, handle, { approvalId, decision, held, session, endsHere })
   })
 
 /** Chain `POST /api/ai/chat/approvals/:approvalId` onto the chat routes. */

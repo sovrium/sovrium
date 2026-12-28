@@ -32,6 +32,7 @@ import { resolveOperatorLanguage } from '@/application/use-cases/admin/operator-
 import { buildAdminOverview } from '@/application/use-cases/admin/overview'
 import { searchAdminGlobal } from '@/application/use-cases/admin/search'
 import { buildTablesOverview } from '@/application/use-cases/admin/tables-overview'
+import { ofWholeApp } from '@/application/use-cases/admin/whole-app-read'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
@@ -362,7 +363,7 @@ export const CONSOLE_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [
   overview,
   attention,
   search,
-  footprint,
+  ofWholeApp(footprint),
   storageStatus,
   tablesOverview,
 ]

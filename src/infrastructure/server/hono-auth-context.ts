@@ -17,7 +17,6 @@
 
 import { Context } from 'effect'
 import { findUserAttributesById } from '@/application/use-cases/auth/find-user-attributes'
-import { getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { resolveVouchedAddress, type ClientAddressSettings } from '@/domain/kernel/url/client-ip'
 import { sessionAdmitsSurface } from '@/domain/models/app/auth/api-key-scope-service'
 import { isBanInForce } from '@/domain/models/app/auth/ban-standing-service'
@@ -29,12 +28,13 @@ import {
 } from '@/domain/models/process-env/proxy'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { logWarning } from '@/infrastructure/logging/logger'
-import { runOnDomain } from '@/infrastructure/server/domain-runtime'
+import { runOnDomain } from '@/infrastructure/server/request-services'
 import { makeAuthHookPolicies } from './auth-hook-policies'
 import { answeredAsVisitor, type SessionFailureLog } from './page-session-failure'
 import {
   readStampedPageSession,
   rememberedIn,
+  readerMembershipOf,
   rememberProvenPageReader,
   sessionInfoOf,
   withStoredRole,
@@ -184,7 +184,8 @@ const readBoundSession = async (
 /**
  * Whether a session the auth library resolved may be held here: a ban in force
  * answers as no session, without ending it (it lapses with time), and so does
- * a key minted for other surfaces than the API.
+ * a key minted for other surfaces than the API. A page draws more than records,
+ * so a key limited to some records reads it as a visitor does.
  */
 const standsHere = (
   found: { readonly user?: unknown; readonly session?: unknown } | null | undefined
@@ -192,7 +193,9 @@ const standsHere = (
   const user = found?.user as
     { readonly banned?: unknown; readonly banExpires?: unknown } | undefined
   if (isBanInForce(user?.banned, user?.banExpires, Date.now())) return false
-  return sessionAdmitsSurface(found?.session as UserSession | undefined, 'api')
+  const session = found?.session as UserSession | undefined
+  if (session?.apiKeyScope?.records !== undefined) return false
+  return sessionAdmitsSurface(session, 'api')
 }
 
 /**
@@ -255,10 +258,10 @@ export function buildGetSession({
         session
       )
       const reading = facts === undefined ? domainContext : rememberedIn(domainContext, facts)
-      // Sovrium group memberships — drives group-based page access.
-      const groups = await runOnDomain(reading, getUserGroups(user.id))
+      // Groups and organisation: what group-based and organisation-based access is judged on.
+      const membership = await readerMembershipOf(app, reading, { user, session: session.session })
       const attributes = await accountAttributesOf(app, reading, user.id)
-      return sessionInfoOf(app, { user, session: session.session, groups, attributes })
+      return sessionInfoOf(app, { user, session: session.session, membership, attributes })
     } catch (cause) {
       return answeredAsVisitor({ resolved, headers, log }, cause)
     }
@@ -319,7 +322,7 @@ export const resolveAuthContext = async (
   // Create auth instance once — shared between auth routes and page session extraction.
   const database = Context.get(domainContext, Database)
   const authInstance = runtime.createAuthInstance(app.auth, {
-    policies: makeAuthHookPolicies(database, domainContext),
+    policies: makeAuthHookPolicies(database, domainContext, app),
     appMeta: app,
     domainContext,
     database,

@@ -21,12 +21,8 @@ import {
   tablePageOf,
 } from './data-table-fetch'
 import { groupPathKey } from './group-order'
-import {
-  readModelPageAddress,
-  readModelPageOf,
-  readsReadModel,
-  runReadModelFetch,
-} from './read-model-table-fetch'
+import { runReadModelFetch } from './read-model-table-fetch'
+import { systemPageRead } from './system-page-read'
 import type { DataTableFetchResult, GroupCount, ResolvedQuery } from './data-table-fetch'
 import type { SummaryAggregations } from './summary-aggregate'
 import type {
@@ -348,11 +344,8 @@ export function useDataTableQuery(params: UseDataTableQueryParams) {
   const queryKey = buildQueryKey(resolved, sortParam)
   const refetchInterval = resolveRefetchInterval(pollIntervalMs)
   const address = recordsReadAddress(resolved)
-  // A grid over a read model starts from the page too, under its own read's key.
-  const readModelAddress =
-    resolved.system && readsReadModel(resolved.system)
-      ? readModelPageAddress(resolved, resolved.system)
-      : undefined
+  // A grid over a system endpoint or a read model starts from the page too, under its own read's key.
+  const systemPage = systemPageRead(resolved)
 
   const result = usePlannedQuery({
     queryKey,
@@ -363,10 +356,8 @@ export function useDataTableQuery(params: UseDataTableQueryParams) {
     staleTime: readAheadStaleTime,
     // The page's data block answers the grid's first page when the plan did.
     ...seededQueryOptions(
-      params.enabled === false ? undefined : (address ?? readModelAddress),
-      readModelAddress === undefined
-        ? (body: unknown) => tablePageOf(body, recordsQueryOf(resolved))
-        : readModelPageOf(resolved, resolved.system!),
+      params.enabled === false ? undefined : (address ?? systemPage?.address),
+      systemPage?.read ?? ((body: unknown) => tablePageOf(body, recordsQueryOf(resolved))),
       readAheadStaleTime
     ),
     // Sorting, paging and searching all re-key this query, and a new key has no
@@ -382,14 +373,14 @@ export function useDataTableQuery(params: UseDataTableQueryParams) {
     // The query's signal goes with its read: a question replaced before its answer (a second
     // sort) leaves this query without a reader, TanStack aborts it, and the server stops it.
     queryFn: ({ signal }): Promise<DataTableFetchResult> =>
-      readModelAddress === undefined
-        ? runDataTableFetch(
+      systemPage?.batched
+        ? runReadModelFetch(resolved, resolved.system!, signal)
+        : runDataTableFetch(
             resolved,
             undefined,
             readsPlannedKey(params.plannedRead, address),
             signal
-          )
-        : runReadModelFetch(resolved, resolved.system!, signal),
+          ),
   })
 
   // A placeholder's total is the previous question's: nothing is read ahead on it.

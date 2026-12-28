@@ -12,6 +12,7 @@ import { FILTER_BAR_UI_STRINGS } from './interpreter-ui-strings-filter-bar'
 import { FORM_MESSAGE_UI_STRINGS } from './interpreter-ui-strings-form-messages'
 import { FORM_QUESTION_UI_STRINGS } from './interpreter-ui-strings-form-questions'
 import { FORM_RESULTS_UI_STRINGS } from './interpreter-ui-strings-form-results'
+import { ORGANIZATION_UI_STRINGS } from './interpreter-ui-strings-organizations'
 
 /**
  * Built-in catalog of INTERPRETER-provided UI strings — chrome Sovrium renders
@@ -694,6 +695,9 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   'commandPalette.hintOpen': { en: 'open', fr: 'ouvrir' },
   'commandPalette.hintClose': { en: 'close', fr: 'fermer' },
   ...COMPONENT_UI_STRINGS,
+
+  // ---- The organisation blocks: the switcher, and the roles it names ----
+  ...ORGANIZATION_UI_STRINGS,
 }
 
 /**

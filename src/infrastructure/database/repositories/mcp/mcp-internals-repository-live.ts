@@ -7,25 +7,31 @@
 
 import { getTableColumns, getTableName, is, sql, type SQL } from 'drizzle-orm'
 import { SQLiteTable, SQLiteTextJson, SQLiteTimestamp } from 'drizzle-orm/sqlite-core'
-import { DateTime, Option } from 'effect'
+import { Effect } from 'effect'
 import {
   McpInternalsDatabaseError,
   McpInternalsRepository,
   type McpInternalColumn,
   type McpInternalColumnKind,
-  type McpInternalEquality,
   type McpInternalListQuery,
 } from '@/application/ports/repositories/mcp/mcp-internals-repository'
-import {
-  layerOverDatabase,
-  type Dialect,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import * as sqliteSchema from '@/infrastructure/database/drizzle/schema-sqlite'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { sqliteSystemTableName } from '@/infrastructure/database/sql/dialect-sql'
+import {
+  andOwned,
+  ownedWithinReach,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import { rawListStatement } from '@/infrastructure/database/table-queries/statement/raw-list-statement'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { InternalTableEntry } from '@/domain/models/app/tables/internal-tables'
+import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /** Wrap a DB promise, adapting failures to `McpInternalsDatabaseError`. */
 const wrap = makeDbWrap((cause) => new McpInternalsDatabaseError({ cause }))
@@ -204,120 +210,6 @@ const toColumn =
   }
 
 /**
- * An instant as the time column stores it: `timestamptz` on PostgreSQL, epoch
- * milliseconds (`timestamp_ms`) on SQLite.
- */
-const instantValue = (dialect: Dialect, instant: Date): SQL =>
-  dialect.sql.byEngine({
-    sqlite: sql`${instant.getTime()}`,
-    postgres: sql`CAST(${instant.toISOString()} AS timestamptz)`,
-  })
-
-/**
- * An ISO instant (validated upstream) as the epoch milliseconds a SQLite time
- * column stores; a bare date reads as UTC midnight, as `since` does.
- */
-const epochMillis = (value: McpInternalEquality['value']): McpInternalEquality['value'] =>
-  typeof value === 'string'
-    ? Option.match(DateTime.make(value), {
-        onNone: () => value,
-        onSome: (instant) => DateTime.toEpochMillis(instant),
-      })
-    : value
-
-/** The PostgreSQL type a bound value is cast to, per family; the rest compare as bound. */
-const POSTGRES_CASTS: Partial<Record<McpInternalColumnKind, string>> = {
-  number: 'numeric',
-  time: 'timestamptz',
-  uuid: 'uuid',
-}
-
-/**
- * The bound value, compared as its column's type. PostgreSQL is told the type
- * explicitly, because a bound string would otherwise reach a numeric, time or
- * uuid column as `text` and fail to compare; SQLite applies the column's
- * affinity to the operand by itself.
- */
-const typedValue = (dialect: Dialect, equality: McpInternalEquality): SQL => {
-  const value = sql`${equality.value}`
-  const cast = POSTGRES_CASTS[equality.kind]
-  return dialect.sql.byEngine({
-    sqlite: () => (equality.kind === 'time' ? sql`${epochMillis(equality.value)}` : value),
-    // sql-literal: keyword -- `cast` is a value of the fixed POSTGRES_CASTS table
-    postgres: () => (cast === undefined ? value : sql`CAST(${value} AS ${sql.raw(cast)})`),
-  })()
-}
-
-/**
- * The column side of an equality. A PostgreSQL `timestamptz` holds microseconds
- * while a row answers its instant to the millisecond, so a time column is
- * compared truncated to the millisecond: a value copied from an answer, pasted
- * back unchanged, then finds its row on both engines. SQLite already stores
- * whole milliseconds.
- */
-const comparedColumn = (dialect: Dialect, equality: McpInternalEquality): SQL => {
-  const column = sql.identifier(equality.column)
-  return equality.kind === 'time'
-    ? dialect.sql.byEngine({
-        postgres: sql`date_trunc('milliseconds', ${column})`,
-        sqlite: sql`${column}`,
-      })
-    : sql`${column}`
-}
-
-const equalityCondition = (dialect: Dialect, equality: McpInternalEquality): SQL =>
-  equality.value === null
-    ? sql`${sql.identifier(equality.column)} IS NULL`
-    : sql`${comparedColumn(dialect, equality)} = ${typedValue(dialect, equality)}`
-
-/**
- * Strictly after the cursor row, in the list's own order. The cursor row is
- * found by its id as text, so an integer key and a text key page alike; an id
- * that matches no row yields no row, which reads as the end of the list.
- */
-const afterCondition = (ref: SQL, timeColumn: string | undefined, after: string): SQL => {
-  const id = sql.identifier('id')
-  const cursorRow = sql`FROM ${ref} WHERE CAST(${id} AS TEXT) = ${after}`
-  if (timeColumn === undefined) return sql`${id} < (SELECT ${id} ${cursorRow})`
-  const time = sql.identifier(timeColumn)
-  return sql`(${time}, ${id}) < (SELECT ${time}, ${id} ${cursorRow})`
-}
-
-/**
- * One page of a raw list over `ref`, answering `projection`: the order, `since`,
- * `where` and `after` rules every raw list follows, the tool-call ledger's
- * included. Column names reach SQL only through `sql.identifier`, and only
- * after the caller checked them against the catalogue; every value is bound (S3).
- */
-export const rawListStatement = (
-  dialect: Dialect,
-  ref: SQL,
-  projection: SQL,
-  query: McpInternalListQuery
-): SQL => {
-  const { timeColumn } = query
-  const conditions: ReadonlyArray<SQL> = [
-    ...(query.since !== undefined && timeColumn !== undefined
-      ? [sql`${sql.identifier(timeColumn)} >= ${instantValue(dialect, query.since)}`]
-      : []),
-    ...query.where.map((equality) => equalityCondition(dialect, equality)),
-    ...(query.after !== undefined ? [afterCondition(ref, timeColumn, query.after)] : []),
-  ]
-  const whereClause =
-    conditions.length === 0 ? sql`` : sql`WHERE ${sql.join([...conditions], sql` AND `)}`
-  const orderBy =
-    timeColumn === undefined
-      ? sql`ORDER BY ${sql.identifier('id')} DESC`
-      : sql`ORDER BY ${sql.identifier(timeColumn)} DESC, ${sql.identifier('id')} DESC`
-  // `LIMIT` stays an inlined SQL literal (the caller clamps it to an integer in
-  // `[1, 1000]`) because `LIMIT $1` round-trips poorly through bun:sql's
-  // param-binding path; the value can never be anything but a small integer.
-  // sql-literal: number -- a floored integer the caller clamped to [1, 1000]
-  const limit = sql.raw(String(Math.floor(query.limit)))
-  return sql`SELECT ${projection} FROM ${ref} ${whereClause} ${orderBy} LIMIT ${limit}`
-}
-
-/**
  * A raw SQLite row with each time column answered as the UTC ISO 8601 instant
  * PostgreSQL answers, instead of the epoch milliseconds SQLite stores. Only the
  * columns the table's schema declares a time change; a duration or a flag kept
@@ -353,12 +245,49 @@ export const answeredRows = <Row extends object>(
     postgres: () => rows,
   })()
 
-const members: MembersOverDatabase<typeof McpInternalsRepository> = {
+/**
+ * The internal tables whose rows are each filed with an organisation, by their
+ * physical SQLite names: both engines declare the same columns.
+ */
+const tablesOfOrganizations = (exports: Readonly<Record<string, unknown>>): ReadonlySet<string> =>
+  new Set(
+    Object.values(exports)
+      .filter((value): value is SQLiteTable => is(value, SQLiteTable))
+      .filter((table) =>
+        Object.values(getTableColumns(table)).some(({ name }) => name === ORGANIZATION_COLUMN)
+      )
+      .map((table) => getTableName(table))
+  )
+
+const TABLES_OF_ORGANIZATIONS = tablesOfOrganizations(sqliteSchema)
+
+const carriesOrganization = (entry: Readonly<InternalTableEntry>): boolean =>
+  TABLES_OF_ORGANIZATIONS.has(sqliteTableName(entry))
+
+/**
+ * The rows of `entry` a caller held to one organisation reads: that one's. A
+ * table filed with none has nothing to narrow by, and its tools are refused to
+ * that caller before they read (`internalTableIsWithheld`).
+ */
+const rowsReached = (
+  dialect: TenantDialect,
+  entry: Readonly<InternalTableEntry>
+): SQL | undefined =>
+  carriesOrganization(entry)
+    ? ownedWithinReach(dialect, sql`${sql.identifier(ORGANIZATION_COLUMN)}`)
+    : undefined
+
+const sayWhetherItCarries = (entry: Readonly<InternalTableEntry>): Effect.Effect<boolean> =>
+  Effect.succeed(carriesOrganization(entry))
+
+const members: MembersWithinBoundary<typeof McpInternalsRepository> = {
   listColumns: (db, dialect) => (entry: Readonly<InternalTableEntry>) =>
     wrap(async () => {
       const rows = await executeRawOn(dialect.kind, db, columnsQuery(dialect, entry))
       return rows.map(toColumn(dialect, entry))
     }),
+
+  carriesOrganization: () => sayWhetherItCarries,
 
   // Column names reach SQL only through `sql.identifier`, and only after the
   // caller checked them against `listColumns`; every value is bound (S3).
@@ -370,7 +299,12 @@ const members: MembersOverDatabase<typeof McpInternalsRepository> = {
         await executeRawOn(
           dialect.kind,
           db,
-          rawListStatement(dialect, internalTableRef(dialect, entry), sql.raw('*'), query)
+          rawListStatement(
+            dialect,
+            { ref: internalTableRef(dialect, entry), reached: rowsReached(dialect, entry) },
+            sql.raw('*'),
+            query
+          )
         )
       )
     ),
@@ -384,10 +318,10 @@ const members: MembersOverDatabase<typeof McpInternalsRepository> = {
       const rows = await executeRawOn(
         dialect.kind,
         db,
-        sql`SELECT * FROM ${internalTableRef(dialect, entry)} WHERE id = ${id} LIMIT 1`
+        sql`SELECT * FROM ${internalTableRef(dialect, entry)} WHERE id = ${id}${andOwned(rowsReached(dialect, entry))} LIMIT 1`
       )
       return answeredRows(dialect, sqliteTableName(entry), rows)[0]
     }),
 }
 
-export const McpInternalsRepositoryLive = layerOverDatabase(McpInternalsRepository, members)
+export const McpInternalsRepositoryLive = layerWithinOrganization(McpInternalsRepository, members)

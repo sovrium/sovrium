@@ -8,8 +8,11 @@
 import { Effect } from 'effect'
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
 import { RunHoldCheck } from '@/application/ports/services/run-hold-check'
+import { inClosedOrganization } from './closed-organization'
 import type { ActionOutcome } from '../action-handlers/shared'
 import type { StepRequirements } from './step-requirements'
+import type { OrganizationLifecycleRepository } from '@/application/ports/repositories/auth/organization-lifecycle-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** The outcome of a step a cancel stopped while it ran, or before it started. */
 const STOPPED_BY_CANCEL: ActionOutcome = { status: 'failure', error: 'Run cancelled' }
@@ -18,13 +21,22 @@ const STOPPED_BY_CANCEL: ActionOutcome = { status: 'failure', error: 'Run cancel
  * Whether the run may start its next step, at the top level or inside a path or
  * a loop: a server that stalled past its hold checks it still holds the run
  * first, and stops it when a peer closed it meanwhile (`RunHoldCheck`). A run
- * with no id is never checked.
+ * whose organisation closed is cancelled here. A run with no id is never checked.
  */
-export const mayStartNextStep = (runId: string | undefined): Effect.Effect<boolean> =>
+export const mayStartNextStep = (
+  runId: string | undefined
+): Effect.Effect<
+  boolean,
+  never,
+  AutomationScheduler | OrganizationBoundary | OrganizationLifecycleRepository
+> =>
   runId === undefined
     ? Effect.succeed(true)
     : Effect.gen(function* () {
-        return yield* (yield* RunHoldCheck).beforeNextStep(runId)
+        if (!(yield* (yield* RunHoldCheck).beforeNextStep(runId))) return false
+        if (!(yield* inClosedOrganization)) return true
+        yield* (yield* AutomationScheduler).signalCancellation(runId)
+        return false
       }).pipe(Effect.withSpan('automations.step.hold-check'))
 
 /**
@@ -52,7 +64,7 @@ export const withHoldWritten = <A, E, R>(
 export const unlessStoppedBeforeStep = <R>(
   runId: string | undefined,
   step: Effect.Effect<ActionOutcome, never, R>
-): Effect.Effect<ActionOutcome, never, R> =>
+) =>
   Effect.flatMap(mayStartNextStep(runId), (mayStart) =>
     mayStart ? step : Effect.succeed(STOPPED_BY_CANCEL)
   ).pipe(Effect.withSpan('automations.step.unless-stopped-before-step'))

@@ -38,7 +38,7 @@ A member searching invoices finds the title, never the admin-only `cost_center`.
 
 ## Constraints on rebuilding and searching
 
-- `POST /api/ai/rag/rebuild` re-embeds the configured sources and persists the vectors: admin-equivalent roles only, and `404` on an app without `auth`.
+- `POST /api/ai/rag/rebuild` re-embeds the configured sources and persists the vectors: admin-equivalent roles only, and `404` on an app without `auth` or for a key naming one organisation. With `auth.passkeys.requireForAdmin` on, it needs a session opened with a passkey; `sovrium reindex` needs none.
 - `POST /api/ai/rag/search` embeds a query, searches, filters by threshold and returns ranked results; `429` past the caller's AI budget (`AI_CHAT_RATE_LIMIT`).
 - On PostgreSQL every boot re-embeds table knowledge; searches may return fewer table results while it runs.
 

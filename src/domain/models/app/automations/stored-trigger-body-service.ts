@@ -42,3 +42,16 @@ export const boundStoredTriggerBody = <T>(data: T): T => {
   const marker: TruncatedTriggerBody = { truncated: true, bytes }
   return { ...data, body: marker }
 }
+
+const isTruncated = (body: unknown): boolean =>
+  typeof body === 'object' && body !== null && 'truncated' in body && body.truncated === true
+
+/** Whether `stored`, what a run's row says started it, is that data: not nothing, nor its size. */
+export const holdsStartingData = (stored: unknown): boolean => {
+  if (stored === null || stored === undefined) return false
+  return typeof stored !== 'object' || !('body' in stored) || !isTruncated(stored.body)
+}
+
+/** `data` with what says its body was not kept, in place of a body a row holds no longer. */
+export const withBodyNotKept = <T>(data: T): T =>
+  (typeof data === 'object' && data !== null ? { ...data, body: { truncated: true } } : data) as T

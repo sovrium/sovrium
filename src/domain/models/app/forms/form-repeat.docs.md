@@ -52,6 +52,7 @@ forms:
 
 - The form needs `submitTo.table`; each row becomes a record of the child table linked by `link`.
 - One refused row refuses the whole submission, and nothing is stored.
+- A row's attachment field takes the key of a stored file the sender may download, within the column's types, size and number. A file sent inside a row is refused.
 - A row cannot hold a condition, a calculation or another group.
 - Refused: a group beside `editAfterSubmit`, in `results`, a calculation, a quote or a condition.
 - In an app with accounts, the child table needs a `created-by` field.

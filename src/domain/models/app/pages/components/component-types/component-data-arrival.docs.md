@@ -29,6 +29,7 @@ pages:
 - Nothing is set for this: the engine decides when each component reads.
 - A `kpi`, `table` or `list` bound directly to a table arrives with its first rows already drawn for the reader. Its sorting, paging and row actions work once its code has loaded.
 - A `table`, `kpi`, `chart`, `kanban` or `list` over a table or one of its views starts from the answer the page carries and sends no read. It reads again when the reader filters, sorts, pages or searches, or when a change concerns it.
+- A `table` over a system endpoint with `pagination` does the same from its first page, filtered as the page's address asks. It reads once it starts without numbered pages (`pagination`), with a `summary`, or beside a filter that opens on a value of its own.
 - An answer over 64 KiB, failed, or not ready within five seconds is left out of the page, and its component reads it once it starts.
 - A page plans at most 50 reads. The components past the fiftieth read theirs once they start.
 - A system source that runs an automation runs it again when its component reads after load. Put an automation that writes or sends behind an action instead.

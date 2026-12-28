@@ -56,7 +56,10 @@ const MANAGE_PATH = /^\/forms\/[a-z][a-z0-9-]*\/booking\/[A-Za-z0-9_-]{43}$/
 /** What the form's runtime tells the page of a refused send. */
 interface Refusal {
   readonly status?: number
-  readonly body?: { readonly fieldErrors?: ReadonlyArray<{ readonly name?: unknown }> }
+  readonly body?: {
+    readonly error?: unknown
+    readonly fieldErrors?: ReadonlyArray<{ readonly name?: unknown }>
+  }
   readonly claim?: (name: string) => void
 }
 
@@ -66,10 +69,11 @@ const namesUnanswered = (refusal: Refusal | undefined, name: string): boolean =>
 
 /**
  * A booking refused at submit (the form's runtime tells the page
- * `sovrium:form-refused`): its time taken meanwhile (409), said above the
- * picker with the times read again, or sent without one (a 400 naming the
+ * `sovrium:form-refused`): its time taken meanwhile (`slot_taken`), said above
+ * the picker with the times read again, or sent without one (a 400 naming the
  * question), said on the question in the page's language. Either way the
- * picker claims the refusal, so the form draws no second notice for it.
+ * picker claims the refusal, so the form draws no second notice for it. Any
+ * other refusal says nothing of the time: it stays chosen.
  */
 export function useRefusedAtSubmit(
   host: { readonly current: HTMLElement | null },
@@ -88,7 +92,7 @@ export function useRefusedAtSubmit(
     const refused = (event: Event): void => {
       const { detail } = event as CustomEvent<Refusal | undefined>
       const unanswered = namesUnanswered(detail, name)
-      if (detail?.status !== 409 && !unanswered) return
+      if (detail?.body?.error !== 'slot_taken' && !unanswered) return
       detail?.claim?.(name)
       if (unanswered) return missing(true)
       setTaken(true)

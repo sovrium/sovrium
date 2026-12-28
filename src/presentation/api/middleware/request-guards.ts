@@ -37,7 +37,6 @@ import {
   type TablesReadsVerdict,
 } from '@/presentation/api/auth/tables-read-admission'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
-import { apiBodyLimit, apiBodyLimitBytes } from '@/presentation/api/middleware/request-body-limit'
 import {
   apiTimeoutMs,
   ROUTE_DEADLINES,
@@ -303,21 +302,18 @@ const gatewayTimeout =
   }
 
 /**
- * Apply a global request timeout and a body-size guard to `/api/*`.
+ * Apply a global request timeout to `/api/*`.
  *
  * - **Timeout** (`gatewayTimeout`): default 30 s, override via `API_TIMEOUT_MS`.
  *   A route listed in the route-deadline table (`route-deadlines.ts`) runs
  *   under its own ceiling instead, or none at all for a streaming response. An upload to a bucket is cut only
  *   after `API_TIMEOUT_MS` without a byte, or `BUCKET_UPLOAD_TIMEOUT_MS` in
  *   all (`upload-deadline.ts`).
- * - **Body limit** (`request-body-limit.ts`): default 1 MiB, override via
- *   `API_BODY_LIMIT_BYTES`, on every `/api/*` route, sign-in included. A route
- *   that takes a file declares it (`acceptsUploadBody`) and keeps the listener's
- *   upload-sized ceiling; the buckets, forms, attachment and import handlers
- *   enforce their own file limits on top of it, streaming.
+ * How large a body may be is not decided here: one door ahead of every route
+ * holds it (`request-body-limit.ts`).
  *
- * Mounted before auth/rate-limiting so oversized or slow requests are
- * rejected as early as possible.
+ * Mounted before auth/rate-limiting so slow requests are rejected as early as
+ * possible.
  */
 
 /**
@@ -328,12 +324,11 @@ export const apiGatewayTimeout = (env: ProcessEnvShape) =>
   gatewayTimeout(apiTimeoutMs(env), apiTimeoutMs(env))
 
 /**
- * Mount the deadlines and the body limit on `honoApp`, each read from `env`,
+ * Mount the deadlines on `honoApp`, each read from `env`,
  * the server's environment as its composition root hands it.
  */
 export const applyRequestGuards = (honoApp: Hono, env: ProcessEnvShape): Hono => {
   const timeoutMs = apiTimeoutMs(env)
-  const bodyLimitBytes = apiBodyLimitBytes(env)
 
   // Every timeout is built by `gatewayTimeout`, which raises a FRESH exception
   // per request rather than `hono/timeout`'s default one. That default is a
@@ -355,13 +350,11 @@ export const applyRequestGuards = (honoApp: Hono, env: ProcessEnvShape): Hono =>
   })
   const uploadTimeout = uploadDeadline(timeoutMs, bucketUploadTimeoutMs(env))
 
-  return honoApp
-    .use('/api/*', async (c, next) => {
-      if (isBucketUploadRoute(c.req.method, c.req.path)) return uploadTimeout(c, next)
-      const row = routeDeadlineOf(c.req.method, c.req.path)
-      const route = routeTimeouts.find((candidate) => candidate.row === row)
-      if (route === undefined) return defaultTimeout(c, next)
-      return route.middleware === undefined ? next() : route.middleware(c, next)
-    })
-    .use('/api/*', apiBodyLimit(bodyLimitBytes))
+  return honoApp.use('/api/*', async (c, next) => {
+    if (isBucketUploadRoute(c.req.method, c.req.path)) return uploadTimeout(c, next)
+    const row = routeDeadlineOf(c.req.method, c.req.path)
+    const route = routeTimeouts.find((candidate) => candidate.row === row)
+    if (route === undefined) return defaultTimeout(c, next)
+    return route.middleware === undefined ? next() : route.middleware(c, next)
+  })
 }

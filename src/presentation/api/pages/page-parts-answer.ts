@@ -105,6 +105,7 @@ export interface PartsRequest {
   readonly disposition: {
     readonly headers: () => Readonly<Record<string, string>>
     readonly stamp: (html: string) => string
+    readonly forms: (html: string) => string
     /** A content-only partial sent in parts, from the document drawn around its late sections. */
     readonly partial: (html: string) => ReturnType<typeof pagePartialInParts>
   }
@@ -220,7 +221,7 @@ const partsSender =
     const block = pagePartDataBlockHtml(part.answers, first)
     const opened = (): string =>
       sent.partial?.opening(part.html) ?? request.disposition.stamp(sent.early(part.html))
-    const html = first ? opened() : part.html
+    const html = request.disposition.forms(first ? opened() : part.html)
     body.write(`${html}${block}${part.last ? sent.closing : sent.line}`, part.last)
     if (!first) return
     // From here on the answer streams: what the request holds ends with the stream.

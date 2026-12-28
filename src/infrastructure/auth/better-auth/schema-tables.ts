@@ -26,6 +26,13 @@ import {
 // Better Auth schema - isolated from main app schema
 export const authSchema = pgSchema('auth')
 
+/** When the row last changed, moved by every update made through Drizzle. */
+const changedAt = () =>
+  timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date())
+
 // Better Auth tables, native names, in the auth schema apart from the app's own tables
 export const users = authSchema.table(
   'user',
@@ -45,10 +52,7 @@ export const users = authSchema.table(
     notifyWeeklyDigest: boolean('notify_weekly_digest').notNull().default(true),
     attributes: jsonb('attributes'), // admin-set `auth.attributes`; NULL holds none (set-user-attributes)
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
     // Admin plugin fields
     role: text('role'),
     banned: boolean('banned').default(false),
@@ -64,9 +68,9 @@ export const users = authSchema.table(
     isAnonymous: boolean('is_anonymous').notNull().default(false), // a guest account, no address
     phoneNumber: text('phone_number'), // a number confirmed by a texted code (`phone-number.ts`)
     phoneNumberVerified: boolean('phone_number_verified').notNull().default(false),
+    lastOrganizationId: text('last_organization_id'), // the customer organisation she chose last
   },
-  // One account per CONFIRMED number (an unconfirmed one claims nothing); the guests by id, which
-  // the retention sweep reads a page at a time.
+  // One account per CONFIRMED number; the guests by id, which the retention sweep reads by page.
   (table) => [
     uniqueIndex('user_phone_number_confirmed_uidx')
       .on(table.phoneNumber)
@@ -84,10 +88,7 @@ export const sessions = authSchema.table(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     token: text('token').notNull().unique(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
     userId: text('user_id')
@@ -120,10 +121,7 @@ export const accounts = authSchema.table(
     scope: text('scope'),
     password: text('password'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
   },
   (table) => [
     index('account_userId_idx').on(table.userId),
@@ -142,10 +140,7 @@ export const verifications = authSchema.table(
     value: text('value').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .defaultNow()
-      .notNull()
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
   },
   (table) => [index('verification_identifier_idx').on(table.identifier)]
 )
@@ -180,6 +175,8 @@ export const organizations = authSchema.table('organization', {
   logo: text('logo'),
   metadata: text('metadata'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  // When its erasure began: the engine's own, unknown to the library (`organization-hold.ts`).
+  erasingSince: timestamp('erasing_since', { withTimezone: true }),
 })
 
 export const members = authSchema.table(
@@ -236,10 +233,7 @@ export const teams = authSchema.table(
     // can be added NOT NULL on both dialects without a table rebuild.
     memberCount: integer('member_count').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
   },
   (table) => [index('team_organizationId_idx').on(table.organizationId)]
 )
@@ -295,10 +289,7 @@ export const oauthClients = authSchema.table(
     userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
     referenceId: text('reference_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
     name: text('name'),
     uri: text('uri'),
     icon: text('icon'),
@@ -409,10 +400,7 @@ export const oauthConsents = authSchema.table(
     access: text('access'), // engine-owned: 'read' or 'full'; none recorded reads 'full'
     requestedUserInfoClaims: text('requested_user_info_claims').array(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
   },
   (table) => [
     index('oauthConsent_userId_idx').on(table.userId),
@@ -429,14 +417,11 @@ export const oauthConsents = authSchema.table(
 //
 // `referenceId` is the OWNER. The plugin's `references` option is left at its
 // default (`'user'`), so it is always an `auth.user.id` — hence the cascade,
-// which is what makes an erased account take its keys with it (S5). It is NOT
-// declared as polymorphic here because Sovrium never configures the
-// organization-owned mode; if that ever changes, the FK is the thing to revisit.
+// which is what makes an erased account take its keys with it (S5). A key is never
+// owned by an organisation: `organizationId` names the one it works in, engine-owned.
 //
-// The two millisecond-valued columns are `bigint` rather than `integer`: a
-// refill interval beyond ~24.8 days overflows int32 silently. Both are
-// server-only properties the client path refuses, so the overflow is currently
-// unreachable — `bigint` keeps it unreachable if that ever stops being true.
+// The two millisecond-valued columns are `bigint`: a refill interval beyond ~24.8
+// days overflows int32 silently, and both are server-only properties.
 export const apiKeys = authSchema.table(
   'api_key',
   {
@@ -445,8 +430,7 @@ export const apiKeys = authSchema.table(
     name: text('name'),
     start: text('start'),
     prefix: text('prefix'),
-    // The HASHED key (unpadded base64url SHA-256 by default). Never the issued
-    // credential — a database reader must not be able to authenticate.
+    // The HASHED key (unpadded base64url SHA-256 by default), never the issued credential.
     key: text('key').notNull(),
     referenceId: text('reference_id')
       .notNull()
@@ -463,16 +447,17 @@ export const apiKeys = authSchema.table(
     lastRequest: timestamp('last_request', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    updatedAt: changedAt(),
     permissions: text('permissions'),
     scope: text('scope'),
     metadata: text('metadata'),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('apiKey_referenceId_idx').on(table.referenceId),
     index('apiKey_configId_idx').on(table.configId),
+    index('apiKey_organizationId_idx') // empty in an app serving no customer organisations
+      .on(table.organizationId)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )

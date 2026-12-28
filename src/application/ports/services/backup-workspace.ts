@@ -6,15 +6,31 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { PostgresNames } from './restore-progress'
+import type { ServerPlaces } from '@/domain/kernel/identity/left-out-path'
 
 /** A filesystem, archive, database-tool or lock read/write that did not complete. */
 export class BackupIoError extends Data.TaggedError('BackupIoError')<{
   /** What was being done, as an operator reads it: `read /srv/app/.sovrium/database.db`. */
   readonly action: string
   readonly cause: unknown
-  /** What the failure left behind, as an operator reads it, when that is known. */
-  readonly aftermath?: string
 }> {}
+
+/**
+ * How the replay of a PostgreSQL dump ended. `leftAsItWas` is `true` only when
+ * the database says nothing of it was kept.
+ */
+export type PostgresReplayEnd =
+  | { readonly kind: 'replayed' }
+  | { readonly kind: 'stopped'; readonly cause: unknown; readonly leftAsItWas: boolean }
+
+/** A replay under way. */
+export interface PostgresReplay {
+  /** Waits for its end, whatever it is. */
+  readonly ended: Effect.Effect<PostgresReplayEnd>
+  /** Ends it early; nothing when it has ended. */
+  readonly stop: Effect.Effect<void>
+}
 
 /**
  * A SQLite or PostgreSQL schema build (`sovrium migrate`) that did not
@@ -57,6 +73,25 @@ export type PostgresTargetState =
        */
       readonly preExistingRoutines: readonly string[]
     }
+
+/**
+ * Why an address Sovrium opens cannot be given to the PostgreSQL programs: a socket
+ * file with another name than the one they look for in a folder, or the passphrase of
+ * a key, which they would read in an argument.
+ */
+export type PostgresAddressProblem =
+  { readonly kind: 'socket-name'; readonly file: string } | { readonly kind: 'key-passphrase' }
+
+/**
+ * Whether the `psql` on `PATH` has the mode a dump is replayed in, as it says
+ * itself: `too-old` has not, or does not report enough, with the version it gives
+ * when it gives one; `no-answer` could not be started, failed, or said nothing
+ * readable in time.
+ */
+export type PsqlAbility =
+  | { readonly kind: 'replays-sql-only' }
+  | { readonly kind: 'too-old'; readonly version: string | undefined }
+  | { readonly kind: 'no-answer' }
 
 /** The archive's uploads handed to a cross-dialect copy (storage key → bytes). */
 export interface ArchivedUploadsInput {
@@ -107,7 +142,7 @@ export interface CrossDialectCopy {
 /** One schema build: the database, the config it builds, and a private scratch directory. */
 export interface SchemaBuildRequest {
   readonly dialect: 'sqlite' | 'postgres'
-  /** `file:<path>` for SQLite, the PostgreSQL URL otherwise. */
+  /** `file:<path>` for SQLite, `DATABASE_URL` otherwise. */
   readonly databaseUrl: string
   readonly configPath: string
   readonly scratchDirectory: string
@@ -172,20 +207,58 @@ export class BackupWorkspace extends Context.Service<
     ) => Effect.Effect<readonly string[], BackupIoError>
     /** A path with every symbolic link resolved, or `undefined` when nothing is there. */
     readonly realPath: (path: string) => Effect.Effect<string | undefined, BackupIoError>
+    /**
+     * Every place `inner`, a folder or a file, has inside `folder`,
+     * `/`-separated: the one its path is written with, and the one it leads to
+     * when a link is on the way. `''` when they are the same folder, none when
+     * `folder` does not hold it. Judged by what the two are on the disk, never by
+     * how their paths are written; what does not exist yet by its nearest existing
+     * parent.
+     */
+    readonly placesWithin: (
+      folder: string,
+      inner: string
+    ) => Effect.Effect<readonly string[], BackupIoError>
+    /**
+     * The places inside `project`, relative to it, where the settings of a server
+     * put its files (`files`, absolute), its `.sovrium` included. Judged on the disk
+     * as {@link placesWithin} does, along both the path a place is written with and
+     * the one its links lead to, and through any link of the project one of `paths`
+     * goes through. A place that cannot be read is none.
+     */
+    readonly serverPlacesIn: (
+      project: string,
+      paths: readonly string[],
+      files: ServerPlaces
+    ) => Effect.Effect<ServerPlaces, BackupIoError>
     /** Whether a page of the project may read `path`: no hidden name, nor the data directory. */
     readonly isPageContent: (
       projectDir: string,
       path: string,
       env: Readonly<Record<string, string | undefined>>
     ) => Effect.Effect<boolean, BackupIoError>
-    /** Whether a directory exists and holds anything at all. */
+    /** Whether a directory exists and holds anything but environment files, which no restore writes. */
     readonly isDirectoryOccupied: (directory: string) => Effect.Effect<boolean, BackupIoError>
     /** Whether anything exists at a path. */
     readonly pathExists: (path: string) => Effect.Effect<boolean, BackupIoError>
     /** A consistent copy of a live SQLite database, taken with SQLite's own `VACUUM INTO`. */
     readonly snapshotSqlite: (databasePath: string) => Effect.Effect<Uint8Array, BackupIoError>
-    /** Whether an executable of that name is on `PATH`. Never connects to anything. */
-    readonly hasExecutable: (name: string) => Effect.Effect<boolean>
+    /**
+     * Whether the machine has a program of that name, never started here:
+     * `only-in-project` when the one `PATH` leads to is of the project.
+     */
+    readonly findProgram: (name: string) => Effect.Effect<'found' | 'only-in-project' | 'missing'>
+    /** What of a PostgreSQL address its programs cannot be given; connects to nothing. */
+    readonly postgresAddressProblem: (
+      databaseUrl: string
+    ) => Effect.Effect<PostgresAddressProblem | undefined>
+    /** The database and the role Sovrium's own connection resolves; connects to nothing. */
+    readonly postgresNames: (databaseUrl: string) => Effect.Effect<PostgresNames>
+    /**
+     * Ask the machine's `psql` what it can do, for at most `timeoutMs`. It is
+     * asked for its version and its list of commands, and connects to nothing.
+     */
+    readonly psqlAbility: (timeoutMs: number) => Effect.Effect<PsqlAbility>
     /**
      * Write a plain-SQL logical dump of a PostgreSQL database, made by
      * `pg_dump`, to a new file at `path` readable by its owner only, without
@@ -197,15 +270,15 @@ export class BackupWorkspace extends Context.Service<
       path: string
     ) => Effect.Effect<number, BackupIoError>
     /**
-     * Replay a plain-SQL dump into a PostgreSQL database with `psql`, in one
-     * transaction. With `replace`, the app's own objects are dropped first in
-     * that same transaction, so a failed replay leaves the database as it was.
+     * Start replaying a plain-SQL dump into a PostgreSQL database with `psql`,
+     * in one transaction that is kept only once the whole dump has arrived. With
+     * `replace`, the app's own objects are dropped first in that same transaction.
      */
-    readonly restorePostgres: (
+    readonly startPostgresReplay: (
       databaseUrl: string,
       dump: Uint8Array,
       replace: boolean
-    ) => Effect.Effect<void, BackupIoError>
+    ) => Effect.Effect<PostgresReplay>
     /**
      * Decide a SQLite backup's archived uploads from its own database (the
      * archive's bytes, read in memory, nothing written), and answer the

@@ -32,6 +32,7 @@ import { refusedWriteOf } from './write-failure'
 import type { StepRequirements } from '../../run/types'
 import type { ActionHandler, ActionOutcome, ActionRunContext, AutomationContext } from '../shared'
 import type { ItemResult } from './batch-loop'
+import type { FilesNamedBy } from '@/application/use-cases/buckets/files-named-by'
 import type { CallerWriteRequest } from '@/application/use-cases/tables/permissions/caller-write-authority'
 import type { App } from '@/domain/models/app'
 
@@ -142,11 +143,8 @@ const createItem = (input: {
 
     const created = yield* Effect.result(
       createAndAnnounce({
-        session,
-        app,
-        tableName,
+        ...{ session, app, tableName, runContext, filesNamedBy: admitted.filesNamedBy },
         fields: { ...storedValuesIn(app.tables, tableName, admitted.values), ...authorship },
-        runContext,
       })
     )
     return created._tag === 'Failure'
@@ -226,12 +224,13 @@ const writeUpdates = (input: {
   readonly tableName: string
   readonly ids: readonly string[]
   readonly data: Readonly<Record<string, unknown>>
+  readonly filesNamedBy: FilesNamedBy
   readonly app: App
   readonly automation: AutomationContext
   readonly runContext: ActionRunContext | undefined
 }): Effect.Effect<ItemResult, never, GateRequirements> =>
   Effect.gen(function* () {
-    const { actorId, tableName, ids, data, app, automation, runContext } = input
+    const { actorId, tableName, ids, data, filesNamedBy, app, automation, runContext } = input
     const loop = recordEventLoopRefusal(runContext, tableName, 'update', Object.keys(data))
     if (loop !== undefined) return failed(loop.error ?? 'record-event loop')
     const session = buildSyntheticSession(actorId)
@@ -242,7 +241,7 @@ const writeUpdates = (input: {
         ids,
         (recordId) =>
           updateAndAnnounce({
-            ...{ session, tableName, recordId, fields, app, runContext },
+            ...{ session, tableName, recordId, fields, filesNamedBy, app, runContext },
             ...(linkReader === undefined ? {} : { linkReader }),
           }),
         { discard: true }
@@ -302,15 +301,9 @@ const applyUpdateItem = (input: {
       ...{ app, actorId, tableName, values: data, requests, written: automation.writtenFiles },
     })
     if (admitted.status === 'failure') return failed(admitted.error)
-    const { values } = admitted
     return yield* writeUpdates({
-      actorId,
-      tableName,
-      ids,
-      data: values,
-      app,
-      automation,
-      runContext,
+      ...{ actorId, tableName, ids, data: admitted.values, app, automation, runContext },
+      filesNamedBy: admitted.filesNamedBy,
     })
   })
 
@@ -396,10 +389,11 @@ export const upsertItem = (input: {
     if (admitted.status === 'failure') return failed(admitted.error)
     const actorId = writerActorOf(automation)
     const session = buildSyntheticSession(actorId)
-    const { values } = admitted
+    const { values, filesNamedBy } = admitted
+    const write = { actorId, tableName, data: values, filesNamedBy, app, runContext }
     return ids.length === 0
-      ? yield* createUpsertRow({ session, actorId, tableName, data: values, app, runContext })
-      : yield* writeUpdates({ actorId, tableName, ids, data: values, app, automation, runContext })
+      ? yield* createUpsertRow({ ...write, session })
+      : yield* writeUpdates({ ...write, ids, automation })
   }).pipe(Effect.withSpan('automations.batch-upsert-item'))
 
 const createUpsertRow = (input: {
@@ -407,20 +401,18 @@ const createUpsertRow = (input: {
   readonly actorId: string
   readonly tableName: string
   readonly data: Record<string, unknown>
+  readonly filesNamedBy: FilesNamedBy
   readonly app: App
   readonly runContext: ActionRunContext | undefined
 }): Effect.Effect<ItemResult, never, GateRequirements> =>
   Effect.gen(function* () {
-    const { session, actorId, tableName, data, app, runContext } = input
+    const { session, actorId, tableName, data, filesNamedBy, app, runContext } = input
     const loop = recordEventLoopRefusal(runContext, tableName, 'create')
     if (loop !== undefined) return failed(loop.error ?? 'record-event loop')
     const created = yield* Effect.result(
       createAndAnnounce({
-        session,
-        app,
-        tableName,
+        ...{ session, app, tableName, filesNamedBy, runContext },
         fields: automationCreateFields(app, tableName, data, actorId),
-        runContext,
       })
     )
     return created._tag === 'Failure'

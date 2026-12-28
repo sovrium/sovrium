@@ -5,6 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import {
+  belongsToOrganizations,
+  ORGANIZATION_COLUMN,
+} from '@/domain/models/app/auth/organizations-service'
 import { tableControls } from '@/domain/models/app/pages/record-control-service'
 import { CELL_COLORS_COLUMN } from '@/domain/models/app/tables/cell-colors-service'
 import { SHEET_SUMMARIES_COLUMN } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
@@ -153,6 +157,8 @@ export const buildProjectionColumns = (config: {
       ...named(fields),
       ...named(groupBy),
       ...OPTIONAL_SYSTEM_COLUMNS,
+      // What staff and a job serving every organisation read a customer's record by.
+      ...(belongsToOrganizations(app, tableName) ? [ORGANIZATION_COLUMN] : []),
     ]),
   ]
 }

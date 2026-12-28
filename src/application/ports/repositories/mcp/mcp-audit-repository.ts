@@ -7,6 +7,7 @@
 
 import { Context, Data, type Effect } from 'effect'
 import type { McpInternalListQuery } from './mcp-internals-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { Table } from '@/domain/models/app/tables'
 
 /** Database error for the MCP tool-call audit trail. */
@@ -154,6 +155,10 @@ export class McpAuditRepository extends Context.Service<
      */
     readonly listToolCalls: (
       query: McpInternalListQuery
-    ) => Effect.Effect<ReadonlyArray<McpToolCallAuditRow>, McpAuditDatabaseError>
+    ) => Effect.Effect<
+      ReadonlyArray<McpToolCallAuditRow>,
+      McpAuditDatabaseError,
+      OrganizationBoundary
+    >
   }
 >()('McpAuditRepository') {}

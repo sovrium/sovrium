@@ -31,6 +31,7 @@ import {
   handleAuthRegisterOAuthClient,
   handleAuthRotateOAuthClientSecret,
 } from './auth-oauth-client'
+import { ORGANIZATION_HANDLERS } from './auth-organizations'
 import { handleAutomationCall, handleAutomationReturn } from './automation'
 import { handleBrowserAgent } from './browser/agent'
 import { handleBrowserRun } from './browser/browser'
@@ -151,8 +152,8 @@ import {
 import { handleRecordBatchDelete } from './record/batch-delete'
 import { refusingOutsideTables, servingOwnTablesOnly } from './record/outside-table-refusal'
 import { handleRecordList, handleRecordRead } from './record/read'
-import { FILTERED, notingTableRead } from './record/read-notes'
 import { handleRecordCreate, handleRecordDelete, handleRecordUpdate } from './record/record'
+import { readingRecords, writingFoundRecords, writingRecords } from './record/record-operator'
 import { handleRecordUpsert } from './record/upsert'
 import { actionKey } from './shared'
 import { handleSignatureCancel, handleSignatureSend } from './signature'
@@ -174,21 +175,16 @@ import {
   handleTransferRename,
   handleTransferUpload,
 } from './transfer/transfer'
+import { notingUnplacedReads } from './unplaced-reads'
 import { handleWebhookResponse, handleWebhookSend } from './webhook'
 import type { ActionHandler, ActionKey } from './shared'
 
 /**
- * Default registry of action handlers.
- *
- * Adding a new action type means registering its handler here, NOT
- * branching on `type/operator` inside the run loop. Each handler module
- * (`record.ts`, `http.ts`, `state.ts`) owns the operators within its
- * concern; the registry dispatches by key, never by action semantics.
+ * Default registry of action handlers. Adding a new action type means
+ * registering its handler here, NOT branching on `type/operator` inside the run loop. Each module owns
+ * the operators within its concern; the registry dispatches by key, never by action semantics.
  */
-export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new Map<
-  ActionKey,
-  ActionHandler
->([
+const handlersByKey: ReadonlyMap<ActionKey, ActionHandler> = new Map<ActionKey, ActionHandler>([
   ['browser/run', handleBrowserRun],
   ['browser/agent', handleBrowserAgent],
   ...COMPUTER_HANDLERS, // computer/notify, computer/keepAwake: the machine the engine runs on
@@ -246,6 +242,7 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['auth/grantAccess', refusingOutsideTables(handleAuthGrantAccess)],
   ['auth/revokeAccess', refusingOutsideTables(handleAuthRevokeAccess)],
   ['auth/listGrantees', refusingOutsideTables(handleAuthListGrantees)],
+  ...ORGANIZATION_HANDLERS, // auth/listOrganizations, closeOrganization, eraseOrganization
   ['filter/continue', handleFilterContinue],
   ['comment/create', servingOwnTablesOnly(handleCommentCreate)],
   ['comment/list', servingOwnTablesOnly(handleCommentList)],
@@ -254,17 +251,17 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['comment/moderate', servingOwnTablesOnly(handleCommentModerate)],
   ['notification/create', refusingOutsideTables(handleNotificationCreate)],
   ['notification/sms', handleNotificationSms],
-  ['record/create', servingOwnTablesOnly(handleRecordCreate)],
-  ['record/read', servingOwnTablesOnly(notingTableRead(handleRecordRead))],
-  ['record/list', servingOwnTablesOnly(notingTableRead(handleRecordList))],
-  ['record/update', servingOwnTablesOnly(notingTableRead(handleRecordUpdate, FILTERED))],
-  ['record/delete', servingOwnTablesOnly(notingTableRead(handleRecordDelete, FILTERED))],
-  ['record/upsert', servingOwnTablesOnly(handleRecordUpsert)],
-  ['record/batchCreate', servingOwnTablesOnly(handleRecordBatchCreate)],
-  ['record/batchUpdate', servingOwnTablesOnly(notingTableRead(handleRecordBatchUpdate, FILTERED))],
-  ['record/batchDelete', servingOwnTablesOnly(notingTableRead(handleRecordBatchDelete, FILTERED))],
-  ['record/batchUpsert', servingOwnTablesOnly(handleRecordBatchUpsert)],
-  ['record/aggregate', servingOwnTablesOnly(notingTableRead(handleRecordAggregate))],
+  ['record/create', writingRecords(handleRecordCreate)],
+  ['record/read', readingRecords(handleRecordRead)],
+  ['record/list', readingRecords(handleRecordList)],
+  ['record/update', writingFoundRecords(handleRecordUpdate)],
+  ['record/delete', writingFoundRecords(handleRecordDelete)],
+  ['record/upsert', writingRecords(handleRecordUpsert)],
+  ['record/batchCreate', writingRecords(handleRecordBatchCreate)],
+  ['record/batchUpdate', writingFoundRecords(handleRecordBatchUpdate)],
+  ['record/batchDelete', writingFoundRecords(handleRecordBatchDelete)],
+  ['record/batchUpsert', writingRecords(handleRecordBatchUpsert)],
+  ['record/aggregate', readingRecords(handleRecordAggregate)],
   ['file/upload', gatedFileOperator('upload', handleFileUpload)],
   ['file/download', gatedFileOperator('download', handleFileDownload)],
   ['file/parseCsv', gatedFileOperator('parseCsv', handleFileParseCsv)],
@@ -356,6 +353,9 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['automation/call', handleAutomationCall],
   ['automation/return', handleAutomationReturn],
 ])
+
+/** The registry the run loop dispatches from. */
+export const defaultActionHandlers = notingUnplacedReads(handlersByKey)
 
 /**
  * Explain why an action's key found no handler.

@@ -7,6 +7,7 @@
 
 import { Context, Data } from 'effect'
 import type { SubmissionRunsFilter } from './submission-runs-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { RoutineRunSource } from '@/domain/models/app/automations/routine-run-service'
 import type { TriggerNameFilter } from '@/domain/models/app/automations/trigger-entries-service'
 import type { Effect } from 'effect'
@@ -79,8 +80,10 @@ export interface AdminAutomationRunRow {
   /** The name of the trigger entry that started it; `null` for a run recorded before names. */
   readonly triggerName: string | null
   readonly triggerData: unknown
-  /** The values an in-process start handed the run while it may go on (raw), masked at read. */
+  /** What the row withholds of its trigger data (raw, `RunWithheldValues`), masked at read. */
   readonly handedValues?: unknown
+  /** The raw column that names the run that started it. */
+  readonly relay: unknown
   readonly startedAt: Date | string | null
   readonly completedAt: Date | string | null
   readonly durationMs: number | null
@@ -92,6 +95,33 @@ export interface AdminAutomationRunRow {
   readonly actedAsEmail: string | null
   readonly actedAsName: string | null
 }
+
+/** The runs whose failure text is stored as the list shows it. */
+export interface RunsShownAsStored {
+  /** Those of these automations, … */
+  readonly names: readonly string[]
+  /** … recorded from this moment on; none of them without it. */
+  readonly since: Date | undefined
+  /** Whether one another run started is left out: it hides what that run hides. */
+  readonly startedByNone: boolean
+}
+
+/**
+ * How `q` reads the failure text of the runs that open accounts: what one hides
+ * reads `***` in the list, so no search may find it.
+ *
+ *  - `judge`: only the runs that are not {@link RunsShownAsStored} and whose
+ *    failure text holds the term, to be read as the list shows them;
+ *  - `judged`: every match, those other runs being searched by their failure text
+ *    only when `shown` names them.
+ */
+export type RunErrorSearch =
+  | { readonly kind: 'judge'; readonly asStored: RunsShownAsStored }
+  | {
+      readonly kind: 'judged'
+      readonly asStored: RunsShownAsStored
+      readonly shown: readonly string[]
+    }
 
 /**
  * Resolved WHERE-clause inputs for the runs-list reader. The use case parses
@@ -130,6 +160,8 @@ export interface AdminRunsListFilters {
    * combobox selects a name while the box searches for one.
    */
   readonly q?: string | undefined
+  /** Which failure texts `q` may be found in. `undefined`: every run's. */
+  readonly errorSearch?: RunErrorSearch | undefined
   /** Only the runs started by hand from a schedule (`true`), or only the others (`false`). */
   readonly onDemand?: boolean | undefined
   /**
@@ -164,10 +196,13 @@ export interface LatestStepRun {
 /** The latest run of one step: which step, its step-run id, and the run itself. */
 export interface StepLatestRun extends AutomationStepRef, LatestStepRun {
   readonly id: string
+  /** The run the step belongs to. */
+  readonly runId: string
 }
 
 export class AdminAutomationsRepository extends Context.Service<
   AdminAutomationsRepository,
+  // Every read answers the runs of the caller's organisation, and all of them for staff.
   {
     /**
      * List `{ startedAt, createdAt, status, routine }` for every run created
@@ -177,7 +212,11 @@ export class AdminAutomationsRepository extends Context.Service<
     readonly listOverviewRowsSince: (
       since: Date,
       routine: ReadonlyArray<RoutineRunSource>
-    ) => Effect.Effect<readonly AdminAutomationOverviewRow[], AdminAutomationsDatabaseError>
+    ) => Effect.Effect<
+      readonly AdminAutomationOverviewRow[],
+      AdminAutomationsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * List `{ status, routine }` for every run created on/after `since`. Backs
@@ -186,7 +225,11 @@ export class AdminAutomationsRepository extends Context.Service<
     readonly listOverviewStatusesSince: (
       since: Date,
       routine: ReadonlyArray<RoutineRunSource>
-    ) => Effect.Effect<readonly AdminAutomationStatusRow[], AdminAutomationsDatabaseError>
+    ) => Effect.Effect<
+      readonly AdminAutomationStatusRow[],
+      AdminAutomationsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * Cursor-paginated runs-list read. Fetches `filters.limit + 1` joined rows
@@ -195,7 +238,11 @@ export class AdminAutomationsRepository extends Context.Service<
      */
     readonly listAdminRuns: (
       filters: AdminRunsListFilters
-    ) => Effect.Effect<readonly AdminAutomationRunRow[], AdminAutomationsDatabaseError>
+    ) => Effect.Effect<
+      readonly AdminAutomationRunRow[],
+      AdminAutomationsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * How many runs match `filters` — every filter but the page window — per
@@ -204,7 +251,11 @@ export class AdminAutomationsRepository extends Context.Service<
      */
     readonly countAdminRunsByStatus: (
       filters: AdminRunsListFilters
-    ) => Effect.Effect<ReadonlyMap<string, number>, AdminAutomationsDatabaseError>
+    ) => Effect.Effect<
+      ReadonlyMap<string, number>,
+      AdminAutomationsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * Single-run lookup by id (runs ⋈ definitions). Returns `undefined` when no
@@ -212,7 +263,11 @@ export class AdminAutomationsRepository extends Context.Service<
      */
     readonly findAdminRunById: (
       runId: string
-    ) => Effect.Effect<AdminAutomationRunRow | undefined, AdminAutomationsDatabaseError>
+    ) => Effect.Effect<
+      AdminAutomationRunRow | undefined,
+      AdminAutomationsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * How many steps each of `runIds` ran — its recorded step rows, minus the
@@ -222,7 +277,11 @@ export class AdminAutomationsRepository extends Context.Service<
      */
     readonly countStepsByRunIds: (
       runIds: readonly string[]
-    ) => Effect.Effect<ReadonlyMap<string, number>, AdminAutomationsDatabaseError>
+    ) => Effect.Effect<
+      ReadonlyMap<string, number>,
+      AdminAutomationsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * For each of `steps`, its newest recorded run that actually ran (finished
@@ -232,6 +291,10 @@ export class AdminAutomationsRepository extends Context.Service<
      */
     readonly findLatestRunPerStep: (
       steps: readonly AutomationStepRef[]
-    ) => Effect.Effect<readonly StepLatestRun[], AdminAutomationsDatabaseError>
+    ) => Effect.Effect<
+      readonly StepLatestRun[],
+      AdminAutomationsDatabaseError,
+      OrganizationBoundary
+    >
   }
 >()('AdminAutomationsRepository') {}

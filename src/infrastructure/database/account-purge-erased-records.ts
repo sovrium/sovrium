@@ -6,16 +6,10 @@
  */
 
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
-import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
-import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
-import { forgetRecordActivityValues } from '@/infrastructure/database/record-activity-values-sql'
-import {
-  forgetRecordComments,
-  type CommentedTables,
-} from '@/infrastructure/database/record-comments-memory-sql'
-import { forgetRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
+import { forgetRemovedRecords } from '@/infrastructure/database/removed-records-memory'
 import type { TransactionOn } from './drizzle/layer'
 import type { RecordSet } from '@/infrastructure/database/record-cascade-closure-sql'
+import type { CommentedTables } from '@/infrastructure/database/record-comments-memory-sql'
 
 /** The rows an erasure removed for good, per table, named as the database names it. */
 export type ErasedRows = ReadonlyArray<{
@@ -24,18 +18,14 @@ export type ErasedRows = ReadonlyArray<{
 }>
 
 /** What the engine kept beside one table's erased records; the keys of the comment files. */
-const forgetTable = async (
-  { tx, dialect }: TransactionOn,
+const forgetTable = (
+  on: TransactionOn,
   { appId, tables, cascades }: ErasedScope,
   { table, ids }: ErasedRows[number]
 ): Promise<readonly string[]> => {
   const tableName = tables.find(({ name }) => sanitizeTableName(name) === table)?.name ?? table
-  await forgetAiComputeStatuses(tx, dialect, { appId, tableName }, ids)
-  await forgetRecordTranslations(tx, dialect, { tableName }, ids)
-  await forgetRecordActivityValues(tx, dialect, { tableName }, ids)
-  await forgetBookingLinks(tx, dialect, { tableName }, ids)
   const cascaded = cascades.get(table)
-  return forgetRecordComments({ tx, dialect }, { tables, tableName, cascaded }, ids)
+  return forgetRemovedRecords(on, { appId, tables, tableName, cascaded }, ids)
 }
 
 /** The app the erased records belong to. */
@@ -50,11 +40,9 @@ export interface ErasedScope {
 
 /**
  * Forget what the engine kept beside records an erasure removed for good, in
- * the erasure's own transaction: their AI-field statuses, their translation
- * memory, the values their history held, their booking links, and their
- * comments with the files on them, whoever wrote those, on the records the
- * database deleted with them too. Answers the storage keys of the comment
- * files, whose bytes are removed once the erasure committed.
+ * the erasure's own transaction (`forgetRemovedRecords`), whoever wrote the
+ * comments on them. Answers the storage keys of the comment files, whose bytes
+ * are removed once the erasure committed.
  */
 export const forgetErasedRecords = (
   on: TransactionOn,

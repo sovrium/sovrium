@@ -31,11 +31,6 @@
 
 import { Effect } from 'effect'
 import {
-  AdminAutomationsRepository,
-  type AdminAutomationsDatabaseError,
-  type LatestStepRun,
-} from '@/application/ports/repositories/automations/admin-automations-repository'
-import {
   type ConnectionDatabaseError,
   ConnectionRepository,
 } from '@/application/ports/repositories/connections/connection-repository'
@@ -61,11 +56,6 @@ import {
   soonestExpiryMs,
 } from '@/domain/models/app/admin/connection-status'
 import {
-  connectionUsesOf,
-  latestRunOfUses,
-  type ConnectionUse,
-} from '@/domain/models/app/connections/connection-usage-service'
-import {
   clientCredentialsNamesOf,
   connectionLabel,
   declaredLabelsOf,
@@ -73,52 +63,17 @@ import {
   type DeclaredConfig,
   type DeclaredConnectionLabels,
 } from './connection-declared-facts'
-
-/** Where a connection is used and when a call to it last ran. */
-interface ConnectionUsage {
-  readonly uses: readonly ConnectionUse[]
-  readonly lastRun: LatestStepRun | undefined
-}
+import { usagesOf, type ConnectionUsage, type UsageServices } from './connection-usages'
+import {
+  aboutPeopleOfOneOrganization,
+  type OneOrganizationCounts,
+} from './overview-of-one-organization'
+import type { OrganizationMemberDatabaseError } from '@/application/ports/repositories/auth/organization-member-repository'
+import type { AdminAutomationsDatabaseError } from '@/application/ports/repositories/automations/admin-automations-repository'
+import type { App } from '@/domain/models/app'
 
 /** No configuration in hand: a connection read outside a request is used by nothing known. */
 const NO_USAGE: ConnectionUsage = { uses: [], lastRun: undefined }
-
-/**
- * Read where each of `names` is used, then the newest run of the steps that
- * call it — the latest run of every such step in ONE grouped read, each
- * connection then picking its newest among its own steps.
- */
-const usagesOf = (
-  config: DeclaredConfig,
-  names: readonly string[]
-): Effect.Effect<
-  ReadonlyMap<string, ConnectionUsage>,
-  AdminAutomationsDatabaseError,
-  AdminAutomationsRepository
-> =>
-  Effect.gen(function* () {
-    const usesByName = names.map(
-      (name) => [name, connectionUsesOf(config.automations, name)] as const
-    )
-    const steps = [
-      ...new Map(
-        usesByName.flatMap(([, uses]) =>
-          uses.flatMap((use) =>
-            use.stepNames.map(
-              (stepName) =>
-                [`${use.name}\u0000${stepName}`, { automationName: use.name, stepName }] as const
-            )
-          )
-        )
-      ).values(),
-    ]
-    const runs = yield* (yield* AdminAutomationsRepository).findLatestRunPerStep(steps)
-    return new Map(
-      usesByName.map(
-        ([name, uses]) => [name, { uses, lastRun: latestRunOfUses(uses, runs) }] as const
-      )
-    )
-  })
 
 /** The three usage facts a connection row carries. */
 const usageFields = ({ uses, lastRun }: ConnectionUsage) => ({
@@ -304,18 +259,18 @@ export const buildConnectionsListFor = (
  * last ran and how (`lastUsedAt`, `lastError`), read from the run history.
  */
 export const buildConnectionsListWithUsage = (
-  config: DeclaredConfig
+  app: App
 ): Effect.Effect<
   ConnectionsListOutcome,
   ConnectionDatabaseError | ConnectionTokenDatabaseError | AdminAutomationsDatabaseError,
-  ConnectionRepository | ConnectionTokenRepository | AdminAutomationsRepository
+  ConnectionRepository | ConnectionTokenRepository | UsageServices
 > =>
   ProcessEnv.pipe(
     Effect.flatMap((env) =>
       assembleConnectionsList(
-        declaredFactsOf(config.connections),
-        (names) => usagesOf(config, names),
-        unconfiguredNamesOf(config, env)
+        declaredFactsOf(app.connections),
+        (names) => usagesOf(app, names),
+        unconfiguredNamesOf(app, env)
       )
     ),
     Effect.withSpan('admin.build-connections-list-with-usage')
@@ -344,15 +299,19 @@ export type ConnectionDetailOutcome =
  * Build the connection-detail body for a single connection id. A miss
  * (`findById` returns undefined — unknown id) resolves to `NotFound`. On a hit,
  * the per-user token roster is loaded (secret-free) and shaped into the
- * connection header + token rows.
+ * connection header + token rows. A key naming one organisation is told of its
+ * people alone; the header stays the connection's, as on the list.
  */
 export const buildConnectionDetail = (
   id: string,
-  config: DeclaredConfig = {}
+  app: App
 ): Effect.Effect<
   ConnectionDetailOutcome,
-  ConnectionDatabaseError | ConnectionTokenDatabaseError | AdminAutomationsDatabaseError,
-  ConnectionRepository | ConnectionTokenRepository | AdminAutomationsRepository
+  | ConnectionDatabaseError
+  | ConnectionTokenDatabaseError
+  | AdminAutomationsDatabaseError
+  | OrganizationMemberDatabaseError,
+  ConnectionRepository | ConnectionTokenRepository | UsageServices | OneOrganizationCounts
 > =>
   Effect.gen(function* () {
     const connRepo = yield* ConnectionRepository
@@ -367,17 +326,17 @@ export const buildConnectionDetail = (
     const summaries = yield* tokenRepo.listUsersForConnection({ connectionId })
     const appToken = yield* tokenRepo.findAppSummary({ connectionId })
     const name = String(row['name'])
-    const usage = (yield* usagesOf(config, [name])).get(name) ?? NO_USAGE
+    const usage = (yield* usagesOf(app, [name])).get(name) ?? NO_USAGE
     const body = {
       // The `tokens` roster stays per-user only: the shared credential has no
       // user, and inventing one would put a userId in the roster that names
       // nobody. It still contributes to the header's `tokenCount`/`status`.
       connection: buildConnectionItem(row, summaries, appToken, {
-        declared: declaredFactsOf(config.connections),
+        declared: declaredFactsOf(app.connections),
         usage,
-        unconfigured: unconfiguredNamesOf(config, yield* ProcessEnv),
+        unconfigured: unconfiguredNamesOf(app, yield* ProcessEnv),
       }),
-      tokens: summaries.map((summary) => buildUserToken(summary)),
+      tokens: (yield* aboutPeopleOfOneOrganization(summaries)).map(buildUserToken),
     }
 
     const parsed = decodeSafe(connectionDetailResponseSchema)(body)

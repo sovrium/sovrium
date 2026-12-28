@@ -22,7 +22,7 @@
 
 import { Effect, Option } from 'effect'
 import { StorageService } from '@/application/ports/services/storage-service'
-import { judgeStoredBucketFiles } from '@/application/use-cases/buckets/file-rule-judgement'
+import { bucketAdmitsStoredFiles } from '@/application/use-cases/buckets/file-rule-judgement'
 import { declaresBucketFileRule } from '@/domain/models/app/buckets/bucket-file-rule-service'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
@@ -30,6 +30,8 @@ import { isAttachmentFieldType } from '@/domain/models/app/tables/field-type-cla
 import { logError } from '@/infrastructure/logging'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Bucket } from '@/domain/models/app/buckets'
 import type { TransformedRecord } from '@/domain/models/app/tables/record-transformer-service'
@@ -109,7 +111,11 @@ const refusedKeys = (
   Effect.gen(function* () {
     const storage = yield* Effect.serviceOption(StorageService)
     if (Option.isNone(storage)) return keys
-    const verdicts = yield* judgeStoredBucketFiles({ ...reader, bucket }, 'download', keys).pipe(
+    const verdicts = yield* bucketAdmitsStoredFiles(
+      { ...reader, bucket, throughRecord: true },
+      'download',
+      keys
+    ).pipe(
       Effect.provideService(StorageService, storage.value),
       Effect.tapCause((cause) =>
         Effect.sync(() => logError('[buckets] attachment links could not be judged', cause))
@@ -164,7 +170,11 @@ const KEEP_EVERY_LINK: AttachmentLinkStrip = (fields) => fields
 export const attachmentLinkStripFor = (
   records: readonly Pick<TransformedRecord, 'fields'>[],
   reader: AttachmentLinkReader
-): Effect.Effect<AttachmentLinkStrip, never, AuthRepository | DataSourceRepository> =>
+): Effect.Effect<
+  AttachmentLinkStrip,
+  never,
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { app, tableName } = reader
     if (app === undefined || tableName === undefined || records.length === 0) {

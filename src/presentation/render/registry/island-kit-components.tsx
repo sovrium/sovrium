@@ -48,8 +48,10 @@
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import { resolveInterpreterStringOverrides } from '@/domain/models/app/languages/translation-resolver'
+import { cn } from '@/presentation/design/class-merge'
 import {
   FILTER_BAR_ADD_CLASSES,
+  FILTER_BAR_ORGANIZATION_BAR_CLASSES,
   FILTER_BAR_ADD_ROW_CLASSES,
   FILTER_BAR_RESET_CLASSES,
 } from '@/presentation/design/filter-bar-default-classes'
@@ -58,6 +60,7 @@ import { StaticMarkup } from '@/presentation/design/static-markup'
 import { engineDrawnClassesProp } from '@/presentation/render/props/engine-drawn-classes'
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
 import { keyOf } from '@/presentation/render/resolve/component-rewrite'
+import { ORGANIZATION_FILTER_KEY } from '@/presentation/render/resolve/filter-bar-fields-from-resolver'
 import { KEPT_FILTER_PROP } from '@/presentation/render/resolve/kept-filter-bar-pass'
 import {
   isOpenSpecimen,
@@ -68,6 +71,7 @@ import { pageWeekStartOf } from '../i18n/page-week-start'
 import { IslandSkeleton } from './island-kit-skeleton'
 import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
 import type { FilterBarCondition, FilterBarField } from '@/presentation/design/filter-expression'
+import type { OrganizationFilter } from '@/presentation/render/resolve/record-organization'
 
 /** The element props every placeholder threads onto its marker. */
 interface MarkerProps {
@@ -291,6 +295,7 @@ const filterBarComponent: ComponentRenderer<'filter-bar'> = ({
 }) => {
   const c = component
   const publishes = pick(c, rawProps, 'publishes')
+  const organization = keyOf(c, ORGANIZATION_FILTER_KEY) as OrganizationFilter | undefined
   const props = defined({
     // Flattened: the island takes the channel, not the declaration that wraps
     // it. `publishes` exists in the schema so a reader can see WHAT the key is
@@ -306,6 +311,8 @@ const filterBarComponent: ComponentRenderer<'filter-bar'> = ({
     kept: keyOf(c, KEPT_FILTER_PROP),
     // Present only for a reader shown presence: `gatePresenceChoices` drops it otherwise.
     online: c?.online,
+    // The choice of an organisation, for staff reading the records of every one.
+    organization,
     // The bar's words in the page language, where they differ from English.
     uiStrings: resolveInterpreterStringOverrides(['filterBar.'], currentLang, languages),
     ...engineDrawnClassesProp(design, FILTER_BAR_PRIMITIVES),
@@ -314,7 +321,7 @@ const filterBarComponent: ComponentRenderer<'filter-bar'> = ({
   return (
     <div
       id={marker.id}
-      className={marker.className}
+      className={cn(marker.className, organization && FILTER_BAR_ORGANIZATION_BAR_CLASSES)}
       data-testid={marker.testId}
       data-island="filter-bar"
       data-component-type={hostComponentType(elementProps)}
@@ -330,6 +337,15 @@ const filterBarComponent: ComponentRenderer<'filter-bar'> = ({
           data-publishes-bind-to={props['bindTo']}
           data-publishes-param="filter"
           value={openingExpression(props['conditions'], props['fields'], props['combinator'])}
+        />
+      )}
+      {organization?.kept !== undefined && (
+        <input
+          type="hidden"
+          readOnly
+          data-publishes-bind-to={String(props['bindTo'])}
+          data-publishes-param="organization"
+          value={organization.kept.id}
         />
       )}
     </div>

@@ -49,6 +49,7 @@ tables:
 - `erasure: delete` deletes the rows; the source must declare the `delete` write.
 - `anonymise` sets every mapped column but the key to `NULL`; the source must declare the `update` write. Every mapped column must accept an empty value, or the start is refused, naming the table and column. Unmapped columns are untouched.
 - Her account is erased only once all her rows are. When the source fails, the account is kept, the audit log records `account.erasure_deferred`, and the next sweep retries. Thirty days late, it logs an error daily and records `account.erasure_overdue` once.
+- An erasure at once (a mailed link, an administrator's Delete account) follows the same rule, but answers `503` and defers nothing: ask again. One slower than its request goes on after the answer: **Deleting an Account at Once**.
 - An erasure reads 1,000 rows per statement.
 
 ## Prove it live

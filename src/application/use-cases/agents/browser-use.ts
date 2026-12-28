@@ -15,11 +15,12 @@ import {
 import { logError } from '@/infrastructure/logging/logger'
 import { runAgentLoop, type AgentEnd } from '../automations/action-handlers/browser/agent-loop'
 import { outputTypesOf } from '../automations/action-handlers/browser/agent-park'
-import { storedJar } from '../automations/action-handlers/browser/browser'
+import { storedSession } from '../automations/action-handlers/browser/browser'
 import { meteredModelCall } from './agent-model-call'
 import type { ChargedTurn } from './agent-turn-charges'
 import type { BrowserSessionRepository } from '@/application/ports/repositories/automations/browser-session-repository'
 import type { AgentGuard } from '@/application/ports/services/agent-guard'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { Agent } from '@/domain/models/app/agents/agent'
 
 /**
@@ -95,14 +96,12 @@ const answerOf = (end: AgentEnd): string =>
 const openBrowser = (agent: Agent, args: Args) =>
   Effect.gen(function* () {
     const driver = yield* BrowserDriver
-    const session = text(args, 'session')
-    const cookies = yield* storedJar(session)
+    const stored = yield* storedSession(text(args, 'session'))
     const opened = yield* Effect.result(
       driver.open({
         allowedHosts: agent.tools?.browser?.allowedHosts ?? [],
         sendGate: 'refuse',
-        ...(cookies === undefined ? {} : { cookies }),
-        ...(session === undefined ? {} : { sessionName: session }),
+        ...stored,
       })
     )
     if (opened._tag === 'Success') return { kind: 'open', browser: opened.success } as const
@@ -137,7 +136,7 @@ export const runBrowserUse = (
 ): Effect.Effect<
   string,
   never,
-  AiService | AgentGuard | BrowserDriver | BrowserSessionRepository
+  AiService | AgentGuard | BrowserDriver | BrowserSessionRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const refusal = refusalOf(agent, args)

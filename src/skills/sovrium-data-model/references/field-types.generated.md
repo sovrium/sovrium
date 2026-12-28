@@ -97,7 +97,7 @@ Read: `sovrium docs fields/user-audit-fields`
 
 | Type | What it stores |
 | --- | --- |
-| `created-by` | Automatically captures the user who created a record. System-managed field that stores user ID reference. |
+| `created-by` | Automatically captures the user who created a record. System-managed field that stores user ID reference. In an app declaring auth.organizations, on a table that is not shared, it reads empty once that account is erased. |
 | `deleted-by` | Automatically captures the user who soft-deleted a record. System-managed field that stores user ID reference. NULL when record is active or deleted by system process. |
 | `updated-by` | Automatically captures the user who last modified a record. System-managed field that stores user ID reference. |
 | `user` | Reference field linking to users from authentication system. Supports single or multiple user selection. |

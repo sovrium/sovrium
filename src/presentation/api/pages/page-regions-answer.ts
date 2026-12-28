@@ -44,7 +44,7 @@ const PRIVATE = 'private, no-store'
 /** The reader a regions answer is drawn for, and the session mark it is drawn under. */
 export const regionsReaderOf = (c: Context, session: SessionInfo | undefined): PageReader => ({
   reader: readerKeyOf(session, readerSecretOf(requestEnv(c))),
-  mark: notePageSessionMark(c, session !== undefined),
+  mark: notePageSessionMark(c, session),
 })
 
 /** Send `answer`, with the page answer's own `headers`, for the reader it was drawn for. */

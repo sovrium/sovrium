@@ -16,25 +16,33 @@ import {
   type McpToolCallRecord,
 } from '@/application/ports/repositories/mcp/mcp-audit-repository'
 import { collectCauseChain, readSqlState } from '@/domain/errors/driver-failure'
-import {
-  layerOverDatabase,
-  type Dialect,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
+import { holdNamedPeople, writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import { getPhysicalTableName } from '@/infrastructure/database/lookup/lookup-field-kinds'
-import {
-  answeredRows,
-  rawListStatement,
-} from '@/infrastructure/database/repositories/mcp/mcp-internals-repository-live'
+import { holdOrganization } from '@/infrastructure/database/organizations/organization-hold'
+import { answeredRows } from '@/infrastructure/database/repositories/mcp/mcp-internals-repository-live'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn, executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
 import { sqliteSystemTableName } from '@/infrastructure/database/sql/dialect-sql'
+import {
+  organizationColumnSql,
+  organizationOfOwnedRow,
+  ownedWithinReach,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import { rawListStatement } from '@/infrastructure/database/table-queries/statement/raw-list-statement'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import type { McpInternalListQuery } from '@/application/ports/repositories/mcp/mcp-internals-repository'
 import type { Table } from '@/domain/models/app/tables'
+import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /** Wrap a DB promise, adapting failures to `McpAuditDatabaseError`. */
-const wrap = makeDbWrap((cause) => new McpAuditDatabaseError({ cause }))
+const failed = (cause: unknown) => new McpAuditDatabaseError({ cause })
+
+const wrap = makeDbWrap(failed)
 
 /**
  * The `created_at` value the hand-written audit INSERT must supply.
@@ -171,9 +179,13 @@ const holdAll = async (
   return held === expected
 }
 
-/** The statement appending one call to the ledger, under the id `callId`, its values kept or not. */
+/**
+ * The statement appending one call to the ledger, under the id `callId`, its
+ * values kept or not. It is filed with the organisation the caller works in,
+ * which erases it with the rest of what it holds.
+ */
 const insertToolCall = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   entry: McpToolCallAuditEntry,
   callId: string,
   keepValues = true
@@ -199,6 +211,8 @@ const insertToolCall = (
   const errorCodeFragment =
     entry.errorCode === undefined ? sql.raw('NULL') : sql`${entry.errorCode}`
 
+  const filed = organizationColumnSql(organizationOfOwnedRow(dialect).organizationId)
+
   // `executeRaw` picks the dialect's execution method: `.execute()` on the
   // Postgres client, `.all()` on SQLite. `db.execute` does not exist on
   // `bun-sqlite` at all, so a direct call throws
@@ -206,7 +220,7 @@ const insertToolCall = (
   // swallows an audit failure to keep the live request alive, that threw
   // silently and left the trail empty on the zero-config default engine.
   return sql`INSERT INTO ${dialect.sql.systemTableRef('ai_tool_calls')}
-          (id, created_at, tool_name, caller_type, caller_id, caller_role, oauth_client_id, input, output, error_message, error_code, latency_ms, transport)
+          (id, created_at, tool_name, caller_type, caller_id, caller_role, oauth_client_id, input, output, error_message, error_code, latency_ms, transport${filed.column})
           VALUES (
             ${callId},
             ${auditCreatedAt(dialect)},
@@ -220,16 +234,22 @@ const insertToolCall = (
             ${errorMessageFragment},
             ${errorCodeFragment},
             ${roundedLatency},
-            'streamable-http'
+            'streamable-http'${filed.value}
           )`
 }
 
-const members: MembersOverDatabase<typeof McpAuditRepository> = {
+const members: MembersWithinBoundary<typeof McpAuditRepository> = {
   recordToolCall: (db, dialect) => (entry: McpToolCallAuditEntry) => {
     const callId = crypto.randomUUID()
     const { kept: records, cut } = uniqueRecords(entry.records)
-    if (records.length === 0) {
-      return wrap(() => executeRawOn(dialect.kind, db, insertToolCall(dialect, entry, callId)))
+    // A call made as a person is kept only while she has an account; a token names nobody.
+    const people = entry.callerType === 'oauth' ? [entry.callerId] : []
+    if (records.length === 0 && people.length === 0) {
+      return writeWhileOrganizationOpen(
+        { client: db, dialect },
+        (held) => executeRawOn(dialect.kind, held, insertToolCall(dialect, entry, callId)),
+        failed
+      )
     }
     const plan = holdPlan(records, entry.heldTables ?? [])
     const expected = plan.reduce((count, group) => count + group.ids.length, 0)
@@ -239,13 +259,16 @@ const members: MembersOverDatabase<typeof McpAuditRepository> = {
       withPromiseTransaction(
         db,
         async (tx) => {
+          if (!(await holdNamedPeople({ tx, dialect }, people))) return
+          await holdOrganization(tx, dialect)
           const present =
             plan.length === 0 || (hold && (await holdAll(tx, dialect, plan, expected)))
           const keepValues = !cut && present
           await executeRawOn(dialect.kind, tx, insertToolCall(dialect, entry, callId, keepValues))
+          if (records.length === 0) return
           await executeRawOn(dialect.kind, tx, insertCallRecords(dialect, callId, records))
         },
-        (cause) => new McpAuditDatabaseError({ cause })
+        failed
       )
     // A hold not taken in time never holds the answer longer, nor fails a
     // delete for good: the row is written again, without its values.
@@ -278,7 +301,11 @@ const members: MembersOverDatabase<typeof McpAuditRepository> = {
           db,
           rawListStatement(
             dialect,
-            dialect.sql.systemTableRef('ai_tool_calls'),
+            {
+              ref: dialect.sql.systemTableRef('ai_tool_calls'),
+              // A key naming one organisation reads the calls made in it.
+              reached: ownedWithinReach(dialect, sql`organization_id`),
+            },
             sql.join(
               TOOL_CALL_LEDGER_COLUMNS.map((column) => sql.identifier(column)),
               sql`, `
@@ -290,4 +317,4 @@ const members: MembersOverDatabase<typeof McpAuditRepository> = {
     ),
 }
 
-export const McpAuditRepositoryLive = layerOverDatabase(McpAuditRepository, members)
+export const McpAuditRepositoryLive = layerWithinOrganization(McpAuditRepository, members)

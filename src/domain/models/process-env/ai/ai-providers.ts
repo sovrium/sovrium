@@ -94,36 +94,27 @@ export const providerSkipsModelValidation = (provider: SupportedAiProvider): boo
  * cross-provider mix-up (e.g. `gpt-4o` on `anthropic`) or a typo
  * (e.g. `claud-sonet`). The list is intentionally non-exhaustive: providers
  * with open-ended catalogues are absent (see {@link providerSkipsModelValidation}).
+ * A model its provider has retired leaves the list, so an instance still naming
+ * it is warned.
  */
 const KNOWN_MODELS_BY_PROVIDER: Readonly<Record<SupportedAiProvider, readonly string[]>> = {
   anthropic: [
-    'claude-sonnet-4-5',
-    'claude-sonnet-4',
-    'claude-opus-4-1',
-    'claude-opus-4',
+    'claude-sonnet-5-6',
+    'claude-sonnet-5-5',
+    'claude-sonnet-5',
+    'claude-sonnet-4-6',
+    'claude-opus-5-6',
+    'claude-opus-5-5',
+    'claude-opus-5',
+    'claude-opus-4-8',
+    'claude-opus-4-7',
+    'claude-opus-4-6',
+    'claude-haiku-5-5',
     'claude-haiku-4-5',
-    'claude-3-7-sonnet',
-    'claude-3-5-sonnet',
-    'claude-3-5-haiku',
-    'claude-3-opus',
   ],
-  openai: [
-    'gpt-4o',
-    'gpt-4o-mini',
-    'gpt-4-turbo',
-    'gpt-4',
-    'gpt-3.5-turbo',
-    'o1',
-    'o1-mini',
-    'o3-mini',
-  ],
-  mistral: [
-    'mistral-large-latest',
-    'mistral-small-latest',
-    'open-mistral-nemo',
-    'codestral-latest',
-  ],
-  google: ['gemini-2.0-flash', 'gemini-1.5-pro', 'gemini-1.5-flash', 'gemini-1.0-pro'],
+  openai: ['gpt-5.4', 'gpt-5.4-mini', 'gpt-5.2', 'gpt-4o', 'gpt-4o-mini'],
+  mistral: ['mistral-large-latest', 'mistral-small-latest'],
+  google: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'],
   ollama: [],
   'openai-compatible': [],
 }
@@ -139,17 +130,18 @@ export const isKnownModelForProvider = (provider: SupportedAiProvider, model: st
 }
 
 /**
- * Default model identifier per provider, used when `AI_MODEL` is unset. These
- * track each provider's current recommended general-purpose model. Providers
+ * Default model identifier per provider, used when `AI_MODEL` is unset. Each is
+ * a general-purpose model its provider recommends, or keeps with no shutdown
+ * date, and that accepts the request the engine sends. Providers
  * with open-ended catalogues (Ollama, OpenAI-compatible) still get a sensible
  * default here, but `openai-compatible` deployments are expected to set
  * `AI_MODEL` explicitly (no universal default exists for an arbitrary endpoint).
  */
 const DEFAULT_AI_MODELS: Readonly<Record<SupportedAiProvider, string | undefined>> = {
-  anthropic: 'claude-sonnet-4-5',
-  openai: 'gpt-4o',
+  anthropic: 'claude-sonnet-5-6',
+  openai: 'gpt-5.4',
   mistral: 'mistral-large-latest',
-  google: 'gemini-2.0-flash',
+  google: 'gemini-3.8-flash',
   ollama: 'llama3.1',
   'openai-compatible': undefined,
 }

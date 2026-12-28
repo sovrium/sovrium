@@ -34,6 +34,7 @@ import type { AuthRepository } from '@/application/ports/repositories/auth/auth-
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { AudienceRequirements } from '@/application/use-cases/tables/comment-mention-programs'
 import type { App } from '@/domain/models/app'
 import type { Table } from '@/domain/models/app/tables/table'
@@ -170,7 +171,7 @@ const passesReadPermissionGate = (input: {
   readonly session: Readonly<UserSession>
   readonly userRole: string
   readonly respectReadPermissions: boolean | undefined
-}): Effect.Effect<boolean, never, DataSourceRepository | AuthRepository> =>
+}): Effect.Effect<boolean, never, DataSourceRepository | AuthRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     if (input.respectReadPermissions !== true || isSystemSession(input.session.userId)) return true
     const predicate = input.table?.rowLevelPermissions?.read?.when
@@ -201,7 +202,11 @@ const fetchParentRecord = (
   session: Readonly<UserSession>,
   tableName: string,
   recordId: string
-): Effect.Effect<Record<string, unknown> | undefined, never, TableRepository> =>
+): Effect.Effect<
+  Record<string, unknown> | undefined,
+  never,
+  TableRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* TableRepository
     // effect-swallow: fail-soft — a parent record that cannot be read short-circuits the dispatch, as a vanished one does; the cause is logged on the way.
@@ -237,7 +242,11 @@ const dispatchSingleCommentAutomation = (params: {
   readonly table: Table | undefined
   readonly record: Readonly<Record<string, unknown>>
   readonly triggerData: TriggerData
-}): Effect.Effect<void, never, ExecuteAutomationRunRequirements | DataSourceRepository> =>
+}): Effect.Effect<
+  void,
+  never,
+  ExecuteAutomationRunRequirements | DataSourceRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const { automation, trigger, input, table, record, triggerData } = params
     const respectFlag = trigger.respectReadPermissions
@@ -271,7 +280,11 @@ const dispatchSingleCommentAutomation = (params: {
 const buildEnvelopeForComment = (
   input: TriggerCommentEventInput,
   record: Readonly<Record<string, unknown>>
-): Effect.Effect<TriggerData, never, CommentRepository | AudienceRequirements> =>
+): Effect.Effect<
+  TriggerData,
+  never,
+  CommentRepository | OrganizationBoundary | AudienceRequirements
+> =>
   Effect.gen(function* () {
     // [internal ref]: resolve the table's declared `created-by` field name(s) so the
     // first-comment owner fallback reads the owner from a CUSTOM-named column
@@ -306,6 +319,7 @@ export const triggerCommentEventAutomations = (
   never,
   | ExecuteAutomationRunRequirements
   | CommentRepository
+  | OrganizationBoundary
   | AudienceRequirements
   | AutomationPauseRepository
 > =>

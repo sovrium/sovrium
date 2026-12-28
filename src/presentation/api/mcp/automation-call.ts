@@ -41,6 +41,7 @@ import {
 } from '@/application/use-cases/automations/run-automation'
 import { runManualAutomation } from '@/application/use-cases/automations/run-manual-automation'
 import { lastOutputAsSeenBy } from '@/application/use-cases/automations/run-person-address-mask'
+import { organizationRolesHeldBy } from '@/application/use-cases/tables/caller-reach'
 import {
   buildAutomationToolName,
   servedEngineToolName,
@@ -58,7 +59,7 @@ import type { McpCaller } from './auth'
 import type { SelfCallInheritance } from '@/application/use-cases/automations/run/step-context'
 import type { App } from '@/domain/models/app'
 import type { Automation } from '@/domain/models/app/automations'
-import type { DomainContext } from '@/infrastructure/logging/request-effect'
+import type { RequestContext } from '@/infrastructure/logging/request-effect'
 
 interface CallEnvelope {
   readonly toolName: string
@@ -95,6 +96,18 @@ export const resolveAutomationTool = (app: App, toolName: string): Automation | 
 const callerRoleForManualTrigger = (caller: McpCaller): string => caller.accountRole ?? caller.role
 
 /**
+ * What `tools/list` reads once before it judges the automations: those an
+ * operator has paused, and the roles the caller holds inside the organisation
+ * her credential works in, which a trigger may ask for.
+ */
+export interface AutomationStanding {
+  readonly pausedNames: ReadonlySet<string>
+  readonly held?: readonly string[]
+}
+
+const NOTHING_PAUSED: AutomationStanding = { pausedNames: new Set() }
+
+/**
  * Whether `tools/list` offers this tool to the caller, as far as manual
  * automations are concerned: a tool that is not an automation tool is left to
  * the other filters, and an automation tool is offered exactly when the call
@@ -110,22 +123,32 @@ export const automationToolIsOffered = (
   app: App,
   toolName: string,
   caller: Readonly<McpCaller>,
-  pausedNames: ReadonlySet<string> = new Set()
+  { pausedNames, held }: AutomationStanding = NOTHING_PAUSED
 ): boolean => {
   const automation = resolveAutomationTool(app, toolName)
   if (automation === undefined) return true
   // The one judgement the consent screen and connected apps name an automation by, too.
-  return automationToolIsOfferedTo(app, automation, callerRoleForManualTrigger(caller), pausedNames)
+  const asker = { role: callerRoleForManualTrigger(caller), held }
+  return automationToolIsOfferedTo(app, automation, asker, pausedNames)
 }
 
 /**
- * The automations an operator has paused, read once per `tools/list` through
- * the server's own services. A failed read counts none as paused — the call
+ * The {@link AutomationStanding} of `caller`, read once per `tools/list` on the
+ * services of her request. A failed read of the pauses counts none as paused — the call
  * still refuses a paused automation, so the list can only over-offer, never
  * run one.
  */
-export const loadPausedAutomations = (domainContext: DomainContext): Promise<ReadonlySet<string>> =>
-  runOnDomain(domainContext, loadPausedAutomationNames)
+export const loadAutomationStanding = (
+  domainContext: RequestContext,
+  caller: Pick<McpCaller, 'userId'>
+): Promise<AutomationStanding> =>
+  runOnDomain(
+    domainContext,
+    Effect.all({
+      pausedNames: loadPausedAutomationNames,
+      held: organizationRolesHeldBy(caller.userId),
+    })
+  )
 
 /**
  * Translate a `runManualAutomation` failure into the appropriate JSON-RPC
@@ -160,10 +183,14 @@ const automationErrorToJsonRpc = (error: RunAutomationError, toolName: string): 
 
 /**
  * True when the MCP caller reads every run whole: her account role is the
- * app's admin-equivalent. A caller whose account role is unknown is not one.
+ * app's admin-equivalent, and the app does not hold her for a passkey
+ * (`McpCaller.heldForPasskey`). A caller whose account role is unknown is not
+ * one.
  */
 export const mcpCallerReadsWhole = (app: App, caller: McpCaller): boolean =>
-  caller.accountRole !== undefined && isAdminEquivalent(caller.accountRole, app)
+  caller.heldForPasskey !== true &&
+  caller.accountRole !== undefined &&
+  isAdminEquivalent(caller.accountRole, app)
 
 /**
  * Build the success body returned in the MCP tool result. Mirrors the public
@@ -216,8 +243,10 @@ const acceptedRunBody = (app: App, accepted: AcceptedRun) => ({
  * request the app sent to itself.
  */
 export interface McpCallServices {
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
   readonly selfCall?: SelfCallInheritance | undefined
+  /** Told the passwords the run carried, once it ended: the call ledger keeps none. */
+  readonly noteCarried?: ((passwords: ReadonlySet<string> | undefined) => void) | undefined
 }
 
 /**
@@ -225,8 +254,8 @@ export interface McpCallServices {
  * point stays under the project-wide `max-params` limit (4). Same pattern
  * as `ExecuteToolInput` in the table-record dispatcher.
  */
-export interface HandleAutomationCallInput {
-  readonly domainContext: DomainContext
+export interface HandleAutomationCallInput extends Pick<McpCallServices, 'noteCarried'> {
+  readonly domainContext: RequestContext
   readonly app: App
   readonly caller: McpCaller
   readonly automation: Automation
@@ -295,6 +324,7 @@ export const handleAutomationCall = async (
   if (outcome._tag === 'Failure') {
     return automationErrorToJsonRpc(outcome.failure, envelope.toolName)
   }
+  input.noteCarried?.(outcome.success.carriedPasswords)
   return toolSuccess(
     buildAutomationResultBody(app, {
       caller,

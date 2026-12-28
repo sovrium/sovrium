@@ -189,8 +189,10 @@ export const setGroupMembers = async (
     next.map(async (id) => ((await readUser(ctx, id)) ? id : undefined))
   )
   const target = known.filter((id): id is string => id !== undefined)
-  const added = target.filter((id) => !group.memberIds.includes(id))
-  const removed = group.memberIds.filter((id) => !target.includes(id))
+  const held = new Set(group.memberIds)
+  const kept = new Set(target)
+  const added = target.filter((id) => !held.has(id))
+  const removed = group.memberIds.filter((id) => !kept.has(id))
   await Promise.all([
     ...added.map((userId) =>
       ctx.adapter.create({

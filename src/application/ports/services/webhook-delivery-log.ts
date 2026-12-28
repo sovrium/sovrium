@@ -6,6 +6,7 @@
  */
 
 import { Context, Data, type Effect } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { Webhook } from '@/domain/models/app/tables/webhooks'
 import type { RetryEnvelope } from '@/domain/models/app/tables/webhooks/delivery-retry-service'
@@ -100,16 +101,27 @@ export class WebhookDeliveryLogError extends Data.TaggedError('WebhookDeliveryLo
   readonly cause: unknown
 }> {}
 
-/** The port the webhook management routes reach the delivery log through. */
+/**
+ * The port the webhook management routes reach the delivery log through. An
+ * administrator working in a customer organisation reads the deliveries about
+ * its records, and about no other's.
+ */
 export class WebhookDeliveryLog extends Context.Service<
   WebhookDeliveryLog,
   {
     readonly list: (
       options: ListDeliveriesOptions
-    ) => Effect.Effect<ListDeliveriesResult, WebhookDeliveryLogError>
+    ) => Effect.Effect<ListDeliveriesResult, WebhookDeliveryLogError, OrganizationBoundary>
     readonly get: (
       address: DeliveryAddress
-    ) => Effect.Effect<DeliveryLogEntry | undefined, WebhookDeliveryLogError>
+    ) => Effect.Effect<DeliveryLogEntry | undefined, WebhookDeliveryLogError, OrganizationBoundary>
+    /**
+     * {@link get}, for a delivery about to be sent once more in an app serving
+     * organisations: none when it is about a record of one being erased.
+     */
+    readonly getToResend: (
+      address: DeliveryAddress
+    ) => Effect.Effect<DeliveryLogEntry | undefined, WebhookDeliveryLogError, OrganizationBoundary>
     /** The outbox delivery a log row settled; `undefined` for a test send or an older row. */
     readonly outboxIdOf: (
       logId: number

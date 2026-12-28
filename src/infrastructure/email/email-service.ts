@@ -36,6 +36,13 @@ const EMAIL_DISABLED_MESSAGE_ID = 'noop:email-disabled'
 const GUEST_NOT_MAILED_MESSAGE_ID = 'noop:guest-account'
 
 /**
+ * Whether the message answered as `messageId` was handed to a mail server, and
+ * not merely reported because there is none or nobody to reach.
+ */
+export const wasMailed = (messageId: string): boolean =>
+  messageId !== EMAIL_DISABLED_MESSAGE_ID && messageId !== GUEST_NOT_MAILED_MESSAGE_ID
+
+/**
  * Total budget for one SMTP send, across every phase (standing rule E6).
  *
  * The transport is ALREADY bounded per phase — `createTransporter` sets

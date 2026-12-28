@@ -20,17 +20,18 @@ Without a list, a bucket takes every type. How a type is judged from the bytes: 
 
 | Step | Refused when                                              | Answer                             |
 | ---- | --------------------------------------------------------- | ---------------------------------- |
-| 1    | the filename holds a `..` segment, a slash or a backslash | `400`                              |
-| 2    | the filename holds a null byte, or runs over 218 bytes    | `400`                              |
-| 3    | the file is over the bucket's or the global size cap      | `413`                              |
-| 4    | neither its claimed type nor its content matches the list | `400`, naming the file             |
-| 5    | the bucket's `upload` permission excludes the caller      | `401` signed out, `404` wrong role |
+| 1    | the bucket's `upload` permission excludes the caller      | `401` signed out, `404` wrong role |
+| 2    | the filename holds a `..` segment, a slash or a backslash | `400`                              |
+| 3    | the filename holds a null byte, or runs over 218 bytes    | `400`                              |
+| 4    | the file is over the bucket's or the global size cap      | `413`                              |
+| 5    | neither its claimed type nor its content matches the list | `400`, naming the file             |
 | 6    | the file would push storage past the total quota          | `507`                              |
 
 ## Constraints on names and paths
 
 - `public: true` grants reads only.
 - A `path` you choose may hold slashes, but not a leading or trailing one, an empty, `.` or `..` segment, a backslash or a null byte. It runs to 1024 bytes, with segments of 255.
+- `signature-evidence/` is the engine's: a `path` in it is refused with `400`.
 - A `path` whose extension names a type outside the bucket's list, or no type, is refused with `400`. This holds for signed uploads too.
 - On Windows (the desktop app), a name holding `<`, `>`, `:`, `"`, `|`, `?`, `*` or a control character, or a segment ending in `.` or a space, is refused with `400`.
 

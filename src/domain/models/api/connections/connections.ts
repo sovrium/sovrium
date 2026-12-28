@@ -8,6 +8,7 @@
 import { Schema } from 'effect'
 import { looseIsoDateTime } from '@/domain/kernel/config-parsing/formats'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
+import { strictKeysAnnotation } from '@/domain/kernel/config-parsing/strict-keys'
 
 // ─── Connection User Status ──────────────────────────────────────────────────
 
@@ -288,7 +289,10 @@ export const connectionCredentialRequestBodySchema = Schema.Struct({
         'How long the link stays usable: hours ("48h") or days ("3d"), from one hour to seven days. Default "72h".',
     }).check(Schema.isPattern(CREDENTIAL_REQUEST_LIFETIME))
   ),
-}).annotate({ description: 'How long the credential request link stays usable.' })
+}).annotate({
+  ...strictKeysAnnotation(),
+  description: 'How long the credential request link stays usable.',
+})
 
 /** @public */
 export type ConnectionCredentialRequestBody = typeof connectionCredentialRequestBodySchema.Type

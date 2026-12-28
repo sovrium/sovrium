@@ -14,12 +14,17 @@ import {
   type BookingLink,
 } from '@/application/ports/repositories/forms/booking-repository'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import { layerOverDatabase } from '@/infrastructure/database/drizzle/layer'
 import { bookingLinks as bookingLinksPg } from '@/infrastructure/database/drizzle/schema/booking-links'
 import { bookingLinks as bookingLinksSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/booking-links'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
 import { dialectSqlStrategyFor } from '@/infrastructure/database/sql/dialect-sql-strategy'
+import {
+  andWithinReach,
+  layerWithinOrganization,
+  tenantRelation,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
 /**
@@ -61,15 +66,15 @@ const integerOf = (value: unknown): number | undefined =>
  * it can succeed.
  */
 export const occupiedSql = (
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   columns: BookingColumns,
   window: { readonly from: number; readonly to: number }
 ): SQL => {
   const start = sql.identifier(columns.start)
   const end = sql.identifier(columns.end)
-  return sql`SELECT id, ${start} AS starts, ${end} AS ends FROM ${sql.identifier(columns.table)}
+  return sql`SELECT id, ${start} AS starts, ${end} AS ends FROM ${tenantRelation(dialect, columns.table)}
     WHERE deleted_at IS NULL AND ${sql.identifier(columns.seat)} IS NOT NULL
-      AND ${start} < ${instant(dialect, window.to)} AND ${end} > ${instant(dialect, window.from)}`
+      AND ${start} < ${instant(dialect.kind, window.to)} AND ${end} > ${instant(dialect.kind, window.from)}`
 }
 
 /** A record id in its column's own type: a whole number for a numeric id, else the text. */
@@ -81,6 +86,7 @@ export const recordIdValue = (recordId: string): number | string =>
  * bound in its column's own type, so the lookup uses the primary key's index.
  */
 export const bookingSql = (
+  dialect: TenantDialect,
   columns: BookingColumns & { readonly email: string },
   recordId: string,
   lock: SQL
@@ -90,7 +96,7 @@ export const bookingSql = (
       ${sql.identifier(columns.status)} AS status, ${sql.identifier(columns.seat)} AS seat,
       ${zone} AS zone, ${sql.identifier(columns.email)} AS email
     FROM ${sql.identifier(columns.table)}
-    WHERE deleted_at IS NULL AND id = ${recordIdValue(recordId)}${lock}`
+    WHERE deleted_at IS NULL AND id = ${recordIdValue(recordId)}${andWithinReach(dialect, columns.table)}${lock}`
 }
 
 interface LinkRow {
@@ -115,13 +121,13 @@ const linkOf = (row: LinkRow): BookingLink => ({
   startsAt: new Date(millisOf(row.startsAt)),
 })
 
-export const BookingRepositoryLive = layerOverDatabase(BookingRepository, {
+export const BookingRepositoryLive = layerWithinOrganization(BookingRepository, {
   occupiedBetween: (db, dialect) => (columns, window) =>
     wrap(() =>
       executeRawTypedOn<{ id: unknown; starts: unknown; ends: unknown }>(
         dialect.kind,
         db,
-        occupiedSql(dialect.kind, columns, window)
+        occupiedSql(dialect, columns, window)
       )
     ).pipe(
       Effect.map((rows) =>
@@ -139,6 +145,7 @@ export const BookingRepositoryLive = layerOverDatabase(BookingRepository, {
         db,
         // SQLite has one writer at a time: a transaction's read already holds the row.
         bookingSql(
+          dialect,
           columns,
           recordId,
           options?.lock === true && !dialect.sql.singleWriter ? sql` FOR UPDATE` : sql``

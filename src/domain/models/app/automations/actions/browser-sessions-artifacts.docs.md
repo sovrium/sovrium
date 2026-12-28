@@ -34,6 +34,8 @@ automations:
 ## Constraints on sessions and screenshots
 
 - With `session`, a run starts from the cookies the last successful run left, so sign-in steps can be `optional`. A failed run saves nothing.
+- In an app serving customer organisations, each has its own session under the name, and an automation with `organizations: all` another: a site signed in to for one is not for the next. Erasing an organisation deletes its sessions.
+- There, the operator's other runs share the session of the `organizations: all` automations: those staff start while in none, a schedule, a webhook checking a secret. Any other run of no organisation starts signed out and saves nothing. What a test finds: **Testing an Automation From the Shell**.
 - `artifacts.screenshots` keeps a picture on `failure` (the default), after every step (`steps`), or never (`off`), in the system bucket or `artifacts.bucket`.
 - Pictures are deleted after `BROWSER_ARTIFACT_RETENTION_DAYS` (30).
 - A step that writes as nobody may not attach a screenshot showing data from the app itself to a record.
@@ -43,6 +45,7 @@ automations:
 
 - A run is held to `timeouts.runMs` (`BROWSER_RUN_TIMEOUT_MS` by default).
 - `upload` files weigh at most 10 MiB in all; past that, `upload_too_large`.
+- An `upload` a script asks for through `context.actions`, in a loop or a branch it builds too, takes only a file its run produced, such as `{ step: renderInvoice }`. A key, `{ asset }`, `{ record }` or `{ url }` is refused before the page receives it: write that upload in the configuration, or in a named action the script calls.
 - On Chrome, one browser run at a time; the next waits.
 - No CAPTCHA solving and no bot-detection disguise. A challenge page fails the next step.
 

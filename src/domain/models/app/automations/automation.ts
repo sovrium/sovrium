@@ -197,6 +197,22 @@ const automationTailFields = {
   ),
 
   /**
+   * Marks an automation serving every organisation of the app rather than one
+   * of them: a nightly reminder, a billing job, a deletion after closure.
+   */
+  organizations: Schema.optional(
+    Schema.Literal('all').pipe(
+      Schema.annotate({
+        defaultNote: 'the organisation the run started in',
+        description:
+          "Write 'all' for an automation the operator runs over every organisation of an app declaring `auth.organizations`. Its reads cover them all, and each write names one through `props.organization`. It can start on a schedule, a record event, a webhook checking a secret, or by an administrator, never directly by a customer. Without it, a run stays inside the organisation of whoever or whatever started it.",
+        howTo:
+          "Remind every customer of an unpaid invoice each morning: declare `organizations: all` with a `cron` trigger, list the unpaid `invoices`, loop over them, and update each with `organization: '{{loop.item.organization}}'`.",
+      })
+    )
+  ),
+
+  /**
    * Timeout for the entire automation run in milliseconds. Counts only the
    * active execution window: the time a run waits in the concurrency queue or
    * for a human approval is excluded.

@@ -12,9 +12,9 @@ import { recordComments as recordCommentsPg } from '@/infrastructure/database/dr
 import { recordComments as recordCommentsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/record-comments'
 import { wrapDatabaseError } from '../statement/error-handling'
 import { approvedGuestCommentByEmail } from './comment-query-predicates'
+import type { TenantDatabase } from '../statement/tenant-relation'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { DatabaseError } from '@/infrastructure/database'
-import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 /**
  * Moderation-policy lookups for the comment-create gate (PG-02).
@@ -40,7 +40,7 @@ const recordComments = resolveDialectSchema(recordCommentsPg, recordCommentsSqli
  * pure and synchronous.
  */
 export function hasApprovedGuestComment(
-  db: PortableDb,
+  { client: db, dialect }: TenantDatabase,
   config: {
     readonly session: Readonly<Session>
     readonly tableKeys: readonly string[]
@@ -53,7 +53,7 @@ export function hasApprovedGuestComment(
       const rows = await db
         .select({ one: sql<number>`1` })
         .from(recordComments)
-        .where(approvedGuestCommentByEmail(tableKeys, guestEmail))
+        .where(approvedGuestCommentByEmail(dialect, tableKeys, guestEmail))
         .limit(1)
       return rows.length > 0
     },

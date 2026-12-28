@@ -60,6 +60,7 @@ import type {
 } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 import type { TableGateScope } from '@/domain/models/app/auth/permission-evaluator-service'
 import type { Context } from 'hono'
@@ -68,10 +69,13 @@ import type { Context } from 'hono'
 export interface ChatReader extends TableGateCaller {
   /** The signed-in user the records gate judges rows for; absent for no one. */
   readonly userId?: string | undefined
+  /** How her session was opened; `undefined` with an API key, or for no one. */
+  readonly signInMethod: string | null | undefined
 }
 
 /** What a chat read needs from the server to judge a reader's rows. */
-export type ChatReadRequirements = AuthRepository | DataSourceRepository | TableRepository
+export type ChatReadRequirements =
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 
 /**
  * A caller signed in to nothing, in an app with sign-in or one without. The
@@ -81,7 +85,12 @@ export type ChatReadRequirements = AuthRepository | DataSourceRepository | Table
  * answers are kept on its reader (`chatReaderRows`), so a shared one would
  * outlive the turn.
  */
-export const signedOutReader = (): ChatReader => ({ role: '', groups: [], accessRoles: [] })
+export const signedOutReader = (): ChatReader => ({
+  role: '',
+  groups: [],
+  accessRoles: [],
+  signInMethod: undefined,
+})
 
 /** The effective roles the records route asks of `reader` on `tableName`. */
 export const chatTableRoles = (
@@ -165,7 +174,11 @@ export const chatReadableColumns = (
 export const resolveUserPrincipal = (
   c: Context,
   app: App | undefined
-): Effect.Effect<ChatPrincipal, AuthDatabaseError, AuthRepository | DataSourceRepository> =>
+): Effect.Effect<
+  ChatPrincipal,
+  AuthDatabaseError,
+  AuthRepository | DataSourceRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const session = getSessionContext(c)
     // No session is the anonymous visitor: she reads, counts and triggers only
@@ -184,7 +197,13 @@ export const resolveUserPrincipal = (
     return {
       userRole,
       effectiveRoles: buildEffectiveRoles(userRole, userGroups),
-      reader: { role: userRole, groups: userGroups, accessRoles, userId: session.userId },
+      reader: {
+        role: userRole,
+        groups: userGroups,
+        accessRoles,
+        userId: session.userId,
+        signInMethod: session.signInMethod,
+      },
     }
   })
 

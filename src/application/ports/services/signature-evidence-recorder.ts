@@ -22,6 +22,7 @@
  */
 
 import { Context, type Effect } from 'effect'
+import type { OrganizationBoundary } from './organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 import type { SignatureValueV2 } from '@/domain/models/api/signatures/common'
 
@@ -64,6 +65,6 @@ export class SignatureEvidenceRecorder extends Context.Service<
     readonly recordWith: <A, E, R>(
       evidence: CapturedSignatureEvidence,
       write: Effect.Effect<A, E, R>
-    ) => Effect.Effect<A, E | DatabaseError, R>
+    ) => Effect.Effect<A, E | DatabaseError, R | OrganizationBoundary>
   }
 >()('SignatureEvidenceRecorder') {}

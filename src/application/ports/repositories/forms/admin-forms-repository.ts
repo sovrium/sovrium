@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 /**
@@ -167,7 +168,7 @@ export class AdminFormsRepository extends Context.Service<
      */
     readonly aggregateForForm: (
       formName: string
-    ) => Effect.Effect<AdminFormAggregateRow, AdminFormsDatabaseError>
+    ) => Effect.Effect<AdminFormAggregateRow, AdminFormsDatabaseError, OrganizationBoundary>
 
     /**
      * Cursor-paginated submissions read. Fetches `filters.limit + 1` rows
@@ -177,7 +178,11 @@ export class AdminFormsRepository extends Context.Service<
      */
     readonly listSubmissions: (
       filters: AdminSubmissionsListFilters
-    ) => Effect.Effect<readonly AdminFormSubmissionListRow[], AdminFormsDatabaseError>
+    ) => Effect.Effect<
+      readonly AdminFormSubmissionListRow[],
+      AdminFormsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * How many submissions match the list's filters (status, from, to,
@@ -185,7 +190,7 @@ export class AdminFormsRepository extends Context.Service<
      */
     readonly countSubmissions: (
       filters: AdminSubmissionsCountFilters
-    ) => Effect.Effect<number, AdminFormsDatabaseError>
+    ) => Effect.Effect<number, AdminFormsDatabaseError, OrganizationBoundary>
 
     /**
      * Single-submission lookup by (id, formName), including the `data` body
@@ -195,7 +200,11 @@ export class AdminFormsRepository extends Context.Service<
     readonly findSubmissionDetail: (
       formName: string,
       submissionId: string
-    ) => Effect.Effect<AdminFormSubmissionDetailRow | undefined, AdminFormsDatabaseError>
+    ) => Effect.Effect<
+      AdminFormSubmissionDetailRow | undefined,
+      AdminFormsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * Bulk read of non-deleted submissions matching any of `ids` within
@@ -205,7 +214,11 @@ export class AdminFormsRepository extends Context.Service<
     readonly findSubmissionsByIds: (
       formName: string,
       ids: readonly string[]
-    ) => Effect.Effect<readonly AdminFormSubmissionRow[], AdminFormsDatabaseError>
+    ) => Effect.Effect<
+      readonly AdminFormSubmissionRow[],
+      AdminFormsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * Non-deleted submissions for `formName` INCLUDING the `data` body column,
@@ -218,7 +231,11 @@ export class AdminFormsRepository extends Context.Service<
     readonly listSubmissionsWithData: (
       formName: string,
       limit: number
-    ) => Effect.Effect<readonly AdminFormSubmissionDetailRow[], AdminFormsDatabaseError>
+    ) => Effect.Effect<
+      readonly AdminFormSubmissionDetailRow[],
+      AdminFormsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * The sender and the created record of each of `ids`, in ONE read (a page
@@ -226,7 +243,11 @@ export class AdminFormsRepository extends Context.Service<
      */
     readonly findSubmissionTriage: (
       ids: readonly string[]
-    ) => Effect.Effect<readonly AdminSubmissionTriageRow[], AdminFormsDatabaseError>
+    ) => Effect.Effect<
+      readonly AdminSubmissionTriageRow[],
+      AdminFormsDatabaseError,
+      OrganizationBoundary
+    >
 
     /**
      * Non-deleted submissions for `formName` at or after `since`, without the
@@ -237,6 +258,10 @@ export class AdminFormsRepository extends Context.Service<
     readonly listSubmissionsSince: (
       formName: string,
       since: Date
-    ) => Effect.Effect<readonly AdminFormSubmissionRow[], AdminFormsDatabaseError>
+    ) => Effect.Effect<
+      readonly AdminFormSubmissionRow[],
+      AdminFormsDatabaseError,
+      OrganizationBoundary
+    >
   }
 >()('AdminFormsRepository') {}

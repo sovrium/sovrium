@@ -17,10 +17,7 @@ import {
   type AdminAutomationRunRow,
 } from '@/application/ports/repositories/automations/admin-automations-repository'
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
-import {
-  handedListOf,
-  withHandedValuesMasked,
-} from '@/application/use-cases/automations/run/handed-values'
+import { withHandedValuesMasked } from '@/application/use-cases/automations/run/handed-values'
 import { withWriteOnlyValuesMasked } from '@/application/use-cases/automations/run/write-only-values'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import { formatElapsedDuration } from '@/domain/kernel/format/duration-format'
@@ -32,6 +29,7 @@ import {
   runFailureKindOf,
   type RunFailureKind,
 } from '@/domain/models/app/automations/automation-run-outcome-service'
+import { readWithheld } from '@/domain/models/app/automations/run-withheld-values-service'
 import { redactRunTriggerData } from '@/domain/models/app/automations/trigger/webhook-credential-headers-service'
 import {
   runRecordRefOf,
@@ -143,7 +141,7 @@ export function buildAdminRunItem(
     status: coerceStatus(row.status),
     ...runTriggerOf(def, row.triggerName),
     triggerData: withHandedValuesMasked(
-      { handedValues: handedListOf(row.handedValues) },
+      readWithheld(row.handedValues),
       withWriteOnlyValuesMasked(app, redactRunTriggerData(row.triggerData ?? null, def))
     ),
     startedAt: startedAtIso,

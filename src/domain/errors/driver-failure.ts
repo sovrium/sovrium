@@ -123,20 +123,18 @@ const SQLSTATE_PATTERN = /^[\dA-Z]{5}$/
  * PostgresError { code: 'ERR_POSTGRES_SERVER_ERROR', errno: '23505', constraint: 'idx_tasks_code' }
  * ```
  *
- * `code` carries a BUN error code, not the SQLSTATE — so the pre-existing
- * `error.code === '23505'` test could never fire on Sovrium's actual Postgres
- * driver. Every 409 the API returned came from the `!!error.constraint`
- * catch-all instead, which is exactly why CHECK violations (which also carry a
- * constraint name) were reported as "Resource already exists".
- *
- * `code` is still consulted second so `pg` / `postgres.js` — which do put the
- * SQLSTATE on `code` — keep working if a driver is ever swapped in.
+ * `code` carries a BUN error code there, not the SQLSTATE. `code` is still consulted second so `pg` / `postgres.js` — which do put the
+ * SQLSTATE on `code` — keep working if a driver is ever swapped in. A system error
+ * has its name there (`EPIPE`, `E2BIG`), numbers its `errno`, and is never one: every
+ * system name starts with `E`, and no SQLSTATE class of PostgreSQL does.
  */
-export const readSqlState = (node: DriverErrorLike): string | undefined =>
-  [node.errno, node.code].find(
+export const readSqlState = (node: DriverErrorLike): string | undefined => {
+  const isSystemError = typeof node.errno === 'number' || String(node.code).startsWith('E')
+  return [node.errno, isSystemError ? undefined : node.code].find(
     (candidate): candidate is string =>
       typeof candidate === 'string' && SQLSTATE_PATTERN.test(candidate)
   )
+}
 
 /**
  * The database's code for a failure, for a log line naming nothing the statement carried:
@@ -374,14 +372,14 @@ const CHECK_CONSTRAINT_SUFFIXES = [
 const NULL_COLUMN_PATTERNS: readonly RegExp[] = [
   // SQLite: `NOT NULL constraint failed: tasks.title`
   /NOT NULL constraint failed: [^\s.]+\.(\w+)/,
-  // SQLite: `UNIQUE constraint failed: tasks.code` — single-column only; a
-  // composite index lists several and names no one field. PostgreSQL carries
-  // the same answer in its `Key (code)=` detail, matched below.
-  /UNIQUE constraint failed: [^\s.]+\.(\w+)$/,
+  // SQLite: `UNIQUE constraint failed: tasks.code` — one field only, a composite naming none,
+  // save the organisation a rule holding inside each one closes with. PostgreSQL
+  // carries the same answer in its `Key (code)=` detail, matched below.
+  /UNIQUE constraint failed: [^\s.]+\.(\w+)(?:, [^\s.]+\.organization_id)?$/,
   // PostgreSQL: `null value in column "title" of relation "tasks" …`
   /null value in column "([^"]+)"/,
   // PostgreSQL FK detail: `Key (owner_id)=(7) is not present in table "users".`
-  /Key \(([^)]+)\)=/,
+  /Key \(([^)]+?)(?:, organization_id)?\)=/,
 ]
 
 /** True when `source` — a constraint name or driver message — names `column`. */

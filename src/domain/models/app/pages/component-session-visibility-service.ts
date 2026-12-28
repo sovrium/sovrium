@@ -33,6 +33,7 @@
  */
 
 import { splitGroupReferences } from '@/domain/models/app/auth/groups/group-reference'
+import { adminPlaneAdmits } from '@/domain/models/app/auth/passkeys-service'
 import { canEditOperations, isAdminEquivalent, isAdminTier } from '@/domain/models/app/auth/roles'
 import { CALLER_CAPABILITIES } from '@/domain/models/app/pages/components/visibility'
 import type { App } from '@/domain/models/app'
@@ -89,16 +90,19 @@ function conditionHolds(condition: VisibilityCondition, subject: object | undefi
 /**
  * Who reads a page that renders WITHOUT a session — a mounted operator console:
  * the viewer's id and email, whether her own account has two-step verification
- * on, and nothing else. An identity cannot be read as a role and reaches no row
- * filter; it answers only a `$user.id` / `$user.email` /
- * `$user.twoFactorEnabled` comparison, so a page can tell "this account is the
- * reader's own" and show her profile the half of its two-step row that applies.
+ * on, whether a key asks in her place, and nothing else. An identity cannot be
+ * read as a role and reaches no row filter; it answers only a `$user.id` /
+ * `$user.email` / `$user.twoFactorEnabled` comparison, so a page can tell "this
+ * account is the reader's own" and show her profile the half of its two-step row
+ * that applies, and `when: authenticated`, which a key does not satisfy.
  */
 export interface ViewerIdentity {
   readonly id: string
   readonly email?: string
   /** Present only on an app offering two-step verification, as on the session. */
   readonly twoFactorEnabled?: boolean
+  /** Present only when an API key opened the session: nobody is signed in herself. */
+  readonly byKey?: true
 }
 
 /** The viewer identity of a signed-in caller, or `undefined` without one. */
@@ -111,6 +115,7 @@ export const viewerIdentityOf = (session: SessionInfo | undefined): ViewerIdenti
         ...(session.twoFactorEnabled !== undefined
           ? { twoFactorEnabled: session.twoFactorEnabled }
           : {}),
+        ...(session.byKey === true ? { byKey: true } : {}),
       }
 
 /** The `$user.*` fields a {@link ViewerIdentity} answers. */
@@ -135,6 +140,18 @@ export function viewerConditionVerdict(
   if (condition === undefined || !IDENTITY_FIELDS.has(condition.field)) return undefined
   return conditionHolds(condition, identity)
 }
+
+/**
+ * The verdict a viewer identity gives a node's `visibility.when: authenticated`:
+ * `true` for a person signed in, `false` for a key asking in her place.
+ * `undefined` for a node without it, `when: unauthenticated` included: that one
+ * is left to the session gate, as before.
+ */
+export const viewerPresenceVerdict = (
+  node: unknown,
+  identity: ViewerIdentity
+): boolean | undefined =>
+  visibilityOf(node)?.when === 'authenticated' ? identity.byKey !== true : undefined
 
 /** True when the session role, an overlay role, or the admin bypass matches `roles`. */
 function holdsListedRole(roles: readonly string[], session: SessionInfo, app: App): boolean {
@@ -178,19 +195,28 @@ export function sessionGatesAdmit(
   return rolesAdmit(visibility.roles, session, app)
 }
 
+/** Whether a role may be given `capability` at all. */
+const roleHoldsCapability = (capability: CallerCapability, role: string, app: App): boolean => {
+  if (capability === 'admin-console') return isAdminTier(role, app)
+  if (capability === 'edit-operations') return canEditOperations(role, app)
+  return isAdminEquivalent(role, app)
+}
+
 /**
  * True when a caller whose powers are DERIVED from the session holds
- * `capability`. An anonymous caller holds nothing.
+ * `capability`. An anonymous caller holds nothing, and neither does an
+ * administrator whose session no passkey opened on an app that requires one:
+ * each power is one the server would refuse her.
  */
 export function sessionHoldsCapability(
   capability: CallerCapability,
   session: SessionInfo | undefined,
   app: App
 ): boolean {
-  if (session === undefined) return false
-  if (capability === 'admin-console') return isAdminTier(session.role, app)
-  if (capability === 'edit-operations') return canEditOperations(session.role, app)
-  return isAdminEquivalent(session.role, app)
+  return (
+    session !== undefined &&
+    adminPlaneAdmits(roleHoldsCapability(capability, session.role, app), app, session.signInMethod)
+  )
 }
 
 /**

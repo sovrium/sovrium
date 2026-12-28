@@ -29,8 +29,10 @@ import type {
   AiMessagePart,
 } from '@/application/ports/repositories/ai/ai-memory-repository'
 import type { ChatAttachmentRepository } from '@/application/ports/repositories/ai/chat-attachment-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { StoredToolCall } from '@/domain/models/app/agents/stored-tool-call-service'
+import type { WithheldConversations } from '@/domain/models/app/agents/withheld-conversation-service'
 
 /** The signed-out caller with no session, who keeps no durable memory. */
 const ANONYMOUS = 'anonymous'
@@ -62,11 +64,16 @@ export interface ChatTurnToPersist extends ChatThread {
  * The questions and answers stored for a thread, from
  * `system.ai_conversations` / `system.ai_messages`, in order. A history that
  * cannot be read is recalled as none — logged with its cause — so the turn
- * answers without it rather than failing.
+ * answers without it rather than failing. A thread `withheld` names is recalled
+ * as none too.
  */
 export const recallDurableHistory = Effect.fn('agents.chat.recall-durable-history')(function* (
-  thread: ChatThread
-): Effect.fn.Return<ReadonlyArray<AiMemoryMessage>, never, AiMemoryRepository> {
+  thread: ChatThread & { readonly withheld: WithheldConversations | undefined }
+): Effect.fn.Return<
+  ReadonlyArray<AiMemoryMessage>,
+  never,
+  AiMemoryRepository | OrganizationBoundary
+> {
   if (thread.userId === ANONYMOUS) return []
   const stored = yield* loadChatHistory(thread).pipe(
     Effect.tapCause((cause) =>
@@ -93,7 +100,7 @@ export const sweepExpiredConversations = Effect.fn('agents.chat.sweep-expired-co
   }): Effect.fn.Return<
     void,
     never,
-    AiMemoryRepository | ChatAttachmentRepository | StorageService
+    AiMemoryRepository | OrganizationBoundary | ChatAttachmentRepository | StorageService
   > {
     const { userId, maxAgeDays } = input
     if (userId === ANONYMOUS || maxAgeDays === undefined) return
@@ -117,7 +124,7 @@ export const sweepExpiredConversations = Effect.fn('agents.chat.sweep-expired-co
  */
 export const rememberChatTurn = Effect.fn('agents.chat.remember-turn')(function* (
   turn: ChatTurnToPersist
-): Effect.fn.Return<void, never, AiMemoryRepository> {
+): Effect.fn.Return<void, never, AiMemoryRepository | OrganizationBoundary> {
   if (turn.userId === ANONYMOUS) return
   yield* persistChatTurn(turn).pipe(
     // effect-swallow: the answer is already given; an exchange that cannot be written leaves the conversation without it, never the turn failing.

@@ -12,6 +12,7 @@
 
 import { Effect } from 'effect'
 import { IdentityStamp } from '@/application/ports/services/identity-stamp'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { findUserAddressStanding } from '@/application/use-cases/auth/find-user-email'
 import { sessionStandsUnderLimits } from '@/application/use-cases/auth/session-standing'
 import { readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
@@ -22,6 +23,7 @@ import {
   restrictsEmailDomains,
 } from '@/domain/models/app/auth/allowed-email-domains-service'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
+import { reachKeyOf } from '@/domain/models/app/auth/organization-reach-service'
 import { sessionLimitsOf } from '@/domain/models/app/auth/session-limits-service'
 import { buildEnvLookup } from '@/domain/models/app/env-reference-service'
 import {
@@ -32,21 +34,24 @@ import {
 import { grantFingerprint } from '@/domain/models/app/tables/realtime-grant-fingerprint-service'
 import {
   withinAdmittedRows,
+  withinOrganization,
   type RowReadRule,
 } from '@/domain/models/app/tables/realtime-row-scope-service'
 import { rowPassesRule } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { withLiveVerdicts } from '@/domain/models/app/tables/row-rule-chain-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
 import { logError } from '@/infrastructure/logging'
-import { runDomainPromise, type DomainServices } from '@/infrastructure/logging/request-effect'
+import { runDomainPromise, type RequestServices } from '@/infrastructure/logging/request-effect'
+import { organizationHeldSince } from '@/presentation/api/middleware/caller-reach'
 import { resolvesApiKeySession } from '@/presentation/api/middleware/request-credential'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
+import { judgedPerBurst, type StampSource } from './ordered-delivery'
 import { guardForTable, type GuardCaller, type RowLevelGuardContext } from './row-level-guard'
 import { rowStreamColumnsOf, type RowStreamColumns } from './subscription-payload'
-import type { StampSource } from './ordered-delivery'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { RecheckSweep } from '@/application/ports/services/live-connections'
 import type { App } from '@/domain/models/app'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 import type { RowReadAdmission } from '@/domain/models/app/tables/row-read-admission-service'
 import type { Table } from '@/domain/models/app/tables/table'
 import type { Context } from 'hono'
@@ -94,7 +99,7 @@ const resolveReadPlan = (
  */
 export const readRuleOf = (
   table: Table,
-  { guard, rows }: Pick<SubscriptionGrant, 'guard' | 'rows'>
+  { guard, rows, reach }: Pick<SubscriptionGrant, 'guard' | 'rows' | 'reach'>
 ): RowReadRule | undefined => {
   const rlp = table.rowLevelPermissions
   const ruled =
@@ -104,7 +109,7 @@ export const readRuleOf = (
   const rule: RowReadRule | undefined = ruled
     ? (row) => rowPassesRule(rlp, 'read', readStoredValues(table, row), guard.current)
     : undefined
-  return withinAdmittedRows(rule, rows)
+  return withinOrganization(withinAdmittedRows(rule, rows), reach, table.name)
 }
 
 /** The reader's context as an open connection may still judge her read rule by it. */
@@ -121,11 +126,11 @@ const liveContextOf = (table: Table, guard: RowLevelGuardContext) =>
  */
 export const liveReadRuleOf = (
   table: Table,
-  { guard, rows }: Pick<SubscriptionGrant, 'guard' | 'rows'>
+  { guard, rows, reach }: Pick<SubscriptionGrant, 'guard' | 'rows' | 'reach'>
 ): RowReadRule | undefined => {
-  if (guard === undefined) return readRuleOf(table, { guard, rows })
+  if (guard === undefined) return readRuleOf(table, { guard, rows, reach })
   const current = liveContextOf(table, guard)
-  return readRuleOf(table, { guard: { ...guard, current }, rows })
+  return readRuleOf(table, { guard: { ...guard, current }, rows, reach })
 }
 
 // ---------------------------------------------------------------------------
@@ -140,6 +145,8 @@ export interface SubscriptionGrant {
   readonly columns: RowStreamColumns
   /** The rows a list of the table returns the subscriber (`readerRowsOf`). */
   readonly rows: RowReadAdmission
+  /** Whose records the subscriber reaches, in an app serving several organisations. */
+  readonly reach: OrganizationReach
   /** The grant reduced to one comparable string — see `grantFingerprint`. */
   readonly fingerprint: string
 }
@@ -155,7 +162,7 @@ export const subscriptionGrantOf = (
   session: Readonly<UserSession>,
   caller: GuardCaller,
   { table, app }: { readonly table: Table; readonly app: App }
-): Effect.Effect<SubscriptionGrant, never, DomainServices> =>
+): Effect.Effect<SubscriptionGrant, never, RequestServices> =>
   Effect.gen(function* () {
     const guard = yield* guardForTable(session, caller, table, app)
     const effectiveRoles =
@@ -166,6 +173,7 @@ export const subscriptionGrantOf = (
       app,
       guard
     )
+    const reach = yield* OrganizationBoundary
     const reader = { role: caller.userRole, groups: caller.userGroups }
     const { admission: rows, grants } = yield* readerRowsOf(app, table.name, { ...reader, session })
     const columns = rowStreamColumnsOf(app, table, reader, grants)
@@ -177,8 +185,9 @@ export const subscriptionGrantOf = (
       rows,
       grants,
       rowContext: guard === undefined ? undefined : liveContextOf(table, guard),
+      ...(reach.kind === 'neutral' ? {} : { reach: reachKeyOf(reach) }),
     })
-    return { guard, plan, columns, rows, fingerprint }
+    return { guard, plan, columns, rows, reach, fingerprint }
   }).pipe(Effect.withSpan('tables.subscription-grant-of'))
 
 /** {@link subscriptionGrantOf} on the services of the request `c`. */
@@ -231,26 +240,32 @@ export const resolveCaller = (c: Context, userId: string, app: App): Promise<Gua
  * account up, and answer whether it is still the one the connection opened
  * with. The sweep memoises the caller per user and the grant per user and
  * table, so a user holding several connections to one table costs one
- * resolution per sweep, not one per connection.
+ * resolution per sweep, not one per connection. Whose records she reaches is
+ * asked first, once per session: a connection that no longer works where it
+ * was opened has no grant to compare.
  */
-export const recheckGrant =
-  (input: {
-    readonly c: Context
-    readonly session: Readonly<UserSession>
-    readonly table: Table
-    readonly app: App
-    readonly fingerprint: string
-  }) =>
-  async (sweep: RecheckSweep): Promise<boolean> => {
-    const { c, session, table, app, fingerprint } = input
+export const recheckGrant = (input: {
+  readonly c: Context
+  readonly session: Readonly<UserSession>
+  readonly table: Table
+  readonly app: App
+  readonly grant: Pick<SubscriptionGrant, 'fingerprint' | 'reach'>
+}): ((sweep: RecheckSweep) => Promise<boolean>) => {
+  const { c, session, table, app } = input
+  const { fingerprint, reach } = input.grant
+  const held = organizationHeldSince(c, session)
+  const at = reachKeyOf(reach)
+  return async (sweep) => {
+    if (held !== undefined && !(await sweep.memo(`reach:${session.id}:${at}`, held))) return false
     const caller = await sweep.memo(`caller:${session.userId}`, () =>
       resolveCaller(c, session.userId, app)
     )
-    const grant = await sweep.memo(`grant:${session.userId}:${table.name}`, () =>
+    const grant = await sweep.memo(`grant:${session.userId}:${table.name}:${at}`, () =>
       resolveSubscriptionGrant(c, session, caller, { table, app })
     )
     return grant.fingerprint === fingerprint
   }
+}
 
 /**
  * Whether the subscriber's account still stands under `allowedEmailDomains`,
@@ -306,18 +321,39 @@ const sessionStandingOf = (
 }
 
 /**
+ * Whether a connection's holder still works in the organisation it was opened
+ * in, with the role she had there, judged before anything it would carry: a
+ * person removed, given another role or working elsewhere since is sent nothing
+ * more. One judgement answers a burst, or as long as the identity stamp has not
+ * moved, which each of those acts moves. `undefined` in an app serving no
+ * organisations, and for a signed-out visitor, who belongs to none.
+ */
+export const organizationStandingOf = (
+  c: Context,
+  session: Readonly<UserSession>
+): (() => Promise<boolean>) | undefined => {
+  const held = isGuestSession(session.userId) ? undefined : organizationHeldSince(c, session)
+  if (held === undefined) return undefined
+  const judged = stampSourceOf(c).then((stamp) => judgedPerBurst(held, { stamp }))
+  return async () => (await judged)()
+}
+
+/**
  * The connection's standing, read at each change it would carry: its account
- * under `allowedEmailDomains`, and its session under `auth.sessions`.
- * `undefined` when the app sets neither (nothing to judge).
+ * under `allowedEmailDomains`, its session under `auth.sessions`, and the
+ * organisation it works in. `undefined` when the app sets none of them
+ * (nothing to judge).
  */
 export const accountStandingOf = (
   c: Context,
   session: Readonly<UserSession>,
   app: App
 ): (() => Promise<boolean>) | undefined => {
-  const checks = [addressStandingOf(c, session, app), sessionStandingOf(c, session, app)].filter(
-    (check): check is () => Promise<boolean> => check !== undefined
-  )
+  const checks = [
+    addressStandingOf(c, session, app),
+    sessionStandingOf(c, session, app),
+    organizationStandingOf(c, session),
+  ].filter((check): check is () => Promise<boolean> => check !== undefined)
   if (checks.length === 0) return undefined
   return async () => (await Promise.all(checks.map((check) => check()))).every(Boolean)
 }

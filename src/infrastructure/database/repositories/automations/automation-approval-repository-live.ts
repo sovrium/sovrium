@@ -18,75 +18,35 @@
  * `AutomationApprovalDatabaseError` on failure (via `makeDbWrap`).
  */
 
-import { and, asc, desc, eq, gt, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm'
 import {
   AutomationApprovalDatabaseError,
   AutomationApprovalRepository,
-  type AutomationApprovalListRow,
   type AutomationApprovalRow,
   type PendingQuorumRow,
   type RemindableApprovalRow,
-  type RunApproversRow,
 } from '@/application/ports/repositories/automations/automation-approval-repository'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
   layerOverDatabase,
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
-import {
-  automationDefinitions as definitionsPg,
-  automationRuns as runsPg,
-} from '@/infrastructure/database/drizzle/schema/automation'
 import { automationApprovalRequests as approvalsPg } from '@/infrastructure/database/drizzle/schema/automation-approval-requests'
-import {
-  automationDefinitions as definitionsSqlite,
-  automationRuns as runsSqlite,
-} from '@/infrastructure/database/drizzle/schema-sqlite/automation'
 import { automationApprovalRequests as approvalsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation-approval-requests'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { approvalAnswerMembers } from './automation-approval-answer-repository-live'
+import {
+  approvalReaderMembers,
+  approvalRowColumns,
+} from './automation-approval-reader-repository-live'
 import { approvalRecordMembers } from './automation-approval-record-repository-live'
 import { approvalTableMembers } from './automation-approval-table-repository-live'
 import { approvalVoteMembers } from './automation-approval-vote-repository-live'
 
 const automationApprovalRequests = resolveDialectSchema(approvalsPg, approvalsSqlite)
-const automationRuns = resolveDialectSchema(runsPg, runsSqlite)
-const automationDefinitions = resolveDialectSchema(definitionsPg, definitionsSqlite)
 
 /** Wrap a DB promise, adapting failures to AutomationApprovalDatabaseError. */
 const wrap = makeDbWrap((cause) => new AutomationApprovalDatabaseError({ cause }))
-
-/**
- * The requests whose persisted approvers mention one of `needles` anywhere in
- * their JSON text — bound values, so a role name is data, never SQL. The match
- * only ever WIDENS: `%`/`_` are wildcards, and a `"` or `\\` (which JSON text
- * escapes, and PostgreSQL's LIKE reads as its escape) is matched as a wildcard
- * run. The caller applies the exact approver rule to what comes back.
- * No needle list: no narrowing.
- */
-const mentioningFilter = (needles: readonly string[] | undefined): readonly SQL[] =>
-  needles === undefined
-    ? []
-    : [
-        or(
-          ...needles.map(
-            (needle) =>
-              sql`CAST(${automationApprovalRequests.approvers} AS TEXT) LIKE ${`%${needle.split(/["\\]/).join('%')}%`}`
-          )
-        ) ?? sql`1 = 0`,
-      ]
-
-/** The columns an {@link AutomationApprovalRow} projects. */
-const approvalRowColumns = {
-  id: automationApprovalRequests.id,
-  runId: automationApprovalRequests.runId,
-  stepIndex: automationApprovalRequests.stepIndex,
-  status: automationApprovalRequests.status,
-  approvers: automationApprovalRequests.approvers,
-  expiresAt: automationApprovalRequests.expiresAt,
-  message: automationApprovalRequests.message,
-  requiredApprovals: automationApprovalRequests.requiredApprovals,
-}
 
 /**
  * The rows the timeout sweep reads: automation-step requests still `pending`
@@ -178,6 +138,7 @@ export const pendingClaimCondition = (id: string) =>
 
 const members: MembersOverDatabase<typeof AutomationApprovalRepository> = {
   ...approvalVoteMembers,
+  ...approvalReaderMembers,
   ...approvalAnswerMembers,
   ...approvalRecordMembers,
   ...approvalTableMembers,
@@ -192,60 +153,6 @@ const members: MembersOverDatabase<typeof AutomationApprovalRepository> = {
       const row = rows[0]
       return row === undefined ? undefined : row
     }),
-
-  // An INNER join on the run is what keeps agent approvals (no run) out, and
-  // it names each row's automation from its definition in the same read.
-  listAutomationStepRequests:
-    (db) =>
-    ({ status, limit }) =>
-      wrap(async (): Promise<readonly AutomationApprovalListRow[]> => {
-        const rows = await db
-          .select({
-            id: automationApprovalRequests.id,
-            runId: automationRuns.id,
-            automationName: automationDefinitions.name,
-            stepIndex: automationApprovalRequests.stepIndex,
-            status: automationApprovalRequests.status,
-            message: automationApprovalRequests.message,
-            approvers: automationApprovalRequests.approvers,
-            createdAt: automationApprovalRequests.createdAt,
-            expiresAt: automationApprovalRequests.expiresAt,
-            respondedAt: automationApprovalRequests.respondedAt,
-          })
-          .from(automationApprovalRequests)
-          .innerJoin(automationRuns, eq(automationRuns.id, automationApprovalRequests.runId))
-          .innerJoin(
-            automationDefinitions,
-            eq(automationDefinitions.id, automationRuns.automationId)
-          )
-          .where(eq(automationApprovalRequests.status, status))
-          .orderBy(desc(automationApprovalRequests.createdAt), desc(automationApprovalRequests.id))
-          .limit(limit)
-        return rows
-      }),
-
-  listRunApprovers:
-    (db) =>
-    ({ runId, mentioning }) =>
-      wrap(async (): Promise<readonly RunApproversRow[]> => {
-        const rows = await db
-          .select({
-            runId: automationApprovalRequests.runId,
-            approvers: automationApprovalRequests.approvers,
-          })
-          .from(automationApprovalRequests)
-          .where(
-            and(
-              runId === undefined
-                ? isNotNull(automationApprovalRequests.runId)
-                : eq(automationApprovalRequests.runId, runId),
-              ...mentioningFilter(mentioning)
-            )
-          )
-        return rows.flatMap((row) =>
-          row.runId === null ? [] : [{ runId: row.runId, approvers: row.approvers }]
-        )
-      }),
 
   findPendingIdByRunId: (db) => (runId) =>
     wrap(async (): Promise<string | undefined> => {

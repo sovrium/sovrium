@@ -32,12 +32,7 @@ const toSyncInput = (agents: ReadonlyArray<RagAgent>) =>
   agents
     .map((agent) => ({
       name: agent.name,
-      tables: (agent.knowledge?.tables ?? []).map((t) => ({
-        table: t.table,
-        fields: t.fields,
-        ...(t.fieldGroups !== undefined ? { fieldGroups: t.fieldGroups } : {}),
-        ...(t.filter !== undefined ? { filter: t.filter } : {}),
-      })),
+      tables: agent.knowledge?.tables ?? [],
     }))
     .filter((agent) => agent.tables.length > 0)
 

@@ -13,13 +13,24 @@
  * being told a tool exists that it may not use.
  */
 
-import { adminReadToolNames } from '@/application/use-cases/admin/admin-read-registry'
+import { Effect } from 'effect'
+import {
+  adminReadToolNames,
+  resolveAdminReadOperation,
+} from '@/application/use-cases/admin/admin-read-registry'
+import { isOfWholeApp, wholeAppIsWithheld } from '@/application/use-cases/admin/whole-app-read'
 import { isConfigToolName } from '@/application/use-cases/config/config-mcp-tools'
+import { internalTableIsWithheld } from '@/application/use-cases/mcp/internal-table-reads'
 import { MCP_CONSOLE_SCOPE } from '@/domain/models/app/auth/mcp-oauth-scope-service'
+import { runOnDomain } from '@/infrastructure/logging/request-effect'
 import { type McpCaller } from '@/presentation/api/mcp/auth'
-import { automationToolIsOffered } from '@/presentation/api/mcp/automation-call'
+import {
+  automationToolIsOffered,
+  type AutomationStanding,
+} from '@/presentation/api/mcp/automation-call'
 import { isAdminTierCaller } from '@/presentation/api/mcp/caller-tier'
-import { toolChangesNothing } from '@/presentation/api/mcp/read-key-tools'
+import { resolveInternalTool } from '@/presentation/api/mcp/internals'
+import { credentialAdmitsTool } from '@/presentation/api/mcp/read-key-tools'
 import {
   callerListsTable,
   resolveAuthority,
@@ -32,7 +43,7 @@ import {
   tableToolIsOffered,
 } from '@/presentation/api/runtime/table-tool-authority'
 import type { App } from '@/domain/models/app'
-import type { DomainContext } from '@/infrastructure/logging/request-effect'
+import type { RequestContext } from '@/infrastructure/logging/request-effect'
 import type { CompiledTool } from '@/presentation/api/mcp/tool-compiler'
 
 /**
@@ -50,7 +61,8 @@ import type { CompiledTool } from '@/presentation/api/mcp/tool-compiler'
  * tier ({@link automationToolIsOffered}): a role sees exactly the automations
  * `tools/call` would run for it.
  *
- * A read key is offered only the tools that change nothing, whatever its role.
+ * A read key is offered only the tools that change nothing, whatever its role,
+ * and a limited key only the ones its limits leave it.
  *
  * An OAuth connection is offered the app's tools, not the operator console's:
  * the console tools are listed to it only when its token holds the `console`
@@ -61,14 +73,15 @@ export const filterToolsForRole = (
   tools: ReadonlyArray<CompiledTool>,
   caller: Readonly<McpCaller>,
   app: App,
-  pausedNames: ReadonlySet<string>
+  standing: AutomationStanding
 ): ReadonlyArray<CompiledTool> =>
   tools.filter(
     (tool) =>
-      (!isInternalTool(tool.name, app.name) || listsConsoleTools(caller)) &&
-      automationToolIsOffered(app, tool.name, caller, pausedNames) &&
-      // A read key is offered only what changes nothing (`read-key-tools.ts`).
-      (caller.readOnly !== true || toolChangesNothing(app, tool.name))
+      (!isInternalTool(tool.name, app) || listsConsoleTools(caller)) &&
+      automationToolIsOffered(app, tool.name, caller, standing) &&
+      // A read key is offered only what changes nothing, a limited one only
+      // what its limits leave it (`read-key-tools.ts`).
+      credentialAdmitsTool(caller, app, tool.name)
   )
 
 /**
@@ -81,19 +94,23 @@ export const filterToolsForRole = (
  * write without reading keeps its write tools; one she may neither read nor
  * write offers her no tool at all. Her permission identity — groups and
  * assignment roles — is looked up once for every table, and each table's list
- * is asked once.
+ * is asked once. A caller held to one organisation is not offered the console
+ * tools its key would be refused ({@link withoutWithheldTools}).
  */
 export const filterToolsForCaller = async (
   dispatch: {
     readonly tools: ReadonlyArray<CompiledTool>
     readonly app: App
-    readonly domainContext: DomainContext
+    readonly domainContext: RequestContext
   },
   caller: Readonly<McpCaller>,
-  pausedNames: ReadonlySet<string>
+  standing: AutomationStanding
 ): Promise<ReadonlyArray<CompiledTool>> => {
   const { app, domainContext } = dispatch
-  const offered = filterToolsForRole(dispatch.tools, caller, app, pausedNames)
+  const offered = await withoutWithheldTools(
+    dispatch,
+    filterToolsForRole(dispatch.tools, caller, app, standing)
+  )
   const tableTools = offered.flatMap((tool) => {
     const resolved = resolveTableTool(app, tool.name)
     return resolved === undefined ? [] : [resolved]
@@ -129,6 +146,33 @@ export const filterToolsForCaller = async (
 }
 
 /**
+ * `offered` without the console tools withheld from a caller held to one
+ * organisation: the reads of what the whole app holds, and the raw tables whose
+ * rows belong to no organisation. The two judgements are those a call by name
+ * is answered with, so the list never names a tool the call says is unknown.
+ * No statement is run; anybody else keeps every tool.
+ */
+const withoutWithheldTools = async (
+  { app, domainContext }: { readonly app: App; readonly domainContext: RequestContext },
+  offered: ReadonlyArray<CompiledTool>
+): Promise<ReadonlyArray<CompiledTool>> => {
+  if (!offered.some((tool) => isInternalTool(tool.name, app))) return offered
+  return runOnDomain(
+    domainContext,
+    Effect.gen(function* () {
+      if (!(yield* wholeAppIsWithheld)) return offered
+      return yield* Effect.filter(offered, ({ name }) => {
+        if (isOfWholeApp(resolveAdminReadOperation(app, name))) return Effect.succeed(false)
+        const internal = resolveInternalTool(app.name, name)
+        return internal === undefined
+          ? Effect.succeed(true)
+          : Effect.map(internalTableIsWithheld(internal.entry), (withheld) => !withheld)
+      })
+    })
+  )
+}
+
+/**
  * Refuse an admin-only tool called by an admin-tier credential the admin plane
  * holds for a passkey ({@link McpCaller.heldForPasskey}), naming the tool and
  * the requirement — the refusal every admin-only family shares, so the four
@@ -138,10 +182,10 @@ export const filterToolsForCaller = async (
  */
 export const refuseHeldAdminTool = (
   caller: Readonly<Pick<McpCaller, 'heldForPasskey'>>,
-  appName: string,
+  app: Pick<App, 'name' | 'auth'>,
   toolName: string
 ): void => {
-  if (caller.heldForPasskey !== true || !isInternalTool(toolName, appName)) return
+  if (caller.heldForPasskey !== true || !isInternalTool(toolName, app)) return
   toolFailure(
     -32_603,
     `Tool ${toolName} requires an administrator passkey: this app requires administrators ` +
@@ -160,7 +204,7 @@ const listsConsoleTools = (caller: Readonly<McpCaller>): boolean =>
   isAdminTierCaller(caller) &&
   (caller.credential !== 'oauth' || caller.scopes?.includes(MCP_CONSOLE_SCOPE) === true)
 
-const isInternalTool = (toolName: string, appName: string): boolean => {
+const isInternalTool = (toolName: string, app: Pick<App, 'name' | 'auth'>): boolean => {
   // Tool naming convention: `{appName}_auth_{table}_{op}` and
   // `{appName}_system_{table}_{op}`. They are matched as a PREFIX, never as a
   // word anywhere in the name: a user table cannot be named `auth_*` or
@@ -173,9 +217,9 @@ const isInternalTool = (toolName: string, appName: string): boolean => {
   // table called `config_backup` compiles to `{app}_config_backup_list`, an
   // ordinary data tool.
   return (
-    toolName.startsWith(`${appName}_auth_`) ||
-    toolName.startsWith(`${appName}_system_`) ||
-    isConfigToolName(appName, toolName) ||
-    adminReadToolNames(appName).has(toolName)
+    toolName.startsWith(`${app.name}_auth_`) ||
+    toolName.startsWith(`${app.name}_system_`) ||
+    isConfigToolName(app.name, toolName) ||
+    adminReadToolNames(app).has(toolName)
   )
 }

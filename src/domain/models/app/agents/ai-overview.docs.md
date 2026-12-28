@@ -23,7 +23,7 @@ A cloud provider takes a key instead:
 ```bash
 AI_PROVIDER=anthropic
 AI_API_KEY=sk-ant-...
-AI_MODEL=claude-sonnet-4-5
+AI_MODEL=claude-sonnet-5-6
 ```
 
 ## Who decides what

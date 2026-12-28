@@ -17,7 +17,14 @@
  * path and query as `callbackURL` (same origin, never a host). The
  * `<noscript>` branch in the document says so plainly instead of leaving a
  * dead button. With Allow it posts what the person chose the client may do
- * (`access`), when she was asked.
+ * (`access`), when she was asked, and the organisation it will work in
+ * (`organization`), in an app serving several.
+ *
+ * What the client may do is said of the organisation marked. When she marks
+ * another, the script asks this page again, naming that one in a header (the
+ * signed query stays as it came), and puts what the answer says of it in place
+ * of what stood there. Allow waits for it, so she never allows one organisation
+ * under the list of another; an answer that does not come unmarks the choice.
  */
 export const CONSENT_SCRIPT = `
 (function () {
@@ -55,9 +62,26 @@ export const CONSENT_SCRIPT = `
     var body = { accept: accept, oauth_query: oauthQuery }
     var full = document.getElementById('oauth-consent-access-full')
     if (accept && full) body.access = full.checked ? 'full' : 'read'
+    var organization = accept ? organizationChosen() : undefined
+    if (organization) body.organization = organization
     return body
   }
+  // The organisation the client will work in: her only one, or the one she
+  // chose; null while she has not, undefined in an app serving none.
+  function organizationChosen() {
+    var node = document.getElementById('oauth-consent-organization')
+    if (!node) return undefined
+    var chosen = node.querySelector('input:checked')
+    return node.getAttribute('data-organization') || (chosen ? chosen.value : null)
+  }
   function submit(accept) {
+    if (accept && organizationChosen() === null) {
+      errorNode.textContent = JSON.parse(
+        document.getElementById('oauth-consent-organization-missing').textContent
+      )
+      document.getElementById('oauth-consent-organization').querySelector('input').focus()
+      return
+    }
     buttons.forEach(function (button) { button.disabled = true })
     errorNode.textContent = ''
     fetch('/api/auth/oauth2/consent', {
@@ -86,6 +110,39 @@ export const CONSENT_SCRIPT = `
         errorNode.textContent = failed
       })
   }
+  var organizations = document.getElementById('oauth-consent-organization')
+  var grant = document.getElementById('oauth-consent-grant')
+  var turn = 0
+  function describeChosen(event) {
+    var chosen = event.target
+    var asked = (turn += 1)
+    allowButton.disabled = true
+    errorNode.textContent = ''
+    grant.replaceChildren()
+    fetch(window.location.pathname + window.location.search, {
+      credentials: 'same-origin',
+      redirect: 'manual',
+      headers: { 'X-Sovrium-Consent-Organization': chosen.value },
+    })
+      .then(function (response) {
+        if (!response.ok) throw new Error('no answer')
+        return response.text()
+      })
+      .then(function (html) {
+        if (asked !== turn) return
+        var answered = new DOMParser().parseFromString(html, 'text/html')
+        var said = answered.getElementById('oauth-consent-grant')
+        grant.replaceChildren.apply(grant, Array.from(said.childNodes))
+        allowButton.disabled = false
+      })
+      .catch(function () {
+        if (asked !== turn) return
+        chosen.checked = false
+        allowButton.disabled = false
+        errorNode.textContent = failed
+      })
+  }
+  if (organizations && grant) organizations.addEventListener('change', describeChosen)
   if (allowButton) allowButton.addEventListener('click', function () { submit(true) })
   if (denyButton) denyButton.addEventListener('click', function () { submit(false) })
 })()

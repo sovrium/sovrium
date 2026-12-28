@@ -42,6 +42,11 @@ import type {
   OAuthConnectionError,
   OAuthConnectionRepository,
 } from '@/application/ports/repositories/auth/oauth-connection-repository'
+import type { OrganizationMemberDatabaseError } from '@/application/ports/repositories/auth/organization-member-repository'
+import type {
+  OrganizationDatabaseError,
+  OrganizationRepository,
+} from '@/application/ports/repositories/auth/organization-repository'
 import type { OrganizationTeamRepository } from '@/application/ports/repositories/auth/organization-team-repository'
 import type {
   UserAccessDatabaseError,
@@ -114,7 +119,9 @@ import type {
 import type { EmailCssInliner } from '@/application/ports/services/email-css-inliner'
 import type { InstanceHealthProbe } from '@/application/ports/services/instance-health-probe'
 import type { LocalAiProbe } from '@/application/ports/services/local-ai-probe'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { PageRenderer } from '@/application/ports/services/page-renderer'
+import type { RunHistoryJudge } from '@/application/ports/services/run-history-judge'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { TemplateEngine } from '@/application/ports/services/template-engine'
 import type { AdminAttentionServices } from '@/application/use-cases/admin/attention'
@@ -145,6 +152,8 @@ export type AdminReadError =
   | AccountDatabaseError
   | UserAccessDatabaseError
   | OAuthConnectionError
+  | OrganizationDatabaseError
+  | OrganizationMemberDatabaseError
   | CSSCompilationError
   | DesignKitAssetReadError
   | DatabaseError
@@ -152,8 +161,10 @@ export type AdminReadError =
 
 /** The services an admin read requires. Extend as areas join. */
 export type AdminReadServices =
+  | OrganizationBoundary
   | AdminAutomationsRepository
   | AutomationRunRepository
+  | RunHistoryJudge
   | AutomationPauseRepository
   | AutomationUnkeptRunRepository
   | SubmissionRunsRepository
@@ -184,6 +195,7 @@ export type AdminReadServices =
   | UsersDirectoryRepository
   | InvitationTokenRepository
   | OrganizationTeamRepository
+  | OrganizationRepository
   | DesignSystemShareRepository
   | AccountRepository
   | UserAccessRepository

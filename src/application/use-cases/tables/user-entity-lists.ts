@@ -23,6 +23,7 @@ import { SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db
 import { logError } from '@/infrastructure/logging/logger'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -71,14 +72,15 @@ export interface EntityListCaller {
   readonly userId: string
 }
 
-type ReadRequirements = AuthRepository | DataSourceRepository | TableRepository
+type ReadRequirements =
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 
 /** A failed read of entry records, logged; the entries it concerns are left out. */
 const loggedLookup = <A>(
-  lookup: Effect.Effect<A, unknown, DataSourceRepository>,
+  lookup: Effect.Effect<A, unknown, DataSourceRepository | OrganizationBoundary>,
   tableName: string,
   fallback: () => A
-): Effect.Effect<A, never, DataSourceRepository> =>
+): Effect.Effect<A, never, DataSourceRepository | OrganizationBoundary> =>
   lookup.pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() =>
@@ -100,7 +102,11 @@ const loggedLookup = <A>(
 const liveRecordsOf = (
   tableName: string,
   ids: readonly string[]
-): Effect.Effect<readonly Readonly<Record<string, unknown>>[], never, DataSourceRepository> =>
+): Effect.Effect<
+  readonly Readonly<Record<string, unknown>>[],
+  never,
+  DataSourceRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* DataSourceRepository
     const readOne = (id: string) =>
@@ -210,7 +216,7 @@ export const listFavorites = (
 ): Effect.Effect<
   readonly FavoriteOutput[],
   UserEntityListDatabaseError,
-  UserEntityListRepository | ReadRequirements
+  UserEntityListRepository | OrganizationBoundary | ReadRequirements
 > =>
   Effect.gen(function* () {
     const repo = yield* UserEntityListRepository
@@ -237,7 +243,7 @@ export const addFavorite = (
 ): Effect.Effect<
   boolean,
   UserEntityListDatabaseError,
-  UserEntityListRepository | ReadRequirements
+  UserEntityListRepository | OrganizationBoundary | ReadRequirements
 > =>
   Effect.gen(function* () {
     if (!(yield* entityTableAdmits(caller, input))) return false
@@ -263,7 +269,11 @@ export const addFavorite = (
 export const removeFavorite = (
   userId: string,
   input: EntityMutation
-): Effect.Effect<void, UserEntityListDatabaseError, UserEntityListRepository> =>
+): Effect.Effect<
+  void,
+  UserEntityListDatabaseError,
+  UserEntityListRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* UserEntityListRepository
     yield* repo.softDeleteFavorite(userId, input.entityType, input.entityId, input.tableName)
@@ -280,7 +290,7 @@ export const listRecent = (
 ): Effect.Effect<
   readonly RecentOutput[],
   UserEntityListDatabaseError,
-  UserEntityListRepository | ReadRequirements
+  UserEntityListRepository | OrganizationBoundary | ReadRequirements
 > =>
   Effect.gen(function* () {
     const repo = yield* UserEntityListRepository
@@ -307,7 +317,7 @@ export const recordRecent = (
 ): Effect.Effect<
   boolean,
   UserEntityListDatabaseError,
-  UserEntityListRepository | ReadRequirements
+  UserEntityListRepository | OrganizationBoundary | ReadRequirements
 > =>
   Effect.gen(function* () {
     if (!(yield* entityTableAdmits(caller, input))) return false

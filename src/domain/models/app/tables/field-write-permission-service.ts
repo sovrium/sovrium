@@ -28,11 +28,12 @@
  * to `authenticated` or to a list of roles is not hers to write unless its
  * `write` rule names her, on every road that asks this question.
  *
- * The `write` audience is matched against the caller's ROLE only: a `group:`
- * entry in a field's `write` rule is not honoured yet. Only the read half takes
- * the caller's groups.
+ * The `write` audience is matched against the caller's ROLE and against the
+ * roles she holds inside her organisation: a `group:` entry in a field's
+ * `write` rule is not honoured yet. Only the read half takes her groups.
  */
 
+import { isOrganizationReference } from '@/domain/models/app/auth/organizations-service'
 import { hasPermission } from '@/domain/models/app/auth/permissions'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { asFieldReader, isFieldReadableUnderFieldRules } from './field-read-filter-service'
@@ -45,6 +46,11 @@ export interface FieldWriter {
   readonly groups: readonly string[]
 }
 
+/** Whether a `write` audience names a role the writer holds inside her organisation. */
+const namesHerOrganizationRole = (audience: unknown, writer: FieldWriter): boolean =>
+  Array.isArray(audience) &&
+  audience.some((entry) => isOrganizationReference(entry) && writer.groups.includes(entry))
+
 /** The names in `fields` the writer may not write on `tableName` (empty when all are writable). */
 export const forbiddenWriteFields = (
   app: App,
@@ -56,7 +62,9 @@ export const forbiddenWriteFields = (
   if (table === undefined || isAdminEquivalent(writer.role, app)) return []
   return Object.keys(fields).filter((fieldName) => {
     const audience = table.permissions?.fields?.find((fp) => fp.field === fieldName)?.write
-    if (audience !== undefined) return !hasPermission(audience, writer.role)
+    if (audience !== undefined) {
+      return !hasPermission(audience, writer.role) && !namesHerOrganizationRole(audience, writer)
+    }
     return !isFieldReadableUnderFieldRules(app, tableName, asFieldReader(app, writer), fieldName)
   })
 }

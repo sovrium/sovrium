@@ -31,7 +31,7 @@ import {
 } from './user-access-record-handlers'
 import { chainViewFeedRoute } from './view-feed-routes'
 import { chainViewRoutesMethods } from './view-routes'
-import type { EmailExportSessionReader } from './export-email-handler'
+import type { PageDoors } from './record-signature-page'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono, Next } from 'hono'
 
@@ -178,14 +178,11 @@ function handWriteTriggerSecrets(honoApp: Hono, app: App): void {
  *
  * @param honoApp - Hono instance to register the routes on
  * @param app - Application configuration containing table metadata
- * @param getSession - The router's own session reader, so an emailed view is
- *   admitted only through a page its sender may open
+ * @param doors - What the page routes answer of a request, the router's own
+ *   session reader first: a view is emailed, and a record signed, only from a
+ *   page the caller may open
  */
-export function chainTableRoutes(
-  honoApp: Hono,
-  app: App,
-  getSession?: EmailExportSessionReader
-): void {
+export function chainTableRoutes(honoApp: Hono, app: App, doors: PageDoors): void {
   // Z-2: the `user_access` junction routes go BEFORE `validateTable` (see
   // `chainUserAccessRoutes`).
   chainUserAccessRoutes(honoApp, app)
@@ -219,8 +216,8 @@ export function chainTableRoutes(
   // Route registration order matters for Hono's router: more specific routes
   // (batch/restore) are registered BEFORE parameterized ones (:recordId/restore).
   chainCalendarFeedTokenRoutes(honoApp, app)
-  chainTableRoutesMethods(honoApp, app, getSession)
+  chainTableRoutesMethods(honoApp, app, doors.getSession)
   chainBatchRoutesMethods(honoApp, app)
-  chainRecordRoutesMethods(honoApp, app)
+  chainRecordRoutesMethods(honoApp, app, doors)
   chainViewRoutesMethods(honoApp, app)
 }

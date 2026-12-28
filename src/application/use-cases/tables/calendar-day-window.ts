@@ -36,6 +36,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** The most days one read covers: a month grid's six weeks. */
@@ -162,7 +163,11 @@ export const readCalendarDays = (
   repo: TableRepository['Service'],
   input: Parameters<typeof dayWindowQueryOf>[0],
   list: Parameters<typeof dayWindowQueryOf>[1]
-): Effect.Effect<DayWindowAnswer & { readonly page: DayWindowPage }, TableReadError> =>
+): Effect.Effect<
+  DayWindowAnswer & { readonly page: DayWindowPage },
+  TableReadError,
+  OrganizationBoundary
+> =>
   repo.readDayWindow(dayWindowQueryOf(input, list)).pipe(
     Effect.map((answer) => ({ ...answer, page: dayWindowPage(input.request, answer.total) })),
     Effect.withSpan('tables.read-calendar-days', { attributes: { tableName: list.tableName } })

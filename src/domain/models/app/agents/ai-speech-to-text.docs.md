@@ -40,4 +40,4 @@ STT_MODEL_FAST=large-v3-turbo
 
 ## Prove it live
 
-`GET /api/health` shows the speech provider and each tier's model to an admin, or to everyone in an app without authentication.
+`GET /api/health` shows the speech provider and each tier's model to an admin (signed in with a passkey when `auth.passkeys.requireForAdmin` is on), or to everyone in an app without authentication.

@@ -15,6 +15,7 @@ import { loadPausedAutomationNames } from './paused-automation-names'
 import type { TriggerData } from './resolve-trigger-data'
 import type { ExecuteAutomationRunRequirements } from './run-automation'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { SignatureTriggerPayload } from '@/domain/models/app/signatures/signature-request-service'
 
@@ -59,7 +60,10 @@ export const triggerSignatureEventAutomations = (
 ): Effect.Effect<
   void,
   never,
-  ExecuteAutomationRunRequirements | AutomationPauseRepository | TableRepository
+  | ExecuteAutomationRunRequirements
+  | AutomationPauseRepository
+  | TableRepository
+  | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const pausedNames = yield* loadPausedAutomationNames

@@ -53,6 +53,8 @@ export default {
   'sovrium.form.selectUser': 'Select a user...',
   'sovrium.form.uploadFailed': 'The file couldn’t upload. Try again.',
   'sovrium.form.uploadTypeRefused': 'This file type isn’t allowed. Choose another file.',
+  'sovrium.organizations.open.taken':
+    'This combination of values is already in use. Change one of them, then try again.',
   'sovrium.rateLimit.message': 'Too many requests. Wait a moment, then retry.',
   'sovrium.rateLimit.retryIn': 'Too many requests, retry in {seconds} s.',
   'sovrium.recordDrawer.browse': 'browse',

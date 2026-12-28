@@ -36,10 +36,11 @@ import { presentsOneSessionCookieOnly } from '@/presentation/api/middleware/requ
 import { publishedCallerFacts } from '@/presentation/api/middleware/stamped-session'
 import { batchedReadCallerOf } from '@/presentation/api/runtime/batched-read-caller'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
+import { answerTextOf, isLasting, responseOf } from './handler-answer-text'
 import { recordReadLanguageOf } from './record-read-language'
+import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
-import type { ContentfulStatusCode } from 'hono/utils/http-status'
 
 /**
  * A table read answered from memory when nothing it read has changed.
@@ -52,7 +53,8 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
  * on a live read.
  *
  * Two kinds of read are kept: a table's figures (`figures`), wherever asked
- * from, and a signed-in reader's records reads (`page`: a list, a record, a
+ * from but with a key limited to some records, which reads fewer rows than its
+ * owner; and a signed-in reader's records reads (`page`: a list, a record, a
  * view's records), by her page or her browser's one session cookie; a key, a
  * token, a visitor or two session cookies read live. The rest is `kept-answer.ts`'s.
  */
@@ -62,61 +64,6 @@ export type KeptReadKind = 'figures' | 'page'
 
 /** The handler threw: its failure is the request's, carried as it is. */
 class HandlerFailed extends Data.TaggedError('HandlerFailed')<{ readonly cause: unknown }> {}
-
-/** A handler's answer as kept: its status, the headers it set, its body. */
-export interface StoredAnswer {
-  readonly status: number
-  readonly headers: readonly (readonly [string, string])[]
-  readonly body: string
-}
-
-/** Headers never kept: they belong to one request, or to one reader's session. */
-const NOT_KEPT = new Set([
-  'set-cookie',
-  'x-sovrium-db-queries',
-  'server-timing',
-  'date',
-  'x-request-id',
-])
-
-/** Whether a header of the handler's answer is kept: none that names the request or its origin. */
-export const isKeptHeader = (name: string): boolean =>
-  !NOT_KEPT.has(name) && !name.startsWith('access-control-')
-
-/** A failure of the server, or a refusal for budget, says nothing lasting. */
-export const isLasting = (status: number): boolean => status < 500 && status !== 429
-
-/** A handler's answer as kept and shared: its body, and the whole answer as text. */
-interface AnswerText {
-  readonly body: string
-  readonly answer: string
-}
-
-/**
- * Each handler answer's text, written at most once whoever asks (the cache, a joiner), from a
- * copy of its body taken while its own body was still unread. Kept per response, never past it.
- */
-const answerTexts = new WeakMap<Response, { readonly copy: Response; text?: Promise<AnswerText> }>()
-
-/** Take a copy of `response`'s body now, so its text can be written later, once it was sent. */
-export const keepAnswerCopy = (response: Response): void => {
-  if (!answerTexts.has(response)) answerTexts.set(response, { copy: response.clone() })
-}
-
-/** `response` as a stored answer's text, written once for every asker. */
-export const answerTextOf = (response: Response): Promise<AnswerText> => {
-  keepAnswerCopy(response)
-  const kept = answerTexts.get(response) ?? { copy: response.clone() }
-  kept.text ??= kept.copy.text().then((body): AnswerText => {
-    const stored: StoredAnswer = {
-      status: response.status,
-      headers: [...response.headers.entries()].filter(([name]) => isKeptHeader(name.toLowerCase())),
-      body,
-    }
-    return { body, answer: JSON.stringify(stored) }
-  })
-  return kept.text
-}
 
 /** An answer that is handed back as it is and not kept. */
 const NOT_KEPT_ANSWER: LiveAnswer = { answer: '', keep: false }
@@ -210,27 +157,6 @@ const liveFactsOf = (noteUnread: () => void): CallerFacts => ({
   remember: (_fact, _userId, read) => read.pipe(Effect.tapCause(() => Effect.sync(noteUnread))),
 })
 
-/**
- * A kept answer, as the response the handler gave. It is answered through the
- * request's own context, as the handler answers: what the middlewares ahead of
- * the handler already said of THIS request (its id, the origin it came from)
- * stands, and a kept header only fills what they left unsaid. The body's type
- * is the answer's own.
- */
-export const responseOf = (c: Context, answer: string): Response => {
-  const stored = JSON.parse(answer) as StoredAnswer
-  const response = c.body(stored.body, stored.status as ContentfulStatusCode)
-  stored.headers
-    .filter(([name]) => name === 'content-type' || !response.headers.has(name))
-    .forEach(([name, value]) => response.headers.set(name, value))
-  // Its text is the answer it was made from: keeping it writes nothing again.
-  answerTexts.set(response, {
-    copy: response,
-    text: Promise.resolve({ body: stored.body, answer }),
-  })
-  return response
-}
-
 const decodeFloor = Schema.decodeUnknownOption(generationFloorHeaderSchema)
 
 /** The floor a read carries; none when it sends none, or one that does not decode. */
@@ -265,12 +191,17 @@ export const needsOf = (app: App): FingerprintNeeds => {
 export const readsAsWritten = (address: string): boolean =>
   decodeRecordId(new URL(address).search) !== undefined
 
-/** Whether the route keeps the read: figures always, records for a signed-in page or browser. */
-const keepsRead = (c: Context, kind: KeptReadKind, userId: string): boolean =>
+/** Whether a signed-in reader asks, by her page or her browser's one session cookie. */
+const asksSignedIn = (c: Context, session: UserSession | undefined): boolean =>
+  !isGuestSession(session?.userId ?? GUEST_USER_ID) &&
+  (isPageReadEnv(c.env) || presentsOneSessionCookieOnly(c))
+
+/** Whether the route keeps the read: figures, and records for a signed-in page or browser. */
+const keepsRead = (c: Context, kind: KeptReadKind, session: UserSession | undefined): boolean =>
   c.req.method === 'GET' &&
   readsAsWritten(c.req.url) &&
-  (kind === 'figures' ||
-    (!isGuestSession(userId) && (isPageReadEnv(c.env) || presentsOneSessionCookieOnly(c))))
+  session?.apiKeyScope?.records === undefined &&
+  (kind === 'figures' || asksSignedIn(c, session))
 
 /** A browser read the identity stamp vouched for: her facts come from its memory. */
 const stampVouched = (c: Context): boolean =>
@@ -351,7 +282,7 @@ export const keptRead = async (
   run: () => Response | Promise<Response>
 ): Promise<Response> => {
   const { session, tableName } = getTableContext(c)
-  if (!keepsRead(c, kind, session?.userId ?? GUEST_USER_ID)) return run()
+  if (!keepsRead(c, kind, session)) return run()
   // The handler's own response, handed back untouched whenever it was run.
   const ran: { response?: Response } = {}
   const watch: FactsWatch = { unread: false }

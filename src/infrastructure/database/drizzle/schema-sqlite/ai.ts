@@ -48,6 +48,7 @@ export const aiConversations = systemTable(
       .notNull()
       .$defaultFn(() => new Date())
       .$onUpdate(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('ai_conversations_userId_idx').on(table.userId),
@@ -111,6 +112,7 @@ export const aiChatAttachments = systemTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('ai_chat_attachments_userId_idx').on(table.userId),
@@ -148,12 +150,17 @@ export const aiEmbeddings = systemTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('ai_embeddings_source_idx').on(table.sourceType, table.sourceId),
     index('ai_embeddings_agentName_idx').on(table.agentName),
     index('ai_embeddings_sourceRef_idx').on(table.sourceRef),
     // SQLite: no HNSW vector index — cosine similarity is computed app-side.
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('ai_embeddings_organization_agent_idx')
+      .on(table.organizationId, table.agentName)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 
@@ -279,6 +286,7 @@ export const aiToolCalls = systemTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('ai_tool_calls_toolName_idx').on(table.toolName),
@@ -287,41 +295,6 @@ export const aiToolCalls = systemTable(
     index('ai_tool_calls_createdAt_idx').on(table.createdAt),
     index('ai_tool_calls_sessionId_idx').on(table.sessionId),
     index('ai_tool_calls_errorCode_idx').on(table.errorCode),
-  ]
-)
-
-/**
- * AI Facts Table
- *
- * Persistent learned facts extracted from agent conversations
- * Each row is an atomic fact scoped by
- * `namespace` (declared on the agent's `memory.facts.namespace`),
- * `agentName`, and `userId` so facts never leak across namespaces or users.
- *
- * The `maxFacts` cap declared on the agent is enforced FIFO by `created_at`.
- */
-export const aiFacts = systemTable(
-  'ai_facts',
-  {
-    id: text('id')
-      .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
-    namespace: text('namespace').notNull(),
-    agentName: text('agent_name').notNull(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    fact: text('fact').notNull(),
-    metadata: text('metadata', { mode: 'json' }),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .$defaultFn(() => new Date()),
-  },
-  (table) => [
-    index('ai_facts_namespace_idx').on(table.namespace),
-    index('ai_facts_agentName_idx').on(table.agentName),
-    index('ai_facts_userId_idx').on(table.userId),
-    index('ai_facts_createdAt_idx').on(table.createdAt),
   ]
 )
 
@@ -356,6 +329,7 @@ export const aiActivityLogs = systemTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('ai_activity_logs_action_idx').on(table.action),

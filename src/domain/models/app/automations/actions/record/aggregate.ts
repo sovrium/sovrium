@@ -8,6 +8,7 @@
 import { Schema } from 'effect'
 import { ConditionGroupSchema } from '../../conditions'
 import { ActionBaseFields } from '../base'
+import { RecordReadOrganizationSchema } from './organization-props'
 
 /**
  * The figures `record/aggregate` computes — the records API's own aggregate
@@ -90,6 +91,9 @@ export const RecordAggregateActionSchema = Schema.Struct({
       Schema.annotate({ description: 'Table whose records the figures describe' }),
       Schema.check(Schema.isMinLength(1))
     ),
+
+    /** The organisation read, in an automation serving every one. */
+    organization: Schema.optional(RecordReadOrganizationSchema),
     /** Which records count, as record/list reads them. Omitted means every non-deleted record. */
     filter: Schema.optional(ConditionGroupSchema),
     aggregations: Schema.Array(RecordAggregationSchema).pipe(

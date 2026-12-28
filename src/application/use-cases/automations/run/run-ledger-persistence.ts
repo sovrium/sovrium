@@ -41,6 +41,10 @@ import {
 } from '@/application/ports/services/storage-service'
 import { logStorageFailure } from '@/application/use-cases/buckets/storage-failure-log'
 import {
+  createOrganizationsRead,
+  type OrganizationsRead,
+} from '../action-handlers/organizations-read'
+import {
   createParkedStepCell,
   type ParkedStepCell,
   type ParkedStepFiles,
@@ -51,6 +55,7 @@ import {
   type RunWrittenFiles,
 } from '../action-handlers/run-written-files'
 import type { StepFileInput } from '../action-handlers/step-file-inputs'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** A stored ledger entry: the entry, and the fingerprint of its object at the pause. */
 export interface StoredLedgerEntry extends RunWrittenEntry {
@@ -65,10 +70,12 @@ export interface StoredRunLedgers {
   readonly parked?: ParkedStepFiles
 }
 
-/** A run's two ledgers, and the paused-step cell, as a step context holds them. */
+/** A run's two ledgers, the organisations it read, and the paused-step cell, as a step context holds them. */
 export interface RunLedgers {
   readonly writtenFiles: RunWrittenFiles
   readonly readFiles: RunWrittenFiles
+  /** Not stored here across a pause: its index holds those read before (`automation_run_refs`). */
+  readonly readOrganizations: OrganizationsRead
   readonly parkedStep?: ParkedStepCell
 }
 
@@ -98,7 +105,7 @@ export const kindOf = (fingerprint: string): FingerprintKind =>
  * read. The store hashes while it reads, so an object of any size is
  * fingerprinted in constant memory and never held whole.
  */
-const hashAt = (key: string): Effect.Effect<string, never, StorageService> =>
+const hashAt = (key: string): Effect.Effect<string, never, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     const hashed = yield* Effect.result(storage.hashObject(key))
@@ -119,7 +126,7 @@ const hashAt = (key: string): Effect.Effect<string, never, StorageService> =>
 export const fingerprintAt = (
   key: string,
   kind: FingerprintKind = 'identity'
-): Effect.Effect<string, never, StorageService> =>
+): Effect.Effect<string, never, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     if (kind === 'sha256') return yield* hashAt(key)
@@ -143,7 +150,7 @@ export const fingerprintAt = (
 /** The fingerprints of `keys` taken in `kind`, each read once, by key. */
 const fingerprintsOf = (
   keys: readonly { readonly key: string; readonly kind: FingerprintKind }[]
-): Effect.Effect<ReadonlyMap<string, string>, never, StorageService> => {
+): Effect.Effect<ReadonlyMap<string, string>, never, StorageService | OrganizationBoundary> => {
   const unique = [...new Map(keys.map((entry) => [`${entry.kind}|${entry.key}`, entry])).values()]
   return Effect.map(
     Effect.forEach(unique, ({ key, kind }) =>
@@ -161,7 +168,7 @@ export const snapshotRunLedgers = (ledgers: {
   readonly writtenFiles?: RunWrittenFiles | undefined
   readonly readFiles?: RunWrittenFiles | undefined
   readonly parkedStep?: ParkedStepCell | undefined
-}): Effect.Effect<StoredRunLedgers, never, StorageService> =>
+}): Effect.Effect<StoredRunLedgers, never, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const written = ledgers.writtenFiles?.entries() ?? []
     const read = ledgers.readFiles?.entries() ?? []
@@ -297,7 +304,9 @@ export const unchangedEntries = (
  * entry whose object changed while the run waited, and the paused step's
  * reading. Nothing stored: empty.
  */
-export const restoreRunLedgers = (raw: unknown): Effect.Effect<RunLedgers, never, StorageService> =>
+export const restoreRunLedgers = (
+  raw: unknown
+): Effect.Effect<RunLedgers, never, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const stored = parseStoredRunLedgers(raw)
     // An entry the pause could not vouch for is dropped without asking the store again.
@@ -310,6 +319,7 @@ export const restoreRunLedgers = (raw: unknown): Effect.Effect<RunLedgers, never
     return {
       writtenFiles: createRunWrittenFiles(unchangedEntries(stored.written, now)),
       readFiles: createRunWrittenFiles(unchangedEntries(stored.read, now)),
+      readOrganizations: createOrganizationsRead(),
       parkedStep: createParkedStepCell(stored.parked),
     }
   }).pipe(Effect.withSpan('automations.restore-run-ledgers'))
@@ -322,7 +332,11 @@ export const pausesWithLedgers = (status: string): boolean =>
 export const pausedLedgerOverlay = (
   status: string,
   ledgers: Parameters<typeof snapshotRunLedgers>[0]
-): Effect.Effect<{ readonly filesLedger?: StoredRunLedgers }, never, StorageService> =>
+): Effect.Effect<
+  { readonly filesLedger?: StoredRunLedgers },
+  never,
+  StorageService | OrganizationBoundary
+> =>
   (pausesWithLedgers(status)
     ? Effect.map(snapshotRunLedgers(ledgers), (filesLedger) => ({ filesLedger }))
     : Effect.succeed({})

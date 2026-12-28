@@ -13,6 +13,7 @@ import {
 import {
   appendActivityEntry,
   appendAgentActivityEntry,
+  dropApproval,
   getApproval,
   listActivityEntries,
   listApprovalsForAgent,
@@ -38,6 +39,11 @@ export const AgentApprovalStoreLive = Layer.succeed(AgentApprovalStore, {
     Effect.sync(() => {
       const record = getApproval(id)
       return record === undefined ? Option.none() : Option.some(refreshApproval(record))
+    }),
+  forget: (id) =>
+    Effect.sync(() => {
+      dropApproval(id)
+      continuations.delete(id)
     }),
   list: (agentName) =>
     Effect.sync(() => listApprovalsForAgent(agentName).map((record) => refreshApproval(record))),
@@ -78,6 +84,7 @@ export const AgentApprovalStoreLive = Layer.succeed(AgentApprovalStore, {
         recordId: entry.recordId,
         createdAt: new Date().toISOString(),
         runStartedById: entry.runStartedById,
+        ...(entry.organizationId === undefined ? {} : { organizationId: entry.organizationId }),
       })
     }),
 })

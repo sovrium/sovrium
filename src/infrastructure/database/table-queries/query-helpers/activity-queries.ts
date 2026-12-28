@@ -19,6 +19,12 @@ import {
 } from '@/infrastructure/database/drizzle/schema/activity-log'
 import { activityLogs as activityLogsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/activity-log'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
+import { ownedBesideRecord, ownedWritableWithinReach } from '../statement/owned-rows'
+import {
+  belongsToTenantTable,
+  type TenantDialect,
+  type UnboundedMember,
+} from '../statement/tenant-relation'
 import { paginate } from './pagination-bounds'
 import { extractUserFromRow } from './user-join-helpers'
 import type {
@@ -43,6 +49,7 @@ const activityLogs = resolveDialectSchema(activityLogsPg, activityLogsSqlite)
  * silently shorten visible history.
  */
 function buildActivityWhereCondition(
+  dialect: TenantDialect,
   tableName: string,
   recordId: string,
   read: { readonly named?: boolean; readonly includesShares?: boolean } = {}
@@ -52,6 +59,7 @@ function buildActivityWhereCondition(
   return and(
     eq(activityLogs.tableName, tableName),
     eq(activityLogs.recordId, recordId),
+    ownedBesideRecord(dialect, tableName, activityLogs.organizationId),
     gte(activityLogs.createdAt, oneYearAgo),
     // A record's share entries name who it is shared with: an admin's history alone lists them.
     includesShares ? undefined : notInArray(sql`${activityLogs.action}`, [...SHARE_ACTIONS]),
@@ -121,7 +129,7 @@ const historyOrder = (dialect: Dialect, sortOrder: 'asc' | 'desc'): readonly SQL
  */
 export function getRecordHistory(
   db: PortableDb,
-  dialect: Dialect,
+  dialect: TenantDialect,
   config: {
     readonly session: Readonly<Session>
     readonly tableName: string
@@ -132,12 +140,12 @@ export function getRecordHistory(
     readonly named?: boolean
     readonly includesShares?: boolean
   }
-): ReturnType<(typeof ActivityRepository.Service)['getRecordHistory']> {
+): ReturnType<UnboundedMember<(typeof ActivityRepository.Service)['getRecordHistory']>> {
   const { tableName, recordId, limit, offset } = config
 
   return Effect.tryPromise({
     try: async () => {
-      const whereCondition = buildActivityWhereCondition(tableName, recordId, {
+      const whereCondition = buildActivityWhereCondition(dialect, tableName, recordId, {
         ...(config.named === undefined ? {} : { named: config.named }),
         ...(config.includesShares === undefined ? {} : { includesShares: config.includesShares }),
       })
@@ -173,20 +181,29 @@ export function getRecordHistory(
  */
 export function labelHistoryEntry(
   db: PortableDb,
+  dialect: TenantDialect,
   config: {
     readonly tableName: string
     readonly recordId: string
     readonly entryId: string
     readonly label: string | null
   }
-): ReturnType<(typeof ActivityRepository.Service)['labelHistoryEntry']> {
+): ReturnType<UnboundedMember<(typeof ActivityRepository.Service)['labelHistoryEntry']>> {
   const { tableName, recordId, entryId, label } = config
   return Effect.tryPromise({
     try: async () => {
       const named = await db
         .update(activityLogs)
         .set({ label })
-        .where(and(buildActivityWhereCondition(tableName, recordId), eq(activityLogs.id, entryId)))
+        .where(
+          and(
+            buildActivityWhereCondition(dialect, tableName, recordId),
+            belongsToTenantTable(dialect, tableName)
+              ? ownedWritableWithinReach(dialect, activityLogs.organizationId)
+              : undefined,
+            eq(activityLogs.id, entryId)
+          )
+        )
         .returning({ id: activityLogs.id })
       return named.length > 0
     },

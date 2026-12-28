@@ -56,12 +56,20 @@ export const PART_BUTTON_OUTLINE =
 export const PART_BUTTON_DESTRUCTIVE =
   'border-transparent bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40'
 
+/** The filled variant, for a dialog the client runtime draws by itself. */
+export const PART_BUTTON_PRIMARY =
+  'border-transparent bg-primary text-primary-foreground hover:bg-primary/80'
+
+/** The size a part's button draws unless told otherwise. */
+export const PART_BUTTON_SIZE =
+  'h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2'
+
 /** The `sm` size, which the confirm gate draws both its affordances at. */
 export const PART_BUTTON_SM =
   "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5"
 
 const BUTTON_VARIANT: Readonly<Record<PartButtonVariant, string>> = {
-  default: 'border-transparent bg-primary text-primary-foreground hover:bg-primary/80',
+  default: PART_BUTTON_PRIMARY,
   outline: PART_BUTTON_OUTLINE,
   secondary:
     'border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
@@ -72,7 +80,7 @@ const BUTTON_VARIANT: Readonly<Record<PartButtonVariant, string>> = {
 }
 
 const BUTTON_SIZE: Readonly<Record<PartButtonSize, string>> = {
-  default: 'h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
+  default: PART_BUTTON_SIZE,
   sm: PART_BUTTON_SM,
   'icon-xs':
     "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",

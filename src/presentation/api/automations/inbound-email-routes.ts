@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
+import { bodyIsTheFile } from '@/presentation/api/middleware/request-body-limit'
 import { handleInboundEmail } from './inbound-email-handler'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
@@ -20,5 +20,5 @@ import type { Context, Hono } from 'hono'
 export const chainInboundEmailRoutes = <T extends Hono>(honoApp: T, app: App): T =>
   honoApp.post(
     '/api/automations/:name/email',
-    acceptsUploadBody((c: Context) => handleInboundEmail(c, app))
+    bodyIsTheFile((c: Context) => handleInboundEmail(c, app))
   ) as T

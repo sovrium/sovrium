@@ -46,6 +46,7 @@ automations:
 - Past `runs` within `withinSeconds`, runs are held: `held`, no step run, trigger data kept. A held webhook call answers `202` with `{ id, status: 'held' }`.
 - Only starts nobody made by hand are held: webhooks, schedules, record events, form submissions.
 - `approvers` (`all-admins`, addresses or role names) opens one approval request per burst: approving releases it, rejecting discards it.
+- In an app serving customer organisations, `runs` is counted for each apart: what one sends holds nothing of another, and its approval settles its own held runs. Runs of no organisation count together, answered by staff.
 - Held longer than `SOVRIUM_AUTOMATION_HELD_RUN_DAYS` (7 by default, 1 to 90): discarded. A confidential automation cannot declare it. Several servers on one database may each admit one start at the threshold. No HTTP route or console button releases held runs.
 
 ## Prove it live

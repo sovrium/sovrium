@@ -15,14 +15,15 @@ import {
   analyticsKeepsEveryEvent,
 } from '@/domain/models/app/analytics/analytics-enabled'
 import { TEMPLATE_ASSET_KINDS, resolveAssetKind } from '@/domain/models/app/assets/asset'
+import { servesOrganizations } from '@/domain/models/app/auth/organizations-service'
 import { isSignUpOpen } from '@/domain/models/app/auth/sign-up-service'
-import { isEngineBuiltPage } from '@/domain/models/app/pages/built-in-sign-in-page-service'
 import {
   componentTreeHasMatch,
   placedTemplatesOf,
   someRenderedNode,
   type TreeNode,
 } from '@/domain/models/app/pages/component-tree-has-type'
+import { isEngineBuiltPage } from '@/domain/models/app/pages/engine-built-page-service'
 import { pruneSidebarEntriesToDroppedPages } from '@/domain/models/app/pages/sidebar-requires-service'
 import type { App } from '@/domain/models/app'
 import type { PageCapability } from '@/domain/models/app/pages/requires'
@@ -173,6 +174,7 @@ const CAPABILITY_PREDICATES: Readonly<
   'auth.apiKeys': (app) => app.auth?.apiKeys === true,
   'auth.twoFactor': (app) => app.auth?.twoFactor !== undefined && app.auth.twoFactor !== false,
   'auth.groups': (app) => (app.auth?.groups?.length ?? 0) > 0,
+  'auth.organizations': servesOrganizations,
   'auth.passkeys': (app) => app.auth?.passkeys !== undefined && app.auth.passkeys !== false,
   'auth.magicLink': (app) =>
     (app.auth?.strategies ?? []).some((strategy) => strategy.type === 'magicLink'),

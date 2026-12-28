@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { parseSentJson } from '@/domain/kernel/format/sent-json-text'
 import { isAuthoredValueReference } from '../authored-references'
 import { hydratedFieldIdOf } from '../hydrated-field-reference'
 import { lookupPath, resolveTriggerInString, resolveTriggerInValue } from '../resolve-trigger-data'
@@ -101,7 +101,7 @@ const coerceTrimmedScalar = (trimmed: string): unknown => {
     if (Number.isFinite(n) && String(n) === trimmed) return n
     return undefined
   }
-  if (trimmed.startsWith('{') || trimmed.startsWith('[')) return parseJsonText(trimmed)
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) return parseSentJson(trimmed)
   return undefined
 }
 

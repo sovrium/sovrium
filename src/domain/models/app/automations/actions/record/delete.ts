@@ -8,6 +8,7 @@
 import { Schema } from 'effect'
 import { ConditionGroupSchema } from '../../conditions'
 import { ActionBaseFields } from '../base'
+import { RecordWriteOrganizationSchema } from './organization-props'
 
 /**
  * Record Delete Action (type: record, operator: delete)
@@ -32,6 +33,9 @@ export const RecordDeleteActionSchema = Schema.Struct({
       Schema.annotate({ description: 'Target table name' }),
       Schema.check(Schema.isMinLength(1))
     ),
+
+    /** The organisation written in, in an automation serving every one. */
+    organization: Schema.optional(RecordWriteOrganizationSchema),
     filter: ConditionGroupSchema,
   }).annotate({
     description: 'The table, and which record to delete.',

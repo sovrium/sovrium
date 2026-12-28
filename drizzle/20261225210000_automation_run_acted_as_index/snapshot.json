@@ -1,0 +1,56 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f8927e55-221d-4f50-85a9-6066c553a0a3",
+  "prevIds": [
+    "93023793-0b87-46fc-a13a-4d03e1aa1316"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "automation_runs",
+        "automation_runs_actedAs_idx"
+      ],
+      "writes": [
+        "s|idx|system.automation_runs_actedAs_idx",
+        "n|idx|system.automation_runs_actedAs_idx",
+        "e|idx|system.automation_runs_actedAs_idx",
+        "n|rel|system.automation_runs_actedAs_idx"
+      ],
+      "reads": [
+        "n|tbl|system.automation_runs",
+        "n|sch|system",
+        "n|col|system.automation_runs.acted_as"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "automation_runs",
+        "name": "automation_runs_actedAs_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "acted_as",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "acted_as IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

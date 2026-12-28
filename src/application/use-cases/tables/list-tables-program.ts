@@ -11,6 +11,7 @@ import { readerRowsOf } from './row-read-admission'
 import { tableReadAdmits, type TableCaller } from './table-operations'
 import type { LinkReader } from './linked-row-visibility'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 type DeclaredTable = NonNullable<App['tables']>[number]
@@ -46,7 +47,7 @@ export function createListTablesProgram(
   caller: TableCaller,
   app: App,
   reader?: LinkReader
-): Effect.Effect<readonly unknown[], never, DataSourceRepository> {
+): Effect.Effect<readonly unknown[], never, DataSourceRepository | OrganizationBoundary> {
   const tables = app.tables ?? []
   if (app.auth === undefined) {
     const readable = tables.filter((table) => anonymousGrant(table, 'read', app))

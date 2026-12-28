@@ -8,8 +8,10 @@
 import { sql } from 'drizzle-orm'
 import { uploadTargetParts } from '@/application/ports/services/storage-service'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { organizationColumnSql } from '@/infrastructure/database/table-queries/statement/owned-rows'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { bucketColumnValue, pinnedCreatedAtSql } from './bytea-adapter'
+import { holdFiledUnder } from './filed-write'
 import type { UploadTarget } from '@/application/ports/services/storage-service'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { Effect } from 'effect'
@@ -35,16 +37,18 @@ export const byteaUploadCreateOnlyIn =
     const { bucket, uploadedById, generatedBy } = parts
     const filename = parts.filename ?? key.split('/').at(-1) ?? key
     const pinned = pinnedCreatedAtSql()
+    const filed = organizationColumnSql(parts.organizationId)
     return withPromiseTransaction(
       client,
       async (tx) => {
+        await holdFiledUnder(tx, parts.organizationId)
         const inserted = await executeRawOn(
           'postgres',
           tx,
           sql`
         INSERT INTO system.file_storage_metadata
-          (key, filename, mime_type, size, storage_provider, store, bucket, uploaded_by_id, generated_by${pinned.column})
-        VALUES (${key}, ${filename}, ${mimeType}, ${content.length}, 'bytea', 'bytea', ${bucketColumnValue(bucket)}, ${uploadedById ?? null}, ${generatedBy ?? null}${pinned.value})
+          (key, filename, mime_type, size, storage_provider, store, bucket, uploaded_by_id, generated_by${pinned.column}${filed.column})
+        VALUES (${key}, ${filename}, ${mimeType}, ${content.length}, 'bytea', 'bytea', ${bucketColumnValue(bucket)}, ${uploadedById ?? null}, ${generatedBy ?? null}${pinned.value}${filed.value})
         ON CONFLICT (key) DO NOTHING
         RETURNING id
       `

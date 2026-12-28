@@ -67,7 +67,7 @@ import type {
   OutsideTable,
 } from '@/application/use-cases/tables/outside-query-authorisation'
 import type { App } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 import type { Context, Next } from 'hono'
 
 /** The most rows one page of an outside table holds. */
@@ -202,7 +202,7 @@ const failureAnswer = (c: Context, failure: unknown): Response => {
  */
 const answer = <T>(
   c: Context,
-  program: Effect.Effect<T, unknown, DomainServices>,
+  program: Effect.Effect<T, unknown, RequestServices>,
   contract: Schema.Top | undefined,
   status: 200 | 201 = 200
 ) =>

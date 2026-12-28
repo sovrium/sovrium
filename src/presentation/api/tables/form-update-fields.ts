@@ -270,8 +270,10 @@ export function normalizeFormUpdateFields(
   posted: Readonly<Record<string, unknown>>,
   operatorZone = 'UTC'
 ): Record<string, unknown> {
-  const declared = new Set((table?.fields ?? []).map((field) => field.name))
-  const fieldOf = (name: string) => table?.fields.find((field) => field.name === name)
+  // Looked up once per posted name, however many a post holds.
+  const byName = new Map((table?.fields ?? []).map((field) => [field.name, field] as const))
+  const declared = new Set(byName.keys())
+  const fieldOf = (name: string) => byName.get(name)
   const cleared = clearedNames(posted, declared).filter(
     (name) => declared.has(name) && !isWriteOnly(fieldOf(name))
   )

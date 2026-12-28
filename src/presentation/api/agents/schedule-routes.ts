@@ -69,6 +69,7 @@ import { scheduledAgentTask } from './agent-schedule-runner'
 import { answerCompleted, answerPendingApproval } from './approval-presenter'
 import { agentAllowanceRefusal, memberTurnCharge } from './member-allowance-gate'
 import type { App } from '@/domain/models/app'
+import type { PersonStanding } from '@/domain/models/app/agents/administrator-act-validation'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type { Context, Hono } from 'hono'
 
@@ -109,16 +110,19 @@ const resolveScheduleTarget = (c: Context, app: App | undefined) =>
   })
 
 /**
- * May the caller start the agent's run by hand? Signed in, with a role level
- * at least the agent's: the run acts with the agent's role, so starting it is
- * acting with that role. Anyone else is answered as for an undeclared agent.
+ * The caller who may start the agent's run by hand, as she stands on this
+ * request: signed in, with a role level at least the agent's, since the run acts
+ * with the agent's role. `undefined` for anyone else, answered as for an
+ * undeclared agent.
  */
-const callerMayStartRun = (c: Context, app: App | undefined, agent: Agent) =>
+const runStarter = (c: Context, app: App | undefined, agent: Agent) =>
   Effect.gen(function* () {
-    const userId = getSessionContext(c)?.userId
-    if (userId === undefined) return false
-    const role = yield* getUserRole(userId, app ?? {})
+    const session = getSessionContext(c)
+    if (session === undefined) return undefined
+    const role = yield* getUserRole(session.userId, app ?? {})
     return resolveRoleLevel(app, role) >= resolveRoleLevel(app, agent.role)
+      ? { role, signInMethod: session.signInMethod }
+      : undefined
   })
 
 const handleGetSchedule = (app: App | undefined) => (c: Context) =>
@@ -156,13 +160,17 @@ const handleGetSchedule = (app: App | undefined) => (c: Context) =>
 const triggerWithinSlot = (
   c: Context,
   agent: Agent,
-  run: { readonly taskPrompt: string; readonly app: App | undefined }
+  run: {
+    readonly taskPrompt: string
+    readonly app: App | undefined
+    readonly standing: PersonStanding
+  }
 ) =>
   Effect.gen(function* () {
-    const { taskPrompt, app } = run
+    const { taskPrompt, app, standing } = run
     // A member starting the run by hand spends her own allowance.
-    const chargeMember = yield* memberTurnCharge(agent, getSessionContext(c)?.userId)
-    const outcome = yield* scheduledAgentTask(agent, taskPrompt, app, chargeMember)
+    const charge = yield* memberTurnCharge(agent, getSessionContext(c)?.userId)
+    const outcome = yield* scheduledAgentTask(agent, taskPrompt, app, { standing, charge })
     // The gates only asked; a run whose actions charged nothing is charged once.
     if (outcome.actionsCharged === 0) yield* chargeRun(agent)
     if (outcome.kind === 'refused') return agentCallRefusalResponse(c, outcome.refused)
@@ -177,7 +185,8 @@ const triggerProgram = (c: Context, app: App | undefined) =>
     const target = yield* resolveScheduleTarget(c, app)
     if (target.refusal) return target.refusal
     const { agent, schedule } = target
-    if (!(yield* callerMayStartRun(c, app, agent))) return agentNotFound(c)
+    const standing = yield* runStarter(c, app, agent)
+    if (standing === undefined) return agentNotFound(c)
 
     // An agent on a deployment with no AI provider is INERT —
     // declared and discoverable but not runnable. Degrade with 503 rather than
@@ -210,7 +219,7 @@ const triggerProgram = (c: Context, app: App | undefined) =>
       c,
       agent,
       { record: false },
-      triggerWithinSlot(c, agent, { taskPrompt: schedule.taskPrompt, app })
+      triggerWithinSlot(c, agent, { taskPrompt: schedule.taskPrompt, app, standing })
     )
   })
 

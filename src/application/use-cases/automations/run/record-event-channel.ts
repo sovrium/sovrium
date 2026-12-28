@@ -35,6 +35,7 @@
 import { Effect } from 'effect'
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
 import { KeyedTurns } from '@/application/ports/services/keyed-turns'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
 import { mailOriginForChild } from '@/domain/models/app/automations/mail-origin-service'
 import { logError } from '@/infrastructure/logging/logger'
@@ -44,6 +45,7 @@ import { isRecordEventWatched as isWatched, recordEventLoopRefusal } from './rec
 import type { CommentEventChannel } from './comment-event-channel'
 import type { SignatureEventChannel } from './signature-event-channel'
 import type { StepContext } from './types'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 
 /** One write an automation step made, as the record triggers read it. */
 export interface RecordWriteEvent {
@@ -76,6 +78,8 @@ export interface RecordEventChannel {
     fields?: readonly string[]
   ) => string | undefined
   readonly dispatch: (write: RecordWriteEvent) => void
+  /** `dispatch` for a step working inside one organisation: what its writes start works there too. */
+  readonly dispatchWithin?: (reach: OrganizationReach) => (write: RecordWriteEvent) => void
   readonly comments?: CommentEventChannel // the same depth, for the comments a step writes
   readonly signatures?: SignatureEventChannel // the same depth, for the signing requests a step moves
 }
@@ -89,15 +93,13 @@ const mailOriginOfEvent = (ctx: ChannelContext) => {
   return mailOrigin === undefined ? {} : { mailOrigin }
 }
 
-/** Build the record-event channel for one run. */
-export const buildRecordEventChannel = (ctx: ChannelContext): RecordEventChannel => ({
-  watches: (tableName, event) => isWatched(ctx.app, tableName, event),
-  refusal: (tableName, event, fields) =>
-    recordEventLoopRefusal(ctx.app, ctx.recordEventDepth, tableName, {
-      event,
-      ...(fields === undefined ? {} : { fields }),
-    }),
-  dispatch: (write) => {
+/**
+ * Start a write's automations in the background, in the reach of the run, or in
+ * that of the step that made the write when it worked inside one organisation.
+ */
+const dispatchIn =
+  (ctx: ChannelContext, reach?: OrganizationReach) =>
+  (write: RecordWriteEvent): void => {
     if (!isWatched(ctx.app, write.tableName, write.event)) return
     const program = Effect.andThen(
       // The written record joins a mail chain's set before the automations it fires read it.
@@ -129,7 +131,12 @@ export const buildRecordEventChannel = (ctx: ChannelContext): RecordEventChannel
     // eslint-disable-next-line functional/no-expression-statements -- background dispatch; see the module doc for why the step does not wait
     ctx
       .runProgram(
-        AutomationFiberBridge.use((bridge) => bridge.trackBackground('record-event', inLine))
+        AutomationFiberBridge.use((bridge) =>
+          bridge.trackBackground(
+            'record-event',
+            reach === undefined ? inLine : inLine.pipe(withinReach(reach))
+          )
+        )
       )
       .then(
         () => undefined,
@@ -137,5 +144,16 @@ export const buildRecordEventChannel = (ctx: ChannelContext): RecordEventChannel
           logError('[automation:record-event] background dispatch from a step rejected', error)
         }
       )
-  },
+  }
+
+/** Build the record-event channel for one run. */
+export const buildRecordEventChannel = (ctx: ChannelContext): RecordEventChannel => ({
+  watches: (tableName, event) => isWatched(ctx.app, tableName, event),
+  refusal: (tableName, event, fields) =>
+    recordEventLoopRefusal(ctx.app, ctx.recordEventDepth, tableName, {
+      event,
+      ...(fields === undefined ? {} : { fields }),
+    }),
+  dispatch: dispatchIn(ctx),
+  dispatchWithin: (reach) => dispatchIn(ctx, reach),
 })

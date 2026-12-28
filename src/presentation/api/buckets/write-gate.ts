@@ -16,7 +16,7 @@ import {
   type BucketFileCaller,
 } from '@/domain/models/app/buckets/bucket-file-access-validation'
 import { isSystemBucketName } from '@/domain/models/app/buckets/bucket-identity'
-import { notFound } from '@/presentation/api/runtime/auth-helpers'
+import { notFound, storageErrorBody } from '@/presentation/api/runtime/auth-helpers'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App } from '@/domain/models/app'
 import type { Bucket } from '@/domain/models/app/buckets'
@@ -84,12 +84,19 @@ export function deleteRefusal(
 }
 
 /**
+ * The one 404 of a bucket: the app has none of that name, or the caller may not
+ * use the one it has. The two are the same answer at every address of a bucket,
+ * so which buckets an app has is not told to somebody it refuses.
+ */
+export const bucketNotFound = (c: Context): Response => notFound(c, 'Bucket not found')
+
+/**
  * Denial response for a write the caller may not perform.
  *
  * Anonymous → 401: actionable for the caller, and it carries no existence
  * signal. Authenticated but refused by role → 404: a post-authentication role
- * denial WOULD leak the bucket's existence, so it drops to the read path's
- * anti-enumeration code (S1). Mirrors `createHandleSign` — the split is by
+ * denial WOULD leak the bucket's existence, so it is answered as a bucket the
+ * app does not have ({@link bucketNotFound}, S1). Mirrors `createHandleSign` — the split is by
  * endpoint and deliberate, never 403.
  */
 export function denyWrite(c: Context, session: UserSession | undefined): Response {
@@ -104,5 +111,22 @@ export function denyWrite(c: Context, session: UserSession | undefined): Respons
       401
     )
   }
-  return notFound(c, 'Resource not found')
+  return bucketNotFound(c)
 }
+
+/** The refusal of a signature to a caller nobody signed in, whichever bucket she names. */
+export const denySignature = (c: Context): Response =>
+  c.json(storageErrorBody('Unauthorized', 'UNAUTHORIZED'), 401)
+
+/**
+ * The answer to an upload, a delete or a signature asked of a bucket the app
+ * does not have. Signed out, it is the `401` a bucket that exists answers
+ * (`deny`), so which buckets an app has is not told to somebody it does not
+ * know. Signed in, or on an app nobody can sign in to, it is the `404`.
+ */
+export const denyUnknownBucket = (
+  c: Context,
+  app: App,
+  session: UserSession | undefined,
+  deny: (c: Context) => Response = (asked) => denyWrite(asked, undefined)
+): Response => (session === undefined && !servesNoAuthVisitor(app) ? deny(c) : bucketNotFound(c))

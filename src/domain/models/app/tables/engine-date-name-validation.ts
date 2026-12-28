@@ -12,7 +12,7 @@ import {
 } from './engine-date-name-service'
 
 /** The release from which a field named after an engine date with another type is refused. */
-const REFUSED_FROM = '0.52.0'
+const REFUSED_FROM = '0.53.0'
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -41,7 +41,7 @@ const rawFieldsOf = (config: unknown): readonly RawField[] =>
 
 /**
  * One warning per field named `created_at`, `updated_at` or `deleted_at` whose
- * type is not the engine type of that name (refused from 0.52.0). Such a field
+ * type is not the engine type of that name (refused from 0.53.0). Such a field
  * is the date the engine keeps for every record: the engine fills it and
  * refuses a value sent for it. Read on the RAW config, before it is decoded,
  * like the other deprecation warnings `sovrium validate`, `start` and `build`
@@ -103,7 +103,7 @@ const dependencyWritersOf = (config: Readonly<Record<string, unknown>>): readonl
  * start or end that writes one of the record's own dates (a field of type
  * `created-at`, `updated-at` or `deleted-at`, or a field named after one): the
  * engine keeps that date, so the value is never written, and the binding is
- * refused from 0.52.0. Read on the RAW config, like the warning above.
+ * refused from 0.53.0. Read on the RAW config, like the warning above.
  */
 export const collectEngineDateWriterWarnings = (
   config: unknown

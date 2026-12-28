@@ -17,13 +17,8 @@ import {
   Invitations,
   type InvitationServiceError,
 } from '@/application/ports/services/invitations'
-import {
-  breachRefusalOf,
-  rejectsBreachedPasswords,
-  type BreachVerdict,
-} from '@/domain/models/app/auth/breached-password-service'
-import { resolvePasswordPolicy } from '@/domain/models/app/auth/password-policy'
 import { logError } from '@/infrastructure/logging/logger'
+import { refusalOfChosenPassword } from './chosen-password'
 import {
   claimAndSetPassword,
   markAcceptedAddressVerified,
@@ -68,32 +63,20 @@ export interface AcceptInvitationFailure {
 
 export type AcceptInvitationResult = AcceptInvitationSuccess | AcceptInvitationFailure
 
-const isPasswordWithinPolicy = (password: string, authConfig?: Auth): string | undefined => {
-  const { minLength, maxLength } = resolvePasswordPolicy(authConfig)
-  if (password.length < minLength) return `Password must be at least ${minLength} characters`
-  if (password.length > maxLength) return `Password must not exceed ${maxLength} characters`
-  return undefined
-}
-
 /**
- * Validate the body of an accept-invitation request and the password
- * against the configured email-and-password policy. Splits validation out
+ * Validate the body of an accept-invitation request. Splits validation out
  * of the main use-case so the orchestrator stays at a manageable size.
  */
-const validateAcceptInput = (
-  body: { readonly token?: unknown; readonly password?: unknown },
-  authConfig: Auth | undefined
-): { readonly token: string; readonly password: string } | AcceptInvitationFailure => {
+const validateAcceptInput = (body: {
+  readonly token?: unknown
+  readonly password?: unknown
+}): { readonly token: string; readonly password: string } | AcceptInvitationFailure => {
   const { token, password } = body
   if (typeof token !== 'string' || token.length === 0) {
     return { status: 'invalid-input', message: 'token is required' }
   }
   if (typeof password !== 'string' || password.length === 0) {
     return { status: 'invalid-input', message: 'password is required' }
-  }
-  const policyError = isPasswordWithinPolicy(password, authConfig)
-  if (policyError) {
-    return { status: 'invalid-input', message: policyError }
   }
   return { token, password }
 }
@@ -249,32 +232,6 @@ const resolvePendingInvitation = (
   })
 
 /**
- * Under `rejectBreachedPasswords`, the refusal of a password the operator's
- * breach list holds, or that could not be checked; `undefined` otherwise.
- */
-const breachRefusalFor = (
-  services: {
-    readonly engine: {
-      readonly checkPassword: (p: string) => Promise<BreachVerdict>
-      readonly reportBreachedPassword: () => void
-    }
-  },
-  authConfig: Auth | undefined,
-  password: string
-): Effect.Effect<AcceptInvitationFailure | undefined> =>
-  Effect.gen(function* () {
-    if (!rejectsBreachedPasswords(authConfig)) return undefined
-    // effect-promise: total -- checkPassword answers every lookup failure as `unavailable`
-    const verdict = yield* Effect.promise(() => services.engine.checkPassword(password))
-    // A breached one reaches the security event stream, as on every road that refuses one.
-    if (verdict === 'breached') yield* Effect.sync(() => services.engine.reportBreachedPassword())
-    const refusal = breachRefusalOf(verdict)
-    return refusal === undefined
-      ? undefined
-      : ({ status: 'password-refused', message: refusal.message, code: refusal.code } as const)
-  })
-
-/**
  * After the password is set the account is made: its link row is forgotten,
  * its address marked verified and its link use recorded, in that order. Each
  * step logs its own failure and none undoes the acceptance, so the use stays
@@ -301,14 +258,18 @@ export const acceptInvitation = Effect.fn('auth.accept-invitation')(function* (p
   readonly authConfig: Auth | undefined
   readonly body: { readonly token?: unknown; readonly password?: unknown }
 }) {
-  const validated = validateAcceptInput(params.body, params.authConfig)
+  const validated = validateAcceptInput(params.body)
   if ('status' in validated) {
     return validated
   }
 
   const services = yield* Invitations
-  // A breached or unchecked password is refused before the token is read or spent.
-  const refused = yield* breachRefusalFor(services, params.authConfig, validated.password)
+  // A password the policy or the breach list refuses is refused before the token is read or spent.
+  const refused = yield* refusalOfChosenPassword(
+    services.engine,
+    params.authConfig,
+    validated.password
+  )
   if (refused !== undefined) return refused
   const pending = yield* resolvePendingInvitation(services.store, validated.token)
   if ('status' in pending) return pending

@@ -9,6 +9,7 @@ import { Context } from 'effect'
 import type { NewCommentAttachment } from './comment-attachment-repository'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { DatabaseError } from '@/domain/errors'
 import type { Effect } from 'effect'
 
@@ -77,6 +78,7 @@ export interface ListedComment {
  * Comment Repository port for comment CRUD operations
  *
  * Defines the contract for comment creation, retrieval, deletion, and listing.
+ * A comment is kept for the organisation of its record, and reached within it.
  *
  * @example
  * ```typescript
@@ -88,10 +90,12 @@ export interface ListedComment {
  */
 export class CommentRepository extends Context.Service<
   CommentRepository,
-  {
+  WithinOrganization<{
     readonly create: (config: {
       readonly session: Readonly<UserSession>
       readonly tableId: string
+      /** The table's name, whichever key `tableId` is: the comment is its record's organisation's. */
+      readonly tableName: string
       readonly recordId: string
       readonly content: string
       readonly parentId?: string
@@ -368,5 +372,5 @@ export class CommentRepository extends Context.Service<
       | undefined,
       DatabaseError
     >
-  }
+  }>
 >()('CommentRepository') {}

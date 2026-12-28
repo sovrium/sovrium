@@ -12,7 +12,7 @@ import {
   type IngestProjectSource,
 } from '@/application/use-cases/automations/find-ingest-project'
 import type { App } from '@/domain/models/app'
-import type { DomainServices } from '@/infrastructure/logging/request-effect'
+import type { RequestServices } from '@/infrastructure/logging/request-effect'
 
 /**
  * Who is sending, for a webhook declaring `auth: { type: projectKey }` — the
@@ -121,7 +121,7 @@ const fromMemory = (
 
 /** The sender holding `key` in `source`, from memory or the table. */
 export const resolveWebhookProject = (app: App, source: IngestProjectSource, key: string) =>
-  Effect.gen(function* (): Effect.fn.Return<ProjectLookup, never, DomainServices> {
+  Effect.gen(function* (): Effect.fn.Return<ProjectLookup, never, RequestServices> {
     const memory = memoryOf(app)
     const cacheKey = cacheKeyOf(source, key)
     const now = Date.now()

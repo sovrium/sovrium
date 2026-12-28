@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { readHeldAttachmentRows } from '@/application/use-cases/tables/held-attachment-rows'
+import { checkRecordUpdateValues } from '@/application/use-cases/tables/record-rules'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import {
   findComputedFieldWrites,
@@ -14,7 +15,6 @@ import {
 } from '@/domain/models/app/tables/computed-field-write-validation'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
-import { checkRecordUpdateValues } from './record-rules'
 import { FieldValidationError, formatValidationError, provideValidationContext } from './validation'
 import type { App, Table } from '@/domain/models/app'
 import type { Context } from 'hono'

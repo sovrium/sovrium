@@ -12,8 +12,8 @@
  * inserts it; an insert that loses `UNIQUE(request_id, seq)` to a concurrent
  * writer reads the head again and hashes again, a bounded number of times.
  * An erasure does the same around its transaction: the redaction, the subject
- * delete, the account link's clearing and the insert commit together, or the
- * attempt rolls back whole. Each erasure attempt first reads the chain and
+ * delete, the account link's clearing, the emptying of the runs the signer's act
+ * started and the insert commit together, or the attempt rolls back whole. Each erasure attempt first reads the chain and
  * stops at an `erased` event the signer already has, so two erasures racing
  * record one: the loser's retry finds the winner's event.
  *
@@ -31,6 +31,7 @@ import {
   type StoredSignatureSigner,
 } from '@/application/ports/repositories/signatures/signature-evidence-repository'
 import { DatabaseError } from '@/domain/errors'
+import { signerKey } from '@/domain/models/app/automations/run-named-people-service'
 import {
   chainEventAfter,
   emptyChainHead,
@@ -38,6 +39,7 @@ import {
   type ChainedSignatureEvent,
 } from '@/domain/models/app/signatures/signature-evidence-chain-service'
 import { announceErasedTableNames } from '@/infrastructure/database/account-purge-generations'
+import { emptyRunsOfSigners } from '@/infrastructure/database/account-purge-run-people'
 import { layerOverDatabase, type Dialect } from '@/infrastructure/database/drizzle/layer'
 import { deleteChallengesOfSignerOn } from '@/infrastructure/database/signature-challenge-queries'
 import {
@@ -294,7 +296,12 @@ export const SignatureEvidenceRepositoryLive = layerOverDatabase(SignatureEviden
           db,
           async (tx) => {
             const on = tx as Readonly<RawSqlRunner>
-            // The cell first: the subject rows are what tells whose it was.
+            // The runs before the signing rows, the order an account's erasure takes them in.
+            if (input.event.signer !== undefined)
+              await emptyRunsOfSigners({ tx, dialect }, [
+                signerKey(input.requestId, input.event.signer),
+              ])
+            // Then the cell: the subject rows are what tells whose it was.
             const rewritten =
               input.cell !== undefined && (await redactSignatureCellOn(on, dialect, input.cell))
             await deleteSubjectsOfSignerOn(on, dialect, input.signerId)

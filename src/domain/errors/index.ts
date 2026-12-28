@@ -46,6 +46,8 @@ export { createTaggedError } from './create-tagged-error'
  * all of them.
  */
 
+export { ACCOUNT_GONE_MESSAGE, AccountGoneError, accountGoneIn } from './account-gone-error'
+export { OrganizationErasingError, organizationErasingIn } from './organization-erasing-error'
 export { DatabaseError } from './database-error'
 export { NotFoundError } from './not-found-error'
 export { SystemReadFailedError, isSystemReadFailed } from './system-read-failed-error'

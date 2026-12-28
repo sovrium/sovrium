@@ -29,6 +29,7 @@
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { Effect } from 'effect'
+import { followAddressSql, heldAddressSql } from '@/infrastructure/database/account-address-change'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { COPIED_TABLES, USER_TABLE, liveColumns, ownedBy, refOf } from './seed-reset-baseline'
 import { platformAdminCloudLink } from './seed-reset-clear'
@@ -160,6 +161,7 @@ const writeProfile = async (
     ? columns.map((column) => sql`${sql.identifier(column)} = ${bound(profile[column] ?? null)}`)
     : columns.map((column) => sql`${sql.identifier(column)} = r.${sql.identifier(column)}`)
   const set = sql.join(assignments, sql`, `)
+  const [held] = await runQuietly({ tx, dialect }, heldAddressSql(dialect, baseline.userId), WHAT)
   await runQuietly(
     { tx, dialect },
     isSqlite(dialect)
@@ -169,18 +171,28 @@ const writeProfile = async (
             WHERE u.id = ${baseline.userId}`,
     WHAT
   )
+  const move = { from: String(held?.['email']), to: String(profile.email) }
+  if (move.from !== move.to)
+    await runQuietly({ tx, dialect }, followAddressSql(dialect, move), WHAT)
 }
 
-/** Move any other account off an address a baseline puts back, onto a throwaway one. */
+/**
+ * Move any other account off an address a baseline puts back, onto a throwaway one, and
+ * what names its person by that address with it (`account-address-change.ts`).
+ */
 const parkTakenAddresses = ({ tx, dialect }: ResetOn, baselines: readonly RecordedBaseline[]) =>
-  inTurn(baselines, (baseline) =>
-    runQuietly(
+  inTurn(baselines, async (baseline) => {
+    const parked = `parked-${randomUUID()}@reset.invalid`
+    const moved = await runQuietly(
       { tx, dialect },
-      sql`UPDATE ${refOf(dialect, USER_TABLE)} SET email = ${`parked-${randomUUID()}@reset.invalid`}
-          WHERE lower(email) = ${baseline.email} AND id <> ${baseline.userId}`,
+      sql`UPDATE ${refOf(dialect, USER_TABLE)} SET email = ${parked}
+          WHERE lower(email) = ${baseline.email} AND id <> ${baseline.userId} RETURNING id`,
       WHAT
     )
-  )
+    if (moved.length === 0) return
+    const move = { from: baseline.email, to: parked }
+    await runQuietly({ tx, dialect }, followAddressSql(dialect, move), WHAT)
+  })
 
 /**
  * Return each account to its baseline: replace its rows in every copied table

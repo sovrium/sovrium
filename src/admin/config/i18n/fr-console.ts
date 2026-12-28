@@ -217,9 +217,9 @@ export default {
   'admin.report.latest.heading': 'La dernière erreur interne',
   'admin.report.latest.body':
     'La dernière panne de Sovrium que ce serveur a conservée, avec ses détails déjà remplis.',
-  'admin.apiKeys.heading': 'Clés API',
-  'admin.apiKeys.region': 'Tes clés API',
-  'admin.apiKeys.loading': 'Chargement de tes clés API…',
+  'admin.apiKeys.heading': 'Clés d’API',
+  'admin.apiKeys.region': 'Tes clés d’API',
+  'admin.apiKeys.loading': 'Chargement de tes clés d’API…',
 
   'admin.env.heading': 'Environnement',
 
@@ -253,7 +253,7 @@ export default {
   'admin.auditLog.action.account.deletion.scheduled': 'A programmé la suppression d’un compte',
   'admin.auditLog.action.account.deletion.requested': 'A demandé la suppression d’un compte',
   'admin.auditLog.action.account.deletion.deferred':
-    'A reporté la suppression du dernier compte admin',
+    'A reporté la suppression d’un compte nécessaire',
   'admin.auditLog.action.account.deletion.purged': 'A supprimé un compte pour de bon',
   'admin.auditLog.action.account.erasure_deferred':
     'A reporté la suppression d’un compte, en attente d’une base externe',
@@ -302,6 +302,11 @@ export default {
   'admin.auditLog.action.user.anonymous.expired': 'Comptes invités inactifs supprimés',
   'admin.auditLog.action.user.phone.confirmed': 'Numéro de téléphone confirmé',
   'admin.auditLog.action.auth.sms.limit_reached': 'Limite horaire de SMS atteinte',
+  'admin.auditLog.action.organization.member.role_changed':
+    'A changé un rôle dans une organisation',
+  'admin.auditLog.action.organization.created': 'A ouvert une organisation',
+  'admin.auditLog.action.organization.closed': 'A fermé une organisation',
+  'admin.auditLog.action.organization.erased': 'A effacé une organisation',
   'admin.auditLog.action.access_request.created': 'A demandé un accès',
   'admin.auditLog.action.access_request.approved': 'A accepté une demande d’accès',
   'admin.auditLog.action.access_request.declined': 'A refusé une demande d’accès',
@@ -425,6 +430,7 @@ export default {
 
   'admin.auditLog.resource.sms': 'SMS',
 
+  'admin.auditLog.resource.organization': 'Organisation',
   'admin.auditLog.resource.accessRequest': 'Demande d’accès',
   'admin.auditLog.resource.inboundMail': 'E-mails reçus',
   'admin.auditLog.resource.emailSuppression': 'Liste de blocage des e-mails',

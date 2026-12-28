@@ -31,6 +31,8 @@ Settings open from the app's name at the top of the panel. Only the name is chan
 
 The app updates itself, engine included, and installs an update only when its signature matches Sovrium's update key. The check asks `sovrium.com/desktop/latest.json`, then downloads from the matching GitHub release, and sends nothing about the person or the app. Switched off in Settings, the app contacts nothing.
 
+After the update to 0.52.0, an app with a long automation run history can pause for short moments while it reads that history once, in the background. There is nothing to do.
+
 ## Constraints
 
 - Refused as a name: an empty or blank name, a name on more than one line, a name over 100 characters. The box stays open with a sentence saying why; the configuration is unchanged.

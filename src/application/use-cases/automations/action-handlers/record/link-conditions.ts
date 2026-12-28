@@ -48,6 +48,7 @@ import type {
   TableReadError,
   TableRepository,
 } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** How a field that stores nothing on its own table is linked, or `undefined` for any other field. */
@@ -232,7 +233,7 @@ export const linksReadForRun = (input: {
 }): Effect.Effect<
   QueryFilter,
   TableReadError | UncompilableFilterOperatorError,
-  AuthRepository | DataSourceRepository | TableRepository
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const { app, automation, tableName, filter, use } = input

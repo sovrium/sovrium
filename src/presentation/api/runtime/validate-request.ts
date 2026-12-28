@@ -7,6 +7,7 @@
 
 import { Effect, Schema } from 'effect'
 import { decodeOrThrow } from '@/domain/kernel/config-parsing/decode'
+import { unknownNameIn, type UnknownName } from '@/domain/kernel/config-parsing/unknown-name'
 import { validationErrorResponseSchema } from '@/domain/models/api/error'
 import type { Context } from 'hono'
 
@@ -52,10 +53,23 @@ const formatDecodeErrors = (error: Readonly<Schema.SchemaError>) =>
       }
     })
 
+/** The refusal of a body holding a name its strict contract does not know. */
+const unknownNameResponse = (c: Context, { path, message }: UnknownName): Response =>
+  c.json(
+    decodeOrThrow(validationErrorResponseSchema)({
+      success: false,
+      message,
+      code: 'VALIDATION_ERROR',
+      errors: [{ field: path, message }],
+    }),
+    400
+  )
+
 /**
  * Validate request body against a Zod schema
  *
- * Returns validated data on success, or a formatted error response.
+ * Returns validated data on success, or a formatted error response. A strict
+ * contract (`strictKeys`) is told its unknown name before any value is judged.
  *
  * @param c - Hono context
  * @param schema - Zod schema to validate against
@@ -76,6 +90,8 @@ export async function validateRequest<S extends Schema.Top>(
 ): Promise<ValidationResult<S['Type']>> {
   try {
     const rawBody = await c.req.json()
+    const unknown = unknownNameIn(schema)(rawBody)
+    if (unknown !== undefined) return { success: false, response: unknownNameResponse(c, unknown) }
     return { success: true, data: decodeOrThrow(schema)(rawBody) }
   } catch (error) {
     if (Schema.isSchemaError(error)) {

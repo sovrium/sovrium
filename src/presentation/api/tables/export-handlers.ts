@@ -61,6 +61,8 @@ function parseExportQuery(c: Context): {
   readonly filter: ReturnType<typeof buildExportFilter>
   readonly format: string
   readonly visibleFields: readonly string[] | undefined
+  /** The organisation staff keep the file to, as the records list takes it. */
+  readonly organization: string | undefined
 } {
   const recordIds = recordIdsOf(c.req.query('recordIds'))
   const filter = buildExportFilter(
@@ -71,7 +73,7 @@ function parseExportQuery(c: Context): {
   const format = c.req.query('format') ?? 'csv'
   const fieldsParam = c.req.query('fields')
   const visibleFields = fieldsParam ? fieldsParam.split(',').map((f) => f.trim()) : undefined
-  return { filter, format, visibleFields }
+  return { filter, format, visibleFields, organization: c.req.query('organization') }
 }
 
 /** The downloaded file: its body, type and the name it is offered under. */
@@ -99,7 +101,7 @@ const exportResponse = (c: Context, app: App) =>
     const { session, tableName, userRole, userGroups } = getTableContext(c)
     const table = app.tables?.find((t) => t.name === tableName)
     if (table === undefined) return notFound(c)
-    const { filter, format, visibleFields } = parseExportQuery(c)
+    const { filter, format, visibleFields, organization } = parseExportQuery(c)
     const read = yield* readExportRows({
       c,
       app,
@@ -113,6 +115,7 @@ const exportResponse = (c: Context, app: App) =>
       },
       filter,
       visibleFields,
+      organization,
       overBound: exportParameterRefusal((parameter) => c.req.query(parameter)),
     })
     if (read instanceof Response) return read

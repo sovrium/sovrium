@@ -6,7 +6,9 @@
  */
 
 import { Context, Data } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { StoredToolCall } from '@/domain/models/app/agents/stored-tool-call-service'
+import type { WithheldConversations } from '@/domain/models/app/agents/withheld-conversation-service'
 import type { Effect } from 'effect'
 
 /**
@@ -110,7 +112,7 @@ export interface AiMemoryConversationSummary {
  */
 export class AiMemoryRepository extends Context.Service<
   AiMemoryRepository,
-  {
+  WithinOrganization<{
     /**
      * Persist a completed user/assistant exchange. Upserts the conversation
      * row for `(userId, sessionId)` — creating it (and auto-deriving a title
@@ -176,11 +178,13 @@ export class AiMemoryRepository extends Context.Service<
      * List the conversation threads owned by `userId`, most-recently-updated
      * first, narrowed to one agent's threads when `agentName` is given, one
      * page at a time (`limit`, `offset`). `total` counts every matching thread.
+     * A thread `withheld` names is neither listed nor counted.
      * Scoped per-user so a caller never sees another user's threads.
      */
     readonly listConversations: (input: {
       readonly userId: string
       readonly agentName?: string
+      readonly withheld?: WithheldConversations | undefined
       readonly limit: number
       readonly offset: number
     }) => Effect.Effect<
@@ -190,6 +194,13 @@ export class AiMemoryRepository extends Context.Service<
       },
       AiMemoryDatabaseError
     >
+    /**
+     * The agents a `computer.*` call was made with in one of `userId`'s threads,
+     * whatever tools they hold today.
+     */
+    readonly listAgentsThatReadFiles: (input: {
+      readonly userId: string
+    }) => Effect.Effect<ReadonlyArray<string>, AiMemoryDatabaseError>
     /**
      * Delete a conversation (and, by ON DELETE CASCADE, all its messages) for
      * a `(userId, sessionId)` pair. Answers whether a thread was removed:
@@ -216,5 +227,5 @@ export class AiMemoryRepository extends Context.Service<
       readonly userId: string
       readonly maxAgeDays: number
     }) => Effect.Effect<number, AiMemoryDatabaseError>
-  }
+  }>
 >()('AiMemoryRepository') {}

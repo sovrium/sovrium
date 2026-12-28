@@ -34,6 +34,7 @@ agents:
 - `computer.write`, `computer.move`, `computer.copy`, `computer.open` and `computer.clipboard` always wait for a person's approval, whatever `approval.mode` says. The agent carries on meanwhile; an approval runs that one call.
 - A call naming a folder outside `tools.computer.folders` is refused as a tool error, unread. A path leaving its folder fails `path_refused`; an unbound folder answers `folder_not_bound`. The run goes on.
 - Refused at start: a computer tool on an agent people other than admins can chat with. Set `permissions.trigger` to `[admin]`, or `none`.
+- With `auth.passkeys.requireForAdmin` on, such an agent answers an admin only from a passkey session. To a password session or an API key it does not exist (`404`); she can still read and reject the calls it holds.
 - `computer.search` finds files by name, at most 50 results with the true total; it never reads what they hold.
 - Refused at start: `computer.read` or `computer.search` beside `email.send`, `http.request`, `browser.use`, `file.upload`, `auth.createUser` or `code.runTypescript` that does not wait. List that action in `approval.required`. Beside an MCP server, set `approval: { mode: all }`.
 - A read hands the model at most 100,000 characters: past that, the start of the text, marked as cut.

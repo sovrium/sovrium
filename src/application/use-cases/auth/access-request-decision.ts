@@ -29,6 +29,7 @@ import { findUserEmailById } from '@/application/use-cases/auth/find-user-email'
 import {
   accessRequestExpired,
   accessRequestPolicyOf,
+  administersAccessRequests,
   decidesOwnRequest,
   isAccessRequestApprover,
   type AccessRequestPolicy,
@@ -79,7 +80,7 @@ export const decideAccessRequest = Effect.fn('auth.decide-access-request')(funct
     policy !== undefined &&
     caller.credential === 'session' &&
     !caller.impersonated &&
-    isAccessRequestApprover(policy, caller.role, app)
+    administersAccessRequests(policy, caller, app)
   if (!mayDecide) return NOT_FOUND
   const found = yield* pendingRequest(input.id)
   if ('status' in found) return found

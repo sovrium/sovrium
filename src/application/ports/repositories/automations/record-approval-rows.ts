@@ -20,6 +20,9 @@ export interface RecordReference {
 /** One request raised on a record, as the record's approvals list reads it. */
 export interface RecordApprovalListRow {
   readonly id: string
+  /** The run that raised it, and when that run started: its message is judged by them. */
+  readonly runId: string | null
+  readonly runStartedAt: Date | null
   readonly automationName: string
   readonly status: string
   readonly recordLock: boolean

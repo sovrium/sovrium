@@ -61,6 +61,12 @@ export const FILTER_BAR_REMOVE_CLASSES = computePartButtonClasses({
  */
 export const FILTER_BAR_ADD_CLASSES = computePartButtonClasses({ variant: 'outline' })
 
+/**
+ * A bar opening with the choice of an organisation dissolves into its toolbar on
+ * a phone: the choice then takes a line, and the controls after it share the next.
+ */
+export const FILTER_BAR_ORGANIZATION_BAR_CLASSES = 'max-sm:contents'
+
 /** The anchor the builder's popover hangs from. */
 export const FILTER_BAR_ANCHOR_CLASSES = 'relative inline-flex'
 

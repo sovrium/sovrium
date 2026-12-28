@@ -40,10 +40,12 @@ import {
   buildAdminOrganisationGraph,
   type AdminOrganisationGraphServices,
 } from '@/application/use-cases/admin/organisation-graph'
+import { wholeAppIsWithheld } from '@/application/use-cases/admin/whole-app-read'
 import { isCapabilityMet } from '@/domain/models/app/pages/page-requires'
 import { DETAIL_SEPARATOR, EMPTY_CELL, measured, unread } from './attention-cells'
 import type { Cell, Sourced } from './attention-cells'
 import type { ConsoleLanguage } from './operator-language'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { AdminOrganisationGraphResponse } from '@/domain/models/api/admin/organisation/graph'
 import type { App } from '@/domain/models/app'
 import type { PageCapability } from '@/domain/models/app/pages/requires'
@@ -123,11 +125,14 @@ export const findingsCell = (
  * findings list (a lost membership read hides the single-bridge finding
  * outright), so that count is not passed off as measured: the cell falls back
  * to the zero and names itself, exactly as every other unread cell does.
+ *
+ * A key naming one organisation is refused the graph, which tells of the whole
+ * app: nothing is read for it, and the cell names itself the same way.
  */
 export const findingsBlock = (
   app: App,
   language: ConsoleLanguage = 'en'
-): Effect.Effect<Sourced<Cell>, never, AdminOrganisationGraphServices> => {
+): Effect.Effect<Sourced<Cell>, never, AdminOrganisationGraphServices | OrganizationBoundary> => {
   const read: Effect.Effect<
     Sourced<Cell>,
     never,
@@ -139,5 +144,9 @@ export const findingsBlock = (
           : measured(findingsCell(graph, language))
       )
     : Effect.succeed(measured(EMPTY_CELL))
-  return read.pipe(Effect.withSpan('admin.attention-findings'))
+  return Effect.flatMap(wholeAppIsWithheld, (withheld) =>
+    withheld && servesOrganisationPage(app)
+      ? Effect.succeed(unread(EMPTY_CELL, FINDINGS_SOURCE))
+      : read
+  ).pipe(Effect.withSpan('admin.attention-findings'))
 }

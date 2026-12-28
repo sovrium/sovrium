@@ -18,6 +18,7 @@
  */
 
 import { Effect } from 'effect'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import {
   readDuplicateChildren,
   readDuplicateSource,
@@ -25,6 +26,7 @@ import {
   type DuplicateCaller,
   type DuplicateChildSource,
 } from '@/application/use-cases/tables/record-duplicate-programs'
+import { validateRecordCreation } from '@/application/use-cases/tables/record-rules'
 import { ChildRecordWriteError } from '@/application/use-cases/tables/record-with-children-write'
 import {
   duplicateRecordRequestSchema,
@@ -48,10 +50,9 @@ import {
   toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
 import { limitAnonymousCreate } from './anonymous-create-rate-limit'
-import { validateRecordCreation } from './record-rules'
+import { getLinkReader } from './link-reader'
 import { withWebhookReceipt } from './record-webhook-receipt'
 import { checkCreateGate, checkCreatePredicate } from './record-write-gates'
-import { getLinkReader } from './relationship-rules'
 import { guardForTable, type RowLevelGuardContext } from './row-level-guard'
 import {
   buildListFilter,
@@ -64,9 +65,7 @@ import {
   maskUnreadableUniqueConflictOn,
 } from './unique-conflict-mask'
 import { formatValidationError, provideValidationContext } from './validation'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type { StorageService } from '@/application/ports/services/storage-service'
+import type { AttachmentReferenceRequirements } from '@/application/use-cases/buckets/validate-attachment-references'
 import type { App, Table } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -183,11 +182,7 @@ const validatedPayload = (
     readonly fields: Readonly<Record<string, unknown>>
   }
 ) =>
-  Effect.gen(function* (): Effect.fn.Return<
-    Validated,
-    never,
-    StorageService | AuthRepository | DataSourceRepository
-  > {
+  Effect.gen(function* (): Effect.fn.Return<Validated, never, AttachmentReferenceRequirements> {
     const { access, admitted } = input
     const validated = yield* Effect.result(
       validateRecordCreation({ ...input.fields }).pipe(
@@ -331,5 +326,7 @@ export async function handleDuplicateRecord(c: Context, app: App) {
   if (limited) return limited
   const parsed = await readBody(c)
   if (!parsed.ok) return parsed.response
-  return runHandlerEffect(c, answerFailures(c, duplicateResponse(c, app, parsed.body)))
+  // An inline attachment stored for a copy, or a child row, that was not written is removed.
+  const copied = removingFilesOfRefusedWrite(duplicateResponse(c, app, parsed.body))
+  return runHandlerEffect(c, answerFailures(c, copied))
 }

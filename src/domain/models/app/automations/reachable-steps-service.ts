@@ -7,6 +7,7 @@
 
 import { Chunk, HashSet } from 'effect'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { mapPrograms } from './program-props-service'
 
 /**
  * The steps an automation, or an action template, can run: the one reading
@@ -25,7 +26,10 @@ import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
  * A name the app does not declare is skipped. Each automation is entered once
  * per walk, and each template once per set of variables, never twice on one
  * chain: a cycle of references ends. Every step comes with the templates and
- * automations the walk went through to reach it, outermost first.
+ * automations the walk went through to reach it, outermost first, and says
+ * whether a loop or a branch runs it. The program a step holds is given as
+ * written, with the variables it may read beside it: whoever judges it sees the
+ * author's own text apart from what fills it (`program-props-service`).
  *
  * Runs over the config as written or as decoded (a `$ref` step is read by its
  * `$ref` key either way). Pure.
@@ -39,10 +43,20 @@ export interface StepOwner {
   readonly name: string
 }
 
+/** The template a step was written in, and the variables it runs with there. */
+export interface StepScope {
+  readonly action: string
+  readonly vars: Readonly<Record<string, unknown>>
+}
+
 /** One step a walk reached, and what it went through: empty for the root's own steps. */
 export interface ReachedStep {
   readonly step: RawRecord
   readonly through: readonly StepOwner[]
+  /** Whether it runs inside a loop or a branch. */
+  readonly nested: boolean
+  /** The template it was written in, if any. */
+  readonly scope: StepScope | undefined
 }
 
 /** What a step hands control to, when it hands it to anything. */
@@ -158,6 +172,8 @@ interface Position {
   readonly index: Index
   readonly trail: Trail | undefined
   readonly chain: HashSet.HashSet<string>
+  readonly nested: boolean
+  readonly scope: StepScope | undefined
 }
 
 /** The owners of a trail, outermost first. */
@@ -166,14 +182,18 @@ const throughOf = (trail: Trail | undefined): readonly StepOwner[] =>
 
 const varsOf = (value: unknown): Readonly<Record<string, unknown>> => (isRecord(value) ? value : {})
 
-/** A stable key for a template entered with a set of variables. */
-const templateKey = (name: string, vars: Readonly<Record<string, unknown>>): string => {
+/** A stable key for a template entered with a set of variables, from a loop or a branch or not. */
+const templateKey = (
+  name: string,
+  vars: Readonly<Record<string, unknown>>,
+  nested: boolean
+): string => {
   const entries = Object.entries(vars).toSorted(([a], [b]) => a.localeCompare(b))
-  return `template:${name}:${JSON.stringify(entries)}`
+  return `template:${name}:${JSON.stringify(entries)}${nested ? ':nested' : ''}`
 }
 
 const enter = (position: Position, owner: StepOwner): Position => ({
-  index: position.index,
+  ...position,
   trail: { owner, outer: position.trail },
   chain: HashSet.add(position.chain, `${owner.kind}:${owner.name}`),
 })
@@ -183,8 +203,17 @@ const record = (walk: Walk, key: string): Walk => ({
   found: walk.found,
 })
 
+/** Every step of one tree, in reading order, those a step holds as steps of a loop or a branch. */
 function walkTree(value: unknown, position: Position, walk: Walk): Walk {
-  return inlineStepsOf(value).reduce((state, step) => visitStep(step, position, state), walk)
+  if (Array.isArray(value)) {
+    return value.reduce<Walk>((state, item) => walkTree(item, position, state), walk)
+  }
+  if (!isRecord(value)) return walk
+  const within: Position = { ...position, nested: true }
+  return nestedStepListsOf(value).reduce<Walk>(
+    (state, list) => walkTree(list, within, state),
+    visitStep(value, position, walk)
+  )
 }
 
 /** How a template is run: with which variables, and under which step name (a run keeps the caller's). */
@@ -194,10 +223,22 @@ interface TemplateRun {
   readonly stepName?: unknown
 }
 
+/** The action of a template with its variables written in, except in the programs it holds. */
+const templateBody = ({ template, vars }: TemplateRun): RawRecord | undefined => {
+  const { action } = template
+  if (!isRecord(action)) return undefined
+  // Behind a function, which the substitution takes for a value.
+  const apart = mapPrograms(action, (program) => () => program)
+  const body = substituteVars(apart, vars) as RawRecord
+  return mapPrograms(body, (program) => (typeof program === 'function' ? program() : program))
+}
+
 /** The steps of a template run. */
-function expandTemplate(run: TemplateRun, position: Position, walk: Walk): Walk {
-  const body = substituteVars(run.template['action'], run.vars)
-  if (!isRecord(body)) return walk
+function expandTemplate(run: TemplateRun, from: Position, walk: Walk): Walk {
+  const body = templateBody(run)
+  if (body === undefined) return walk
+  const scope: StepScope = { action: String(run.template['name']), vars: run.vars }
+  const position: Position = { ...from, scope }
   const named = run.stepName === undefined ? body : { ...body, name: run.stepName }
   if (typeof named['$ref'] !== 'string') return walkTree(named, position, walk)
   // A template whose action runs another template: the variables carry on.
@@ -208,7 +249,7 @@ function enterTemplate(step: RawRecord, name: string, position: Position, walk: 
   const template = position.index.templates.get(name)
   if (template === undefined || HashSet.has(position.chain, `template:${name}`)) return walk
   const vars = { ...varsOf(template['variables']), ...varsOf(step['$vars']) }
-  const key = templateKey(name, vars)
+  const key = templateKey(name, vars, position.nested)
   if (HashSet.has(walk.entered, key)) return walk
   return expandTemplate(
     { template, vars, stepName: step['name'] },
@@ -223,7 +264,8 @@ function enterAutomation(name: string, position: Position, walk: Walk): Walk {
   if (automation === undefined || HashSet.has(walk.entered, key)) return walk
   return walkTree(
     automation['actions'],
-    enter(position, { kind: 'automation', name }),
+    // A called automation is a run of its own: none of its steps sits in the caller's loops.
+    { ...enter(position, { kind: 'automation', name }), nested: false, scope: undefined },
     record(walk, key)
   )
 }
@@ -233,7 +275,12 @@ function visitStep(step: RawRecord, position: Position, walk: Walk): Walk {
   if (reference?.kind === 'template') return enterTemplate(step, reference.name, position, walk)
   const found: Walk = {
     entered: walk.entered,
-    found: Chunk.append(walk.found, { step, through: throughOf(position.trail) }),
+    found: Chunk.append(walk.found, {
+      step,
+      through: throughOf(position.trail),
+      nested: position.nested,
+      scope: position.scope,
+    }),
   }
   if (reference === undefined) return found
   if (reference.kind === 'automation') return enterAutomation(reference.name, position, found)
@@ -250,10 +297,11 @@ export const stepWalkerOf = (app: unknown): StepWalker => {
     templates: byName(listOf(config, 'actions')),
     automations: byName(listOf(config, 'automations')),
   }
+  const outermost = { index, trail: undefined, nested: false, scope: undefined }
   return {
     fromAutomation: (automation) => {
       const self = `automation:${String(automation['name'])}`
-      const start: Position = { index, trail: undefined, chain: HashSet.make(self) }
+      const start: Position = { ...outermost, chain: HashSet.make(self) }
       const walk = walkTree(automation['actions'], start, {
         entered: HashSet.make(self),
         found: Chunk.empty(),
@@ -263,13 +311,9 @@ export const stepWalkerOf = (app: unknown): StepWalker => {
     fromTemplate: (template, vars) => {
       const name = String(template['name'])
       const values = vars ?? varsOf(template['variables'])
-      const start: Position = {
-        index,
-        trail: undefined,
-        chain: HashSet.make(`template:${name}`),
-      }
+      const start: Position = { ...outermost, chain: HashSet.make(`template:${name}`) }
       const walk = expandTemplate({ template, vars: values }, start, {
-        entered: HashSet.make(templateKey(name, values)),
+        entered: HashSet.make(templateKey(name, values, false)),
         found: Chunk.empty(),
       })
       return Chunk.toReadonlyArray(walk.found)

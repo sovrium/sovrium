@@ -38,6 +38,7 @@
 import { SQL } from 'bun'
 import { Effect } from 'effect'
 import { SchemaInitializationError } from '@/domain/errors/schema-initialization-error'
+import { belongsToOrganizations } from '@/domain/models/app/auth/organizations-service'
 import {
   freezingTablesOf,
   lockingTablesOf,
@@ -131,7 +132,8 @@ interface LockedTable {
 /**
  * The app tables a locking request names, as declared (an unknown name is
  * skipped), each with what its lock enforces: a record lock, a freeze of the
- * whole table, or both.
+ * whole table, or both; and whether a freeze holds the records of one
+ * organisation alone (`auth.organizations`, on a table not shared).
  */
 export const lockedTablesOf = (app: App): readonly LockedTable[] => {
   const tables = app.tables ?? []
@@ -141,7 +143,16 @@ export const lockedTablesOf = (app: App): readonly LockedTable[] => {
     const table = tables.find((candidate) => candidate.name === name)
     return table === undefined
       ? []
-      : [{ table, kinds: { record: recordLocked.has(name), table: frozen.has(name) } }]
+      : [
+          {
+            table,
+            kinds: {
+              record: recordLocked.has(name),
+              table: frozen.has(name),
+              ...(belongsToOrganizations(app, name) ? { owned: true } : {}),
+            },
+          },
+        ]
   })
 }
 
@@ -157,7 +168,12 @@ interface LockedLinkTable {
  * frozen record is a write to it, whichever side's field it is made on.
  */
 export const lockedLinkTablesOf = (app: App): readonly LockedLinkTable[] => {
-  const locked = new Map(lockedTablesOf(app).map(({ table, kinds }) => [table.name, kinds]))
+  const locked = new Map(
+    lockedTablesOf(app).map(({ table, kinds }) => [
+      table.name,
+      { kinds, ...(kinds.owned === true ? { owner: getPhysicalTableName(table) } : {}) },
+    ])
+  )
   if (locked.size === 0) return []
   const links = (app.tables ?? []).flatMap((table) =>
     table.fields.filter(isManyToManyRelationship).flatMap((field) => {
@@ -166,8 +182,8 @@ export const lockedLinkTablesOf = (app: App): readonly LockedLinkTable[] => {
         { tableName: table.name, column: sourceColumn },
         { tableName: field.relatedTable, column: relatedColumn },
       ].flatMap(({ tableName, column }) => {
-        const kinds = locked.get(tableName)
-        return kinds === undefined ? [] : [{ tableName, column, kinds }]
+        const lock = locked.get(tableName)
+        return lock === undefined ? [] : [{ tableName, column, ...lock }]
       })
       return ends.length === 0 ? [] : [{ relation: generateJunctionTableName(table, field), ends }]
     })

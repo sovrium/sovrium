@@ -15,7 +15,8 @@
  * beside Allow to the library's `POST /api/auth/oauth2/consent`. The library
  * writes the consent and answers the code; once it has, and before the answer
  * leaves, the choice is recorded on that consent. An account the AI tools let
- * change nothing is recorded `read` whatever was posted, and so is a post with
+ * change nothing (in the organisation the consent names, in an app serving
+ * several) is recorded `read` whatever was posted, and so is a post with
  * no choice or one the rule does not know (a tab opened before the screen
  * asked, or the library's endpoint called by hand): only `full` itself widens.
  * A choice that cannot be recorded never leaves a
@@ -37,11 +38,13 @@
  */
 
 import { Effect } from 'effect'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { recordConsentAnswer } from '@/application/use-cases/auth/ai-client-trail'
 import {
   endUnrecordedOAuthConnection,
   recordOAuthConnectionAccess,
 } from '@/application/use-cases/auth/oauth-connections'
+import { reachOfApproval } from '@/application/use-cases/auth/program-approval'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { chosenConnectionAccess } from '@/domain/models/app/auth/oauth-connection-access-service'
@@ -77,6 +80,8 @@ interface ConsentPost {
   readonly accept: boolean
   readonly clientId: string | undefined
   readonly access: unknown
+  /** The organisation named beside Allow, which the library's answer has judged. */
+  readonly organizationId: string | undefined
 }
 
 /** The fields of a posted body, JSON or form-encoded; empty when it is neither. */
@@ -93,7 +98,9 @@ const readConsentPost = async (request: Request): Promise<ConsentPost> => {
   const query = typeof fields['oauth_query'] === 'string' ? fields['oauth_query'] : ''
   const clientId = new URLSearchParams(query).get('client_id') ?? undefined
   // Exactly the library's own test: a boolean `true` (a string is refused there).
-  return { accept: fields['accept'] === true, clientId, access: fields['access'] }
+  const { organization } = fields
+  const organizationId = typeof organization === 'string' ? organization : undefined
+  return { accept: fields['accept'] === true, clientId, access: fields['access'], organizationId }
 }
 
 /**
@@ -110,9 +117,18 @@ const recordChoice = (
 ) =>
   Effect.gen(function* () {
     const role = yield* getUserRole(userId, app)
-    const changesNothing = yield* aiChangesNothingFor(judge, { userId, role })
+    // Judged where the client will work, not where the person happens to be.
+    const reach = yield* reachOfApproval(app, userId, post.organizationId)
+    const changesNothing = yield* aiChangesNothingFor(judge, { userId, role }).pipe(
+      withinReach(reach)
+    )
     const access = chosenConnectionAccess(post.access, changesNothing)
-    yield* recordOAuthConnectionAccess({ userId, clientId: post.clientId, access })
+    yield* recordOAuthConnectionAccess({
+      userId,
+      clientId: post.clientId,
+      access,
+      organizationId: post.organizationId,
+    })
     // The Allow on the trail, once its access is recorded, so the entry says what it gave.
     if (post.answeredCode) {
       yield* recordConsentAnswer({ userId, clientId: post.clientId, allowed: true, access })

@@ -32,7 +32,12 @@ export const AUTOMATION_ERASURE_COVERAGE: Readonly<Record<string, ErasureCoverag
       "An execution record of a workspace automation, not the user's content. " +
       "`ON DELETE SET NULL` is the schema's documented intent — NULL is the " +
       '"system-triggered" sentinel, so a shed run reads as system-triggered rather ' +
-      'than as a dangling id.',
+      'than as a dangling id. The column is filled only for a run started by hand; ' +
+      'every other person a run names is in what its trigger handed it, and those ' +
+      'values are emptied apart (`account-purge-run-people.ts`). The retry of a run ' +
+      'started from no organisation also keeps who started the first one, inside its ' +
+      'trigger data where no foreign key reaches: the erasure removes that id ' +
+      '(`account-purge-run-starter.ts`), and the next retry reads no record.',
   },
   'system.automation_pauses': {
     verdict: 'shed',
@@ -47,7 +52,10 @@ export const AUTOMATION_ERASURE_COVERAGE: Readonly<Record<string, ErasureCoverag
     reason:
       'An approval decision on a workspace automation run. `ON DELETE SET NULL` ' +
       "sheds both stamps; deleting the request would erase another approver's " +
-      'decision and unblock a run nobody re-approved.',
+      'decision and unblock a run nobody re-approved. A call the person asked an ' +
+      'agent for is emptied, and closed if it still waits; her address among the ' +
+      'approvers of any request becomes `deleted account` ' +
+      '(`account-purge-held-calls.ts`).',
   },
   'system.automation_approval_votes': {
     verdict: 'shed',

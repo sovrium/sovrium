@@ -38,9 +38,10 @@ import { AdminReadHost } from '@/application/ports/services/admin-read-host'
 import { ServerOrigin } from '@/application/ports/services/server-origin'
 import { isAdminReadText } from '@/application/use-cases/admin/admin-read-operation'
 import {
-  ADMIN_READ_OPERATIONS,
   adminReadToolNames,
+  servedAdminReads,
 } from '@/application/use-cases/admin/admin-read-registry'
+import { isOfWholeApp, wholeAppIsWithheld } from '@/application/use-cases/admin/whole-app-read'
 import {
   adminReadToolName,
   findAdminReadToolCollision,
@@ -48,14 +49,14 @@ import {
 import { logError } from '@/infrastructure/logging/logger'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
 import { isAdminTierCaller } from '@/presentation/api/mcp/caller-tier'
-import { toolFailure, toolSuccess, type McpToolResult } from './tool-call-helpers'
+import { toolFailure, toolNotFound, toolSuccess, type McpToolResult } from './tool-call-helpers'
 import type { AdminReadHostFactory } from '@/application/ports/services/admin-read-host'
 import type {
   AdminReadOperation,
   AdminReadResult,
 } from '@/application/use-cases/admin/admin-read-operation'
 import type { App } from '@/domain/models/app'
-import type { DomainContext } from '@/infrastructure/logging/request-effect'
+import type { RequestContext } from '@/infrastructure/logging/request-effect'
 import type { McpCaller } from '@/presentation/api/mcp/auth'
 import type { CompiledTool } from '@/presentation/api/mcp/tool-compiler'
 
@@ -69,12 +70,12 @@ import type { CompiledTool } from '@/presentation/api/mcp/tool-compiler'
  * admin-only.
  */
 export const compileAdminReadTools = (input: {
-  readonly appName: string
+  readonly app: Pick<App, 'name' | 'auth'>
   readonly exposeInternals: boolean
 }): ReadonlyArray<CompiledTool> => {
   if (!input.exposeInternals) return []
-  return ADMIN_READ_OPERATIONS.map((operation) => ({
-    name: adminReadToolName(input.appName, operation.tool.suffix),
+  return servedAdminReads(input.app).map((operation) => ({
+    name: adminReadToolName(input.app.name, operation.tool.suffix),
     description: operation.tool.description,
     inputSchema: operation.tool.inputSchema,
     annotations: {
@@ -96,7 +97,7 @@ export interface AdminReadCallInput {
   readonly args: Record<string, unknown>
   readonly app: App
   readonly exposeInternals: boolean
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
   /** Builds the read's host — supplied by the composition root with the mount. */
   readonly makeAdminReadHost: AdminReadHostFactory
 }
@@ -118,6 +119,11 @@ export const handleAdminReadToolCall = async (
       -32_603,
       `Tool ${adminReadToolName(input.app.name, operation.tool.suffix)} is admin-only`
     )
+  }
+  // Not offered to a caller held to one organisation, so answered as a tool the
+  // server does not have.
+  if (isOfWholeApp(operation) && (await runOnDomain(input.domainContext, wholeAppIsWithheld))) {
+    return toolNotFound(adminReadToolName(input.app.name, operation.tool.suffix))
   }
   // The tool's arguments, projected onto the parameters the route reads — the
   // same allow-list, so a key the route never sees never reaches the decoder.
@@ -215,7 +221,7 @@ export const assertNoAdminReadToolCollision = (
 ): void => {
   const collision = findAdminReadToolCollision(
     app.name,
-    adminReadToolNames(app.name),
+    adminReadToolNames(app),
     userTools.map((tool) => tool.name),
     (app.tables ?? []).map((table) => table.name)
   )

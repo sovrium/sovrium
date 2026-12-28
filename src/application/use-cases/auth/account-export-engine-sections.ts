@@ -21,7 +21,10 @@ import { AccountRepository } from '@/application/ports/repositories/auth/account
 import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { unloggedColumnsOf } from '@/domain/models/app/tables/activity-change-service'
 import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
-import type { AccountEngineRows } from '@/application/ports/repositories/auth/account-engine-rows'
+import type {
+  AccountEngineRows,
+  FilesLeftBehind,
+} from '@/application/ports/repositories/auth/account-engine-rows'
 import type {
   AccountExportActivity,
   AccountExportComment,
@@ -145,14 +148,15 @@ export const shapeEngineSections = (
   ),
 })
 
-/** Gather and shape the caller's engine sections. */
+/** Gather and shape the caller's engine sections, without the files `leftBehind` tells are not hers. */
 export const loadEngineSectionsExport = Effect.fn('account.load-engine-sections-export')(function* (
   userId: string,
-  tables: ExportTables
+  tables: ExportTables,
+  leftBehind?: FilesLeftBehind
 ) {
   const repo = yield* AccountRepository
   // Her stored address matches the invitations sent to her; it is never output here.
   const address = (yield* repo.loadProfile(userId))?.email ?? ''
-  const rows = yield* repo.loadEngineRows(userId, address)
+  const rows = yield* repo.loadEngineRows(userId, address, leftBehind)
   return shapeEngineSections(rows, tables)
 })

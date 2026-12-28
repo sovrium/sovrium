@@ -6,11 +6,13 @@
  */
 
 import { Effect } from 'effect'
+import { aboutPeopleOfOneOrganization } from '@/application/use-cases/admin/overview-of-one-organization'
 import { listConnectionUsers } from '@/application/use-cases/connections/connection-row-actions'
 import { getUserRole, getUserRoles } from '@/application/use-cases/tables/user-role'
 import { connectionUsersResponseSchema } from '@/domain/models/api/connections'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { logError } from '@/infrastructure/logging/logger'
+import { callerAdministers } from '@/presentation/api/runtime/administrator-door'
 import { notFound, requireSession } from '@/presentation/api/runtime/auth-helpers'
 import {
   answerFailures,
@@ -38,6 +40,8 @@ import type { Context } from 'hono'
  *     leak the existence of the connection to non-admins, so the
  *     response is identical to "connection not found").
  * Closes [internal ref] from the C-4 audit (was previously 403).
+ *   - An admin whose session no passkey opened, where the app requires one of
+ *     its admins → the same 404 (`callerAdministers`).
  *
  * Response filtering:
  *   - Admin users are excluded from the returned list. Per-user-scope
@@ -46,6 +50,8 @@ import type { Context } from 'hono'
  *     "auth-only" artifact (e.g. created by the test seeder before
  *     role promotion) and should not appear in the connected-users
  *     roster.
+ *   - A key naming one customer organisation is told of its people alone, as
+ *     on the connection's page of the console.
  */
 interface ConnectionDef {
   readonly name: string
@@ -118,7 +124,7 @@ export function handleListUsers(c: Context, app: App): Promise<Response> {
         // of the connection's `scope` (per-user roster is sensitive even for
         // user-scope connections — a member should not enumerate peers).
         const role = yield* getUserRole(session.userId, app)
-        if (!isAdminEquivalent(role, app)) return notFound(c, 'Connection not found')
+        if (!callerAdministers(c, role, app)) return notFound(c, 'Connection not found')
 
         // [internal ref]: only OAuth2 connections have per-user token rows. Returning
         // `{users: []}` for apiKey/basic/bearer is misleading — it looks like
@@ -139,7 +145,8 @@ export function handleListUsers(c: Context, app: App): Promise<Response> {
           logError('[connections] list users failed', result.failure)
           return connectionError(c, 500, 'list_users_failed')
         }
-        const memberEntries = yield* dropAdminUsers(app, result.success)
+        const hers = yield* aboutPeopleOfOneOrganization(result.success)
+        const memberEntries = yield* dropAdminUsers(app, hers)
         const users = memberEntries.map((entry) => ({
           userId: entry.userId,
           status: deriveAdminStatus(entry.expiresAt),

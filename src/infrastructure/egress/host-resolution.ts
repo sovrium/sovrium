@@ -172,14 +172,47 @@ export const egressProxyOption = (
     : { proxy: { url: route.proxy.href, respectNoProxy: false } }
 }
 
+/** The proxy the `*_proxy` variables send `url` through, as written, or `undefined`. */
+const environmentProxy = (url: URL, env: ProxyEnv): string | undefined => {
+  const scheme = url.protocol === 'http:' ? 'http_proxy' : 'https_proxy'
+  const proxy = proxyVar(env, scheme) ?? proxyVar(env, 'all_proxy')
+  return isExempted(env, bareHost(url.hostname).toLowerCase()) ? undefined : proxy
+}
+
 /** Whether a request to `url` leaves through an outbound proxy rather than directly. @public */
 export const isProxied = (url: URL, env: ProxyEnv): boolean => {
   const declared = declaredProxyRoute(url, env)
   if (declared !== undefined) return declared.kind === 'declared'
-  const scheme = url.protocol === 'http:' ? 'http_proxy' : 'https_proxy'
-  const proxy = proxyVar(env, scheme) ?? proxyVar(env, 'all_proxy')
-  return proxy !== undefined && !isExempted(env, bareHost(url.hostname).toLowerCase())
+  return environmentProxy(url, env) !== undefined
 }
+
+/** A `*_proxy` value as an address: a bare `host:port` is an `http` proxy, as curl reads it. */
+const proxyAddress = (raw: string): URL | null =>
+  URL.parse(raw.includes('://') ? raw.trim() : `http://${raw.trim()}`)
+
+const isHttpProxy = (raw: string): boolean => /^https?:$/.test(proxyAddress(raw)?.protocol ?? '')
+
+/**
+ * The proxy a connection to `url` leaves through, for a caller that opens the
+ * connection itself, or `undefined` when it goes straight there. The same
+ * reading as {@link isProxied}.
+ */
+export const outboundProxy = (url: URL, env: ProxyEnv = process.env): URL | undefined => {
+  const declared = declaredProxyRoute(url, env)
+  if (declared !== undefined) return declared.kind === 'declared' ? declared.proxy : undefined
+  const raw = environmentProxy(url, env)
+  return raw === undefined ? undefined : (proxyAddress(raw) ?? undefined)
+}
+
+/**
+ * Whether every proxy the environment names is an HTTP one, which a
+ * caller of {@link outboundProxy} can go through (a SOCKS proxy is not).
+ */
+export const hasOnlyHttpProxies = (env: ProxyEnv = process.env): boolean =>
+  declaredEgressProxy(env) !== undefined ||
+  ['http_proxy', 'https_proxy', 'all_proxy']
+    .map((name) => proxyVar(env, name))
+    .every((raw) => raw === undefined || isHttpProxy(raw))
 
 /** Whether the global private-outbound lift applies: never to a caller asking for listed hosts only. */
 const isLifted = (rule: { readonly listedPrivateHostsOnly?: boolean }): boolean =>

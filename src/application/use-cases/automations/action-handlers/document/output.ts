@@ -29,6 +29,7 @@ import { authoredKeyRefusal } from './output-key-refusal'
 import { firstFreeSuffix } from './output-suffix'
 import type { StepRequirements } from '../../run/types'
 import type { ActionRunContext, AutomationContext } from '../shared'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 import type { DocumentResult } from '@/domain/models/app/automations/actions/document/shared'
 
@@ -50,10 +51,9 @@ import type { DocumentResult } from '@/domain/models/app/automations/actions/doc
  *
  * `ifExists` decides a taken key: `overwrite` (default) | `suffix` (up to
  * `name-1000.ext`) | `skip` (and, with `attachTo`, attach the file already
- * there under the attachment-reference rule: a run acting for nobody attaches
- * only a file it wrote itself) | `fail`. `overwrite` and `skip` only take a file THIS automation
- * generated: a person's upload, or another automation's file, fails the step
- * and is kept. Every write records the automation that generated it.
+ * there under the attachment-reference rule: a run acting for nobody attaches only a file it wrote
+ * itself) | `fail`. `overwrite` and `skip` only take a file THIS automation generated: another one's
+ * fails the step and is kept. Every write records the automation that generated it.
  */
 
 /** What a generator produced, before it is written. */
@@ -185,7 +185,9 @@ interface Existing {
 }
 
 /** The object already at `key`, in any bucket, or `undefined`. */
-const existingAt = (key: string): Effect.Effect<Existing | undefined, never, StorageService> =>
+const existingAt = (
+  key: string
+): Effect.Effect<Existing | undefined, never, StorageService | OrganizationBoundary> =>
   StorageService.use((storage) =>
     storageReadOrUndefined(storage.getMetadata(key, UNATTRIBUTED_BUCKET), key, 'document output')
   )
@@ -222,7 +224,7 @@ export const takenKeyRefusal = (
   key: string,
   bucket: string,
   automation: string
-): Effect.Effect<string | undefined, never, StorageService> =>
+): Effect.Effect<string | undefined, never, StorageService | OrganizationBoundary> =>
   existingAt(key).pipe(
     Effect.map((existing) =>
       existing === undefined ? undefined : ownershipRefusal(key, existing, bucket, automation)
@@ -356,9 +358,8 @@ const storeDecided = (
   })
 
 /**
- * Write a generated file where its `output` says, and attach it to a record
- * when `attachTo` asks. Returns the step result, usable downstream as a
- * `{ step: <name> }` file reference.
+ * Write a generated file where its `output` says, attached to a record when `attachTo` asks.
+ * Returns the step result, usable downstream as a `{ step: <name> }` file reference.
  */
 export const writeGeneratedFile = (input: {
   readonly output: ResolvedDocumentOutput

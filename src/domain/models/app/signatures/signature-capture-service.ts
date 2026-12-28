@@ -21,15 +21,13 @@
 
 import { createHash } from 'node:crypto'
 import { pictureDimensions } from '@/domain/kernel/identity/picture-dimensions'
+import { engineFolderOf, SIGNATURE_EVIDENCE_KEY_PREFIX } from '@/domain/kernel/identity/storage-key'
 import {
   MAX_SIGNATURE_IMAGE_BYTES,
   MAX_SIGNATURE_IMAGE_HEIGHT,
   MAX_SIGNATURE_IMAGE_WIDTH,
 } from '@/domain/models/api/signatures/sign'
 import type { SignatureValueV2 } from '@/domain/models/api/signatures/common'
-
-/** The storage namespace every captured signature image is kept under. */
-export const SIGNATURE_EVIDENCE_KEY_PREFIX = 'signature-evidence/'
 
 /**
  * Where a signing request keeps its evidence files: the frozen document, the
@@ -57,15 +55,15 @@ export const isSignatureEvidenceKey = (key: string): boolean =>
   key.replace(/^\/+/, '').startsWith(SIGNATURE_REQUEST_EVIDENCE_PREFIX)
 
 /**
- * Whether `key` is any file of the signature namespace: a signing request's
- * evidence, or the mark of a signature captured on a record. Such a file is
+ * Whether `key` is any file of the signature namespace, in any spelling: a
+ * signing request's evidence, or the mark of a signature captured on a record.
+ * Such a file is
  * written by the signing path alone and leaves with its own lifecycle (the
  * retention sweep, its record's purge, its signer's erasure), never through a
  * road that merely replaces, removes or writes a file: a replaced attachment,
  * the bucket delete route, a `file` step, a document step's output key.
  */
-export const isSignatureNamespaceKey = (key: string): boolean =>
-  key.replace(/^\/+/, '').startsWith(SIGNATURE_EVIDENCE_KEY_PREFIX)
+export const isSignatureNamespaceKey = (key: string): boolean => engineFolderOf(key) === 'signature'
 
 /**
  * The flow name a signature captured on a record is recorded under: the field

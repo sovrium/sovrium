@@ -6,56 +6,58 @@
  */
 
 /**
- * Attachment-reference confinement for form submissions.
+ * The files a form's answers name, checked as the request arrives: before any
+ * file it carries is stored, so a refusal leaves nothing behind.
  *
- * A form bound to a table writes a record, so a submission that NAMES a stored
- * file is held to the rule a record write is held to: the file must be
- * catalogued under the column's bucket and downloadable by the submitter. The
- * rule itself is `validateAttachmentReferences`; this module only decides what
- * a submission exposes to it.
+ * The rule is `judgeFormFiles`, which the submission and the edit ask again on
+ * the values they store; this module decides what a request exposes to it.
  *
- * Two things are exempt by construction. Fields whose files this multipart body
- * uploads itself are stored into the column's bucket by the request being
- * validated, so they are skipped by name. Inline `{ name, content }` payloads
- * are skipped by the rule. Every other field — JSON or multipart — is checked,
- * because a plain-text key travels as easily in either.
+ * The number comes first: each entry of an answer counts as a file sent under
+ * that field would (`filesPastNumber`), those an edit sends back included, and
+ * the storage is asked about none of them. A field whose files this multipart
+ * body sends itself is exempt by name: they are stored by the request being
+ * checked. Every other field, JSON or multipart, is checked, because a
+ * plain-text key travels as easily in either.
  *
  * A save through a submission's edit link is checked the same way, and a file
  * the submission already holds in a field is no new reference there.
  *
  * The refusal is a `FieldValidationError`, so the submission route answers it
- * through its ordinary field-validation 400. A catalog outage is returned as is
- * and lands in the route's generic rejection branch instead.
+ * through its ordinary field-validation 400. A catalogue that cannot be read
+ * is returned as is and lands in the route's generic rejection branch.
  */
 
 import { Effect } from 'effect'
-import { validateAttachmentReferences } from '@/application/use-cases/buckets/validate-attachment-references'
+import { signedInWriter } from '@/application/use-cases/buckets/files-named-by'
+import { answersAsStored, judgeFormFiles } from '@/application/use-cases/forms/judge-form-files'
 import { openEditableSubmissionProgram } from '@/application/use-cases/forms/open-form-access-link'
+import { rowFormOf } from '@/application/use-cases/forms/submit-form-repeat-rows'
 import { answersFromLedgerData } from '@/domain/models/app/forms/form-access-link-service'
+import {
+  filesPastNumber,
+  namedFilesPerField,
+  type FilesPastNumber,
+} from '@/domain/models/app/forms/form-file-count-service'
+import {
+  foldRepeatRows,
+  repeatAnswerName,
+  repeatGroupsOf,
+  rowsOf,
+} from '@/domain/models/app/forms/form-repeat-service'
+import { FormFilesPastNumberError } from '@/presentation/api/forms/file-upload-admission'
 import { multipartFileFieldNames } from '@/presentation/api/forms/file-upload-handler'
 import { FieldValidationError } from '@/presentation/api/middleware/validation'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { FormRequestSession } from '@/presentation/api/forms/access-gate'
 
-/** The subset of the submission the bound table would receive. */
-const boundColumnValues = (
-  form: Readonly<Form>,
-  body: Readonly<Record<string, unknown>>
-): Record<string, unknown> => {
-  const columns = new Set(
-    form.fields.flatMap((field) => (field.kind === 'table-field' ? [field.column] : []))
-  )
-  return Object.fromEntries(Object.entries(body).filter(([name]) => columns.has(name)))
-}
-
 /** Input to {@link checkSubmissionAttachmentReferences}. */
 export interface SubmissionReferenceCheck {
   readonly app: App
   readonly form: Form
-  /** The body the bound-table write will receive. */
+  /** The answers posted, an earlier step's included, under the form's field names. */
   readonly body: Readonly<Record<string, unknown>>
-  /** Fields whose files this request uploaded itself (multipart). */
+  /** Fields whose files this request uploads itself (multipart). */
   readonly uploadedFields: ReadonlySet<string>
   readonly session: FormRequestSession | undefined
   /** The answers the submission already holds, for an edit: a file kept in its field is no new reference. */
@@ -63,36 +65,51 @@ export interface SubmissionReferenceCheck {
 }
 
 /**
- * Refuse a submission whose bound attachment columns reference a file outside
- * the column's bucket or the submitter's download reach. `undefined` when the
- * form writes no table or every reference is admissible.
+ * The first answer naming more stored files than its field takes, in the
+ * form's order, then in each row of its groups. An edit writes no row.
  */
-export const checkSubmissionAttachmentReferences = (input: Readonly<SubmissionReferenceCheck>) => {
-  const tableName = input.form.submitTo.table
-  if (typeof tableName !== 'string') return Effect.undefined
-  return validateAttachmentReferences({
-    scope: { app: input.app, tableName },
-    fields: boundColumnValues(input.form, input.body),
-    writer:
-      input.session === undefined
-        ? { authenticated: false }
-        : { authenticated: true, role: input.session.role, userId: input.session.userId },
-    exemptFields: input.uploadedFields,
-    held: input.held === undefined ? [] : [boundColumnValues(input.form, input.held)],
-  }).pipe(
-    Effect.result,
-    Effect.map((outcome) => {
-      if (outcome._tag === 'Success') return undefined
-      const { failure } = outcome
-      // A catalog that could not be read is not a verdict about the reference, so
-      // it is NOT rendered as the field refusal: it reaches the route's generic
-      // rejection branch, which logs it.
-      return failure._tag === 'AttachmentReferenceRefused'
-        ? new FieldValidationError({ message: failure.message, field: failure.field })
-        : failure
+const pastNumberOf = ({ app, form, body, held }: SubmissionReferenceCheck) => {
+  const own = filesPastNumber(namedFilesPerField(form, app.tables), body)
+  if (own !== undefined || held !== undefined) return own
+  const folded = foldRepeatRows(form, body)
+  return repeatGroupsOf(form)
+    .flatMap((group) => {
+      const takes = namedFilesPerField(rowFormOf(form, group), app.tables)
+      return rowsOf(folded[group.name]).map((row, index): FilesPastNumber | undefined => {
+        const past = filesPastNumber(takes, row)
+        return past && { ...past, field: repeatAnswerName(group.name, index, past.field) }
+      })
+    })
+    .find((past) => past !== undefined)
+}
+
+/**
+ * Refuse a submission naming more stored files than one of its fields takes,
+ * before the storage is asked about any of them, then one whose answers, its
+ * rows' included, name a file its sender may not name or its column does not
+ * take. `undefined` when the answers pass.
+ */
+export const checkSubmissionAttachmentReferences = Effect.fn(
+  'forms.check-submission-attachment-references'
+)(function* (input: Readonly<SubmissionReferenceCheck>) {
+  const { app, form, body, session, held } = input
+  const past = pastNumberOf(input)
+  if (past !== undefined) return new FormFilesPastNumberError(past)
+  const judged = yield* Effect.result(
+    judgeFormFiles({
+      ...{ app, form, sender: signedInWriter(session), sent: input.uploadedFields },
+      answers: answersAsStored(form, body),
+      held: held === undefined ? undefined : answersAsStored(form, held),
     })
   )
-}
+  if (judged._tag === 'Success') return undefined
+  const { failure } = judged
+  // A catalogue that could not be read is no verdict about the file, so it is NOT
+  // rendered as the field's refusal: the route's generic branch logs it.
+  return failure._tag === 'FormFieldFormatError'
+    ? new FieldValidationError({ message: failure.message, field: failure.fieldName })
+    : failure
+})
 
 /**
  * The same check on a save through a submission's edit link, with the
@@ -116,6 +133,7 @@ export const checkEditAttachmentReferences = Effect.fn('forms.check-edit-attachm
     const row = yield* openEditableSubmissionProgram({
       form: input.declared,
       tokenHash: input.tokenHash,
+      toWrite: true,
     })
     if (row === undefined) return undefined
     return yield* checkSubmissionAttachmentReferences({

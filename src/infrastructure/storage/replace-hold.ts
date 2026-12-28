@@ -7,7 +7,7 @@
 
 /**
  * A replace HOLD: the row a replacing write onto a stored file takes before it
- * sends any byte, and releases when it answers (`replacing-write.ts`).
+ * sends any byte, and releases when it answers (`replace-settled-row.ts`).
  *
  * Keys are one keyspace across buckets. Without a hold, a delete of the stored
  * row followed by a create of the same key, both inside the replace's window,
@@ -33,8 +33,10 @@
  * one side sees the other, so the guard never deletes bytes a replace has
  * sent. A guard hold never records a send, so its release owes nothing.
  *
- * A hold names its key and nothing else about the file or the person; no log
- * line here names a key.
+ * A hold names its key and the customer organisation whose file is replaced,
+ * from the moment it is taken: the server releasing it may not be the one that
+ * took it, and the delete it owes says whose the bytes were. It names nothing
+ * else about the file, nor the person; no log line here names a key.
  */
 
 import { and, eq, gte, like, lt, not, or, sql } from 'drizzle-orm'
@@ -57,25 +59,28 @@ import type { BucketBinding, StorageError } from '@/application/ports/services/s
 import type { StorageKeyComparison } from '@/domain/kernel/identity/storage-key'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
-/** One replacing write's hold: its token, its key, and the store its bytes go to. */
+/** One replacing write's hold: its token, its key, the store its bytes go to, and whose file it is. */
 export interface ReplaceHold {
   readonly token: string
   readonly key: string
   readonly store: string
+  /** The customer organisation of the file replaced; `null` for a file of none. */
+  readonly organizationId: string | null
 }
 
 /**
  * Hold `key` for a replace whose bytes go to `store` (its identity), on behalf
- * of a write recording `bucket`. Committed on its own, before any byte is sent.
+ * of a write recording `bucket` over a file of `organizationId`. Committed on
+ * its own, before any byte is sent.
  */
 export const takeHold = async (
   client: PortableDb,
-  input: { readonly key: string; readonly store: string; readonly bucket: BucketBinding }
+  { bucket, ...held }: Omit<ReplaceHold, 'token'> & { readonly bucket: BucketBinding }
 ): Promise<ReplaceHold> => {
-  const hold: ReplaceHold = { token: crypto.randomUUID(), key: input.key, store: input.store }
+  const hold: ReplaceHold = { token: crypto.randomUUID(), ...held }
   await client.insert(replaceHoldsTable()).values({
     ...hold,
-    bucket: bucketColumnValue(input.bucket),
+    bucket: bucketColumnValue(bucket),
     sent: false,
     // On a host pinned with `SOVRIUM_DEV_CLOCK`, dated as a claim is.
     ...devTimelineCreatedAt(),
@@ -89,7 +94,8 @@ const GUARD_TOKEN_PREFIX = 'guard:'
 /**
  * Hold `key` for the owed-delete guard deleting bytes `store` keeps at it
  * while the key's row records another store. Committed on its own, before the
- * guard looks for a replace hold; it records no bucket and never a send.
+ * guard looks for a replace hold; it records no bucket, no organisation and
+ * never a send, so it never owes anything.
  */
 export const takeGuardHold = async (
   client: PortableDb,
@@ -99,6 +105,7 @@ export const takeGuardHold = async (
     token: `${GUARD_TOKEN_PREFIX}${crypto.randomUUID()}`,
     key: input.key,
     store: input.store,
+    organizationId: null,
   }
   await client.insert(replaceHoldsTable()).values({
     ...hold,
@@ -131,7 +138,7 @@ export const recordHoldSend = async (client: PortableDb, hold: ReplaceHold): Pro
  */
 const settledRowAt = async (writer: LedgerWriter, key: string, store: string): Promise<boolean> => {
   const files = fileStorageMetadataTable()
-  const rows = await (writer as PortableDb)
+  const rows = await writer
     .select({ store: files.store })
     .from(files)
     .where(and(eq(files.key, key), notClaimed()))
@@ -140,18 +147,30 @@ const settledRowAt = async (writer: LedgerWriter, key: string, store: string): P
   return row !== undefined && !areDifferentStores(row.store, store)
 }
 
+/** What the release of a hold reads of it. */
+type ReleasedHold = Omit<ReplaceHold, 'token'> & { readonly sent: boolean }
+
+/** The columns of a hold its release reads. */
+const releasedColumns = () => {
+  const { key, store, sent, organizationId } = replaceHoldsTable()
+  return { key, store, sent, organizationId }
+}
+
 /**
- * Released holds whose bytes were sent owe their key on their store, unless a
- * settled row holds it; `notBefore` makes that delete wait (`owed-ledger.ts`).
+ * Released holds whose bytes were sent owe their key on their store, for the
+ * organisation whose file they replaced, unless a settled row holds it; `notBefore` makes that delete wait (`owed-ledger.ts`).
  */
 const oweReleased = async (
   writer: LedgerWriter,
-  released: readonly { readonly key: string; readonly store: string; readonly sent: boolean }[],
+  released: readonly ReleasedHold[],
   notBefore?: Date
 ): Promise<void> => {
   for (const hold of released.filter((row) => row.sent)) {
     if (!(await settledRowAt(writer, hold.key, hold.store)))
-      await oweByteDeletes(writer, hold.store, [hold.key], notBefore)
+      await oweByteDeletes(writer, hold.store, [hold.key], {
+        notBefore,
+        organizationId: hold.organizationId,
+      })
   }
 }
 
@@ -181,7 +200,7 @@ export const releaseHold = (
       const released = await (tx as PortableDb)
         .delete(holds)
         .where(eq(holds.token, hold.token))
-        .returning({ key: holds.key, store: holds.store, sent: holds.sent })
+        .returning(releasedColumns())
       await oweReleased(tx, released.length > 0 ? released : [{ ...hold, sent }], notBefore)
     },
     toStorageError
@@ -202,21 +221,30 @@ export const releaseHoldQuietly = (
   )
 
 /**
- * Delete the holds older than the claim bound as of `nowMs` (at `key` only,
- * when given), owing each sent one's key on its store unless a settled row
- * holds it. Run inside the transaction of the caller's own stale release.
+ * Delete the holds older than the claim bound as of `nowMs` (at `key` only, or
+ * on the files of `organizationId` only, when given), owing each sent one's key
+ * on its store unless a settled row holds it. Run inside the transaction of the
+ * caller's own stale release.
  */
 export const releaseStaleHoldsIn = async (
   writer: LedgerWriter,
   nowMs: number,
-  key?: string
+  only: { readonly key?: string; readonly organizationId?: string } = {}
 ): Promise<number> => {
   const holds = replaceHoldsTable()
   const stale = lt(holds.createdAt, new Date(nowMs - CLAIM_STALE_AFTER_MS))
-  const released = await (writer as PortableDb)
+  const released = await writer
     .delete(holds)
-    .where(key === undefined ? stale : and(stale, eq(holds.key, key)))
-    .returning({ key: holds.key, store: holds.store, sent: holds.sent })
+    .where(
+      and(
+        stale,
+        only.key === undefined ? undefined : eq(holds.key, only.key),
+        only.organizationId === undefined
+          ? undefined
+          : eq(holds.organizationId, only.organizationId)
+      )
+    )
+    .returning(releasedColumns())
   await oweReleased(writer, released)
   return released.length
 }

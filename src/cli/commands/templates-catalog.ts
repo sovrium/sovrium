@@ -66,7 +66,7 @@ const TemplateJobsSchema = Schema.Struct({
  * - `replaces` — earlier template names this one took over from, listed by
  *   `sovrium templates --json`; `init` never opens a template by one of them.
  * - the former names — names this template shipped under before a rename; `init`
- *   still opens it by one of them, with a notice, until the next minor
+ *   still opens it by one of them, with a notice, until a later
  *   release, when the name moves to `replaces`. Never listed.
  */
 const TemplateCatalogEntrySchema = Schema.Struct({

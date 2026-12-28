@@ -7,80 +7,45 @@
 
 /**
  * What an update replaces: the row as it stood before the write, and the
- * stored files the write superseded — read and cleaned up by
- * `record-update-orchestration.ts`.
+ * stored files the write let go, removed by `record-update-orchestration.ts`.
  */
 
 import { Effect } from 'effect'
-import { StorageService } from '@/application/ports/services/storage-service'
+import { referencesInCell } from '@/domain/models/app/buckets/attachment-reference-service'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
-import { isSignatureNamespaceKey } from '@/domain/models/app/signatures/signature-capture-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { rawGetRecordProgram } from './read-record-programs'
 import { readWrittenLinkLists } from './to-many-link-reads'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { JudgedFile } from '@/application/use-cases/buckets/stored-file-removal-right'
 import type { App } from '@/domain/models/app'
 
 type StoredRow = Readonly<Record<string, unknown>>
 
-/** A superseded stored object, paired with the bucket it was written under. */
-export interface ReplacedAttachment {
-  readonly key: string
-  readonly bucket: string
-}
-
 /**
- * The stored files a write replaces: every `single-attachment` field the write
- * names whose previous value is a non-empty key different from the new one.
+ * The stored files a write lets go: every file a `single-attachment` field the
+ * write names held before it and no longer names after it. A value sent back in
+ * another shape (an address, the object a read serves) still names its file. A
+ * list keeps the files taken out of it.
  */
 export function collectReplacedAttachments(
   scope: { readonly app: App; readonly tableName: string },
   previous: StoredRow,
   written: StoredRow
-): readonly ReplacedAttachment[] {
+): readonly JudgedFile[] {
   const { app, tableName } = scope
   return (findTableByName(app.tables, tableName)?.fields ?? [])
     .filter((f) => f.type === 'single-attachment' && f.name in written)
     .flatMap((f) => {
-      const old = previous[f.name]
-      if (typeof old !== 'string' || old.length === 0 || old === written[f.name]) return []
-      return [
-        { key: old, bucket: resolveFieldBucket(app, tableName, f.name) ?? SYSTEM_BUCKET_NAME },
-      ]
+      const bucket = resolveFieldBucket(app, tableName, f.name) ?? SYSTEM_BUCKET_NAME
+      const kept = new Set(referencesInCell(written[f.name]))
+      return referencesInCell(previous[f.name])
+        .filter((key) => !kept.has(key))
+        .map((key) => ({ key, bucket }))
     })
 }
-
-/**
- * Delete stored files, one at a time, each failure logged and swallowed: a file
- * already gone must never fail the update that superseded it. A file under the
- * signature namespace (a request's evidence, or a record's signature mark) is
- * kept: it leaves only with its own retention, record or signer.
- */
-export const deleteStoredFiles = (
-  refs: readonly ReplacedAttachment[],
-  forgetDerivedVariants?: (key: string) => void
-) =>
-  Effect.forEach(
-    refs.filter(({ key }) => !isSignatureNamespaceKey(key)),
-    ({ key, bucket }) =>
-      Effect.gen(function* () {
-        const storage = yield* StorageService
-        yield* storage['delete'](key, bucket)
-        yield* Effect.sync(() => forgetDerivedVariants?.(key))
-      }).pipe(
-        Effect.tapCause((cause) =>
-          Effect.sync(() =>
-            logError('[tables] could not delete a replaced attachment', cause, { key, bucket })
-          )
-        ),
-        // effect-swallow: the record already points at its new file; an object
-        // that cannot be removed is logged above and must not undo the update.
-        Effect.ignoreCause
-      ),
-    { discard: true }
-  ).pipe(Effect.withSpan('tables.delete-replaced-attachments'))
 
 /**
  * The row an update replaces, `undefined` when there is none. It feeds the

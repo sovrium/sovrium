@@ -14,7 +14,9 @@
  * `date` takes the day its value names (`date-write-values-validation.ts`),
  * a `datetime` the moment its value names, as its UTC instant
  * (`datetime-write-values-validation.ts`), and a `time` the time of day its
- * value names, as `HH:MM:SS` (`time-write-values-validation.ts`).
+ * value names, as `HH:MM:SS` (`time-write-values-validation.ts`). The JSON of
+ * one write, every field and every row together, is held to one bound
+ * (`left-out-numbers-write-validation.ts`).
  *
  * WHERE THESE RULES RUN, AND WHY THERE. They run in the write orchestrations
  * (`application/use-cases/tables/record-*-orchestration.ts`) — the one program
@@ -49,6 +51,7 @@ import {
   findDatetimeValueViolations,
   normaliseDatetimeValues,
 } from './datetime-write-values-validation'
+import { findLeftOutNumbersViolation, keepsWrittenJson } from './left-out-numbers-write-validation'
 import { findTimeValueViolations, normaliseTimeValues } from './time-write-values-validation'
 
 /** Minimal structural shape this module needs from a table's field list. */
@@ -57,6 +60,8 @@ type FieldDeclaration = {
   readonly type: string
   /** Its column is a plain 32-bit integer (PostgreSQL's `integer`, no type declared for it). */
   readonly int32?: boolean
+  /** A `user` field naming several people keeps a list. */
+  readonly allowMultiple?: unknown
 }
 
 /** A write's values: column name → value. */
@@ -258,6 +263,15 @@ const findValueViolations = (
   ...findTimeValueViolations(tableFields, values),
 ]
 
+/** The one value, if any, with which a write's JSON passes its bound, counted over all its rows. */
+const findJsonViolation = (
+  tableFields: readonly FieldDeclaration[],
+  rows: readonly WriteValues[]
+): readonly (FieldFormatViolation & { readonly index: number })[] => {
+  const over = findLeftOutNumbersViolation(tableFields, rows)
+  return over === undefined ? [] : [over]
+}
+
 /**
  * A write's values cleaned, durations read as seconds, dates as their day,
  * moments as their instant, times of day as `HH:MM:SS`.
@@ -293,15 +307,18 @@ export const checkRecordWriteValues = (
   instanceZone = 'UTC'
 ): CheckedWriteValues => ({
   values: cleanedValues(tableFields, values, instanceZone),
-  violations: findValueViolations(tableFields, values, instanceZone),
+  violations: [
+    ...findValueViolations(tableFields, values, instanceZone),
+    ...findJsonViolation(tableFields, [values]).map(({ field, message }) => ({ field, message })),
+  ],
 })
 
 /**
  * The status a refusal answers with: 400 when every violation is a value its
  * column cannot hold (a fraction, a duration that is not one, a date that
  * names no day, a date and time that names no moment, a time that names no
- * time of day), the records API's 422
- * when any is a malformed format.
+ * time of day, JSON past its bound), the records API's 422 when any is a
+ * malformed format.
  */
 export const violationStatus = (
   tableFields: readonly FieldDeclaration[],
@@ -315,7 +332,8 @@ export const violationStatus = (
           field.type === 'date' ||
           field.type === 'datetime' ||
           field.type === 'time' ||
-          WHOLE_NUMBER_FIELD_TYPES.has(field.type)
+          WHOLE_NUMBER_FIELD_TYPES.has(field.type) ||
+          keepsWrittenJson(field)
       )
       .map((field) => field.name)
   )
@@ -335,10 +353,13 @@ export const checkRecordWriteRows = (
   readonly violations: readonly FieldFormatViolation[]
 } => ({
   rows: rows.map((row) => cleanedValues(tableFields, row, instanceZone)),
-  violations: rows.flatMap((row, index) =>
-    findValueViolations(tableFields, row, instanceZone).map((violation) => ({
-      ...violation,
-      index,
-    }))
-  ),
+  violations: [
+    ...rows.flatMap((row, index) =>
+      findValueViolations(tableFields, row, instanceZone).map((violation) => ({
+        ...violation,
+        index,
+      }))
+    ),
+    ...findJsonViolation(tableFields, rows),
+  ],
 })

@@ -38,6 +38,7 @@ import {
   extractGroupNames,
   toGroupReference,
 } from '@/domain/models/app/auth/groups/group-reference'
+import { isOrganizationReference } from '@/domain/models/app/auth/organizations-service'
 import {
   hasCreatePermissionForRoles,
   hasDeletePermissionForRoles,
@@ -85,16 +86,21 @@ const grantsOf = (table: Table): readonly unknown[] => {
   ]
 }
 
+/** Whether a grant names a group, or a role held inside a customer organisation. */
+const namesMembership = (grant: unknown): boolean =>
+  extractGroupNames(grant).length > 0 ||
+  (Array.isArray(grant) &&
+    grant.some((entry) => typeof entry === 'string' && isOrganizationReference(entry)))
+
 /**
  * True when some table-level or field read grant anywhere in the app names a
- * group. Scanning every table rather than the called one keeps an `inherit`ed
+ * group or a role inside an organisation, which one lookup answers
+ * (`getUserGroups`). Scanning every table rather than the called one keeps an `inherit`ed
  * grant covered without re-resolving the inheritance chain. When nothing names
- * a group, the memberships cannot change any answer and the lookup is skipped.
+ * either, the memberships cannot change any answer and the lookup is skipped.
  */
 export const appGrantsReferenceGroups = (app: Readonly<App>): boolean =>
-  (app.tables ?? []).some((table) =>
-    grantsOf(table).some((grant) => extractGroupNames(grant).length > 0)
-  )
+  (app.tables ?? []).some((table) => grantsOf(table).some(namesMembership))
 
 /**
  * True when assignment roles can count on one of `tables`: they do only on a
@@ -130,7 +136,7 @@ export interface AuthorityLookups<E, RGroups, RAccess = RGroups> {
 
 /**
  * The account's authority over `tables`, looked up ONCE however many tables
- * are asked about: her groups only when some grant names a group
+ * are asked about: her groups only when some grant names one
  * ({@link appGrantsReferenceGroups}), her assignment roles only when one of the
  * tables has row-level rules ({@link tablesCountAccessRoles}), and neither for
  * an account with no user. Never cached: a withdrawn membership or assignment

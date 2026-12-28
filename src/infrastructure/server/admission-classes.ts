@@ -98,6 +98,11 @@ export const ADMISSION_CLASS_TABLE: readonly AdmissionClassRow[] = [
   // Exports: the work nobody watches, served last.
   { path: '/api/tables/:table/export*', place: 'export', why: 'a table export' },
   { path: '/api/account/export', place: 'export', why: 'a personal data export' },
+  {
+    path: '/api/organizations/:organization/export',
+    place: 'export',
+    why: 'one customer organisation as one ZIP',
+  },
   { path: '/api/admin/users/:user/export', place: 'export', why: 'a member data export' },
   { path: '/api/admin/inbound-mail/export', place: 'export', why: 'an inbound mail export' },
   {
@@ -149,6 +154,7 @@ export const ADMISSION_CLASS_TABLE: readonly AdmissionClassRow[] = [
     'buckets',
     'admin',
     'account',
+    'organizations',
     'ai',
     'agents',
     'automations',

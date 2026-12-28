@@ -17,6 +17,7 @@ import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { resolveAccessRolesFor } from './row-level-guard'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { TableCaller } from '@/application/use-cases/tables/table-operations'
 import type { App } from '@/domain/models/app'
 
@@ -28,7 +29,7 @@ export const resolveTableReadCaller = (
     userRole: string
     userGroups: readonly string[]
   }>
-): Effect.Effect<TableCaller, never, DataSourceRepository> => {
+): Effect.Effect<TableCaller, never, DataSourceRepository | OrganizationBoundary> => {
   const table = app.tables?.find((t) => t.name === context.tableName)
   return Effect.map(
     resolveAccessRolesFor(context.session, table ? [table] : []),

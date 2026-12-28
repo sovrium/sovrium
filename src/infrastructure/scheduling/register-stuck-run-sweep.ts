@@ -45,6 +45,7 @@ import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timez
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { AutomationRunOutcomeRepository } from '@/application/ports/repositories/automations/automation-run-outcome-repository'
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import type { EmailSender } from '@/application/ports/services/email-sender'
 import type { FailureAlertHoldBack } from '@/application/ports/services/failure-alert-hold-back'
 import type { App } from '@/domain/models/app'
@@ -101,6 +102,7 @@ export const registerStuckRunSweepScheduler = (
   | AuthRepository
   | EmailSender
   | FailureAlertHoldBack
+  | TableRepository
 > =>
   Effect.gen(function* () {
     const services = yield* Effect.context<
@@ -109,6 +111,7 @@ export const registerStuckRunSweepScheduler = (
       | AuthRepository
       | EmailSender
       | FailureAlertHoldBack
+      | TableRepository
     >()
     const scheduler = yield* CronScheduler
     // Once, at boot: the runs another server still held when this one booted are

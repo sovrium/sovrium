@@ -32,6 +32,7 @@ import { resumePastApproval } from './resume-past-approval'
 import { planResume } from './run/resume-plan'
 import { runResumedSegment } from './run/resume-segment'
 import { dropEndedTargetHistory } from './run/run-history-drop'
+import { forgetsErasedOverlay } from './run/run-refs-hand-over'
 import { withHoldWritten } from './run/step-cancellation'
 import type { ApprovalRunTarget } from './approval-run-target'
 import type {
@@ -102,6 +103,7 @@ const resumeInPlace = (
         status: 'cancelled',
         error: plan.error,
         completedAt: now,
+        ...forgetsErasedOverlay({ source: input }),
       })
       yield* dropEndedTargetHistory(target, 'cancelled', runId)
       return

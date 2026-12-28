@@ -19,6 +19,7 @@ import {
   FormUploadError,
   type AdmittedFormFile,
 } from '@/presentation/api/forms/file-upload-admission'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /** Never sent: the request it would answer was answered already. */
 const STOPPED = 'The submission was answered before its files were stored'
@@ -44,7 +45,7 @@ export const uploadOne = (
   formName: string,
   admitted: Readonly<AdmittedFormFile>,
   uploadedById: string | undefined
-): Effect.Effect<FileMetadata, FormUploadError, StorageService> =>
+): Effect.Effect<FileMetadata, FormUploadError, StorageService | OrganizationBoundary> =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     const { bucketName, bytes, content, file, mimeType } = admitted
@@ -52,11 +53,15 @@ export const uploadOne = (
     const target = uploadedById === undefined ? bucketName : { bucket: bucketName, uploadedById }
     // A submission answered in its handler's place stores nothing more.
     yield* Effect.mapError(stopOnceAnswered, () => new FormUploadError({ message: STOPPED }))
+    // Removed again if the submission it is stored for is not kept. The two go together: the
+    // files of a submission are stored at once, and one that fails interrupts the others.
     yield* storage
       .upload(key, content, mimeType, target)
-      .pipe(failGenerically(formName, 'storing an uploaded file'))
-    // Removed again if the submission it is stored for is stopped before its commit.
-    yield* noteFileStoredForWrite({ key, bucket: bucketName })
+      .pipe(
+        failGenerically(formName, 'storing an uploaded file'),
+        Effect.andThen(noteFileStoredForWrite({ key, bucket: bucketName })),
+        Effect.uninterruptible
+      )
     return {
       key,
       url: `/api/buckets/${bucketName}/files/${key}`,
@@ -88,4 +93,4 @@ export const describeOne = (
 export type PlaceFile = (
   formName: string,
   admitted: Readonly<AdmittedFormFile>
-) => Effect.Effect<FileMetadata, FormUploadError, StorageService>
+) => Effect.Effect<FileMetadata, FormUploadError, StorageService | OrganizationBoundary>

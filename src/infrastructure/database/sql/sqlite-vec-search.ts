@@ -53,6 +53,7 @@ import {
 import { getSqliteVecClient } from '@/infrastructure/database/sql/sqlite-vec-extension'
 import { recordDbQueryIssued } from '@/infrastructure/telemetry/db-query-counter'
 import type { EmbeddingSearchResult } from '@/application/ports/repositories/ai/ai-embedding-repository'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 import type { Database as BunSqlite } from 'bun:sqlite'
 
 /** A candidate embedding row read from `system_ai_embeddings`. */
@@ -73,6 +74,8 @@ interface SearchInput {
   readonly includeGlobal: boolean
   readonly minSimilarity: number
   readonly maxResults: number
+  /** Whose records the chunks may have been cut from. */
+  readonly reach: OrganizationReach
 }
 
 /** Multiplier on `maxResults` for the candidate fan-out before the rerank. */
@@ -82,19 +85,35 @@ const CANDIDATE_FANOUT = 8
 const toVecLiteral = (embedding: ReadonlyArray<number>): string => `[${embedding.join(',')}]`
 
 /**
+ * The chunks a search may draw on: those cut from a record of the caller's
+ * organisation, and those of no organisation (a document, a shared table).
+ */
+const organizationClause = (
+  reach: OrganizationReach
+): { readonly clause: string; readonly values: readonly string[] } => {
+  if (reach.kind === 'one') {
+    return {
+      clause: ' AND (organization_id = ? OR organization_id IS NULL)',
+      values: [reach.organizationId],
+    }
+  }
+  return { clause: reach.kind === 'none' ? ' AND organization_id IS NULL' : '', values: [] }
+}
+
+/**
  * Read every embedding row (optionally scoped to one agent) from the canonical
  * BLOB table through the accelerated connection. `rowid` is the implicit SQLite
  * rowid of `system_ai_embeddings` — the join key for the `vec0` / FTS5 indexes.
  */
 const loadCandidateRows = (
   client: BunSqlite,
-  agentName: string | undefined,
-  includeGlobal: boolean
+  { agentName, includeGlobal, reach }: Pick<SearchInput, 'agentName' | 'includeGlobal' | 'reach'>
 ): ReadonlyArray<CandidateRow> => {
+  const limit = organizationClause(reach)
   const agentClause = includeGlobal
     ? ' AND (agent_name = ? OR agent_name IS NULL)'
     : ' AND agent_name = ?'
-  const where = `WHERE embedding IS NOT NULL${agentName !== undefined ? agentClause : ''}`
+  const where = `WHERE embedding IS NOT NULL${agentName !== undefined ? agentClause : ''}${limit.clause}`
   const sql = `SELECT rowid, agent_name, source_ref, content, embedding, metadata FROM system_ai_embeddings ${where}`
   const stmt = client.query(sql)
   // This runs on the separate raw sqlite-vec handle, invisible to the Drizzle
@@ -104,7 +123,10 @@ const loadCandidateRows = (
   // the count corpus-size-dependent).
 
   recordDbQueryIssued()
-  return (agentName !== undefined ? stmt.all(agentName) : stmt.all()) as ReadonlyArray<CandidateRow>
+  return stmt.all(
+    ...(agentName === undefined ? [] : [agentName]),
+    ...limit.values
+  ) as ReadonlyArray<CandidateRow>
 }
 
 /**
@@ -205,7 +227,7 @@ export const searchSqliteVec = (
   const client = getSqliteVecClient()
   if (client === undefined) return undefined
 
-  const rows = loadCandidateRows(client, input.agentName, input.includeGlobal)
+  const rows = loadCandidateRows(client, input)
   const denseIds = denseCandidateRowids(client, rows, input)
   const lexicalIds = accel.fts5Hybrid
     ? lexicalCandidateRowids(client, rows, input.query)

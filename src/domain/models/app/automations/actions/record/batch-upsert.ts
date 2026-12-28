@@ -8,6 +8,7 @@
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
 import { ActionBaseFields } from '../base'
+import { RecordWriteOrganizationSchema } from './organization-props'
 
 /**
  * Record Batch Upsert Action (type: record, operator: batchUpsert)
@@ -34,6 +35,9 @@ export const RecordBatchUpsertActionSchema = Schema.Struct({
     table: TemplateStringSchema.pipe(
       Schema.annotate({ description: 'Table to upsert records in' })
     ),
+
+    /** The organisation written in, in an automation serving every one. */
+    organization: Schema.optional(RecordWriteOrganizationSchema),
 
     /** Template variable referencing an array of record data objects */
     items: TemplateStringSchema.pipe(

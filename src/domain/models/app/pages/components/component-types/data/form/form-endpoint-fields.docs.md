@@ -32,6 +32,9 @@ pages:
             label: New password
             autocomplete: new-password # shows the app's password rule as help text
             minLength: 12
+      - type: form
+        endpoint: { url: /api/forms/preferences/submissions, method: POST, submitLabel: Save } # a form of your app
+        fields:
           - field: paperInvoices
             control: switch # posts true or false
             label: Paper invoices
@@ -41,6 +44,7 @@ pages:
 
 ## Constraints
 
+- A form on `/api/auth/change-password` declares only the fields that route takes.
 - `control: switch` posts `true` or `false`.
 - `control: rating` posts a rank from 1 to `max`: 5 by default, up to 10.
 - A field's `description` is drawn as help text under any control.

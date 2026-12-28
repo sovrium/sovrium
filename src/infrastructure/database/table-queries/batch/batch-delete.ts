@@ -11,19 +11,13 @@ import { BatchValidationError } from '@/application/ports/repositories/tables/ba
 import { reportCommittedRows } from '@/application/ports/services/record-change-feed'
 import { BusinessRuleViolationError } from '@/domain/errors'
 import { DatabaseError } from '@/infrastructure/database'
-import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
-import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
 import { markUpkeep } from '@/infrastructure/database/engine-write'
+import { forgetCascadedActivityValues } from '@/infrastructure/database/record-activity-values-sql'
 import {
-  forgetCascadedActivityValues,
-  forgetRecordActivityValues,
-} from '@/infrastructure/database/record-activity-values-sql'
-import {
-  forgetRecordComments,
   settleCommentFiles,
   type CommentedTables,
 } from '@/infrastructure/database/record-comments-memory-sql'
-import { forgetRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
+import { forgetRemovedRecords } from '@/infrastructure/database/removed-records-memory'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { columnExists } from '@/infrastructure/database/sql/dialect-introspection'
 import { withOutboxTransaction } from '@/infrastructure/webhooks/webhook-outbox-queries'
@@ -32,19 +26,26 @@ import {
   judgeInTransaction,
   judgePermanentDeleteInTransaction,
 } from '../mutation-helpers/rule-judgement'
-import { logActivity } from '../query-helpers/activity-log-helpers'
+import { historyOf } from '../query-helpers/write-history'
 import {
   passthroughError,
   unwrapPassthrough,
   wrapDatabaseError,
   type PassthroughError,
 } from '../statement/error-handling'
-import { tableIdentifier, databaseTableName } from '../statement/validation'
+import {
+  andWritableWithinReach,
+  tenantRelation,
+  tenantTarget,
+  type TenantDialect,
+  type TenantTransactionOn,
+} from '../statement/tenant-relation'
+import { databaseTableName } from '../statement/validation'
 import { BATCH_FANOUT_CONCURRENCY, deletedRowChanges } from './batch-helpers'
+import type { ActivityEntry } from '../query-helpers/activity-log-helpers'
 import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 import type { RecordSet } from '@/infrastructure/database/record-cascade-closure-sql'
 
 /**
@@ -60,8 +61,8 @@ import type { RecordSet } from '@/infrastructure/database/record-cascade-closure
  * position — not whichever probe happened to finish first.
  */
 const validateRecordsForDelete = (
-  { tx, dialect }: TransactionOn,
-  tableIdent: Readonly<ReturnType<typeof sql.identifier>>,
+  { tx, dialect }: TenantTransactionOn,
+  tableName: string,
   recordIds: readonly string[]
 ): Effect.Effect<void, PassthroughError | BatchValidationError> =>
   Effect.forEach(
@@ -82,7 +83,7 @@ const validateRecordsForDelete = (
           const checkResult = await executeRawOn(
             dialect.kind,
             tx,
-            sql`SELECT id FROM ${tableIdent} WHERE id = ${recordId} LIMIT 1`
+            sql`SELECT id FROM ${tenantRelation(dialect, tableName)} WHERE id = ${recordId}${andWritableWithinReach(dialect, tableName)} LIMIT 1`
           )
 
           return checkResult.length === 0
@@ -115,11 +116,11 @@ const validateRecordsForDelete = (
  * Validate records exist for batch delete with Effect error handling
  */
 function validateRecordsForDeleteWithEffect(
-  { tx, dialect }: TransactionOn,
-  tableIdent: Readonly<ReturnType<typeof sql.identifier>>,
+  { tx, dialect }: TenantTransactionOn,
+  tableName: string,
   recordIds: readonly string[]
 ): Effect.Effect<void, DatabaseError> {
-  return validateRecordsForDelete({ tx, dialect }, tableIdent, recordIds).pipe(
+  return validateRecordsForDelete({ tx, dialect }, tableName, recordIds).pipe(
     Effect.mapError((error) => {
       // Unwrap FIRST so both the composed message and the stored `cause`
       // refer to the original driver error, not to the carrier the inner
@@ -136,7 +137,7 @@ function validateRecordsForDeleteWithEffect(
  * Check if table supports soft delete (has deleted_at column)
  */
 function checkSoftDeleteSupport(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string
 ): Effect.Effect<boolean, DatabaseError> {
   return Effect.tryPromise({
@@ -149,7 +150,7 @@ function checkSoftDeleteSupport(
  * Check if table has deleted_by column for authorship tracking
  */
 function checkDeletedBySupport(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string
 ): Effect.Effect<boolean, DatabaseError> {
   return Effect.tryPromise({
@@ -165,7 +166,7 @@ function checkDeletedBySupport(
  * with them while those still exist. Answers those records.
  */
 async function beforeErasing(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   tableName: string,
   recordIds: readonly string[]
 ): Promise<RecordSet> {
@@ -183,7 +184,7 @@ interface BatchDeleted {
  * Execute delete query (soft or hard delete based on parameters)
  */
 function executeDeleteQuery(
-  { tx, dialect }: TransactionOn,
+  { tx, dialect }: TenantTransactionOn,
   params: {
     readonly tableName: string
     readonly recordIds: readonly string[]
@@ -198,7 +199,8 @@ function executeDeleteQuery(
 ): Effect.Effect<BatchDeleted, DatabaseError> {
   return Effect.tryPromise({
     try: async () => {
-      const tableIdent = tableIdentifier(params.tableName)
+      const target = tenantTarget(dialect, params.tableName)
+      const within = andWritableWithinReach(dialect, params.tableName)
       const idParams = sql.join(
         params.recordIds.map((id) => sql`${id}`),
         sql.raw(', ')
@@ -207,12 +209,12 @@ function executeDeleteQuery(
       const erases = params.permanent || !params.hasSoftDelete
       // Determine query type: permanent delete, soft delete, or hard delete (no soft delete support)
       const query = params.permanent
-        ? sql`DELETE FROM ${tableIdent} WHERE id IN (${idParams}) RETURNING id`
+        ? sql`DELETE FROM ${target} WHERE id IN (${idParams})${within} RETURNING id`
         : params.hasSoftDelete
           ? params.hasDeletedBy
-            ? sql`UPDATE ${tableIdent} SET deleted_at = ${dialect.sql.nowExpr()}, deleted_by = ${params.userId} WHERE id IN (${idParams}) AND deleted_at IS NULL RETURNING id`
-            : sql`UPDATE ${tableIdent} SET deleted_at = ${dialect.sql.nowExpr()} WHERE id IN (${idParams}) AND deleted_at IS NULL RETURNING id`
-          : sql`DELETE FROM ${tableIdent} WHERE id IN (${idParams}) RETURNING id`
+            ? sql`UPDATE ${target} SET deleted_at = ${dialect.sql.nowExpr()}, deleted_by = ${params.userId} WHERE id IN (${idParams}) AND deleted_at IS NULL${within} RETURNING id`
+            : sql`UPDATE ${target} SET deleted_at = ${dialect.sql.nowExpr()} WHERE id IN (${idParams}) AND deleted_at IS NULL${within} RETURNING id`
+          : sql`DELETE FROM ${target} WHERE id IN (${idParams})${within} RETURNING id`
 
       const { appId, tableName, tables } = params
       const cascaded = erases
@@ -221,40 +223,32 @@ function executeDeleteQuery(
       const result = await executeRawOn(dialect.kind, tx, query)
       // A soft delete keeps all the engine holds of the rows: their restore reads it.
       if (cascaded === undefined) return { deletedCount: result.length, commentFiles: [] }
-      // Rows deleted for good take their AI-field statuses, translation memory and comments.
-      const removed = result.map((row) => row['id'])
-      await forgetAiComputeStatuses(tx, dialect, { appId, tableName }, removed)
-      await forgetRecordTranslations(tx, dialect, { tableName }, removed)
-      await forgetRecordActivityValues(tx, dialect, { tableName }, removed)
+      // Rows deleted for good take what the engine keeps beside them.
       const erasedForms = params.permanent ? params.erasedForms : undefined
-      await forgetBookingLinks(tx, dialect, { tableName, erasedForms }, removed)
-      const comments = { tables, tableName, cascaded }
-      const commentFiles = await forgetRecordComments({ tx, dialect }, comments, removed)
+      const commentFiles = await forgetRemovedRecords(
+        { tx, dialect },
+        { appId, tables, tableName, cascaded, erasedForms },
+        result.map((row) => row['id'])
+      )
       return { deletedCount: result.length, commentFiles }
     },
     catch: (error) => new DatabaseError(`Failed to delete records in ${params.tableName}`, error),
   })
 }
 
-/**
- * Log delete activities for all deleted records
- */
-function logDeleteActivities(
-  db: PortableDb,
-  session: Readonly<Session>,
-  tableName: string,
-  recordsBefore: readonly Record<string, unknown>[]
-): Effect.Effect<void, never> {
-  return Effect.forEach(recordsBefore, (record) =>
-    logActivity(db, {
-      session,
-      tableName,
-      action: 'delete',
-      recordId: String(record.id),
-      changes: { before: record },
-    })
-  ).pipe(Effect.asVoid)
+/** What a batch delete answers of the records it took: the rows as they were. */
+interface DeletedRecords {
+  readonly recordsBefore: readonly Record<string, unknown>[]
 }
+
+/** One entry per record a batch deleted. */
+const deleteEntries =
+  (session: Readonly<Session>, tableName: string) =>
+  ({ recordsBefore }: DeletedRecords): readonly ActivityEntry[] =>
+    recordsBefore.map((record) => ({
+      ...({ session, tableName, action: 'delete', recordId: String(record.id) } as const),
+      changes: { before: record },
+    }))
 
 /**
  * The table's business rules, judged on every row of the batch as this
@@ -262,7 +256,7 @@ function logDeleteActivities(
  * permanent delete judges a row already in the trash as it judges a live one.
  */
 const judgedDeletes = (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   recordIds: readonly string[],
   rules: { readonly judge: InTransactionRuleJudge | undefined; readonly permanent: boolean }
@@ -297,7 +291,7 @@ const judgedDeletes = (
  * @returns Effect resolving to number of deleted records
  */
 export const batchDeleteRecords =
-  (db: PortableDb, dialect: Dialect) =>
+  (db: PortableDb, dialect: TenantDialect) =>
   (
     session: Readonly<Session>,
     tableName: string,
@@ -312,17 +306,19 @@ export const batchDeleteRecords =
   ): Effect.Effect<number, DatabaseError | BusinessRuleViolationError> => {
     const { permanent = false, judge, appId, tables, erasedForms } = options
     const wrap = wrapDatabaseError(`Failed to delete records in ${tableName}`)
+    const database = { client: db, dialect }
     return Effect.gen(function* () {
-      const { deletedCount, commentFiles, recordsBefore } = yield* withOutboxTransaction(
-        { client: db, dialect },
-        (deleted: { readonly recordsBefore: readonly Record<string, unknown>[] }) =>
-          deletedRowChanges(tableName)(deleted.recordsBefore)
+      const history = yield* historyOf(database, deleteEntries(session, tableName))
+      const deleted = yield* withOutboxTransaction(
+        database,
+        session.userId,
+        ({ recordsBefore }: DeletedRecords) => deletedRowChanges(tableName)(recordsBefore),
+        history.beforeCommit
       )(
         (tx) =>
           Effect.gen(function* () {
-            const tableIdent = tableIdentifier(tableName)
             yield* judgedDeletes({ tx, dialect }, tableName, recordIds, { judge, permanent })
-            yield* validateRecordsForDeleteWithEffect({ tx, dialect }, tableIdent, recordIds)
+            yield* validateRecordsForDeleteWithEffect({ tx, dialect }, tableName, recordIds)
 
             const before = yield* fetchRecordsByIds({ tx, dialect }, tableName, recordIds)
             const hasSoftDelete = yield* checkSoftDeleteSupport({ tx, dialect }, tableName)
@@ -331,10 +327,7 @@ export const batchDeleteRecords =
             const deleted = yield* executeDeleteQuery(
               { tx, dialect },
               {
-                tableName,
-                recordIds,
-                hasSoftDelete,
-                hasDeletedBy,
+                ...{ tableName, recordIds, hasSoftDelete, hasDeletedBy },
                 userId: session.userId,
                 ...{ permanent, appId, tables, erasedForms },
               }
@@ -346,10 +339,10 @@ export const batchDeleteRecords =
       )
 
       // Reported first: its tables move before anything else runs after the commit.
-      yield* reportCommittedRows(deletedRowChanges(tableName)(recordsBefore))
-      yield* logDeleteActivities(db, session, tableName, recordsBefore)
-      yield* settleCommentFiles({ client: db, dialect }, commentFiles)
+      yield* reportCommittedRows(deletedRowChanges(tableName)(deleted.recordsBefore))
+      yield* history.afterCommit(deleted)
+      yield* settleCommentFiles(database, deleted.commentFiles)
 
-      return deletedCount
+      return deleted.deletedCount
     })
   }

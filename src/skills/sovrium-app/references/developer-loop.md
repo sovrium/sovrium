@@ -69,7 +69,7 @@ Step 5 in detail: `sovrium dev` boots on a fresh copy of the seed, prints an acc
 
 Step 6 in one line, with a browser MCP (Playwright MCP or Claude in Chrome): navigate → wait for the network to settle → accessibility snapshot for structure → screenshot only when appearance is the question → console errors filtered by pattern and failed network requests → resize to desktop, tablet, mobile. No browser MCP? `curl` the HTML, or write a short Playwright script (`browser-loop.md`). A server that would not start is not a reason to skip the step: still try it, then report what the browser showed and whether it matches the edit, or why it could not connect.
 
-Step 7 in one line: `GET /api/tables/<table>/records` for each table you touched, as the role that should see it and as one that should not. `/api/openapi.json` lists every route, but only to an admin of an app with `auth`.
+Step 7 in one line: `GET /api/tables/<table>/records` for each table you touched, as the role that should see it and as one that should not. `/api/openapi.json` lists every route, but only to an admin of an app with `auth`. With `auth.passkeys.requireForAdmin` on, an API key or a password session gets `404`: open the reference in a browser signed in with a passkey, or run `sovrium client` for a typed client.
 
 ## Invariants
 

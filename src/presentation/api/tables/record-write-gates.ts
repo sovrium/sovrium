@@ -22,6 +22,7 @@ import {
 } from './row-level-guard'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App, Table } from '@/domain/models/app'
 import type { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import type { Context } from 'hono'
@@ -90,7 +91,7 @@ interface UpdateGateInput {
 
 const updateGateAndPredicate = (
   input: UpdateGateInput
-): Effect.Effect<Response | undefined, never, TableRepository> => {
+): Effect.Effect<Response | undefined, never, TableRepository | OrganizationBoundary> => {
   const { c, app, table, session, tableName, userRole, userGroups, recordId, guard, change } = input
 
   if (!guard) {
@@ -136,7 +137,11 @@ const updateGateAndPredicate = (
  */
 export const updateGates = (
   input: UpdateGateInput
-): Effect.Effect<Response | undefined, never, TableRepository | DataSourceRepository> => {
+): Effect.Effect<
+  Response | undefined,
+  never,
+  TableRepository | DataSourceRepository | OrganizationBoundary
+> => {
   const { c, app, recordId } = input
   // A live share's update grant was judged by the share gate, against every
   // sharer's rule before and after the change.
@@ -184,7 +189,7 @@ export const formUpdateAuth = (input: {
   const table = app.tables?.find((t) => t.name === tableName)
   const gate = Effect.flatMap(
     guardForTable(session, { userRole, userGroups }, table, app),
-    (guard): Effect.Effect<Response | undefined, never, TableRepository> => {
+    (guard): Effect.Effect<Response | undefined, never, TableRepository | OrganizationBoundary> => {
       if (guard) {
         return formMutationGate({
           c,

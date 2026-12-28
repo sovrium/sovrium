@@ -16,6 +16,7 @@ import { AutomationScheduler } from '@/application/ports/services/automation-sch
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { RunHoldCheck } from '@/application/ports/services/run-hold-check'
 import { settleReplacedRuns } from '../reap-interrupted-runs'
+import { endStartInClosed, inClosedOrganization, ORGANIZATION_CLOSED } from './closed-organization'
 import { resolveConcurrencyLimit } from './concurrency-limit'
 import { admitUnderFloodProtection } from './flood-admission'
 import { insertQueuedRun, markRunRunning } from './run-row-start'
@@ -33,8 +34,9 @@ import type { Scope } from 'effect'
 
 /**
  * A start that runs nowhere, and the result its run answers: one flood
- * protection held (recorded `held`, run once released), or one whose row could
- * not be recorded while its caller follows it (never run: no id would open it).
+ * protection held (recorded `held`, run once released), one whose row could
+ * not be recorded while its caller follows it (never run: no id would open it),
+ * or one in an organisation that has closed (never run).
  */
 export interface StartedNowhere {
   readonly nowhere: RunAutomationResult
@@ -156,6 +158,23 @@ const followedButUnrecorded = (input: ExecuteAutomationRunInput, persisted: bool
   return true
 }
 
+/** The result of a start in a closed organisation: no step ran, and nothing new is recorded. */
+const startedInClosed = (
+  input: ExecuteAutomationRunInput
+): Effect.Effect<Admission | StartedNowhere, never, AutomationRunRepository> =>
+  Effect.gen(function* () {
+    const { persistedRunId, onUnrecorded } = input
+    if (persistedRunId !== undefined) yield* endStartInClosed(persistedRunId)
+    else if (onUnrecorded !== undefined) yield* Effect.sync(onUnrecorded)
+    const nowhere = {
+      runId: persistedRunId ?? cryptoRandomId(),
+      status: 'cancelled',
+      actions: {},
+      error: ORGANIZATION_CLOSED,
+    } satisfies RunAutomationResult
+    return { nowhere }
+  })
+
 /** Only a recorded run is announced (`onPersisted`): the id handed out must open it. */
 const announceRecorded = (
   input: ExecuteAutomationRunInput,
@@ -166,46 +185,52 @@ const announceRecorded = (
   cb(row.runId)
 }
 
-export const enqueueAndAdmit: (
+export const enqueueAndAdmit = (
   input: ExecuteAutomationRunInput
-) => Effect.Effect<Admission | StartedNowhere, never, RunRequirements | Scope.Scope> = Effect.fn(
-  'automations.admit'
-)(function* (input: ExecuteAutomationRunInput) {
-  const { name, automation } = input
-  const scheduler = yield* AutomationScheduler
-  // Flood protection judges a start that may be held, and persists it either way.
-  const flood = yield* admitUnderFloodProtection(input)
-  if (flood?.kind === 'held') return { nowhere: heldRunResult(flood.runId) }
-  const concurrency = resolveConcurrencyLimit(automation, yield* ProcessEnv)
-  // A limit of 1 holds across every server of a shared database (`sole-slot-admission.ts`).
-  const acrossServers =
-    concurrency === 1 && (yield* AutomationRunRepository).sharesRunsAcrossServers === true
-  const { runId, persisted, freeSlot, takenAt, noteInsertedHold, refusal } = yield* rowAndFreeSlot(
-    input,
-    flood?.runId ?? input.persistedRunId,
-    { concurrency, acrossServers }
-  )
-  if (followedButUnrecorded(input, persisted)) {
-    // It never starts, and its operators hear of it like a failure of the automation.
-    yield* alertUnrecordedStart({ app: input.app, automationName: name, runId, refusal })
-    return { nowhere: unrecordedRunResult(runId) }
-  }
-  // Registered while the run still waits, so a cancel reaches a queued run too.
-  const unregisterCancellation = yield* scheduler.registerCancellation(runId)
-  // Noted once registered, so a renewal in between never forgets it.
-  yield* noteInsertedHold
-  announceRecorded(input, { runId, persisted })
-  const releaseSlot = freeSlot ?? (yield* scheduler.admit(name, concurrency))
-  const admittedAt = yield* admittedHere({
-    runId,
-    name,
-    app: input.app,
-    takenAt,
-    inDatabase: acrossServers && persisted,
+): Effect.Effect<Admission | StartedNowhere, never, RunRequirements | Scope.Scope> =>
+  Effect.flatMap(inClosedOrganization, (closed) =>
+    closed ? startedInClosed(input) : admitted(input)
+  ).pipe(Effect.withSpan('automations.admit'))
+
+const admitted: (
+  input: ExecuteAutomationRunInput
+) => Effect.Effect<Admission | StartedNowhere, never, RunRequirements | Scope.Scope> =
+  Effect.fnUntraced(function* (input: ExecuteAutomationRunInput) {
+    const { name, automation } = input
+    const scheduler = yield* AutomationScheduler
+    // Flood protection judges a start that may be held, and persists it either way.
+    const flood = yield* admitUnderFloodProtection(input)
+    if (flood?.kind === 'held') return { nowhere: heldRunResult(flood.runId) }
+    const concurrency = resolveConcurrencyLimit(automation, yield* ProcessEnv)
+    // A limit of 1 holds across every server of a shared database (`sole-slot-admission.ts`).
+    const acrossServers =
+      concurrency === 1 && (yield* AutomationRunRepository).sharesRunsAcrossServers === true
+    const { runId, persisted, freeSlot, takenAt, noteInsertedHold, refusal } =
+      yield* rowAndFreeSlot(input, flood?.runId ?? input.persistedRunId, {
+        concurrency,
+        acrossServers,
+      })
+    if (followedButUnrecorded(input, persisted)) {
+      // It never starts, and its operators hear of it like a failure of the automation.
+      yield* alertUnrecordedStart({ app: input.app, automationName: name, runId, refusal })
+      return { nowhere: unrecordedRunResult(runId) }
+    }
+    // Registered while the run still waits, so a cancel reaches a queued run too.
+    const unregisterCancellation = yield* scheduler.registerCancellation(runId)
+    // Noted once registered, so a renewal in between never forgets it.
+    yield* noteInsertedHold
+    announceRecorded(input, { runId, persisted })
+    const releaseSlot = freeSlot ?? (yield* scheduler.admit(name, concurrency))
+    const admittedAt = yield* admittedHere({
+      runId,
+      name,
+      app: input.app,
+      takenAt,
+      inDatabase: acrossServers && persisted,
+    })
+    if (input.onAdmitted !== undefined) {
+      const cb = input.onAdmitted
+      cb(runId)
+    }
+    return { runId, admittedAt, releaseSlot, unregisterCancellation }
   })
-  if (input.onAdmitted !== undefined) {
-    const cb = input.onAdmitted
-    cb(runId)
-  }
-  return { runId, admittedAt, releaseSlot, unregisterCancellation }
-})

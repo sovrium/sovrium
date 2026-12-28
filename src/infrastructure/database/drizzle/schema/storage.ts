@@ -75,12 +75,17 @@ export const fileStorageMetadata = systemSchema.table(
     recordId: text('record_id'),
     fieldName: text('field_name'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    organizationId: text('organization_id'),
   },
   (table) => [
     index('file_storage_metadata_key_idx').on(table.key),
     index('file_storage_metadata_table_record_idx').on(table.tableName, table.recordId),
     index('file_storage_metadata_uploadedById_idx').on(table.uploadedById),
     index('file_storage_metadata_bucket_idx').on(table.bucket),
+    // One organisation's rows; empty in an app serving no customer organisations.
+    index('file_storage_metadata_organization_idx')
+      .on(table.organizationId)
+      .where(sql`organization_id IS NOT NULL`),
   ]
 )
 
@@ -131,6 +136,9 @@ export const owedObjectDeletes = systemSchema.table(
     // upload whose answer timed out, whose request may still land: owing the
     // key again keeps the later of the two times.
     notBefore: timestamp('not_before', { withTimezone: true }),
+    // The customer organisation whose file it was, which is not said erased
+    // while a delete is owed for one of its own; NULL for a file of nobody.
+    organizationId: text('organization_id'),
   },
   (table) => [primaryKey({ columns: [table.store, table.key] })]
 )
@@ -141,8 +149,8 @@ export const owedObjectDeletes = systemSchema.table(
  * One row per replacing write in flight onto a stored file: it holds the key
  * from before the bytes are sent until the write answers, so no create of the
  * key lands under it. It names only the key, the writer's token, the store the
- * bytes go to, the bucket of the write and whether its bytes were sent. A
- * hold older than the claim bound is stale. Engine-internal: never read by a
+ * bytes go to, the bucket of the write, the customer organisation of the file
+ * and whether its bytes were sent. A hold older than the claim bound is stale. Engine-internal: never read by a
  * download, a listing, an export or a console page. A restore copies only
  * the holds whose bytes were sent: each is the record of bytes at its key.
  */
@@ -155,6 +163,9 @@ export const replaceHolds = systemSchema.table(
     bucket: text('bucket'),
     sent: boolean('sent').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    // The customer organisation whose file is replaced, for the delete the
+    // release may owe: the server releasing it may not be the one that took it.
+    organizationId: text('organization_id'),
   },
   (table) => [index('replace_holds_key_idx').on(table.key)]
 )

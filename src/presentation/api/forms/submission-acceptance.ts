@@ -6,7 +6,8 @@
  */
 
 import { Effect } from 'effect'
-import { removingFilesOfStoppedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
+import { signedInWriter } from '@/application/use-cases/buckets/files-named-by'
+import { removingFilesOfRefusedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import { revalidateInlinePrefillParent } from '@/application/use-cases/forms/inline-prefill-revalidation'
 import { submitFormProgram } from '@/application/use-cases/forms/submit-form'
 import { translatedForReader } from '@/application/use-cases/forms/submit-form-messages'
@@ -60,10 +61,7 @@ export const acceptSubmission = (
 ) => {
   // A booking attempt past its ceiling is refused before anything is read or tried.
   const limited = bookingAttemptCeiling(request.c, request.form, submitted)
-  // A file stored for a submission stopped before its commit is removed.
-  return limited === undefined
-    ? removingFilesOfStoppedWrite(acceptWithinCeiling(request, submitted))
-    : Effect.succeed(limited)
+  return limited === undefined ? acceptWithinCeiling(request, submitted) : Effect.succeed(limited)
 }
 
 type SubmissionRequest = Omit<RunSubmitProgramConfig, 'formName' | 'body'> & {
@@ -73,22 +71,38 @@ type SubmissionRequest = Omit<RunSubmitProgramConfig, 'formName' | 'body'> & {
 /** {@link acceptSubmission} once the booking ceiling let it through. */
 const acceptWithinCeiling = (request: SubmissionRequest, submitted: Record<string, unknown>) =>
   Effect.gen(function* () {
-    const { c, app, session, isJsonClient } = request
     const keep = !isDraftForm(request.form)
     if (keep && (yield* isFlowBound(request, submitted))) {
       return yield* answerFlowBound(request, submitted)
     }
+    // The files stored for a submission that is not kept are removed.
+    return yield* removingFilesOfRefusedWrite(acceptAnswers(request, submitted, keep))
+  })
+
+/** A submission's answers: its files stored, its parent checked, then the program. */
+const acceptAnswers = (
+  request: SubmissionRequest,
+  submitted: Record<string, unknown>,
+  keep: boolean
+) =>
+  Effect.gen(function* () {
+    const { c, app, session, isJsonClient } = request
     const rawBody = keep ? submitted : withoutFlowSignature(request.form, submitted)
     // Checked and kept over the fields the form offers this submitter.
     const form = yield* formForCaller(c, app, request.form, { session, read: request.read })
     const { name } = form
+    // Multi-step: the browser only ever submits the LAST step's inputs, so the earlier
+    // steps' answers come from the accumulated draft. Read once: a step kept while this
+    // submission is under way belongs to no submission. None for a single-page form, and
+    // for any caller that posts a complete payload.
+    const earlier = mergeStepDraftIntoBody(c, form, name, {})
     // An attachment value NAMING a stored file must name one the submitter can download, in
     // the column's bucket: checked on the raw body, before any upload (a refusal orphans
-    // nothing), with the earlier steps' draft answers merged in, since they reach the table.
+    // nothing), with the earlier steps' answers merged in, since they reach the table.
     const referenceError = yield* checkSubmissionAttachmentReferences({
       app,
       form,
-      body: mergeStepDraftIntoBody(c, form, name, rawBody),
+      body: { ...earlier, ...rawBody },
       uploadedFields: multipartFileFieldNames(rawBody),
       session,
     })
@@ -106,7 +120,7 @@ const acceptWithinCeiling = (request: SubmissionRequest, submitted: Record<strin
     }
 
     // Y-5: Inline-prefill revalidation runs after the upload step: a deleted parent
-    // stops the submission after its files are stored (orphaned; no ledger row).
+    // stops the submission after its files are stored: they are removed, and no ledger row is kept.
     const revalidation = yield* revalidateInlinePrefillParent({
       app,
       formName: name,
@@ -122,15 +136,7 @@ const acceptWithinCeiling = (request: SubmissionRequest, submitted: Record<strin
       app,
       formName: name,
       form,
-      // Multi-step: the browser only ever submits the LAST step's inputs, so
-      // recover the earlier steps' answers from the accumulated draft. No-op for
-      // single-page forms and for any caller that posts a complete payload.
-      body: mergeStepDraftIntoBody(
-        c,
-        form,
-        name,
-        withFormEncodedSeconds(c, app, form, uploadResult.success)
-      ),
+      body: { ...earlier, ...withFormEncodedSeconds(c, app, form, uploadResult.success) },
       isJsonClient,
       session,
     })
@@ -181,6 +187,7 @@ const submitAndAnswer = (config: Readonly<RunSubmitProgramConfig>) =>
       // A preview took the flow-bound signature's answer out, so it does not ask for it.
       form: isDraftForm(form) ? withoutFlowSignatureRequirement(form) : form,
       body,
+      sender: signedInWriter(session),
       query,
       submitterIpHash,
       // The anti-spam bucket counts a signed-in submitter on her account, a visitor on her

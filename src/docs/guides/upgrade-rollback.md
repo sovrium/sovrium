@@ -16,6 +16,8 @@ sovrium changelog --since 0.47.1  # the version you run now
 sovrium stop && sovrium start app.yaml
 ```
 
+On PostgreSQL in Docker, run `backup` and `restore` from the `tools` service of **Deploy Sovrium with Docker Compose and PostgreSQL**: the Sovrium image has no PostgreSQL client tools.
+
 ## Upgrade, step by step
 
 1. **Back up.** `sovrium backup` writes one archive holding the database, the encryption key, the config and the uploads. The app keeps serving while it runs.
@@ -44,10 +46,11 @@ sovrium start app.yaml
 
 PostgreSQL, S3 storage, a second instance for no downtime, and a host running one engine per version: **Roll back on PostgreSQL, S3 or a shared host**.
 
-## Upgrading from 0.50 to 0.51 and earlier: which notes to read
+## Upgrading from 0.51 and earlier: which notes to read
 
 Read each release between yours and the target, newest first:
 
+- From 0.51: **Upgrade from 0.51: what can stop the start**, which names the others. From 0.50 or earlier, read it as well as the pages below.
 - 0.50 to 0.51: **Upgrade to 0.51: refused configs**, **Upgrade to 0.51: server, sign-in and templates**, **Upgrade to 0.51: components and browser agents**, **Upgrade to 0.51: page files, AI edits, filters and deletion**, **Upgrade to 0.51: accounts, agents and API answers**.
 - 0.48 to 0.49: **Upgrade to 0.49: aiAccess removed**.
 - 0.47 to 0.48, and every release before: **Upgrade notes for earlier releases**.

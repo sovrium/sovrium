@@ -37,6 +37,29 @@ export interface OAuthConnectionRecord {
   readonly lastActiveAt: Date | undefined
   /** What the client may do as her: read only, or read and change. */
   readonly access: ConnectionAccess
+  /** Whether a token stored for it, naming no organisation, came from a session a passkey opened. */
+  readonly fromPasskey?: boolean
+  /** The names of the organisations it works in, in an app serving several; absent elsewhere. */
+  readonly organizations?: ReadonlyArray<string>
+  /** Its consents, newest first, once one of them names an organisation; absent elsewhere. */
+  readonly consents?: ReadonlyArray<OAuthConnectionConsent>
+}
+
+/** One consent of a connection: the organisation it was given for, and what the client may do there. */
+export interface OAuthConnectionConsent {
+  /** `undefined` for a consent naming none. */
+  readonly organizationId: string | undefined
+  readonly access: ConnectionAccess
+  /** {@link OAuthConnectionRecord.fromPasskey}, for a consent naming none. */
+  readonly fromPasskey?: boolean
+}
+
+/** A connection as a token names it. */
+export interface OAuthConnectionKey {
+  readonly userId: string
+  readonly clientId: string
+  /** The organisation the connection works in; `undefined` for one that names none. */
+  readonly organizationId: string | undefined
 }
 
 /** The OAuth connections an ending removed, read before they went. */
@@ -65,39 +88,39 @@ export class OAuthConnectionRepository extends Context.Service<
   OAuthConnectionRepository,
   {
     /**
-     * Whether `userId` holds a consent for the client `clientId` given no
-     * later than `issuedAt`. One indexed read. A token issued before its
+     * Whether the person holds a consent for the client, given no later than
+     * `issuedAt`, for the organisation the connection names, to which she still
+     * belongs. One indexed read. A token issued before its
      * connection ended reads `false` even after the person connects the same
      * client again, because the new consent is younger than the token.
      */
     readonly connectionStands: (
-      userId: string,
-      clientId: string,
+      connection: OAuthConnectionKey,
       issuedAt: Readonly<Date>
     ) => Effect.Effect<boolean, OAuthConnectionError>
 
     /**
-     * What a token issued at `issuedAt` to the client `clientId` for `userId`
-     * may do: the access recorded on her newest consent given no later than
-     * `issuedAt`, or `undefined` when no such consent stands (the token stands
-     * on nothing). Read on every call, so a change applies to tokens already
+     * What a token of the connection issued at `issuedAt` may do: the access
+     * recorded on her newest consent {@link connectionStands} would find, or
+     * `undefined` when none stands (the token stands on nothing). Read on every call, so a change applies to tokens already
      * issued.
      */
     readonly connectionAccess: (
-      userId: string,
-      clientId: string,
+      connection: OAuthConnectionKey,
       issuedAt: Readonly<Date>
     ) => Effect.Effect<ConnectionAccess | undefined, OAuthConnectionError>
 
     /**
      * Record what `userId`'s connection to the client `clientId` may do, on
-     * every consent she holds for it. Answers how many consents were changed;
+     * every consent she holds for it, or on the one given for `organizationId`
+     * when it is named. Answers how many consents were changed;
      * no token is touched, so the client keeps its connection.
      */
     readonly setConnectionAccess: (
       userId: string,
       clientId: string,
-      access: ConnectionAccess
+      access: ConnectionAccess,
+      organizationId?: string
     ) => Effect.Effect<number, OAuthConnectionError>
 
     /**

@@ -36,6 +36,8 @@ export interface UploadConstraints {
   readonly contentType: string
   readonly maxSize: number
   readonly uploadedBy?: string
+  /** The customer organisation of who signs, under which the file is filed. */
+  readonly organization?: string
 }
 
 /** Parsed body of a single-sign request. */
@@ -52,6 +54,13 @@ export const withUploader = (
   constraints: { readonly contentType: string; readonly maxSize: number },
   uploadedBy: string | undefined
 ): UploadConstraints => (uploadedBy === undefined ? constraints : { ...constraints, uploadedBy })
+
+/** Upload constraints carrying the organisation the file is filed under, when there is one. */
+export const withOrganization = (
+  constraints: UploadConstraints,
+  organization: string | undefined
+): UploadConstraints =>
+  organization === undefined ? constraints : { ...constraints, organization }
 
 /**
  * Whether a signed `PUT`'s type is admitted. A bound type must match exactly;

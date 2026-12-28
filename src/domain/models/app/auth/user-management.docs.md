@@ -27,6 +27,7 @@ The endpoints, each under `/api/auth/admin/`: `create-user` (you choose the pass
 - Each endpoint needs an admin session. Without a session it answers `401`; any other role gets `404`.
 - A role change that would remove the last admin able to sign in is refused: a routine demotion cannot lock everyone out. Two demotions at once that would leave no admin: the second is undone and answers `409`.
 - `create-user`: a missing or malformed address, a missing password, an existing address, an address on the reserved `.invalid` domain, or an `id` in `data` answers `400`.
+- `create-user` takes `email`, `password`, `name`, `role` and `data`; `update-user` takes `userId` and `data`, the role going in `data`. A name neither knows, or one an account has no field for under `data`, answers `400` naming it.
 - A role must be built-in, an operator role or declared in `roles`, spelled exactly. A list, spaces, another letter case or an empty value answers `400` naming the valid roles.
 - `PATCH /api/auth/admin/users/:id` behaves like set-role: `400`, `409`, or `404` for an unknown id.
 - A refused password set changes nothing and ends no session.

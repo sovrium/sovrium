@@ -14,8 +14,8 @@ import { generateSqlConditionFragment } from '../filter-operators'
 import { ruledRelatedTextFragment } from '../related-text-fragment'
 import { validateColumnName, databaseTableName } from '../statement/validation'
 import { isWordSearchLeaf, wordSearchConditionOn } from './word-search-fragments'
+import type { TenantDialect } from '../statement/tenant-relation'
 import type { MaskingRunner } from './lookup-read-mask'
-import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
 /**
@@ -250,12 +250,12 @@ export const isOrGroup = (node: FilterNode): node is { readonly or: readonly Fil
  * rule through `ruledRelatedTextFragment` (the rule rendered here); `and` / `or`
  * groups recurse — an empty `or` matches nothing, an empty `and` everything.
  */
-function renderFilterNode(dialect: DatabaseDialect, node: FilterNode): Readonly<SQL> {
+function renderFilterNode(dialect: TenantDialect, node: FilterNode): Readonly<SQL> {
   const render = (child: FilterNode): Readonly<SQL> => renderFilterNode(dialect, child)
   if (isLeaf(node)) {
     validateColumnName(node.field)
     if (isWordSearchLeaf(node)) return wordSearchConditionOn(dialect, node)
-    const ruled = ruledRelatedTextFragment(node, (rule) => render(rule as FilterNode))
+    const ruled = ruledRelatedTextFragment(dialect, node, (rule) => render(rule as FilterNode))
     if (ruled !== undefined) return ruled
     return generateSqlConditionFragment(dialect, node.field, node.operator, node.value)
   }
@@ -280,7 +280,7 @@ function renderFilterNode(dialect: DatabaseDialect, node: FilterNode): Readonly<
  * row-level predicates); `renderFilterNode` recurses through them.
  */
 export function buildUserFilterConditions(
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   filter?: {
     readonly and?: readonly FilterNode[]
   }
@@ -386,7 +386,7 @@ export function buildSelectListClause(
  * The soft-delete `deleted_at IS NULL` clause is a static fragment.
  */
 export function buildWhereClause(
-  dialect: DatabaseDialect,
+  dialect: TenantDialect,
   hasDeletedAt: boolean,
   includeDeleted: boolean | undefined,
   filter?: {

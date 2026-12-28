@@ -226,17 +226,48 @@ export const CHAT_ATTACHMENT_KEY_PREFIX = 'ai-chat/'
 export const COMMENT_ATTACHMENT_KEY_PREFIX = 'record-comments/'
 
 /**
- * Whether `key` names a chat attachment or a comment's file, in any spelling a
- * storage host could resolve to one — letter case and Unicode composition
- * folded — so a bucket route, a signed link or an automation's file step
- * cannot be pointed at one under a second spelling.
+ * The prefix of every file the signing path keeps: a request's documents and
+ * marks, and the mark of a signature captured on a record. A request's file is
+ * read by the people its request is for.
+ */
+export const SIGNATURE_EVIDENCE_KEY_PREFIX = 'signature-evidence/'
+
+/** A folder the engine keeps files in for one of its features. */
+export type EngineFolder = 'chat' | 'comment' | 'signature'
+
+const ENGINE_FOLDER_PREFIXES: readonly (readonly [string, EngineFolder])[] = [
+  [CHAT_ATTACHMENT_KEY_PREFIX, 'chat'],
+  [COMMENT_ATTACHMENT_KEY_PREFIX, 'comment'],
+  [SIGNATURE_EVIDENCE_KEY_PREFIX, 'signature'],
+]
+
+/**
+ * The form a key is read in to tell which engine folder it is in: letter case
+ * and Unicode composition folded, and a leading slash, which no stored key
+ * carries, dropped. Every spelling a storage host could resolve to one file
+ * reads as one.
+ */
+export const engineKeyForm = (key: string): string =>
+  storageKeyCollisionForm(key, { caseInsensitive: true }).replace(/^\/+/, '')
+
+/**
+ * The engine folder `key` is in, in any spelling, or `undefined` for a file an
+ * app keeps for itself. THE one place that says which files belong to a feature
+ * of the engine: who reads such a file is that feature's answer
+ * (`engine-file-owner.ts`), and only that feature writes there.
+ */
+export const engineFolderOf = (key: string): EngineFolder | undefined => {
+  const form = engineKeyForm(key)
+  return ENGINE_FOLDER_PREFIXES.find(([prefix]) => form.startsWith(prefix))?.[1]
+}
+
+/**
+ * Whether `key` names a chat attachment or a comment's file, in any spelling: a
+ * file no bucket route, signed link or automation file step serves.
  */
 export const isPrivateAttachmentKey = (key: string): boolean => {
-  const folded = storageKeyCollisionForm(key, { caseInsensitive: true })
-  return (
-    folded.startsWith(CHAT_ATTACHMENT_KEY_PREFIX) ||
-    folded.startsWith(COMMENT_ATTACHMENT_KEY_PREFIX)
-  )
+  const folder = engineFolderOf(key)
+  return folder === 'chat' || folder === 'comment'
 }
 
 /**

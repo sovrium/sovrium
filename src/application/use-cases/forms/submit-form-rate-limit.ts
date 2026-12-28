@@ -11,8 +11,8 @@ import {
   SubmissionRateLimiter,
   type RateLimitReason,
 } from '@/application/ports/services/submission-rate-limiter'
-import { ledgerAnswersOf } from '@/domain/models/app/app-form-ledger-answers-service'
 import { FORM_RATE_LIMIT } from '@/domain/models/app/forms/anti-spam-defaults'
+import { spamLedgerData } from './judge-form-files'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -71,11 +71,8 @@ export const checkRateLimit = (input: {
     if (result.ok) return
 
     // Write a spam ledger row tagged with the trip reason so admins can see
-    // why the submission was blocked. The body is preserved (minus
-    // honeypot, but the rate-limit path runs after the honeypot gate so the
-    // body already excludes `_hp` only if honeypot logic stripped it; here
-    // we keep whatever the submitter sent — a future analytics pass may
-    // want to know what spammers are posting).
+    // why the submission was blocked. The answers are kept as sent, less any
+    // file no check admitted (`spamLedgerData`).
     if (form.submitTo.storeSubmission !== false) {
       const repo = yield* FormSubmissionRepository
       yield* repo.createTopLevel({
@@ -83,7 +80,7 @@ export const checkRateLimit = (input: {
         formId: form.id,
         status: 'spam',
         statusReason: result.reason,
-        data: { ...ledgerAnswersOf({ tables: input.tables }, form, body) },
+        data: yield* spamLedgerData({ tables: input.tables }, form, body),
         submitterIpHash,
         ...(userAgent !== undefined ? { userAgent } : {}),
       })

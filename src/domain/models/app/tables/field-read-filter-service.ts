@@ -6,7 +6,15 @@
  */
 
 import { isNoAuthVisitor } from '@/domain/models/app/auth/anonymous-grant-service'
-import { isGroupReference, stripGroupPrefix } from '@/domain/models/app/auth/groups/group-reference'
+import {
+  isGroupReference,
+  stripGroupPrefix,
+  toGroupReference,
+} from '@/domain/models/app/auth/groups/group-reference'
+import {
+  isOrganizationReference,
+  servesOrganizations,
+} from '@/domain/models/app/auth/organizations-service'
 import {
   DENY_WHEN_UNDECLARED,
   evaluatePermission,
@@ -26,7 +34,7 @@ import {
   type MaskReader,
 } from './data-protection-service'
 import { formulaInputsOf } from './formula-read-set-service'
-import { isHiddenEngineColumn } from './hidden-engine-column-service'
+import { isHiddenColumnOf } from './hidden-engine-column-service'
 import {
   isStoredValue,
   isWriteOnlyField,
@@ -227,7 +235,7 @@ export function isFieldReadableByCaller(
   // rule the admin bypass below does not cross.
   if (isWriteOnlyField(app, tableName, fieldName)) return false
   // The engine's hidden columns are no field (the hand colours reach a reader as `_cellColors`).
-  if (isHiddenEngineColumn(fieldName)) return false
+  if (isHiddenColumnOf(app, tableName, fieldName)) return false
   return isFieldReadableUnderFieldRules(app, tableName, asFieldReader(app, caller), fieldName)
 }
 
@@ -383,12 +391,12 @@ export function filterReadableFields<T extends Record<string, unknown>>(
   const readable =
     params.includeWriteOnly === true ? isFieldReadableUnderFieldRules : isFieldReadableByCaller
 
-  // One predicate, applied per field. Keeping this in step with the query-side
-  // validators is the point: a field the response strips must not remain
-  // queryable, and a field the response returns must remain queryable.
+  // One predicate per field, in step with the query-side validators: a field the
+  // response strips must not remain queryable, and one it returns must.
   const kept = Object.keys(record).reduce<Record<string, unknown>>((acc, fieldName) => {
     // The engine's hidden columns are no field for any reader, an automation nobody started included.
-    if (isHiddenEngineColumn(fieldName) || !readable(app, tableName, caller, fieldName)) {
+    const hidden = isHiddenColumnOf(app, tableName, fieldName)
+    if (hidden || !readable(app, tableName, caller, fieldName)) {
       return acc // Omit the field from the response
     }
     return { ...acc, [fieldName]: record[fieldName] }
@@ -491,7 +499,7 @@ const maskReaderOf = (app: App, callers: readonly PermissionCaller[]): MaskReade
   ),
   roles: callers.flatMap((caller) => [
     ...(caller.role === undefined ? [] : [caller.role]),
-    ...(caller.groups ?? []).map((group) => `group:${group}`),
+    ...(caller.groups ?? []).map(toGroupReference),
   ]),
 })
 
@@ -706,14 +714,16 @@ const tableOf = (app: App, tableName: string) =>
 /** {@link isFieldReadByNoOne} on the field's own rule, before what a formula reads. */
 const isOwnFieldReadByNoOne = (app: App, tableName: string, fieldName: string): boolean => {
   // The engine's hidden columns are no field: never carried in a payload as one.
-  if (isHiddenEngineColumn(fieldName)) return true
+  if (isHiddenColumnOf(app, tableName, fieldName)) return true
   if (isWriteOnlyField(app, tableName, fieldName)) return true
   const read = declaredReadList(app, tableName, fieldName)
   if (read === undefined) return false
   const roles = assignableRoleNames(app)
   const groups = new Set((app.auth?.groups ?? []).map((group) => group.name))
   return !read.some((entry: string) =>
-    isGroupReference(entry) ? groups.has(stripGroupPrefix(entry)) : roles.has(entry)
+    isGroupReference(entry)
+      ? groups.has(stripGroupPrefix(entry))
+      : roles.has(entry) || (servesOrganizations(app) && isOrganizationReference(entry))
   )
 }
 
@@ -756,7 +766,7 @@ export const isFieldAdminOnly = (app: App, tableName: string, fieldName: string)
 /** {@link isFieldAdminOnly} on the field's own rule, before what a formula reads. */
 const isOwnFieldAdminOnly = (app: App, tableName: string, fieldName: string): boolean => {
   // The engine's hidden columns are no field: never carried in an automation's record.
-  if (isHiddenEngineColumn(fieldName)) return true
+  if (isHiddenColumnOf(app, tableName, fieldName)) return true
   // The engine-name rule every read follows: an engine column stays unless the
   // table gives a field under its name a read rule of its own (a rule names a
   // declared field only, `table-permission-fields-validation.ts`).

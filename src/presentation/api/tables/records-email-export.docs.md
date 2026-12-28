@@ -35,6 +35,7 @@ pages:
 
 ## Constraints on limits
 
+- The body takes `to`, `format`, `view` and `message`. Another name answers `400` naming it and nothing is sent. Without `view`, the whole table is sent.
 - One to ten addresses of at most 254 characters, no line breaks, else `400`. A repeated address is mailed once. A message holds at most 2,000 characters.
 - Per hour: 50 addresses per account, 200 per instance (shared by every sender), 3 mails to one address. Past that, `429` with `Retry-After`. Counts reset on restart and are per instance.
 - At most `SOVRIUM_FEED_MAX_ROWS` rows and `SOVRIUM_EMAIL_EXPORT_MAX_BYTES` bytes (10 MiB by default, 64 KiB to 25 MiB); a larger view answers `413`.

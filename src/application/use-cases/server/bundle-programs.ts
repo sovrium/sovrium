@@ -6,12 +6,14 @@
  */
 
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { Data, Effect, Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 import { BackupWorkspace } from '@/application/ports/services/backup-workspace'
 import { requiredEnvNamesOf } from '@/application/use-cases/config/validate-required-env-vars'
 import { deriveAppSlug } from '@/domain/models/app/name-service'
 import { isMarkdownSourceFile } from '@/domain/models/app/pages/markdown-source-file-service'
 import { SEED_IMPORT_LAYER } from '@/domain/models/seed/seed-jsonl'
+import { collectAssetEntries } from './bundle-asset-entries'
+import { sortOutPageFiles, sortOutTree } from './bundle-left-out'
 import {
   BUNDLE_CONFIG_ENTRY,
   BUNDLE_FORMAT,
@@ -20,10 +22,12 @@ import {
   bundleManifestSchema,
   type BundleManifest,
 } from './bundle-manifest'
+import { BundleRefusal } from './bundle-refusal'
 import { withSharedPublicEntries, withoutSharedFolders } from './bundle-shared-public'
 import { collectStarterEntries } from './bundle-starter-entries'
 import { collectConfigEntries, toEntryPath } from './config-tree-entries'
 import type { BackupIoError } from '@/application/ports/services/backup-workspace'
+import type { LeftOutPath, ServerPlaces } from '@/domain/kernel/identity/left-out-path'
 
 /** Everything `sovrium bundle` was asked, with the config already validated. */
 export interface BundleRequest {
@@ -42,6 +46,8 @@ export interface BundleRequest {
   readonly engineVersion: string
   /** The app's own environment, which names its data directory. */
   readonly env: Readonly<Record<string, string | undefined>>
+  /** Where the settings of a server of this project put its own files, absolute. */
+  readonly serverFiles: ServerPlaces
   readonly now: Readonly<Date>
 }
 
@@ -50,16 +56,9 @@ export interface BundleSummary {
   readonly archivePath: string
   readonly archiveBytes: number
   readonly manifest: BundleManifest
+  /** The files no bundle carries: under `public/` and `seed/`, and in a folder of content, by project path. */
+  readonly leftOut: readonly LeftOutPath[]
 }
-
-/**
- * A condition that stops the bundle before the archive exists. `reason` is the
- * clause the CLI completes with "— nothing was written."
- */
-export class BundleRefusal extends Data.TaggedError('BundleRefusal')<{
-  readonly reason: string
-  readonly guidance: string
-}> {}
 
 /**
  * The URL-safe form of an app name for the archive's file name — the address
@@ -76,18 +75,34 @@ const defaultBundleName = (slug: string, at: Readonly<Date>): string => {
   return `sovrium-bundle-${slug}-${day}-${time}.tar.gz`
 }
 
-/** Every file below `directory`, as `<prefix><relative>` entries; none when it is missing. */
-const collectTree = (directory: string | undefined, prefix: string) =>
+/**
+ * `seed/import/` holds the records a migration carried in — personal data,
+ * gitignored for that reason — so it never travels in a bundle.
+ */
+const isMigrationRecord = (entryPath: string): boolean =>
+  entryPath.startsWith(`seed/${SEED_IMPORT_LAYER}/`)
+
+/**
+ * Every file below `directory`, as `<prefix><relative>` entries, but what no
+ * bundle carries, which is named; none when it is missing.
+ */
+const collectTree = (directory: string | undefined, prefix: string, serverFiles: ServerPlaces) =>
   Effect.gen(function* () {
-    if (directory === undefined) return []
+    if (directory === undefined) return { entries: [], leftOut: [] }
     const workspace = yield* BackupWorkspace
-    const files = yield* workspace.listFiles(directory)
-    return yield* Effect.forEach(files, (file) =>
+    const listed = yield* workspace.listFiles(directory)
+    const { kept, leftOut } = yield* sortOutTree(
+      { directory, prefix },
+      listed.filter((file) => !isMigrationRecord(`${prefix}${file}`)),
+      serverFiles
+    )
+    const entries = yield* Effect.forEach(kept, (file) =>
       Effect.map(workspace.readFileIfExists(join(directory, file)), (bytes) => ({
         path: `${prefix}${file}`,
         bytes: bytes ?? new Uint8Array(),
       }))
     )
+    return { entries, leftOut }
   })
 
 /**
@@ -107,55 +122,6 @@ const checkedManifest = (manifest: BundleManifest) =>
     )
   )
 
-/** The `path` of every entry the validated document declares under `assets`. */
-const declaredAssetPaths = (document: Readonly<Record<string, unknown>>): readonly string[] => {
-  const { assets } = document
-  if (!Array.isArray(assets)) return []
-  return assets.flatMap((asset: unknown) =>
-    typeof asset === 'object' && asset !== null && typeof Reflect.get(asset, 'path') === 'string'
-      ? [String(Reflect.get(asset, 'path'))]
-      : []
-  )
-}
-
-/**
- * The private assets as `project/<path>` entries, read from the project the
- * validation already checked them in (symbolic links followed, inside the
- * project, outside `public/`). Unpacked, they sit beside `project/app.json`,
- * where the asset loader resolves them.
- */
-const collectAssetEntries = (request: BundleRequest) =>
-  Effect.gen(function* () {
-    const paths = declaredAssetPaths(request.document)
-    // Case-blind: unpacked on a case-insensitive filesystem, `App.json` would
-    // land on the config entry just the same.
-    const clash = paths.find(
-      (path) => `project/${path}`.toLowerCase() === BUNDLE_CONFIG_ENTRY.toLowerCase()
-    )
-    if (clash !== undefined) {
-      return yield* new BundleRefusal({
-        reason: `The asset "${clash}" would be written over the config entry ${BUNDLE_CONFIG_ENTRY}`,
-        guidance: `Rename the asset file and its path under assets, then run the command again.`,
-      })
-    }
-    const workspace = yield* BackupWorkspace
-    const projectDir = dirname(request.configPath)
-    return yield* Effect.forEach(paths, (path) =>
-      Effect.flatMap(workspace.readFileIfExists(join(projectDir, path)), (bytes) =>
-        // Validation found the file a moment ago; one that vanished since is
-        // refused rather than carried as an empty file a host would trust.
-        bytes === undefined
-          ? Effect.fail(
-              new BundleRefusal({
-                reason: `The asset "${path}" disappeared from the project directory while the bundle was written`,
-                guidance: 'Restore the file, then run the command again.',
-              })
-            )
-          : Effect.succeed({ path: `project/${path}`, bytes })
-      )
-    )
-  })
-
 /** Where a page reads markdown: a `contentDir`, a `markdown.file` or a `.md` `source.file`. */
 type PageSource =
   | {
@@ -166,11 +132,12 @@ type PageSource =
     }
   | { readonly page: string; readonly kind: 'file'; readonly file: string }
 
-/** One file a page reads: the page, the path as declared, and its `project/` entry. */
+/** One file a page reads: the page, the path as declared, and its project path; `names` is what the page names. */
 interface PageFile {
   readonly page: string
   readonly declared: string
-  readonly entry: string
+  readonly path: string
+  readonly names: string
 }
 
 const stringAt = (value: unknown, key: string): string | undefined => {
@@ -228,7 +195,8 @@ const outsideRefusal = (page: string, declared: string, projectDir: string) =>
 const filesOfSource = (source: PageSource, projectDir: string) =>
   Effect.gen(function* () {
     if (source.kind === 'file') return [{ page: source.page, declared: source.file }]
-    if (insideProject(projectDir, source.directory) === undefined) {
+    const names = insideProject(projectDir, source.directory)
+    if (names === undefined) {
       return yield* outsideRefusal(source.page, source.directory, projectDir)
     }
     const workspace = yield* BackupWorkspace
@@ -236,7 +204,11 @@ const filesOfSource = (source: PageSource, projectDir: string) =>
       join(projectDir, source.directory),
       source.include
     )
-    return files.map((file) => ({ page: source.page, declared: join(source.directory, file) }))
+    return files.map((file) => ({
+      page: source.page,
+      declared: join(source.directory, file),
+      names,
+    }))
   })
 
 /**
@@ -250,10 +222,10 @@ const pageFilesOf = (request: BundleRequest, taken: ReadonlySet<string>) =>
     const sources = Array.isArray(request.document['pages'])
       ? request.document['pages'].flatMap(sourcesOfPage)
       : []
-    const listed = (yield* Effect.forEach(sources, (source) =>
-      filesOfSource(source, projectDir)
-    )).flat()
-    const files: readonly PageFile[] = yield* Effect.forEach(listed, ({ page, declared }) => {
+    const listed: readonly (Pick<PageFile, 'page' | 'declared'> & { readonly names?: string })[] =
+      (yield* Effect.forEach(sources, (source) => filesOfSource(source, projectDir))).flat()
+    const files: readonly PageFile[] = yield* Effect.forEach(listed, (file) => {
+      const { page, declared } = file
       const rel = insideProject(projectDir, declared)
       if (rel === undefined) return Effect.fail(outsideRefusal(page, declared, projectDir))
       if (`project/${rel}`.toLowerCase() === BUNDLE_CONFIG_ENTRY.toLowerCase()) {
@@ -264,11 +236,12 @@ const pageFilesOf = (request: BundleRequest, taken: ReadonlySet<string>) =>
           })
         )
       }
-      return Effect.succeed({ page, declared, entry: `project/${rel}` })
+      return Effect.succeed({ page, declared, path: rel, names: file.names ?? rel })
     })
     return files.filter(
       (file, index) =>
-        !taken.has(file.entry) && files.findIndex((other) => other.entry === file.entry) === index
+        !taken.has(`project/${file.path}`) &&
+        files.findIndex((other) => other.path === file.path) === index
     )
   })
 
@@ -277,7 +250,8 @@ const pageFilesOf = (request: BundleRequest, taken: ReadonlySet<string>) =>
  * every `markdown.file` and every `.md` `source.file` — as `project/<path>`
  * entries, at their path from the config's directory, where `sovrium start`
  * reads them once unpacked. A file the server reads as missing is carried as
- * nothing; one whose links resolve outside the project is refused, as an asset is.
+ * nothing; one whose links resolve outside the project is refused, as an asset
+ * is, and one a server keeps for itself is refused or left out (`sortOutPageFiles`).
  */
 const collectPageFileEntries = (request: BundleRequest, taken: ReadonlySet<string>) =>
   Effect.gen(function* () {
@@ -285,23 +259,32 @@ const collectPageFileEntries = (request: BundleRequest, taken: ReadonlySet<strin
     const projectDir = dirname(request.configPath)
     const realProject = (yield* workspace.realPath(projectDir)) ?? projectDir
     const files = yield* pageFilesOf(request, taken)
-    const entries = yield* Effect.forEach(files, (file) =>
+    const located = yield* Effect.forEach(files, (file) =>
       Effect.gen(function* () {
-        const path = file.entry.slice('project/'.length)
-        if (!(yield* workspace.isPageContent(projectDir, path, request.env))) return []
-        const real = yield* workspace.realPath(join(projectDir, path))
+        if (!(yield* workspace.isPageContent(projectDir, file.path, request.env))) return []
+        const real = yield* workspace.realPath(join(projectDir, file.path))
         if (real === undefined) return []
-        if (below(realProject, real) === undefined) {
+        const leadsTo = below(realProject, real)
+        if (leadsTo === undefined) {
           return yield* new BundleRefusal({
             reason: `The page "${file.page}" reads ${file.declared}, which resolves outside the config directory (to ${real}), so a bundle would carry a file from beyond the project`,
             guidance: `Replace the link with the file itself, under ${projectDir}, then run 'sovrium bundle' again.`,
           })
         }
-        const bytes = yield* workspace.readFileIfExists(real)
-        return bytes === undefined ? [] : [{ path: file.entry, bytes }]
+        return [{ ...file, leadsTo, real }]
       })
     )
-    return entries.flat()
+    const { kept, leftOut } = yield* sortOutPageFiles(
+      projectDir,
+      located.flat(),
+      request.serverFiles
+    )
+    const entries = yield* Effect.forEach(kept, ({ path, real }) =>
+      Effect.map(workspace.readFileIfExists(real), (bytes) =>
+        bytes === undefined ? [] : [{ path: `project/${path}`, bytes }]
+      )
+    )
+    return { entries: entries.flat(), leftOut }
   })
 
 /**
@@ -325,26 +308,33 @@ const collectBundleEntries = (request: BundleRequest) =>
     const document = JSON.stringify(withoutSharedFolders(request.document), undefined, 2)
     const config = { path: BUNDLE_CONFIG_ENTRY, bytes: new TextEncoder().encode(`${document}\n`) }
     const assetEntries = yield* collectAssetEntries(request)
-    const pageEntries = yield* collectPageFileEntries(
+    const pageFiles = yield* collectPageFileEntries(
       request,
       new Set(assetEntries.map((entry) => entry.path))
     )
-    const publicEntries = yield* withSharedPublicEntries(
-      yield* collectTree(request.publicDirectory, 'public/'),
-      graph.sharedFolders,
+    const { serverFiles } = request
+    const publicFiles = yield* withSharedPublicEntries(
+      yield* collectTree(request.publicDirectory, 'public/', serverFiles),
+      { folders: graph.sharedFolders, serverFiles },
       (fields) => new BundleRefusal(fields)
     )
-    // `seed/import/` holds the records a migration carried in — personal data,
-    // gitignored for that reason — so it never travels in a bundle.
-    const seedEntries = (yield* collectTree(
-      join(dirname(request.configPath), 'seed'),
-      'seed/'
-    )).filter((entry) => !entry.path.startsWith(`seed/${SEED_IMPORT_LAYER}/`))
+    const seedDirectory = join(dirname(request.configPath), 'seed')
+    const seedFiles = yield* collectTree(seedDirectory, 'seed/', serverFiles)
     const starter = yield* collectStarterEntries(request.configPath, [
       ...assetEntries,
-      ...pageEntries,
+      ...pageFiles.entries,
     ])
-    return [config, ...assetEntries, ...pageEntries, ...starter, ...publicEntries, ...seedEntries]
+    return {
+      entries: [
+        config,
+        ...assetEntries,
+        ...pageFiles.entries,
+        ...starter,
+        ...publicFiles.entries,
+        ...seedFiles.entries,
+      ],
+      leftOut: [...pageFiles.leftOut, ...publicFiles.leftOut, ...seedFiles.leftOut],
+    }
   })
 
 /**
@@ -361,7 +351,7 @@ export const createBundle = (
 ): Effect.Effect<BundleSummary, BundleRefusal | BackupIoError, BackupWorkspace> =>
   Effect.gen(function* () {
     const workspace = yield* BackupWorkspace
-    const entries = yield* collectBundleEntries(request)
+    const { entries, leftOut } = yield* collectBundleEntries(request)
     const listed = yield* Effect.forEach(entries, (entry) =>
       Effect.map(workspace.sha256(entry.bytes), (sha256) => ({
         path: entry.path,
@@ -396,5 +386,5 @@ export const createBundle = (
         ...entries.map((entry): readonly [string, Uint8Array] => [entry.path, entry.bytes]),
       ])
     )
-    return { archivePath, archiveBytes, manifest }
+    return { archivePath, archiveBytes, manifest, leftOut }
   }).pipe(Effect.withSpan('server.create-bundle'))

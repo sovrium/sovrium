@@ -18,11 +18,10 @@ import { hasCodeRoleClasses } from '@/domain/models/app/design/code-block-servic
 import { chatCallerKey } from '@/presentation/api/agents/chat-conversation-store'
 import { turnCitations } from '@/presentation/api/agents/chat-knowledge-citations'
 import {
-  readerArguments,
   toolInputPreview,
   toolOutputPreview,
-  turnReaderColumns,
-  type ReaderColumns,
+  turnCallReader,
+  type CallReader,
 } from '@/presentation/api/agents/chat-tool-preview'
 import { agentCallRefusalCode } from '@/presentation/api/runtime/agent-call-refusal'
 import { renderChatAnswerHtml } from '@/presentation/render/markdown/chat-answer-markdown'
@@ -80,18 +79,19 @@ const withCitations = (
 
 /**
  * A tool call as the wire carries it: the model's arguments without a value
- * the reader may not read, and the `input` preview of those same arguments.
- * The model itself keeps what it wrote; only the wire is narrowed.
+ * the reader may not read, a secret one as `***`, and the `input` preview of
+ * the same. The model itself keeps what it wrote; only the wire is narrowed.
  */
 const toolCallPayload = (
   event: Extract<AgentTurnEvent, { readonly type: 'tool_call' }>,
-  readerColumns: ReaderColumns
+  readCall: CallReader
 ): typeof chatToolCallEventSchema.Encoded => {
-  const input = toolInputPreview(event.name, event.arguments, readerColumns)
+  const shown = readCall(event.name, event.arguments)
+  const input = toolInputPreview(shown)
   return {
     id: event.id,
     name: event.name,
-    arguments: readerArguments(event.name, event.arguments, readerColumns),
+    arguments: shown,
     input: input.text,
     ...(input.truncated && { inputTruncated: true as const }),
   }
@@ -100,10 +100,12 @@ const toolCallPayload = (
 /**
  * A tool call's result as the wire carries it: what the model was handed —
  * read as the reader, so it holds only what she may read — and the `output`
- * preview of that same result.
+ * preview of that same result. `rejectOnly` marks a held call the person
+ * reading may not approve.
  */
 const toolResultPayload = (
-  event: Extract<AgentTurnEvent, { readonly type: 'tool_result' }>
+  event: Extract<AgentTurnEvent, { readonly type: 'tool_result' }>,
+  rejectOnly: boolean
 ): typeof chatToolResultEventSchema.Encoded => {
   const output = toolOutputPreview(event.content)
   return {
@@ -113,6 +115,7 @@ const toolResultPayload = (
     outcome: event.outcome,
     content: event.content,
     ...(event.approvalId !== undefined && { approvalId: event.approvalId }),
+    ...(rejectOnly && { rejectOnly: true as const }),
     output: output.text,
     ...(output.truncated && { outputTruncated: true as const }),
   }
@@ -134,19 +137,20 @@ const elicitPayload = (elicitation: PendingElicitation): Readonly<Record<string,
 /** A tool call on the wire. */
 const toolCallChunk = (
   event: Extract<AgentTurnEvent, { readonly type: 'tool_call' }>,
-  readerColumns: ReaderColumns
+  readCall: CallReader
 ): EncodedChunk => ({
   kind: 'data',
   event: 'tool_call',
-  payload: toolCallPayload(event, readerColumns),
+  payload: toolCallPayload(event, readCall),
 })
 
 /** A tool call's result on the wire — or, for a question asked, the `elicit` event. */
 const toolResultChunk = (
-  event: Extract<AgentTurnEvent, { readonly type: 'tool_result' }>
+  event: Extract<AgentTurnEvent, { readonly type: 'tool_result' }>,
+  rejectOnly: boolean
 ): EncodedChunk =>
   event.elicitation === undefined
-    ? { kind: 'data', event: 'tool_result', payload: toolResultPayload(event) }
+    ? { kind: 'data', event: 'tool_result', payload: toolResultPayload(event, rejectOnly) }
     : { kind: 'data', event: 'elicit', payload: elicitPayload(event.elicitation) }
 
 /** What the encoder of one turn knows of it besides its events. */
@@ -155,8 +159,8 @@ interface TurnEncoderMeta {
   /** The ids the question and its answer are saved under. */
   readonly ids: { readonly question: string; readonly answer: string }
   readonly passages: ReadonlyArray<KnowledgePassage>
-  /** The fields the person reading may read, which narrow each call's `input`. */
-  readonly readerColumns: ReaderColumns
+  /** Each call as the person reading may see it. */
+  readonly readCall: CallReader
   /** Whether the design declares `code`, which adds each token's syntax role as a class. */
   readonly roleClasses: boolean
 }
@@ -174,7 +178,7 @@ export const turnMeta = (input: {
   sessionId: input.sessionId,
   ids: { question: crypto.randomUUID(), answer: crypto.randomUUID() },
   passages: input.passages ?? [],
-  readerColumns: turnReaderColumns(input.spec),
+  readCall: turnCallReader(input.spec),
   roleClasses: hasCodeRoleClasses(input.spec.app?.design),
 })
 
@@ -220,13 +224,18 @@ const doneChunk = (input: {
  * the `done` that follows reads `awaiting_input` — the turn is waiting on the
  * person, not finished.
  *
+ * `mayOnlyReject` says whether the person reading may only reject the held
+ * call of an approval id, which its result then carries (`rejectOnly`).
+ *
  * Each chunk is an Effect because rendering the answer highlights its code,
- * which is asynchronous (`chat-answer-markdown.ts`); the stream maps its
+ * which is asynchronous (`chat-answer-markdown.ts`), and because
+ * `mayOnlyReject` reads the approval and her role; the stream maps its
  * events through the encoder one at a time, so the order on the wire is the
  * order of the turn.
  */
 export const createTurnEncoder = (
-  meta: TurnEncoderMeta
+  meta: TurnEncoderMeta,
+  mayOnlyReject: (approvalId: string) => Effect.Effect<boolean>
 ): ((event: WireEvent) => Effect.Effect<EncodedChunk>) => {
   let answer = ''
   let snapshotAt = 0
@@ -259,10 +268,13 @@ export const createTurnEncoder = (
       case 'reasoning':
         return Effect.succeed({ kind: 'data', event: 'reasoning', payload: { text: event.delta } })
       case 'tool_call':
-        return Effect.succeed(toolCallChunk(event, meta.readerColumns))
+        return Effect.succeed(toolCallChunk(event, meta.readCall))
       case 'tool_result':
         awaitingInput ||= event.outcome === 'pending-approval' || event.outcome === 'pending-input'
-        return Effect.succeed(toolResultChunk(event))
+        return Effect.map(
+          event.approvalId === undefined ? Effect.succeed(false) : mayOnlyReject(event.approvalId),
+          (rejectOnly) => toolResultChunk(event, rejectOnly)
+        )
       case 'done':
         return done(event)
     }

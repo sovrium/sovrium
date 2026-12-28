@@ -63,7 +63,7 @@ export function handleListRecordApprovals(c: Context, app: App): Promise<Respons
       Effect.gen(function* () {
         const record = yield* readCallerRecord(c, app, tableName, recordId)
         if (record instanceof Response) return record
-        const rows = yield* listRecordApprovals({
+        const rows = yield* listRecordApprovals(app, {
           table: tableName,
           recordId: String(record['id'] ?? recordId),
         })

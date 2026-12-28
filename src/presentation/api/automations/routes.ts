@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Cron, DateTime, Effect, Result } from 'effect'
+import { Effect } from 'effect'
 import {
   replayAutomationRun,
   type ReplayAutomationRunError,
@@ -13,25 +13,21 @@ import {
 import { type RunAutomationError } from '@/application/use-cases/automations/run-automation'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { triggerResponseSchema } from '@/domain/models/api/automations/automations'
-import { listAutomationsResponseSchema } from '@/domain/models/api/automations/runs'
-import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
 import { requireSession, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { isAutomationStoreFailure } from '@/presentation/api/runtime/automation-error-responses'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { answerOnce } from '@/presentation/api/runtime/idempotency'
-import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   answerFailures,
   respondWith,
   runHandlerEffect,
-  shapedJson,
   toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
 import { answerRunWithinBudget } from '@/presentation/api/runtime/run-within-answer-budget'
 import { selfCallOf } from '@/presentation/api/runtime/self-call'
 import { chainApprovalEmailRoutes } from './approval-email-routes'
 import { handleListApprovals } from './approvals-handlers'
-import { automationsListedTo } from './automation-listing-reach'
+import { handleListAutomations } from './automation-listing-handler'
 import { chainFunctionEndpointRoutes } from './function-endpoint-routes'
 import { chainInboundEmailRoutes } from './inbound-email-routes'
 import { admitPageAction, type PageSessionResolver } from './page-action-gate'
@@ -46,87 +42,10 @@ import {
 import { chainTelemetryIngestRoutes } from './telemetry-ingest-routes'
 import { selectTriggerProgram } from './trigger-program-selector'
 import { triggerResponseAsSeenByCaller } from './trigger-response-body'
-import { redactTriggerSecrets } from './trigger-secret-redaction'
 import { noteInCallerLedger } from './webhook-dispatch'
-import { handleWebhookRequest } from './webhook-handler'
-import type { ProcessEnvShape } from '@/application/ports/services/process-env'
+import { webhookOf } from './webhook-handler'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
-
-/**
- * Handle GET /api/automations — the automations the caller may act on
- * ({@link automationsListedTo}). Every secret field of a trigger
- * (`auth.*`, `verification.verifyToken`, a top-level `secret`) is replaced by
- * `[redacted]` before it is serialised — see {@link redactTriggerSecrets}.
- */
-/**
- * For a `cron`-typed trigger, derive a `{ nextRunAt }` overlay (ISO 8601)
- * from the cron expression + timezone using Effect's `Cron` module. Schema
- * validation already guaranteed both fields parse, so the failure branches
- * here are defensive (DST edge cases, future Effect API drift) and silently
- * elided.
- *
- * Returns an empty object for non-cron triggers (and for cron triggers
- * whose parse defensively fails) so callers can spread it unconditionally
- * into the redacted trigger response.
- *
- * The `Cron.parse + zoneMakeNamedUnsafe` triplet is duplicated here, in the
- * domain Schema filter (`cron.ts`), and in `cron-scheduler-live.ts`. Kept
- * inline at each site because the failure contracts diverge: the schema
- * filter wants a string error, the scheduler wants a tagged `CronSchedulerError`
- * that preserves the original throw, and this overlay must absorb failures
- * silently to keep the public listing endpoint response shape stable.
- */
-const computeCronNextRunOverlay = (
-  trigger: Readonly<Record<string, unknown>>,
-  env: ProcessEnvShape
-): Record<string, string> => {
-  if (trigger['type'] !== 'cron') return {}
-  const expr = String(trigger['expression'])
-  // The listing reports the EFFECTIVE zone: the schema carries no default, so
-  // an omitted `timezone` is shown as the operator timezone it runs in.
-  const tz = String(trigger['timezone'] ?? resolveOperatorTimezone(env))
-  const zone = Result.try({
-    try: () => DateTime.zoneMakeNamedUnsafe(tz),
-    catch: () => undefined,
-  })
-  if (Result.isFailure(zone)) return {}
-  const parsed = Cron.parse(expr, zone.success)
-  if (Result.isFailure(parsed)) return {}
-  return { timezone: tz, nextRunAt: Cron.next(parsed.success, new Date()).toISOString() }
-}
-
-function handleListAutomations(c: Context, app: App): Promise<Response> | Response {
-  const userId = getSessionContext(c)?.userId
-  if (userId === undefined) return answerAutomations(c, app, undefined)
-  return runHandlerEffect(
-    c,
-    answerFailures(
-      c,
-      Effect.map(getUserRole(userId, app), (role) => answerAutomations(c, app, role))
-    )
-  )
-}
-
-/** The listing the caller's role reaches, every secret field replaced. */
-const answerAutomations = (c: Context, app: App, role: string | undefined) => {
-  const env = requestEnv(c)
-  const automations = automationsListedTo(app, role).map((automation) => {
-    // Every secret field is replaced, `$env.X` reference or literal alike.
-    const triggers = automation.triggers.map((entry) => {
-      const trigger = entry as Record<string, unknown>
-      return { ...redactTriggerSecrets(trigger), ...computeCronNextRunOverlay(trigger, env) }
-    })
-    // `trigger` is the first entry, as before `triggers` existed.
-    return {
-      name: automation.name,
-      enabled: automation.enabled ?? true,
-      trigger: triggers[0],
-      triggers,
-    }
-  })
-  return shapedJson(c, automations, listAutomationsResponseSchema)
-}
 
 /**
  * Translate a manual-trigger run error into the appropriate HTTP response.
@@ -192,6 +111,7 @@ async function handleManualTrigger(c: Context, app: App) {
                 name,
                 app,
                 userRole,
+                signInMethod: session?.signInMethod,
                 body,
                 userId: session?.userId,
                 onPersisted: progress.persisted,
@@ -244,7 +164,7 @@ function handleFormAction(c: Context, app: App, getSession?: PageSessionResolver
         // effect-promise: total -- a body that is not JSON is caught here and read as none.
         const read = yield* Effect.promise(() => c.req.json().catch(() => undefined))
         const sent = (read ?? {}) as Record<string, unknown>
-        const scope = { kind: 'automations', name, userId: admitted.userId } as const
+        const scope = { app, kind: 'automations', name, userId: admitted.userId } as const
         return yield* answerOnce(c, { scope, body: sent }, (body) =>
           // effect-promise: total -- the press answers its own failures as responses.
           Effect.promise(() => startPagePress(c, app, { name, admitted, body }))
@@ -384,9 +304,7 @@ export function chainAutomationRoutes(
   )
   const withCore = chainInboundEmailRoutes(withApprovalLinks, app)
     .get('/api/automations', (c) => handleListAutomations(c, app))
-    .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/api/automations/:name/webhook', (c) =>
-      handleWebhookRequest(c, app)
-    )
+    .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/api/automations/:name/webhook', webhookOf(app))
     .post('/api/automations/:name/trigger', (c) => handleManualTrigger(c, app))
     .post('/api/automations/:name/form-action', (c) => handleFormAction(c, app, getSession))
     // Before every `/:name` route: `approvals` is not an automation name.

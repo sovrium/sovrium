@@ -17,6 +17,7 @@ import { isSessionBindingValid } from '@/domain/models/app/auth/session-binding-
 import { guestThreadOpens as guestThreadOpensFor } from '@/domain/models/app/tables/comment-rights-service'
 import { logError, logWarning } from '@/infrastructure/logging/logger'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
+import { publishSessionReach } from '@/presentation/api/middleware/caller-reach'
 import { adoptBatchedReadSession } from '@/presentation/api/runtime/batched-read-caller'
 import { withKeyScope } from './api-key-scope-gate'
 import { getRequestTrustedClientIp } from './client-ip'
@@ -163,6 +164,7 @@ export function authMiddleware(auth: BetterAuthLike) {
         // The identity stamp's one statement when it vouches; the auth library otherwise.
         await resolveRequestSession(c, auth, processSessionResult)
       }
+      await publishSessionReach(c)
     } catch (error) {
       logError('[AUTH] Session extraction failed', error)
     }
@@ -448,7 +450,7 @@ export function requireAuth() {
 type TierApp = AdminRoleResolvable
 
 /** The one anti-enumeration 404 body every admin guard answers, anonymous or not. */
-const adminNotFound = (c: Context) =>
+export const adminNotFound = (c: Context) =>
   c.json({ success: false, error: 'Not Found', message: 'Not found', code: 'NOT_FOUND' }, 404)
 
 /**

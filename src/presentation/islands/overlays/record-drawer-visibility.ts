@@ -22,6 +22,7 @@
  */
 
 import { offeredOn } from '@/domain/models/app/tables/condition-match-service'
+import { readRecordPath } from '@/domain/models/app/tables/record-path-service'
 import type { FieldCondition } from '@/domain/models/app/tables/condition-operators'
 
 /** Anything the sheet may draw conditionally. */
@@ -49,27 +50,6 @@ const holdsOn = (entry: Conditional, record: Readonly<Record<string, unknown>>):
     return !hiddenByServer(record, entry._controlId)
   }
   return entry.visibleWhen === undefined || offeredBy(entry.visibleWhen, record)
-}
-
-/**
- * The value a sheet entry or a condition names: the key of that name when the
- * record carries one, else — for a dotted name such as `_admin.submitter` — the
- * value at that path through the record's nested objects. A read-only entry
- * over an envelope a system read nests reads the same way a grid column does.
- */
-export function readRecordPath(record: Readonly<Record<string, unknown>>, name: string): unknown {
-  // An entry that arrives with no name names nothing to read.
-  if (typeof name !== 'string') return undefined
-  if (name in record || !name.includes('.')) return record[name]
-  return name
-    .split('.')
-    .reduce<unknown>(
-      (value, segment) =>
-        typeof value === 'object' && value !== null && !Array.isArray(value)
-          ? (value as Readonly<Record<string, unknown>>)[segment]
-          : undefined,
-      record
-    )
 }
 
 /** A condition read against `record`, its field resolved as a path: never on a field it does not carry. */

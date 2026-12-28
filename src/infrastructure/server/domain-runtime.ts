@@ -57,22 +57,9 @@
  * and the next `createServer` builds a fresh one.
  */
 
-import { Context, Effect, Layer as LayerModule, ManagedRuntime } from 'effect'
+import { Effect, Layer as LayerModule, ManagedRuntime } from 'effect'
 import { AgentSkills, type AgentSkillsShape } from '@/application/ports/services/agent-skills'
-import {
-  calledByOf,
-  depthsOf,
-  InProcessCaller,
-  InProcessDepths,
-  selfDispatchMark,
-} from '@/application/ports/services/app-self-dispatch'
 import { AssetStore, type AssetStoreShape } from '@/application/ports/services/asset-store'
-import { CallerFactsMemo, type CallerFacts } from '@/application/ports/services/identity-stamp'
-import {
-  WRITE_CONTEXT_VARIABLE,
-  WriteContext,
-  type WriteContextShape,
-} from '@/application/ports/services/write-context'
 import { refineAiComputeField } from '@/application/use-cases/ai/refine-field'
 import { sessionLimitsOf } from '@/domain/models/app/auth/session-limits-service'
 import { buildEnvLookup } from '@/domain/models/app/env-reference-service'
@@ -120,6 +107,7 @@ import { ReadStateRepositoryLive } from '@/infrastructure/database/repositories/
 import { RecordWriteUnitLive } from '@/infrastructure/database/repositories/tables/record-write-unit-repository-live'
 import { TemplateRunRepositoryLive } from '@/infrastructure/database/repositories/tables/template-run-repository-live'
 import { UpsertMatchRepositoryLive } from '@/infrastructure/database/repositories/tables/upsert-match-repository-live'
+import { retentionSweepsLayerFor } from '@/infrastructure/database/retention-sweeps-live'
 import { DerivedIndexReconcilerLive } from '@/infrastructure/database/schema/derived-index-reconciler-live'
 import { SignatureEvidenceRecorderLive } from '@/infrastructure/database/signature-evidence-recorder-live'
 import { InboundMailParserLive } from '@/infrastructure/email/inbound/inbound-mail-parser-live'
@@ -143,8 +131,7 @@ import { makeFormClockSweepLayer } from './form-clock-sweep'
 import { recordShareLayers } from './record-share-sweep'
 import { serverStateLayer, type ServerStateShape } from './server-state'
 import type { App } from '@/domain/models/app'
-import type { Layer } from 'effect'
-import type { Context as HonoContext } from 'hono'
+import type { Layer, Context } from 'effect'
 
 /**
  * Everything the runtime holds: the shared application services, plus the two
@@ -345,10 +332,9 @@ const domainLayerFor = (
     realtimeHubLiveFor(sessionLimitsOf(app?.auth, buildEnvLookup(app?.env, process.env))),
     // The visitor secret, the scrape reading, and (a server's boot) what other processes wrote.
     LayerModule.mergeAll(VisitorSecretLive, MetricsScrapeLive, keptAnswersLayerFor(host)),
-    // The design-system bundle's files, able to read this server's public
-    // directory (the app's logo). LAST, so it replaces the directory-less
-    // adapter `createAppServicesLayer` names: a later layer's service wins.
-    makeDesignKitAssetsLive(host.publicDir)
+    // The design kit, reading this server's public directory (the app's logo), and the sweeps over
+    // this app's tables. LAST, to replace those `createAppServicesLayer` names: a later layer wins.
+    LayerModule.mergeAll(makeDesignKitAssetsLive(host.publicDir), retentionSweepsLayerFor(app))
   ).pipe(
     // This server's in-memory state (`server-state.ts`): the bounds, queues and
     // clocks the Lives above read, built once per runtime and released with it
@@ -440,214 +426,3 @@ export const disposeDomainRuntime = (
       logError('[server] the domain runtime did not release cleanly', cause)
     })
   )
-
-/**
- * The Hono variable the resolved context travels in.
- *
- * A per-request variable rather than a parameter threaded through every route
- * setup function: `c` is the one vector every handler already has, and the
- * alternative is a new argument on some hundred signatures for a value that
- * never changes within a server. The runtime is still handed to route setup as
- * a PARAMETER — `createHonoApp` receives it and mounts the middleware below —
- * which is the same vector the Better Auth instance travels on.
- */
-const DOMAIN_CONTEXT_VAR = 'sovriumDomainContext'
-
-/** The one member of a request context the domain services are read through. */
-export type DomainContextCarrier = { readonly get: (key: string) => unknown }
-
-/**
- * A box around the context.
- *
- * `Hono`'s untyped `c.get` answers `any`, so reading it back needs an
- * assertion. Asserting a one-field interface of ours rather than an
- * Effect-owned `Context.Context<…>` keeps the assertion off Effect's types,
- * where casting is banned outright (`unsafeEffectTypeAssertion`).
- */
-interface DomainContextBox {
-  readonly context: DomainContext
-}
-
-/**
- * Publish the resolved services to every request of this Hono app.
- *
- * Returns a middleware rather than taking the app, so the caller mounts it in
- * the position it wants — first, ahead of every route.
- *
- * The box is allocated ONCE, when the middleware is built, not per request: the
- * services are constant for the life of the server, so every request is handed
- * the identical object. That is also what makes "nothing is rebuilt per request"
- * measurable rather than merely asserted — see `domain-runtime.test.ts`.
- *
- * A request an automation made to the app's own origin, in process, is the one
- * exception: its services also name the calling automation and run
- * (`InProcessCaller`, read off the mark on `env` alone), so every audit entry
- * written while answering it says it came by `automation`, and carry the
- * calling run's depths (`InProcessDepths`), so a record the request writes, and
- * a run it starts, count from where the calling chain stands.
- */
-export const domainContextMiddleware = (context: DomainContext) => {
-  const box: DomainContextBox = { context }
-  return async (c: HonoContext, next: () => Promise<void>): Promise<void> => {
-    const mark = selfDispatchMark(c.env)
-    const calledBy = calledByOf(mark)
-    const depths = depthsOf(mark)
-    const withCaller =
-      calledBy === undefined ? context : Context.add(context, InProcessCaller, calledBy)
-    c.set(
-      DOMAIN_CONTEXT_VAR,
-      mark === undefined
-        ? box
-        : {
-            context:
-              depths === undefined ? withCaller : Context.add(withCaller, InProcessDepths, depths),
-          }
-    )
-    return next()
-  }
-}
-
-/**
- * Add this request's caller memory (the identity stamp's {@link CallerFactsMemo})
- * to the services published for it, so every program run on the request from
- * now on reads its caller's facts from what the stamp vouches for. A request
- * with no published services keeps none.
- */
-export const publishCallerFacts = (c: HonoContext, facts: CallerFacts): void => {
-  const box = c.get(DOMAIN_CONTEXT_VAR) as DomainContextBox | undefined
-  if (box === undefined) return
-  c.set(DOMAIN_CONTEXT_VAR, { context: Context.add(box.context, CallerFactsMemo, facts) })
-}
-
-/**
- * Read the services published for this request.
- *
- * EXPORTED so the read path itself can be exercised. `DOMAIN_CONTEXT_VAR` is
- * module-private and this codebase augments no `ContextVariableMap` (the only
- * mentions of it, in `route-setup/admin-route-guards.ts`, widen a `Hono` env
- * rather than declaring keys), so `c.get('sovriumDomainContext')` does not
- * typecheck anywhere. That is the intended shape: the key is an implementation
- * detail and this function is the contract.
- *
- * It reads one variable, so it asks only for the `get` that reads it: a Hono
- * `Context` qualifies, and so does a handler's structural slice of one.
- *
- * @throws When no server published them — a handler reached outside a booted
- *   server (a unit harness, the static build). Loud on purpose: the alternative
- *   is a missing-service defect thrown from somewhere inside the program, with
- *   nothing naming the actual mistake.
- */
-export const requireDomainContext = (c: DomainContextCarrier): DomainContext => {
-  const box = c.get(DOMAIN_CONTEXT_VAR) as DomainContextBox | undefined
-  if (box === undefined) {
-    throw new Error(
-      'No domain services on this request. `createHonoApp` publishes them from the runtime `createServer` owns; a handler running outside a booted server cannot use `provideDomain`.'
-    )
-  }
-  return withRequestWriteContext(c, box.context)
-}
-
-/**
- * The services with the request's write context added, when its write route
- * installed one (`presentation/api/middleware/mutation-id.ts`): the programs a
- * write starts, an automation run it answers before its end included, then
- * carry its mutation id and note what they wrote.
- */
-const withRequestWriteContext = (
-  c: DomainContextCarrier,
-  context: DomainContext
-): DomainContext => {
-  const write = c.get(WRITE_CONTEXT_VARIABLE) as WriteContextShape | undefined
-  return write === undefined ? context : Context.add(context, WriteContext, write)
-}
-
-/**
- * The services published for this request, or `undefined` when no guard chain
- * published any. For a handler whose program runs under a dispatcher of its own
- * (the MCP server's tool calls), so the services it hands down are THIS
- * request's: those of a request the app sent to itself carry the calling
- * automation and its depths, which the mount's own services never do.
- */
-export const publishedDomainContext = (c: DomainContextCarrier): DomainContext | undefined => {
-  const context = (c.get(DOMAIN_CONTEXT_VAR) as DomainContextBox | undefined)?.context
-  return context === undefined ? undefined : withRequestWriteContext(c, context)
-}
-
-/**
- * Discharge a program's domain requirements from THIS request's services.
- *
- * This is the whole migration recipe, and W3b..n route folders should copy it
- * rather than inventing a second shape:
- *
- * ```ts
- * // before — the folder's own effect-runner rebuilt its layers on every call
- * const result = await runRequestEffect(c, program.pipe(provideAnalyticsLive, Effect.result))
- *
- * // after — the services were built once, at boot
- * const result = await runRequestEffect(c, provideDomain(c, program).pipe(Effect.result))
- *
- * // fire-and-forget stays fire-and-forget; only what provides it changes
- * void Effect.runPromise(provideDomain(c, program).pipe(Effect.ignore))
- * ```
- *
- * A folder's `effect-runner.ts` is retired when its LAST caller moves, never
- * before — two runners are never collapsed into one, because the per-folder
- * narrowing is a documented convention rather than duplication.
- *
- * `Effect.provide` over a resolved {@link DomainContext} — NOT over a `Layer`.
- * That distinction is the performance claim: a `Layer` is a recipe and providing
- * one builds it, whereas a context is the built result, so nothing is
- * constructed here no matter how many requests arrive.
- *
- * The return type is `Exclude<R, DomainServices>` rather than a bare `never`
- * because TypeScript cannot prove `Exclude<R, DomainServices>` collapses while
- * `R` is still generic — at any real call site `R` is concrete and it resolves
- * to `never`. Stating the `Exclude` is what keeps the requirement channel
- * honest; asserting `never` here would be exactly the laundering cast the
- * `unsafeEffectTypeAssertion` gate exists to refuse.
- */
-export const provideDomain = <A, E, R extends DomainServices>(
-  c: HonoContext,
-  program: Effect.Effect<A, E, R>
-): Effect.Effect<A, E, Exclude<R, DomainServices>> =>
-  Effect.provide(program, requireDomainContext(c))
-
-/**
- * Run a small domain program on THIS request's services and await it.
- *
- * The Promise-world adapter for handlers that are not themselves Effect-shaped:
- * a session guard, a middleware, a prefill helper. It is deliberately thinner
- * than `runRequestEffect` — no root span, no request log — because these are
- * sub-steps of a handler that already has both, not request boundaries of their
- * own. Reach for `runRequestEffect` when the program IS the request.
- *
- * It exists so a use-case can declare its `R` (standing rule E1) without every
- * caller having to become an `Effect.gen` in the same change. The rejection
- * behaviour is the caller's to choose: a program that must not throw pipes its
- * own `Effect.orElseSucceed` before it gets here, exactly as the use-cases that
- * used to swallow their own failures now do.
- *
- * The parameter names `DomainServices` in full rather than a generic
- * `R extends DomainServices`. `R` is covariant, so a program needing one
- * service still passes; and because the type is concrete,
- * `Exclude<DomainServices, DomainServices>` collapses to `never` here rather
- * than at the call site — which is what lets this run without the laundering
- * cast `provideDomain`'s own doc comment explains it must not make.
- */
-export const runOnDomain = <A, E>(
-  context: DomainContext,
-  program: Effect.Effect<A, E, DomainServices>
-): Promise<A> => Effect.runPromise(Effect.provide(program, context))
-
-/**
- * {@link runOnDomain}, reading the context off a request.
- *
- * The request-path spelling, and the one nearly every caller wants: a handler
- * has `c`, not a `DomainContext`. Reach for `runOnDomain` only where there is
- * genuinely no request — a boot-time callback built inside `createHonoApp`,
- * for instance, which holds the context directly.
- */
-export const runDomainPromise = <A, E>(
-  c: DomainContextCarrier,
-  program: Effect.Effect<A, E, DomainServices>
-): Promise<A> => Effect.runPromise(Effect.provide(program, requireDomainContext(c)))

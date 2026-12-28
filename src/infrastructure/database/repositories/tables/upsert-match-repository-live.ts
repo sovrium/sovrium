@@ -9,17 +9,17 @@ import {
   UpsertMatchDatabaseError,
   UpsertMatchRepository,
 } from '@/application/ports/repositories/tables/upsert-match-repository'
-import { layerOverDatabase } from '@/infrastructure/database/drizzle/layer'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import {
   checkForExistingRecords,
   findRecordIdsByMergeFields,
 } from '@/infrastructure/database/table-queries/query-helpers/check-existing-records'
+import { layerWithinOrganization } from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 const wrap = makeDbWrap((cause) => new UpsertMatchDatabaseError({ cause }))
 
 /** The merge-field lookups an upsert's permission gates read, over the Database service. */
-export const UpsertMatchRepositoryLive = layerOverDatabase(UpsertMatchRepository, {
+export const UpsertMatchRepositoryLive = layerWithinOrganization(UpsertMatchRepository, {
   anyMatch: (db, dialect) => (match) =>
     wrap(() => checkForExistingRecords({ client: db, dialect }, match)),
   matchingIds:

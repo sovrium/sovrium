@@ -35,7 +35,7 @@ pages:
 - `roles` lists roles or `group:<name>` entries. Unlike `access`, an admin passes only a list naming `admin`.
 - `when` is `authenticated` or `unauthenticated`.
 - `condition` compares a field of the reader's account by `eq` or `neq`, keeping its type: `'true'` is not `true`.
-- `capability` keeps a component for callers who hold a power; `unlessCapability` for those who do not. `admin-console` reaches the operator console; `administer-accounts` creates, bans and re-roles users; `edit-operations` retries runs, pauses automations and edits links. A grid's action column takes the same keys.
+- `capability` keeps a component for callers who hold a power; `unlessCapability` for those who do not. `admin-console` reaches the operator console; `administer-accounts` creates, bans and re-roles users; `edit-operations` retries runs, pauses automations and edits links. A grid's action column takes the same keys. With `auth.passkeys.requireForAdmin` on, an administrator holds these powers only in a session opened with a passkey.
 - Refused at startup: a power outside those three; the same power in `capability` and `unlessCapability`; `capability` on a grid's field column (hide a field with the table's field permissions).
 - An anonymous visitor holds no power.
 - To gate on what the app declares or can run: **Components That Depend on the App's Setup**.

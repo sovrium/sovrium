@@ -22,6 +22,7 @@
 
 import { sql } from 'drizzle-orm'
 import { Effect, Layer } from 'effect'
+import { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import { SignatureEvidenceRecorder } from '@/application/ports/services/signature-evidence-recorder'
 import { DatabaseError } from '@/domain/errors'
 import { recordCaptureFlowName } from '@/domain/models/app/signatures/signature-capture-service'
@@ -41,8 +42,14 @@ import {
   type PendingSignatureEvidence,
 } from './signature-evidence-queries'
 import { executeRawOn, type RawSqlRunner } from './sql/dialect-execute'
+import {
+  organizationBesideRecord,
+  organizationColumnSql,
+} from './table-queries/statement/owned-rows'
+import { withinReachOf, type TenantDialect } from './table-queries/statement/tenant-relation'
 import type { Dialect } from './drizzle/layer'
 import type { CapturedSignatureEvidence } from '@/application/ports/services/signature-evidence-recorder'
+import type { OrganizationReach } from '@/domain/models/app/auth/organization-reach-service'
 
 /** The name a capture on a record gives its one signer. */
 export const RECORD_CAPTURE_SIGNER = 'signer'
@@ -107,20 +114,23 @@ const prepare = (evidence: CapturedSignatureEvidence) => {
 /** Insert the request and signer rows of a capture on a record. */
 const insertRequestAndSigner = async (
   runner: Readonly<RawSqlRunner>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   evidence: CapturedSignatureEvidence & { readonly recordId: string },
   prepared: ReturnType<typeof prepare>
 ): Promise<void> => {
+  const filed = organizationColumnSql(
+    organizationBesideRecord(dialect, evidence.tableName).organizationId
+  )
   const at = evidenceInstant(dialect, prepared.signedAtMs)
   const { value } = evidence
   await executeRawOn(
     dialect.kind,
     runner,
     sql`INSERT INTO ${evidenceTable(dialect, 'signature_requests')}
-          (id, flow_name, table_name, record_id, status, signing_order, statements, created_at, completed_at)
+          (id, flow_name, table_name, record_id, status, signing_order, statements, created_at, completed_at${filed.column})
         VALUES (${prepared.requestId}, ${recordCaptureFlowName(evidence.field)}, ${evidence.tableName},
                 ${evidence.recordId}, 'completed', 'parallel',
-                ${dialect.sql.bindJsonb({ [RECORD_CAPTURE_SIGNER]: value.statement })}, ${at}, ${at})`
+                ${dialect.sql.bindJsonb({ [RECORD_CAPTURE_SIGNER]: value.statement })}, ${at}, ${at}${filed.value})`
   )
   await executeRawOn(
     dialect.kind,
@@ -134,9 +144,18 @@ const insertRequestAndSigner = async (
 
 /** The rows of `evidence`, written on the record write's transaction. */
 const writeCaptureEvidence =
-  (evidence: CapturedSignatureEvidence, prepared: ReturnType<typeof prepare>) =>
+  (
+    evidence: CapturedSignatureEvidence,
+    prepared: ReturnType<typeof prepare>,
+    reach: OrganizationReach
+  ) =>
   async (runner: Readonly<RawSqlRunner>, dialect: Dialect, recordId: string): Promise<void> => {
-    await insertRequestAndSigner(runner, dialect, { ...evidence, recordId }, prepared)
+    await insertRequestAndSigner(
+      runner,
+      withinReachOf(dialect, reach),
+      { ...evidence, recordId },
+      prepared
+    )
     await insertSubjectOn(runner, dialect, {
       ...{ requestId: prepared.requestId, signerId: prepared.signerId },
       subject: {
@@ -157,13 +176,14 @@ const writeCaptureEvidence =
 
 /** A pending capture, claimed by the first write of its record (or the one creating it). */
 const pendingCapture = (
-  evidence: CapturedSignatureEvidence
+  evidence: CapturedSignatureEvidence,
+  reach: OrganizationReach
 ): PendingSignatureEvidence & { readonly claimed: () => boolean } => {
   const prepared = prepare(evidence)
   const state = { claimed: false }
   return {
     ...{ tableName: evidence.tableName, recordId: evidence.recordId },
-    write: writeCaptureEvidence(evidence, prepared),
+    write: writeCaptureEvidence(evidence, prepared, reach),
     claim: () => {
       if (state.claimed) return false
 
@@ -179,7 +199,7 @@ export const SignatureEvidenceRecorderLive = Layer.succeed(
   SignatureEvidenceRecorder.of({
     recordWith: (evidence, write) =>
       Effect.gen(function* () {
-        const pending = pendingCapture(evidence)
+        const pending = pendingCapture(evidence, yield* OrganizationBoundary)
         const outer = yield* SignatureEvidenceScope
         const written = yield* write.pipe(
           Effect.provideService(SignatureEvidenceScope, [...outer, pending])

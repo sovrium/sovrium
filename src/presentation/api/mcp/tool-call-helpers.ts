@@ -17,10 +17,11 @@
 
 import { ProtocolError } from '@modelcontextprotocol/server'
 import { Effect } from 'effect'
-import { runOnDomain, type DomainContext } from '@/infrastructure/logging/request-effect'
+import { runOnDomain, type RequestContext } from '@/infrastructure/logging/request-effect'
 import { sanitizeError, type SanitizedError } from '@/presentation/api/runtime/error-sanitizer'
 import { RECORD_EVENT_DEPTH_LIMIT_CODE } from './loop-refusal-status'
 import type { AiService } from '@/application/ports/services/ai-service'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { TableServices } from '@/infrastructure/layers/table-layer'
 
 /**
@@ -44,9 +45,9 @@ export interface RunProgramInput<A> {
    * compile here instead of dying as a missing-service defect inside a
    * `tools/call`. The server runtime's services hold both.
    */
-  readonly program: Effect.Effect<A, unknown, TableServices | AiService>
+  readonly program: Effect.Effect<A, unknown, TableServices | AiService | OrganizationBoundary>
   /** The server runtime's services, built once at boot, that discharge `program`. */
-  readonly domainContext: DomainContext
+  readonly domainContext: RequestContext
   /**
    * Shapes the program's value for the caller. Answering `undefined` means the
    * caller may not see it: the call is refused exactly as for an id no row holds.

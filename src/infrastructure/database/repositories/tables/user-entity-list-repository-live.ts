@@ -10,11 +10,8 @@ import {
   UserEntityListRepository,
   UserEntityListDatabaseError,
 } from '@/application/ports/repositories/tables/user-entity-list-repository'
+import { writeWhileOrganizationOpen } from '@/infrastructure/database/account-hold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import {
   userFavorites as userFavoritesPg,
   userRecentItems as userRecentItemsPg,
@@ -25,6 +22,14 @@ import {
 } from '@/infrastructure/database/drizzle/schema-sqlite/favorites'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import {
+  organizationOfOwnedRow,
+  ownedOrNobodys,
+} from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 
 const userFavorites = resolveDialectSchema(userFavoritesPg, userFavoritesSqlite)
 const userRecentItems = resolveDialectSchema(userRecentItemsPg, userRecentItemsSqlite)
@@ -39,7 +44,9 @@ const sameTable = (
 ) => (tableName === null ? isNull(column) : eq(column, tableName))
 
 /** Wrap a DB promise, adapting failures to UserEntityListDatabaseError. */
-const wrap = makeDbWrap((error) => new UserEntityListDatabaseError({ cause: error }))
+const failed = (cause: unknown) => new UserEntityListDatabaseError({ cause })
+
+const wrap = makeDbWrap(failed)
 
 /**
  * User Entity List Repository Implementation
@@ -48,8 +55,8 @@ const wrap = makeDbWrap((error) => new UserEntityListDatabaseError({ cause: erro
  * against `system.user_favorites` / `system.user_recent_items`. The recent-item
  * prune is the one raw-SQL path (dialect-specific `OFFSET` semantics).
  */
-const members: MembersOverDatabase<typeof UserEntityListRepository> = {
-  listFavorites: (db) => (userId) =>
+const members: MembersWithinBoundary<typeof UserEntityListRepository> = {
+  listFavorites: (db, dialect) => (userId) =>
     wrap(() =>
       db
         .select({
@@ -60,11 +67,17 @@ const members: MembersOverDatabase<typeof UserEntityListRepository> = {
           createdAt: userFavorites.createdAt,
         })
         .from(userFavorites)
-        .where(and(eq(userFavorites.userId, userId), isNull(userFavorites.deletedAt)))
+        .where(
+          and(
+            eq(userFavorites.userId, userId),
+            isNull(userFavorites.deletedAt),
+            ownedOrNobodys(dialect, userFavorites.organizationId)
+          )
+        )
         .orderBy(desc(userFavorites.createdAt))
     ),
 
-  findFavoriteId: (db) => (userId, entityType, entityId, tableName) =>
+  findFavoriteId: (db, dialect) => (userId, entityType, entityId, tableName) =>
     wrap(async () => {
       const existing = await db
         .select({ id: userFavorites.id })
@@ -74,7 +87,8 @@ const members: MembersOverDatabase<typeof UserEntityListRepository> = {
             eq(userFavorites.userId, userId),
             eq(userFavorites.entityType, entityType),
             eq(userFavorites.entityId, entityId),
-            sameTable(userFavorites.tableId, tableName)
+            sameTable(userFavorites.tableId, tableName),
+            ownedOrNobodys(dialect, userFavorites.organizationId)
           )
         )
         .limit(1)
@@ -93,17 +107,21 @@ const members: MembersOverDatabase<typeof UserEntityListRepository> = {
         .where(eq(userFavorites.id, id))
     ),
 
-  insertFavorite: (db) => (userId, input) =>
-    wrap(() =>
-      db.insert(userFavorites).values({
-        userId,
-        entityType: input.entityType,
-        entityId: input.entityId,
-        tableId: input.tableName,
-      })
+  insertFavorite: (db, dialect) => (userId, input) =>
+    writeWhileOrganizationOpen(
+      { client: db, dialect },
+      (held) =>
+        held.insert(userFavorites).values({
+          userId,
+          entityType: input.entityType,
+          entityId: input.entityId,
+          tableId: input.tableName,
+          ...organizationOfOwnedRow(dialect),
+        }),
+      failed
     ),
 
-  softDeleteFavorite: (db) => (userId, entityType, entityId, tableName) =>
+  softDeleteFavorite: (db, dialect) => (userId, entityType, entityId, tableName) =>
     wrap(() =>
       db
         .update(userFavorites)
@@ -114,12 +132,13 @@ const members: MembersOverDatabase<typeof UserEntityListRepository> = {
             eq(userFavorites.entityType, entityType),
             eq(userFavorites.entityId, entityId),
             sameTable(userFavorites.tableId, tableName),
-            isNull(userFavorites.deletedAt)
+            isNull(userFavorites.deletedAt),
+            ownedOrNobodys(dialect, userFavorites.organizationId)
           )
         )
     ),
 
-  listRecent: (db) => (userId) =>
+  listRecent: (db, dialect) => (userId) =>
     wrap(() =>
       db
         .select({
@@ -130,12 +149,17 @@ const members: MembersOverDatabase<typeof UserEntityListRepository> = {
           viewedAt: userRecentItems.viewedAt,
         })
         .from(userRecentItems)
-        .where(eq(userRecentItems.userId, userId))
+        .where(
+          and(
+            eq(userRecentItems.userId, userId),
+            ownedOrNobodys(dialect, userRecentItems.organizationId)
+          )
+        )
         .orderBy(desc(userRecentItems.viewedAt))
         .limit(20)
     ),
 
-  findRecentId: (db) => (userId, entityType, entityId, tableName) =>
+  findRecentId: (db, dialect) => (userId, entityType, entityId, tableName) =>
     wrap(async () => {
       const existing = await db
         .select({ id: userRecentItems.id })
@@ -145,7 +169,8 @@ const members: MembersOverDatabase<typeof UserEntityListRepository> = {
             eq(userRecentItems.userId, userId),
             eq(userRecentItems.entityType, entityType),
             eq(userRecentItems.entityId, entityId),
-            sameTable(userRecentItems.tableId, tableName)
+            sameTable(userRecentItems.tableId, tableName),
+            ownedOrNobodys(dialect, userRecentItems.organizationId)
           )
         )
         .limit(1)
@@ -160,14 +185,18 @@ const members: MembersOverDatabase<typeof UserEntityListRepository> = {
         .where(eq(userRecentItems.id, id))
     ),
 
-  insertRecent: (db) => (userId, input) =>
-    wrap(() =>
-      db.insert(userRecentItems).values({
-        userId,
-        entityType: input.entityType,
-        entityId: input.entityId,
-        tableId: input.tableName,
-      })
+  insertRecent: (db, dialect) => (userId, input) =>
+    writeWhileOrganizationOpen(
+      { client: db, dialect },
+      (held) =>
+        held.insert(userRecentItems).values({
+          userId,
+          entityType: input.entityType,
+          entityId: input.entityId,
+          tableId: input.tableName,
+          ...organizationOfOwnedRow(dialect),
+        }),
+      failed
     ),
 
   pruneRecent: (db, dialect) => (userId, maxItems) =>
@@ -181,12 +210,15 @@ const members: MembersOverDatabase<typeof UserEntityListRepository> = {
         sqlite: sql`LIMIT -1 OFFSET ${maxItems}`,
         postgres: sql`OFFSET ${maxItems}`,
       })
+      // Her cap is counted in the organisation she works in: viewing records there
+      // forgets none she viewed in another.
+      const hers = ownedOrNobodys(dialect, userRecentItems.organizationId)
       await executeRawOn(
         dialect.kind,
         db,
         sql`DELETE FROM ${userRecentItems} WHERE id IN (
   SELECT id FROM ${userRecentItems}
-  WHERE user_id = ${userId}
+  WHERE user_id = ${userId}${hers === undefined ? sql`` : sql` AND ${hers}`}
   ORDER BY viewed_at DESC
   ${offsetClause}
 )`
@@ -194,4 +226,7 @@ const members: MembersOverDatabase<typeof UserEntityListRepository> = {
     }),
 }
 
-export const UserEntityListRepositoryLive = layerOverDatabase(UserEntityListRepository, members)
+export const UserEntityListRepositoryLive = layerWithinOrganization(
+  UserEntityListRepository,
+  members
+)

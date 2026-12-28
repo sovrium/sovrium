@@ -92,6 +92,10 @@ const LANG_PARAM_DESCRIPTION =
 const EXPAND_PARAM_DESCRIPTION =
   "Comma-separated relationship fields to embed under `_expanded`, each read under its related table's own read rules: a record, `null` or a list of at most 100 records per field, one level deep. At most 10 distinct names; more is refused with `400`. One read embeds at most 1,000 records of one related table through links to many: past that, the later lists into that table are cut, in the order of the page, while `fields` still lists every id. A name that is not a relationship the caller may read, or that reaches a table she may not read, is ignored"
 
+/** The `organization` parameter of a records read: whose records it lists. */
+const ORGANIZATION_PARAM_DESCRIPTION =
+  'On a table whose records belong to customer organisations, for a caller who reads those of every organisation: the id of the one whose records are listed, or `erased` for the records kept by law of every erased one. An id of none lists no record. For any other caller, and on any other table, it changes nothing'
+
 /**
  * List records query parameters
  *
@@ -150,6 +154,7 @@ export const listRecordsQuerySchema = Schema.Struct({
   listBody: queryString(
     'A field to prepare as a list row draws it, on each record under `_listBody`. Read only when the field is the body of a list over the table in the config and the caller reads it whole; otherwise ignored'
   ),
+  organization: queryString(ORGANIZATION_PARAM_DESCRIPTION),
   expand: queryString(EXPAND_PARAM_DESCRIPTION),
   labels: queryString(
     'Comma-separated `field:relatedField` pairs. Adds, under `_display`, the label of a relationship field read from a field of the related table; the stored key is unchanged. A pair naming no relationship, or a field the related table lacks, is ignored, and a label is returned only if the caller may read that field'
@@ -180,7 +185,7 @@ export const getRecordQuerySchema = Schema.Struct({
 
 /**
  * The list's parameters a view's read takes: all but a link's offered records,
- * `expand`, and `groupLimit` (a view groups by its own declaration).
+ * `expand`, `organization`, and `groupLimit` (a view groups by its own declaration).
  */
 const {
   expand: _expand,
@@ -188,6 +193,7 @@ const {
   recordId: _recordId,
   values: _values,
   groupLimit: _groupLimit,
+  organization: _organization,
   ...viewListFields
 } = listRecordsQuerySchema.fields
 

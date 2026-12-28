@@ -18,7 +18,7 @@
  *
  * COUNTS ONLY. No block reads a record value, an account's email or name, or
  * a submission body; the one free text is the first line of a failing
- * automation's last error, which the run store has already redacted.
+ * automation's last error, as the page of its run shows it.
  */
 
 import { Cause, Effect } from 'effect'
@@ -33,12 +33,16 @@ import { TablesOverviewRepository } from '@/application/ports/repositories/table
 import { UsersOverviewRepository } from '@/application/ports/repositories/tables/users-overview-repository'
 import { StorageService } from '@/application/ports/services/storage-service'
 import { buildConnectionsListFor } from '@/application/use-cases/admin/connections'
+import { shownRunError } from '@/application/use-cases/automations/run-password-view'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { coerceTimestampToMs } from '@/domain/kernel/time/time-series-bucketing'
 import { summariseRunError } from '@/domain/models/app/automations/failure-summary-service'
 import { Logger } from '@/infrastructure/logging/logger'
+import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { ConnectionRepository } from '@/application/ports/repositories/connections/connection-repository'
 import type { ConnectionTokenRepository } from '@/application/ports/repositories/connections/connection-token-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
+import type { RunHistoryJudge } from '@/application/ports/services/run-history-judge'
 import type { WeeklyDigest } from '@/domain/models/api/admin/notifications/weekly-digest'
 import type { App } from '@/domain/models/app'
 
@@ -95,8 +99,8 @@ const orZero =
     )
 
 /** An error as the summary prints it — see `summariseRunError` — or null when there is none. */
-const summarisedLastError = (error: string | undefined): string | null => {
-  const line = error === undefined ? '' : summariseRunError(error, LAST_ERROR_MAX_LENGTH)
+const summarisedLastError = (error: string | null): string | null => {
+  const line = error === null ? '' : summariseRunError(error, LAST_ERROR_MAX_LENGTH)
   return line === '' ? null : line
 }
 
@@ -111,8 +115,13 @@ export const AUTOMATIONS_ZERO: Automations = {
 
 /** Runs, failures and the automations that failed most in the period. */
 export const automationsBlock = (
+  app: App,
   window: DigestWindow
-): Effect.Effect<Automations, never, AutomationRunOutcomeRepository | Logger> =>
+): Effect.Effect<
+  Automations,
+  never,
+  AutomationRunOutcomeRepository | AutomationRunRepository | RunHistoryJudge | Logger
+> =>
   Effect.gen(function* () {
     const repository = yield* AutomationRunOutcomeRepository
     const tallies = yield* repository.countRunsByAutomationBetween(window)
@@ -124,14 +133,12 @@ export const automationsBlock = (
       .filter((tally) => tally.failed > 0)
       .toSorted((a, b) => b.failed - a.failed || a.automationName.localeCompare(b.automationName))
       .slice(0, TOP_FAILING_LIMIT)
-    const topFailing = yield* Effect.forEach(failing, (tally) =>
-      repository.findLastFailureError({ automationName: tally.automationName, ...window }).pipe(
-        Effect.map((error) => ({
-          name: tally.automationName,
-          failures: tally.failed,
-          lastError: summarisedLastError(error),
-        }))
-      )
+    const topFailing = yield* Effect.forEach(failing, ({ automationName, failed }) =>
+      Effect.gen(function* () {
+        const last = yield* repository.findLastFailureError({ automationName, ...window })
+        const told = last === undefined ? null : yield* shownRunError(app, last)
+        return { name: automationName, failures: failed, lastError: summarisedLastError(told) }
+      })
     )
     return {
       runs,
@@ -167,7 +174,11 @@ export const pausedBlock = (
 export const tablesBlock = (
   app: App,
   window: DigestWindow
-): Effect.Effect<readonly TableFigures[], never, TablesOverviewRepository | Logger> => {
+): Effect.Effect<
+  readonly TableFigures[],
+  never,
+  TablesOverviewRepository | OrganizationBoundary | Logger
+> => {
   const names = (app.tables ?? []).map((table) => table.name)
   const zero = names.map((name) => ({ name, rows: 0, written: 0 }))
   return Effect.gen(function* () {
@@ -211,7 +222,7 @@ export const usersBlock = (
 export const submissionsBlock = (
   app: App,
   window: DigestWindow
-): Effect.Effect<number, never, AdminFormsRepository | Logger> =>
+): Effect.Effect<number, never, AdminFormsRepository | OrganizationBoundary | Logger> =>
   Effect.gen(function* () {
     const repository = yield* AdminFormsRepository
     const to = window.to.getTime()
@@ -236,7 +247,7 @@ export const uploadsBlock = (
 ): Effect.Effect<
   { readonly files: number; readonly bytes: number },
   never,
-  AdminBucketFilesRepository | Logger
+  AdminBucketFilesRepository | OrganizationBoundary | Logger
 > =>
   Effect.gen(function* () {
     const repository = yield* AdminBucketFilesRepository

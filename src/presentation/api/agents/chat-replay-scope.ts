@@ -24,6 +24,7 @@ import { passesChatTableGate, type ChatReader } from './chat-read-scope'
 import { keepListedTables } from './chat-reader-rows'
 import { projectAppTables } from './chat-table-projection'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
 /** The parts of a stored message the replay judgement reads. */
@@ -57,7 +58,7 @@ const tablesNamedBy = (exchange: ReadonlyArray<JudgedMessage>): ReadonlyArray<st
 const listedOf = (
   scope: ReplayScope,
   named: ReadonlySet<string>
-): Effect.Effect<ReadonlySet<string>, never, DataSourceRepository> => {
+): Effect.Effect<ReadonlySet<string>, never, DataSourceRepository | OrganizationBoundary> => {
   const { app, reader } = scope
   const tables = projectAppTables(app)
   const candidates = tables.filter(
@@ -87,7 +88,7 @@ export const keepListedBy = <T>(
   items: ReadonlyArray<T>,
   tablesOf: (item: T) => ReadonlyArray<string>,
   judged: string
-): Effect.Effect<ReadonlyArray<T>, never, DataSourceRepository> => {
+): Effect.Effect<ReadonlyArray<T>, never, DataSourceRepository | OrganizationBoundary> => {
   const named = new Set(items.flatMap(tablesOf))
   if (named.size === 0) return Effect.succeed(items)
   return listedOf(scope, named).pipe(
@@ -112,7 +113,7 @@ export const keepListedBy = <T>(
 export const keepListedExchanges = <M extends JudgedMessage>(
   scope: ReplayScope,
   messages: ReadonlyArray<M>
-): Effect.Effect<ReadonlyArray<M>, never, DataSourceRepository> =>
+): Effect.Effect<ReadonlyArray<M>, never, DataSourceRepository | OrganizationBoundary> =>
   Effect.map(
     keepListedBy(scope, exchangesOf(messages), tablesNamedBy, 'the replayed history'),
     (kept) => kept.flat()

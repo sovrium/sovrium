@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { WithinOrganization } from '@/application/ports/services/organization-boundary'
 import type { Effect } from 'effect'
 
 /**
@@ -54,7 +55,7 @@ export interface AiFact {
  */
 export class AiFactsRepository extends Context.Service<
   AiFactsRepository,
-  {
+  WithinOrganization<{
     /**
      * Persist a learned fact for `(namespace, agentName, userId)`, then evict
      * the oldest facts in the namespace until at most `maxFacts` remain.
@@ -77,5 +78,5 @@ export class AiFactsRepository extends Context.Service<
       readonly namespace: string
       readonly userId: string
     }) => Effect.Effect<ReadonlyArray<AiFact>, AiFactsDatabaseError>
-  }
+  }>
 >()('AiFactsRepository') {}

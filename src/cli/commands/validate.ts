@@ -12,8 +12,11 @@ import { stopCommand } from '@/cli/runtime/run-command'
 import { messageAsConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
 import { detectFormat } from '@/domain/kernel/config-parsing/format-detection'
 import { formatMessageReport } from '@/domain/models/app/app-config-report-service'
+import { fixedPrivateFileWarnings } from '@/domain/models/app/app-fixed-file-reader-validation'
+import { deviceLandingWarnings } from '@/domain/models/app/app-organization-landing-validation'
 import { readOnlyWebhookSourceHints } from '@/domain/models/app/app-read-model-hint-service'
 import { readModelHiddenFieldNotices } from '@/domain/models/app/app-read-model-notice-service'
+import { closedOpeningWarnings } from '@/domain/models/app/auth/organization-record-service'
 import { authorshipWriteWarnings } from '@/domain/models/app/automations/authorship-write-validation'
 import { anonymousWebhookDestinationWarnings } from '@/domain/models/app/automations/trigger/webhook-anonymous-destination-validation'
 import { sessionWebhookCacheWarnings } from '@/domain/models/app/automations/trigger/webhook-session-validation'
@@ -203,9 +206,12 @@ const configWarnings = async (
   ...slugFieldUniquenessWarnings(app),
   ...formUserFieldOptionWarnings(app),
   ...missingSignInPageWarnings(app),
+  ...closedOpeningWarnings(app),
+  ...deviceLandingWarnings(app),
   ...mutedContrastWarnings(app.design),
   ...engineReadingWarnings(app),
   ...undeclaredMcpServerWarnings(app),
+  ...fixedPrivateFileWarnings(app),
   ...(await staleAcceptanceWarnings(app)),
   // A page source that is a read-only webhook automation: a read model says it better.
   ...readOnlyWebhookSourceHints(app),

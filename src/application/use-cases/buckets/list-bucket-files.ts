@@ -15,6 +15,9 @@
  * its size and its cursor walk only the files the condition admits. The read
  * itself is the file browser's (`AdminBucketFilesRepository.listFiles`), its
  * `(created_at, id)` cursor included, scoped to the bucket's own files.
+ *
+ * It names no signing file, in the query too: such a file is found from its
+ * record or its request, and opens for the readers of its record.
  */
 
 import { Effect } from 'effect'
@@ -28,7 +31,10 @@ import {
   loadBucketFileRuleContext,
   type BucketFileRuleCaller,
 } from '@/application/use-cases/buckets/file-rule-judgement'
-import { stripStorageKeyUuidPrefix } from '@/domain/kernel/identity/storage-key'
+import {
+  SIGNATURE_EVIDENCE_KEY_PREFIX,
+  stripStorageKeyUuidPrefix,
+} from '@/domain/kernel/identity/storage-key'
 import { bucketFileRowRules } from '@/domain/models/app/buckets/bucket-file-rule-service'
 import { rowReadClauseOf } from '@/domain/models/app/tables/row-level-rule-projection-service'
 import type {
@@ -36,6 +42,7 @@ import type {
   AuthRepository,
 } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { BucketFileListResponse } from '@/domain/models/api/buckets/files'
 
 /** One page request of a bucket listing. */
@@ -72,7 +79,7 @@ export const listBucketFilesForCaller = (
 ): Effect.Effect<
   BucketFileListResponse,
   AdminBucketFilesDatabaseError | AuthDatabaseError,
-  AdminBucketFilesRepository | AuthRepository | DataSourceRepository
+  AdminBucketFilesRepository | AuthRepository | DataSourceRepository | OrganizationBoundary
 > =>
   Effect.gen(function* () {
     const rules = bucketFileRowRules(caller.bucket)
@@ -89,6 +96,7 @@ export const listBucketFilesForCaller = (
       sort: 'createdAt',
       order: 'desc',
       limit: request.limit,
+      exceptFolders: [SIGNATURE_EVIDENCE_KEY_PREFIX],
       ...(request.prefix === undefined ? {} : { keyPrefix: request.prefix }),
       ...(clause.kind === 'clause' ? { fileRule: clause.node } : {}),
       ...(cursor === null ? {} : { cursor }),

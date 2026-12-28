@@ -45,6 +45,7 @@ import { renderImportReport } from '@/cli/commands/import/report-text'
 import {
   importFlags,
   readConvertRequest,
+  refuseRecordsOfNobody,
   refuseTokenFlag,
   type ConvertRequest,
   type ImportFlags,
@@ -151,10 +152,13 @@ const writeAndApply = async (
   const applied =
     plan.seed === undefined
       ? undefined
-      : await onStderr(() => applyImportedSeed(configPath, resolve(projectRoot, SEED_IMPORT_DIR)))
+      : await onStderr(() =>
+          applyImportedSeed(configPath, resolve(projectRoot, SEED_IMPORT_DIR), request.organization)
+        )
   await onStderr(() =>
     storeBucketFiles(configPath, projectRoot, {
       files: plan.bucketFiles,
+      organization: request.organization,
       migrated: applied !== undefined,
     })
   )
@@ -319,6 +323,9 @@ export const runConvert = async (request: ConvertRequest, inputPath: string): Pr
     ...migratedPagesOf(source.pages === true, read, tool, loaded.parsed),
   })
   if (request.write) refuseRefusedPages(plan.sections.pages)
+  if (request.apply && (plan.seed !== undefined || plan.bucketFiles.length > 0)) {
+    refuseRecordsOfNobody(loaded.parsed, request.organization)
+  }
   const written = request.write
     ? await writeAndApply(
         request,

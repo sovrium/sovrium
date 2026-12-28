@@ -78,6 +78,8 @@ export const gotoPage = async (state: PageState, url: string, timeoutMs: number)
   await assertAddressOpenable(state, url)
   state.refused = undefined
   state.notDocument = undefined
+  const explained = (error: unknown): string =>
+    state.egress?.explain(url, messageOf(error)) ?? messageOf(error)
   // Also seen where no request is intercepted (WebKit): the address the step opens.
   state.requested = [...state.requested, url]
   try {
@@ -86,7 +88,7 @@ export const gotoPage = async (state: PageState, url: string, timeoutMs: number)
     throwGuardEvents(state)
     throw error instanceof StepError
       ? error
-      : new StepError('step_failed', `${url} could not be opened: ${messageOf(error)}`)
+      : new StepError('step_failed', `${url} could not be opened: ${explained(error)}`)
   }
   await settle(state, timeoutMs)
   throwGuardEvents(state)

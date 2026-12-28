@@ -13,9 +13,13 @@
  * compatible endpoint, any self-hosted server — is reached here, at
  * `${AI_BASE_URL}/chat/completions`, over the bounded `HttpClient` of D5.
  *
- * The request stays the one this adapter always sent: `model`, `messages`,
- * `temperature`, `max_tokens`, `tools` when the call advertises any, and a
- * structured-output constraint as `response_format`, VERBATIM. That last one
+ * The request is `model`, `messages`, `temperature`, the answer limit, `tools`
+ * when the call advertises any, and a structured-output constraint as
+ * `response_format`, VERBATIM. Two of these follow the provider: `anthropic` is
+ * sent a `temperature` only for the models that accept one
+ * ({@link acceptsTemperature}), and the answer limit is `max_completion_tokens`
+ * on `openai`, whose current models refuse `max_tokens`, and `max_tokens`
+ * everywhere else, the name compatible servers read. The constraint
  * rides as a custom request property rather than through `generateObject`:
  * its schema is the caller's JSON Schema (an `ai:extract` field list), not an
  * Effect Schema, and the provider package forwards an unknown config key to
@@ -28,9 +32,13 @@
 import { OpenAiClient, OpenAiLanguageModel } from '@effect/ai-openai-compat'
 import { Effect, Layer, Redacted, Stream } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { resolveAnswerCap } from '@/domain/models/app/agents/answer-cap-service'
 import { boundedHttpClientLayer } from '@/infrastructure/egress/bounded-http-client'
 import type { ProviderCallFor } from './language-model-chat'
+import type { ChatInput } from '@/application/ports/services/ai-service'
+import type { SupportedAiProvider } from '@/domain/models/process-env/ai/ai-providers'
 import type * as LanguageModel from 'effect/ai/LanguageModel'
 
 /** A resolved OpenAI-compatible endpoint. */
@@ -42,44 +50,109 @@ export interface OpenAiCompatConnection {
   readonly direct?: boolean
 }
 
-/** A choice's message with Mistral's `"tool_calls": null` dropped, every other key kept. */
-export const dropNullToolCalls = (payload: unknown): unknown => {
-  if (typeof payload !== 'object' || payload === null) return payload
-  const { choices } = payload as { readonly choices?: unknown }
-  if (!Array.isArray(choices)) return payload
+/** The `text` parts of a list, joined in order; every other part adds nothing. */
+const textOfParts = (parts: readonly unknown[]): string =>
+  parts
+    .map((part) =>
+      isRecord(part) && part['type'] === 'text' && typeof part['text'] === 'string'
+        ? part['text']
+        : ''
+    )
+    .join('')
+
+/** The `thinking` parts of a list, joined in order: each holds a list of text parts. */
+const thinkingOfParts = (parts: readonly unknown[]): string =>
+  parts
+    .map((part) =>
+      isRecord(part) && part['type'] === 'thinking' && Array.isArray(part['thinking'])
+        ? textOfParts(part['thinking'])
+        : ''
+    )
+    .join('')
+
+/** A message, or a streamed piece of one, in the form the provider package decodes. */
+const readableMessage = (message: Readonly<Record<string, unknown>>): unknown => {
+  const { tool_calls: calls, ...others } = message
+  const kept = calls === null ? others : message
+  const { content } = message
+  if (!Array.isArray(content)) return kept
+  const thinking = thinkingOfParts(content)
   return {
-    ...payload,
-    choices: choices.map((choice: unknown) => {
-      if (typeof choice !== 'object' || choice === null) return choice
-      const { message } = choice as { readonly message?: Record<string, unknown> }
-      if (message === undefined || message['tool_calls'] !== null) return choice
-      const { tool_calls: _dropped, ...rest } = message
-      return { ...choice, message: rest }
-    }),
+    ...kept,
+    content: textOfParts(content),
+    ...(thinking !== '' && { reasoning_content: thinking }),
   }
 }
 
 /**
- * Read Mistral's plain reply the way every other provider's is read.
+ * A chat reply, whole or one streamed event of it, in the form the provider
+ * package decodes; anything else is returned as it came.
  *
- * Mistral sends `"tool_calls": null` on every plain answer where OpenAI omits
- * the key, and the provider package's response schema accepts `null` only on
- * streamed deltas, so a buffered Mistral answer would fail to decode. A JSON
- * body has the null dropped before decoding; a stream passes untouched.
+ * Two shapes differ from it. Mistral sends `"tool_calls": null` on every plain
+ * answer where OpenAI omits the key: the null is dropped. A model that thinks
+ * may send `content` as a list of parts where the package takes a string: the
+ * `text` parts become the content, and the `thinking` parts the
+ * `reasoning_content` field in which other servers send the same thing. The
+ * shape decides, not the provider.
  */
-const normaliseNullToolCalls = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
+export const readableReply = (payload: unknown): unknown => {
+  if (!isRecord(payload) || !Array.isArray(payload['choices'])) return payload
+  return {
+    ...payload,
+    choices: payload['choices'].map((choice: unknown) => {
+      if (!isRecord(choice)) return choice
+      const { message, delta } = choice
+      return {
+        ...choice,
+        ...(isRecord(message) && { message: readableMessage(message) }),
+        ...(isRecord(delta) && { delta: readableMessage(delta) }),
+      }
+    }),
+  }
+}
+
+/** Only a line that may hold a list of parts is parsed: a plain stream costs one search a line. */
+const LIST_CONTENT = /"content"\s*:\s*\[/
+
+const readableEventLine = (line: string): string => {
+  if (!line.startsWith('data:') || !LIST_CONTENT.test(line)) return line
+  const payload = parseJsonText(line.slice('data:'.length))
+  return payload === undefined ? line : `data: ${JSON.stringify(readableReply(payload))}`
+}
+
+/**
+ * The bytes of a streamed reply, each event in the form {@link readableReply}
+ * gives. A line is read once it is whole, however the network cut it.
+ */
+export const readableEvents = <E>(bytes: Stream.Stream<Uint8Array, E>) =>
+  bytes.pipe(
+    Stream.decodeText,
+    Stream.splitLines,
+    Stream.map((line) => `${readableEventLine(line)}\n`),
+    Stream.encodeText
+  )
+
+/** Give the provider package every reply, buffered or streamed, through {@link readableReply}. */
+const readReplies = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
   HttpClient.transformResponse(client, (effect) =>
     Effect.flatMap(effect, (response) => {
       const type = response.headers['content-type'] ?? ''
-      if (!type.includes('application/json')) return Effect.succeed(response)
-      return Effect.map(response.json, (payload) =>
+      const rebuilt = (body: BodyInit, contentType: string) =>
         HttpClientResponse.fromWeb(
           response.request,
-          new Response(JSON.stringify(dropNullToolCalls(payload)), {
+          new Response(body, {
             status: response.status,
-            headers: { 'content-type': 'application/json' },
+            headers: { 'content-type': contentType },
           })
         )
+      if (type.includes('text/event-stream')) {
+        return Effect.succeed(
+          rebuilt(Stream.toReadableStream(readableEvents(response.stream)), type)
+        )
+      }
+      if (!type.includes('application/json')) return Effect.succeed(response)
+      return Effect.map(response.json, (payload) =>
+        rebuilt(JSON.stringify(readableReply(payload)), 'application/json')
       )
     })
   )
@@ -93,7 +166,7 @@ export const openAiCompatLanguageModelLayer = (
       OpenAiClient.layer({
         apiUrl: conn.baseUrl,
         apiKey: Redacted.make(conn.apiKey),
-        transformClient: normaliseNullToolCalls,
+        transformClient: readReplies,
       })
     ),
     // A provider is an outside party: no trace header leaves with its requests.
@@ -112,20 +185,50 @@ export interface SamplingDefaults {
   readonly maxTokens: number | undefined
 }
 
+/** Claude 4.6 and earlier, with or without a release date: every later Claude refuses a temperature. */
+const CLAUDE_WITH_TEMPERATURE = /^claude-(3-.+|(opus|sonnet|haiku)-4(-[0-6])?(-\d{8})?)$/
+
+/**
+ * Whether `model` may be sent a `temperature`. On `anthropic` the models that
+ * take one are named, never the ones that refuse it, so a model released later
+ * is asked without one rather than refused.
+ */
+const acceptsTemperature = (provider: SupportedAiProvider, model: string): boolean =>
+  provider !== 'anthropic' || CLAUDE_WITH_TEMPERATURE.test(model)
+
+/**
+ * One call's settings as the provider package takes them. The package writes
+ * `max_output_tokens` to the wire as `max_tokens`, and a key it does not know,
+ * such as `max_completion_tokens`, unchanged.
+ */
+export const openAiCompatSettings = (
+  provider: SupportedAiProvider,
+  defaults: SamplingDefaults,
+  input: Pick<ChatInput, 'temperature' | 'maxTokens' | 'responseFormat'>,
+  model: string
+) => {
+  const answerLimit = resolveAnswerCap(input.maxTokens, defaults.maxTokens)
+  return {
+    model,
+    ...(acceptsTemperature(provider, model) && {
+      temperature: input.temperature ?? defaults.temperature,
+    }),
+    ...(provider === 'openai'
+      ? { max_completion_tokens: answerLimit }
+      : { max_output_tokens: answerLimit }),
+    strictJsonSchema: false,
+    ...(input.responseFormat !== undefined && { response_format: input.responseFormat }),
+  }
+}
+
 /**
  * Scope one call's settings onto the provider: the per-call model, sampling and
  * output budget, the structured-output constraint, and non-strict tools.
  */
 export const openAiCompatCall =
-  (defaults: SamplingDefaults): ProviderCallFor =>
+  (provider: SupportedAiProvider, defaults: SamplingDefaults): ProviderCallFor =>
   (input, model) => {
-    const overrides = {
-      model,
-      temperature: input.temperature ?? defaults.temperature,
-      max_output_tokens: resolveAnswerCap(input.maxTokens, defaults.maxTokens),
-      strictJsonSchema: false,
-      ...(input.responseFormat !== undefined && { response_format: input.responseFormat }),
-    }
+    const overrides = openAiCompatSettings(provider, defaults, input, model)
     return {
       effect: (self) => OpenAiLanguageModel.withConfigOverride(self, overrides),
       stream: (self) => Stream.provideService(self, OpenAiLanguageModel.Config, overrides),

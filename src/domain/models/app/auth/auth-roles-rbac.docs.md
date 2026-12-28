@@ -42,7 +42,7 @@ Every signed-in user has exactly one role. The built-ins: `admin` (80: users, ro
 
 - The built-in `admin` and the app's highest role are admin-equivalent: the highest role is the top custom role when its level is 80 or more. A `director` at level 90 is a second admin-equivalent role and does not demote `admin`. Both count as admins for the checks above.
 - An admin-equivalent role opens every admin-only door; every other role is exactly as restricted as its grants say. The doors: outranking a table's grants (and a bucket's, a view's, an agent's `trigger`), bypassing row-level rules and field read grants; permanent delete and purge, webhook management, the `user_access` routes, a connection's user roster, the knowledge rebuild and the analytics reads; reading and moderating pending comments, revealing a form submission's body; the MCP internals, audit and config tools, a bucket's admin-only signing default; running a manual automation that names no role, or a cron automation on demand.
-- The operator console at `/_admin` has its own access tier. A role it admits reads every console page, but each door above still asks for an admin-equivalent role.
+- The operator console at `/_admin` has its own access tier. A role it admits reads every console page, but each door above still asks for an admin-equivalent role. With a passkey too: **Passkeys for Administrators**.
 
 ## Prove it live
 

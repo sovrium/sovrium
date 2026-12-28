@@ -31,8 +31,14 @@ export class RecordWriteUnit extends Context.Service<
     /**
      * Run `body` as one transaction. Fails with `body`'s own failure (nothing
      * stored), or with a `DatabaseError` when the commit itself is refused.
+     *
+     * `author` is whose write the unit is. Her account is confirmed and held as
+     * the transaction's first statement, once for every write inside it; a unit
+     * whose author's account is gone runs nothing of `body` and fails.
+     * `undefined`, or the engine's own actor, is a unit no person writes.
      */
     readonly inOneTransaction: <A, E, R>(
+      author: string | undefined,
       body: Effect.Effect<A, E, R>
     ) => Effect.Effect<A, E | DatabaseError, R>
   }

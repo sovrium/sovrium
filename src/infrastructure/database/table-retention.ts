@@ -15,24 +15,16 @@ import {
   tableRetentionPlans,
   type TableRetentionPlan,
 } from '@/domain/models/app/tables/retention-service'
-import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
 import { sweepOrphanAiStatusesOn } from '@/infrastructure/database/ai-status-orphans'
-import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
 import { asEngineWrite } from '@/infrastructure/database/engine-write'
 import {
   RetentionSweepFailure,
   inReadWriteTransaction,
   isReadOnlyRefusal,
 } from '@/infrastructure/database/read-write-sweep'
-import {
-  forgetCascadedActivityValues,
-  forgetRecordActivityValues,
-} from '@/infrastructure/database/record-activity-values-sql'
-import {
-  forgetRecordComments,
-  settleCommentFiles,
-} from '@/infrastructure/database/record-comments-memory-sql'
-import { forgetRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
+import { forgetCascadedActivityValues } from '@/infrastructure/database/record-activity-values-sql'
+import { settleCommentFiles } from '@/infrastructure/database/record-comments-memory-sql'
+import { forgetRemovedRecords } from '@/infrastructure/database/removed-records-memory'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { tableIdentifier } from '@/infrastructure/database/table-queries/statement/validation'
 import { isExpired, isHeld } from '@/infrastructure/database/table-retention-predicates'
@@ -41,6 +33,7 @@ import { logInfo } from '@/infrastructure/logging/logger'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
 import { publishRecordChanges } from '@/infrastructure/realtime/record-change-publisher'
 import { bumpWriteGenerations } from '@/infrastructure/server/cache/write-generations'
+import { sweepLegalKeeps } from './organizations/organization-keep-sweep'
 import type { App } from '@/domain/models/app'
 import type { DatabaseService, Dialect } from '@/infrastructure/database/drizzle/layer'
 
@@ -202,7 +195,6 @@ const deleteRows = async (
   ids: readonly unknown[]
 ): Promise<SweptRows> => {
   const { dialect } = database
-  const appId = app.name
   return inReadWriteTransaction(database, (tx) =>
     asEngineWrite(dialect.kind, tx, sanitizeTableName(tableName), async () => {
       // The records the database deletes with them are read while they still exist.
@@ -216,14 +208,14 @@ const deleteRows = async (
         )}) RETURNING *`
       )
       const removed = rows.map((row) => row['id'])
-      // Rows the retention removes are gone for good: their AI-field statuses and translation memory go with them.
-      await forgetAiComputeStatuses(tx, dialect, { appId, tableName }, removed)
-      await forgetRecordTranslations(tx, dialect, { tableName }, removed)
-      await forgetRecordActivityValues(tx, dialect, { tableName }, removed)
-      await forgetBookingLinks(tx, dialect, { tableName, erasedForms }, removed)
+      // Rows the retention removes are gone for good: what the engine keeps beside them goes too.
+      const commentFiles = await forgetRemovedRecords(
+        { tx, dialect },
+        { appId: app.name, tables: app.tables, tableName, cascaded, erasedForms },
+        removed
+      )
       await cancelRequestsOnSweptRecords(dialect, tx, tableName, removed)
-      const comments = { tables: app.tables, tableName, cascaded }
-      return { rows, commentFiles: await forgetRecordComments({ tx, dialect }, comments, removed) }
+      return { rows, commentFiles }
     })
   )
 }
@@ -351,9 +343,11 @@ export async function purgeExpiredTableRows(
     },
     Promise.resolve({})
   )
+  // The records an erased organisation left behind for the law, once their years are over.
+  const kept = await sweepLegalKeeps(database, app, now)
   // The AI statuses of records removed outside the engine (a cascade, plain SQL) go daily too.
   await sweepOrphanAiStatusesOn(database, app)
   // The record templates' repeat ledger past 30 days: a failure is logged there, never thrown.
   await pruneTemplateRuns(database, now)
-  return swept
+  return { ...swept, ...kept }
 }

@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { strictKeysAnnotation } from '@/domain/kernel/config-parsing/strict-keys'
 import { isBareMailbox } from '@/domain/kernel/sanitize/email-validation'
 
 // ---------------------------------------------------------------------------
@@ -21,7 +22,7 @@ export const EMAIL_EXPORT_MAX_MESSAGE_LENGTH = 2000
 /**
  * The body of an email export. Each address is one mailbox; the format is the
  * file's; the view, when named, narrows the rows and columns as it does on
- * the page; the message is written as plain text.
+ * the page; the message is written as plain text. Another name is refused.
  */
 export const emailExportRequestSchema = Schema.Struct({
   to: Schema.Array(
@@ -48,7 +49,7 @@ export const emailExportRequestSchema = Schema.Struct({
       description: 'A message to the recipients, written as plain text (at most 2,000 characters)',
     })
   ),
-}).annotate({ identifier: 'EmailExportRequest' })
+}).annotate(strictKeysAnnotation('EmailExportRequest'))
 
 export type EmailExportRequest = Schema.Schema.Type<typeof emailExportRequestSchema>
 

@@ -44,27 +44,27 @@ on the same sources produce the same bytes.
 
 ## `overlay.yaml`
 
-| Key             | Type                                            | Meaning                                                                                                                                |
-| --------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `archetype`     | `tables-base`, `automations`, `forms` or `none` | The shared tree to start from. `none`: the overlay's `tree/` is the whole template.                                                    |
-| `name`          | string                                          | The catalogue name.                                                                                                                    |
-| `description`   | string                                          | The catalogue description.                                                                                                             |
-| `category`      | string                                          | The catalogue category.                                                                                                                |
-| `topics`        | list of strings, not empty                      | The catalogue topics.                                                                                                                  |
-| `headless`      | boolean, optional                               | `true` for a template with no pages a person browses.                                                                                  |
-| `importFrom`    | list, optional                                  | The `sovrium import --from` names this template is the destination for.                                                                |
-| `replaces`      | list of slugs, optional                         | Retired template slugs this one took over. Information only: `init` refuses them as unknown templates.                                 |
-| `formerly`      | list of slugs, optional                         | Former slugs of this template. Each scaffolds it, with a notice, until the next minor release; at that release it moves to `replaces`. |
-| `jobs`          | mapping, required                               | What the template does, by need: see [`jobs`](#jobs) below.                                                                            |
-| `drop`          | list, optional                                  | Archetype paths to leave out, relative to the template root. A path ending in `/` drops a whole folder.                                |
-| `substitutions` | map string → string, optional                   | Literal text replaced in every text file, keys applied in sorted order.                                                                |
+| Key             | Type                                            | Meaning                                                                                                                         |
+| --------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `archetype`     | `tables-base`, `automations`, `forms` or `none` | The shared tree to start from. `none`: the overlay's `tree/` is the whole template.                                             |
+| `name`          | string                                          | The catalogue name.                                                                                                             |
+| `description`   | string                                          | The catalogue description.                                                                                                      |
+| `category`      | string                                          | The catalogue category.                                                                                                         |
+| `topics`        | list of strings, not empty                      | The catalogue topics.                                                                                                           |
+| `headless`      | boolean, optional                               | `true` for a template with no pages a person browses.                                                                           |
+| `importFrom`    | list, optional                                  | The `sovrium import --from` names this template is the destination for.                                                         |
+| `replaces`      | list of slugs, optional                         | Retired template slugs this one took over. Information only: `init` refuses them as unknown templates.                          |
+| `formerly`      | list of slugs, optional                         | Former slugs of this template. Each scaffolds it, with a notice, until a later release; at that release it moves to `replaces`. |
+| `jobs`          | mapping, required                               | What the template does, by need: see [`jobs`](#jobs) below.                                                                     |
+| `drop`          | list, optional                                  | Archetype paths to leave out, relative to the template root. A path ending in `/` drops a whole folder.                         |
+| `substitutions` | map string → string, optional                   | Literal text replaced in every text file, keys applied in sorted order.                                                         |
 
 The catalogue entry written for an overlay holds `name`, `description`, `category`, `topics`,
 `headless` when true, `archetype`, `importFrom`, `replaces` and `formerly` when not empty, and
 `jobs`, always the last key. A `handWritten` entry is copied as written, with its `jobs` moved
 to the last key.
 `sovrium templates` lists only the slugs; its `--json` rows carry `replaces` and never `formerly`,
-which lasts one minor release.
+which is temporary: a former name works until a later release.
 
 ## `jobs`
 

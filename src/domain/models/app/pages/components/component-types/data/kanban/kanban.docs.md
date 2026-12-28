@@ -55,7 +55,7 @@ pages:
 
 - `card.children` draws the body: `text`, `badge`, `avatar`, `image`, `qr-code`, or a `container` grouping them.
 - `card.footer` items take `{ field, format, label }`, `format` being `relative-date`, `short-date`, `avatar`, `badge`, `text` or `currency`.
-- Refused at boot: a data component (a list, a table, a chart) in `card.children`. Link to a page that shows it. A template placed with `$ref` that holds one draws without it, with a warning naming where it is placed, even inside a `flex`; it is refused from 0.52.0.
+- Refused at boot: a data component (a list, a table, a chart) in `card.children`. Link to a page that shows it. A template placed with `$ref` that holds one draws without it, with a warning naming where it is placed, even inside a `flex`; it is refused from 0.53.0.
 - A template placed with `$ref` draws in every card, its variables filled from that card's record.
 - `visibility.record` on a card child is read against each card's record. Every other gate (`roles`, `when`, `capability`) is judged once for the reader: a child it excludes is on no card.
 - `onClick` takes `{ type: navigate, path }` or `{ action: openSheet, component }`; with `openSheet` the address names the opened record, so the card is a link. Refused: any other `onClick`. Put richer actions in the sheet's footer.

@@ -11,7 +11,10 @@ import {
   createListTrashProgram,
   createGetRecordProgram,
 } from '@/application/use-cases/tables/read-record-programs'
-import { viewGrantAdmits, type TableCaller } from '@/application/use-cases/tables/table-operations'
+import {
+  organizationConditionOf,
+  type OrganizationCondition,
+} from '@/application/use-cases/tables/record-organizations'
 import { buildEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import {
   getRecordResponseSchema,
@@ -20,25 +23,24 @@ import {
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { hasReadPermissionForRoles } from '@/domain/models/app/auth/permission-evaluator-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import {
-  findViewByKey,
-  viewFiltersForReader,
-  viewReader,
-  viewSortParam,
-} from '@/domain/models/app/tables/views/view-read-service'
-import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
-import { respondWith, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
+import {
+  answerFailures,
+  respondWith,
+  runHandlerEffect,
+} from '@/presentation/api/runtime/run-effect'
 import { withDispatchedRowCounts } from '@/presentation/api/runtime/shared-row-counts'
 import { validateAggregateParam, validateGroupByParam } from './field-permission-validation'
 import { listBoundsRefusal } from './list-bounds-validation'
-import { parseFilter, requestDateClock } from './list-records-filter'
+import { parseFilter } from './list-records-filter'
 import { readSearchTerm, withSecondTry } from './list-records-search'
+import { resolveView } from './list-records-view'
 import { withOfferedParam, type OfferedParam } from './offered-records-param'
 import { validateExpandParam, validatePaginationParams } from './pagination-validation'
 import { parseListRecordsParams, readExpandParam } from './param-parsers'
 import { countsOnList, countsOnRecord } from './read-state-handlers'
+import { isKeptToErased, withOrganizationNames } from './record-organization-names'
 import { recordReadLanguageOf } from './record-read-language'
 import { admittedSharedIds, sharedListOf, shareGrants } from './record-share-grant'
 import { listFilterWithShares } from './record-share-list'
@@ -52,7 +54,6 @@ import {
   EMPTY_TRASH_RESPONSE,
   readRuleAdmits,
   NOT_FOUND_RESPONSE,
-  viewFilterStructure,
   type FilterStructure,
 } from './row-level-read-helpers'
 import { keptSharedRead } from './shared-read'
@@ -122,69 +123,6 @@ function validateListRecordsParams(input: ListRecordsValidationInput) {
   )
 }
 
-type ResolvedView = {
-  readonly filter: FilterStructure
-  readonly sort: string | undefined
-}
-
-type ResolveViewResult =
-  | { readonly error: false; readonly view: ResolvedView | undefined }
-  | { readonly error: true; readonly response: Response }
-
-type ViewConfig = {
-  readonly id: string | number
-  readonly name: string
-  readonly filters?: unknown
-  readonly sorts?: readonly { readonly field: string; readonly direction: string }[]
-  readonly permissions?: unknown
-}
-
-/**
- * Resolve a saved view (by id or name) from the table configuration.
- *
- * Returns `{ error: false, view: undefined }` with no ?view=, `{ error: false,
- * view: { filter, sort } }` for a found view, its conditions naming the reader
- * read as theirs, and `{ error: true, response }` with HTTP 404 for a view the
- * table lacks or the caller may not open — answered as one that does not exist.
- *
- * A view is opened here as on its own records route: its grant when it
- * declares one, else its table's read (already passed by the time this runs).
- * Its conditions then narrow the rows whatever fields they name — a condition
- * on a field hidden from the caller still applies, as it does there.
- */
-function resolveView(
-  c: Context,
-  input: Readonly<{ table: Table | undefined; caller: TableCaller }>
-): ResolveViewResult {
-  const { table, caller } = input
-  const viewName = c.req.query('view')
-  if (!viewName) return { error: false, view: undefined }
-
-  const views = table?.views as readonly ViewConfig[] | undefined
-  if (!views || views.length === 0) {
-    return {
-      error: true,
-      response: notFound(c, `View '${viewName}' not found`),
-    }
-  }
-
-  const foundView = findViewByKey(views, viewName)
-  // The table's read gate has already admitted this caller.
-  if (!foundView || !table || !viewGrantAdmits(foundView, caller, true)) {
-    return {
-      error: true,
-      response: notFound(c, `View '${viewName}' not found`),
-    }
-  }
-  const { session, userRole } = getTableContext(c)
-  const reader = viewReader(session?.userId, userRole, caller.anonymous === true)
-  const filters = viewFiltersForReader(foundView.filters, reader, requestDateClock(c), table)
-  return {
-    error: false,
-    view: { filter: viewFilterStructure(filters), sort: viewSortParam(foundView.sorts) },
-  }
-}
-
 type ParsedRequestFilter =
   | { readonly ok: true; readonly value: FilterStructure }
   | { readonly ok: false; readonly response: Response }
@@ -231,9 +169,14 @@ interface PrepareListInput {
   readonly guard: RowLevelGuardContext | undefined
   /** The records a link's selection offers her (`offeredFor`): her filter and search within them. */
   readonly offered: Extract<OfferedParam, { readonly kind: 'list' }>
+  /** The organisation staff keep the list to (`organizationConditionOf`). */
+  readonly whose?: OrganizationCondition | undefined
   readonly ownReads: boolean // when false, she lists only what is shared with her
   readonly secondTry?: boolean // a search's second try, one typo tolerated per word
 }
+
+const whoseFilter = (whose: OrganizationCondition | undefined): FilterStructure =>
+  whose === undefined ? undefined : { and: [whose] }
 
 /**
  * Resolve the request-level inputs (view, filter, params) and merge them
@@ -255,7 +198,10 @@ function prepareListRequest(input: PrepareListInput): ListRequestPrep | ListRequ
   if (!filterResult.ok) return { type: 'response', response: filterResult.response }
   const finalFilter = listFilterWithShares(c, {
     ...{ table, guard, viewFilter: viewResult.view?.filter, ownReads },
-    filter: mergeFilters(filterResult.value, offered.filter),
+    filter: mergeFilters(
+      filterResult.value,
+      mergeFilters(offered.filter, whoseFilter(input.whose))
+    ),
     searching: { c, app, tableName, userRole, userGroups, table, secondTry: input.secondTry },
   })
   if (finalFilter === 'empty' || finalFilter === 'reject') {
@@ -269,12 +215,15 @@ function prepareListRequest(input: PrepareListInput): ListRequestPrep | ListRequ
 
 /** A page's own read of the list is kept until a write touches it; identical reads share one. */
 export const handleListRecords = (c: Context, app: App) =>
-  keptSharedRead(c, app, () => listRecords(c, app))
+  withOrganizationNames(
+    c,
+    isKeptToErased(c) ? listRecords(c, app) : keptSharedRead(c, app, () => listRecords(c, app))
+  )
 
 async function listRecords(c: Context, app: App) {
   // deleted=true means "list only deleted records" (trash view with deletedBy included).
   if (c.req.query('deleted') === 'true') {
-    return handleListTrash(c, app)
+    return listTrash(c, app)
   }
 
   const { session, tableName, userRole, userGroups } = getTableContext(c)
@@ -282,14 +231,18 @@ async function listRecords(c: Context, app: App) {
   return runHandlerEffect(
     c,
     Effect.flatMap(guardForTable(session, { userRole, userGroups }, table, app), (guard) =>
-      withOfferedParam(c, app, (offered) => listAfterGuard({ c, app, table, guard, offered }))
+      withOfferedParam(c, app, (offered) =>
+        Effect.flatMap(organizationConditionOf(tableName, c.req.query('organization')), (whose) =>
+          listAfterGuard({ c, app, table, guard, offered, whose })
+        )
+      )
     )
   )
 }
 
 /** The list, once the caller's row-level guard is known. */
 function listAfterGuard(
-  input: Pick<PrepareListInput, 'c' | 'app' | 'table' | 'guard' | 'offered'>
+  input: Pick<PrepareListInput, 'c' | 'app' | 'table' | 'guard' | 'offered' | 'whose'>
 ) {
   const { c, app, table, guard } = input
   const { session, tableName, userRole, userGroups } = getTableContext(c)
@@ -336,7 +289,9 @@ function listAfterGuard(
   )
 }
 
-export async function handleListTrash(c: Context, app: App) {
+export const handleListTrash = (c: Context, app: App) => withOrganizationNames(c, listTrash(c, app))
+
+async function listTrash(c: Context, app: App) {
   const { session, tableName, userRole, userGroups } = getTableContext(c)
   const table = app.tables?.find((t) => t.name === tableName)
 
@@ -354,7 +309,12 @@ export async function handleListTrash(c: Context, app: App) {
   return runHandlerEffect(
     c,
     Effect.flatMap(guardForTable(session, { userRole, userGroups }, table, app), (guard) =>
-      trashAfterGuard({ c, app, table, guard })
+      answerFailures(
+        c,
+        Effect.flatMap(organizationConditionOf(tableName, c.req.query('organization')), (whose) =>
+          trashAfterGuard({ c, app, table, guard, whose })
+        )
+      )
     )
   )
 }
@@ -365,15 +325,18 @@ function trashAfterGuard(input: {
   readonly app: App
   readonly table: Table | undefined
   readonly guard: RowLevelGuardContext | undefined
+  /** The organisation staff keep the deleted records to, as on the live list. */
+  readonly whose: OrganizationCondition | undefined
 }) {
-  const { c, app, table, guard } = input
+  const { c, app, table, guard, whose } = input
   const { session, tableName, userRole, userGroups } = getTableContext(c)
   const overBound = listBoundsRefusal(c) // after the read gate, before the filter is parsed
   if (overBound) return Effect.succeed(overBound)
   const filter = parseRequestFilter(c, app, tableName, { userRole, userGroups })
   if (!filter.ok) return Effect.succeed(filter.response)
 
-  const scopedFilter = buildListFilter(table, guard, undefined, filter.value)
+  const asked = mergeFilters(filter.value, whoseFilter(whose))
+  const scopedFilter = buildListFilter(table, guard, undefined, asked)
   if (scopedFilter === 'empty' || scopedFilter === 'reject') {
     // Zero rows, WITHOUT the `appliedQuery` key the list branch carries: the
     // trash branch ignores `?q=` entirely, so announcing a search contract it
@@ -408,7 +371,10 @@ function trashAfterGuard(input: {
 const VALID_FORMAT_VALUES = new Set(['display'])
 
 export const handleGetRecord = (c: Context, app: App) =>
-  keptSharedRead(c, app, () => getRecord(c, app))
+  withOrganizationNames(
+    c,
+    keptSharedRead(c, app, () => getRecord(c, app))
+  )
 
 async function getRecord(c: Context, app: App) {
   const { session, tableName, userRole, userGroups } = getTableContext(c)

@@ -38,9 +38,11 @@ import type { AutomationContext } from '../shared'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 import type { App } from '@/domain/models/app'
 
-type StarterRequirements = AuthRepository | DataSourceRepository | TableRepository
+type StarterRequirements =
+  AuthRepository | DataSourceRepository | TableRepository | OrganizationBoundary
 
 /** A run read as its starter: their scope on the table. */
 type ScopedAccess = Extract<RunReadAccess, { readonly kind: 'scoped' }>
@@ -99,7 +101,7 @@ export const starterTargetIds = (input: {
 const liveRowIds = (
   tableName: string,
   recordId: string
-): Effect.Effect<readonly string[], never, TableRepository> =>
+): Effect.Effect<readonly string[], never, TableRepository | OrganizationBoundary> =>
   Effect.gen(function* () {
     const repo = yield* TableRepository
     return yield* repo.getRecord(buildGuestSession(), tableName, recordId).pipe(

@@ -36,25 +36,30 @@ import {
   authUsersTable,
   formSubmissionsTable,
 } from '@/infrastructure/database/drizzle/dialect-schema'
-import {
-  layerOverDatabase,
-  type MembersOverDatabase,
-} from '@/infrastructure/database/drizzle/layer'
 import { searchableAddress } from '@/infrastructure/database/sql/auth-user-predicates'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { searchAnyColumn } from '@/infrastructure/database/sql/dialect-sql-helpers'
+import { ownedWithinReach } from '@/infrastructure/database/table-queries/statement/owned-rows'
+import {
+  layerWithinOrganization,
+  type MembersWithinBoundary,
+  type TenantDialect,
+} from '@/infrastructure/database/table-queries/statement/tenant-relation'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 /**
  * The rows of one form that were SENT: a `draft` (`saveAndResume`) is a
  * half-typed answer waiting behind its resume link, so the console's inbox,
  * counts, detail and exports never see it. `status` is matched null-safely.
+ * A key naming one customer organisation is given the answers of that one;
+ * staff signed in, every organisation's.
  */
-const sentOf = (formName: string): SQL => {
+const sentOf = (dialect: TenantDialect, formName: string): SQL => {
   const submissions = formSubmissionsTable()
   return and(
     eq(submissions.formName, formName),
-    or(isNull(submissions.status), ne(submissions.status, 'draft'))
+    or(isNull(submissions.status), ne(submissions.status, 'draft')),
+    ownedWithinReach(dialect, submissions.organizationId)
   ) as SQL
 }
 
@@ -72,10 +77,11 @@ const wrap = makeDbWrap((cause) => new AdminFormsDatabaseError({ cause }))
  * case docstring); moved verbatim from the former route handler.
  */
 const buildListConditions = (
+  dialect: TenantDialect,
   filters: AdminSubmissionsCountFilters & { readonly cursorBefore?: Date | undefined }
 ): ReadonlyArray<SQL> => {
   const submissions = formSubmissionsTable()
-  const formFilter: ReadonlyArray<SQL> = [sentOf(filters.formName)]
+  const formFilter: ReadonlyArray<SQL> = [sentOf(dialect, filters.formName)]
   const deletedFilter: ReadonlyArray<SQL> = filters.includeDeleted
     ? []
     : [isNull(submissions.deletedAt)]
@@ -143,6 +149,7 @@ const buildSearchConditions = (filters: AdminSubmissionsCountFilters): ReadonlyA
  */
 const listSubmissionsImpl = async (
   db: PortableDb,
+  dialect: TenantDialect,
   filters: AdminSubmissionsListFilters
 ): Promise<ReadonlyArray<AdminFormSubmissionListRow>> => {
   const submissions = formSubmissionsTable()
@@ -155,7 +162,7 @@ const listSubmissionsImpl = async (
     classification: submissions.classification,
   }
   const projection = filters.withData === true ? { ...envelope, data: submissions.data } : envelope
-  const conditions = buildListConditions(filters)
+  const conditions = buildListConditions(dialect, filters)
   if (filters.q === undefined) {
     return (await db
       .select(projection)
@@ -181,11 +188,12 @@ const listSubmissionsImpl = async (
  */
 const countSubmissionsImpl = async (
   db: PortableDb,
+  dialect: TenantDialect,
   filters: AdminSubmissionsCountFilters
 ): Promise<number> => {
   const submissions = formSubmissionsTable()
   const users = authUsersTable()
-  const conditions = buildListConditions(filters)
+  const conditions = buildListConditions(dialect, filters)
   const rows = (
     filters.q === undefined
       ? await db
@@ -201,8 +209,8 @@ const countSubmissionsImpl = async (
   return Number(rows[0]?.total ?? 0)
 }
 
-const members: MembersOverDatabase<typeof AdminFormsRepository> = {
-  aggregateForForm: (db) => (formName) =>
+const members: MembersWithinBoundary<typeof AdminFormsRepository> = {
+  aggregateForForm: (db, dialect) => (formName) =>
     wrap(async () => {
       const submissions = formSubmissionsTable()
       const rows = (await db
@@ -212,16 +220,18 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
         })
         .from(submissions)
         .where(
-          and(sentOf(formName), isNull(submissions.deletedAt))
+          and(sentOf(dialect, formName), isNull(submissions.deletedAt))
         )) as ReadonlyArray<AdminFormAggregateRow>
       return rows[0] ?? { submissionCount: 0, lastSubmissionAt: null }
     }),
 
-  listSubmissions: (db) => (filters) => wrap(async () => listSubmissionsImpl(db, filters)),
+  listSubmissions: (db, dialect) => (filters) =>
+    wrap(async () => listSubmissionsImpl(db, dialect, filters)),
 
-  countSubmissions: (db) => (filters) => wrap(async () => countSubmissionsImpl(db, filters)),
+  countSubmissions: (db, dialect) => (filters) =>
+    wrap(async () => countSubmissionsImpl(db, dialect, filters)),
 
-  findSubmissionDetail: (db) => (formName, submissionId) =>
+  findSubmissionDetail: (db, dialect) => (formName, submissionId) =>
     wrap(async () => {
       const submissions = formSubmissionsTable()
       const rows = (await db
@@ -235,12 +245,12 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
           data: submissions.data,
         })
         .from(submissions)
-        .where(and(eq(submissions.id, submissionId), sentOf(formName)))
+        .where(and(eq(submissions.id, submissionId), sentOf(dialect, formName)))
         .limit(1)) as ReadonlyArray<AdminFormSubmissionDetailRow>
       return rows[0]
     }),
 
-  findSubmissionsByIds: (db) => (formName, ids) =>
+  findSubmissionsByIds: (db, dialect) => (formName, ids) =>
     wrap(async () => {
       const submissions = formSubmissionsTable()
       // Soft-deleted rows drop silently (per D8: missing AND soft-deleted ids
@@ -256,11 +266,15 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
         })
         .from(submissions)
         .where(
-          and(inArray(submissions.id, [...ids]), sentOf(formName), isNull(submissions.deletedAt))
+          and(
+            inArray(submissions.id, [...ids]),
+            sentOf(dialect, formName),
+            isNull(submissions.deletedAt)
+          )
         )) as ReadonlyArray<AdminFormSubmissionRow>
     }),
 
-  listSubmissionsWithData: (db) => (formName, limit) =>
+  listSubmissionsWithData: (db, dialect) => (formName, limit) =>
     wrap(async () => {
       const submissions = formSubmissionsTable()
       return (await db
@@ -274,12 +288,12 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
           data: submissions.data,
         })
         .from(submissions)
-        .where(and(sentOf(formName), isNull(submissions.deletedAt)))
+        .where(and(sentOf(dialect, formName), isNull(submissions.deletedAt)))
         .orderBy(desc(submissions.submittedAt))
         .limit(limit)) as ReadonlyArray<AdminFormSubmissionDetailRow>
     }),
 
-  findSubmissionTriage: (db) => (ids) =>
+  findSubmissionTriage: (db, dialect) => (ids) =>
     ids.length === 0
       ? wrap(async (): Promise<readonly AdminSubmissionTriageRow[]> => [])
       : wrap(async () => {
@@ -297,14 +311,19 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
             })
             .from(submissions)
             .leftJoin(users, eq(users.id, submissions.submitterUserId))
-            .where(inArray(submissions.id, [...ids]))) as ReadonlyArray<AdminSubmissionTriageRow>
+            .where(
+              and(
+                inArray(submissions.id, [...ids]),
+                ownedWithinReach(dialect, submissions.organizationId)
+              )
+            )) as ReadonlyArray<AdminSubmissionTriageRow>
           return rows.map((row) => ({
             ...row,
             submitterEmail: readableAddress(row.submitterEmail),
           }))
         }),
 
-  listSubmissionsSince: (db) => (formName, since) =>
+  listSubmissionsSince: (db, dialect) => (formName, since) =>
     wrap(async () => {
       const submissions = formSubmissionsTable()
       return (await db
@@ -318,7 +337,11 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
         })
         .from(submissions)
         .where(
-          and(sentOf(formName), isNull(submissions.deletedAt), gte(submissions.submittedAt, since))
+          and(
+            sentOf(dialect, formName),
+            isNull(submissions.deletedAt),
+            gte(submissions.submittedAt, since)
+          )
         )) as ReadonlyArray<AdminFormSubmissionRow>
     }),
 }
@@ -333,4 +356,4 @@ const members: MembersOverDatabase<typeof AdminFormsRepository> = {
  * `formSubmissionsTable()` selector (PG `system.form_submissions` vs SQLite
  * flat `system_form_submissions`) — moved verbatim from the former route.
  */
-export const AdminFormsRepositoryLive = layerOverDatabase(AdminFormsRepository, members)
+export const AdminFormsRepositoryLive = layerWithinOrganization(AdminFormsRepository, members)

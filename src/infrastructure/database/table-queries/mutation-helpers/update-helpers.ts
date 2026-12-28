@@ -16,12 +16,19 @@ import { DatabaseError, type PortableTx } from '@/infrastructure/database'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { languageMergeSql } from '@/infrastructure/database/sql/sql-translatable-writes'
 import { bindJsonTextOn } from '@/infrastructure/database/sql/sql-utils'
-import { validateColumnName, tableIdentifier } from '../statement/validation'
+import {
+  andWritableWithinReach,
+  keepingOrganization,
+  tenantRelation,
+  tenantTarget,
+  type TenantDialect,
+  type TenantTransactionOn,
+} from '../statement/tenant-relation'
+import { validateColumnName } from '../statement/validation'
 import { encodeColumnValue, givenEntries } from './column-value-encoding'
 import { rowAfterTriggers } from './record-fetch-helpers'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
-import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * Validate fields object is not empty
@@ -67,11 +74,17 @@ export async function validateFieldsNotEmpty(
  * here, and no caller can forget to ask.
  */
 export function buildUpdateSetClauseCRUD(
-  dialect: DatabaseDialect,
+  on: { readonly dialect: TenantDialect; readonly tableName: string },
   entries: readonly (readonly [string, unknown])[],
   arrayColumnTypes: Readonly<Record<string, string>>,
   encrypted: EncryptedColumns
 ): Readonly<ReturnType<typeof sql.join>> {
+  const dialect = on.dialect.kind
+  keepingOrganization(
+    on.dialect,
+    on.tableName,
+    entries.map(([key]) => key)
+  )
   const setClauses = entries.map(([key, given]) => {
     validateColumnName(key)
     // A sheet document the engine computed is stored as the text its batch serialised once.
@@ -150,7 +163,7 @@ export const sheetSummariesSet = (
  * dates, so rounding recovers the exact millisecond. PostgreSQL truncates, the
  * way a microsecond timestamp reads back as a JavaScript `Date`.
  */
-const updatedAtIs = (dialect: Dialect, epochMs: number): Readonly<SQL> => {
+const updatedAtIs = (dialect: TenantDialect, epochMs: number): Readonly<SQL> => {
   const column = sql.identifier('updated_at')
   return dialect.kind === 'sqlite'
     ? sql`CAST(ROUND((julianday(${column}) - 2440587.5) * 86400000) AS INTEGER) = ${epochMs}`
@@ -187,7 +200,7 @@ export interface FieldVersionCondition {
  * version, the second matches nothing.
  */
 const fieldVersionsGuard = (
-  dialect: Dialect,
+  dialect: TenantDialect,
   conditions: readonly FieldVersionCondition[] = []
 ): Readonly<SQL> =>
   conditions.length === 0
@@ -211,7 +224,7 @@ const fieldVersionsGuard = (
  */
 async function filledColumnOf(
   tx: Readonly<PortableTx>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   target: { readonly tableName: string; readonly recordId: string },
   columns: readonly string[]
 ): Promise<string | undefined> {
@@ -222,7 +235,7 @@ async function filledColumnOf(
     sql`SELECT ${sql.join(
       columns.map((column) => sql.identifier(column)),
       sql`, `
-    )} FROM ${tableIdentifier(target.tableName)} WHERE id = ${target.recordId}`
+    )} FROM ${tenantRelation(dialect, target.tableName)} WHERE id = ${target.recordId}`
   )
   return columns.find((column) => row?.[column] !== null && row?.[column] !== undefined)
 }
@@ -233,7 +246,7 @@ async function filledColumnOf(
  */
 async function refuseUnwrittenRow(
   tx: Readonly<PortableTx>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   target: {
     readonly tableName: string
     readonly recordId: string
@@ -256,7 +269,7 @@ async function refuseUnwrittenRow(
 
 /** The row an UPDATE answers with: as it returned it, or as read after its triggers. */
 const answeredRow = async (
-  on: TransactionOn,
+  on: TenantTransactionOn,
   tableName: string,
   row: Readonly<Record<string, unknown>>,
   readsRowAgain: boolean | undefined
@@ -282,7 +295,7 @@ const answeredRow = async (
  */
 export async function executeRecordUpdateCRUD(
   tx: Readonly<PortableTx>,
-  dialect: Dialect,
+  dialect: TenantDialect,
   target: {
     readonly tableName: string
     readonly recordId: string
@@ -306,7 +319,7 @@ export async function executeRecordUpdateCRUD(
     const result = await executeRawOn(
       dialect.kind,
       tx,
-      sql`UPDATE ${tableIdentifier(tableName)} SET ${setClause} WHERE id = ${recordId}${tokenGuard}${emptyColumnsGuard(emptyColumns)}${fieldVersionsGuard(dialect, fieldVersions)} RETURNING *`
+      sql`UPDATE ${tenantTarget(dialect, tableName)} SET ${setClause} WHERE id = ${recordId}${tokenGuard}${emptyColumnsGuard(emptyColumns)}${fieldVersionsGuard(dialect, fieldVersions)}${andWritableWithinReach(dialect, tableName)} RETURNING *`
     )
     if (result.length === 0) await refuseUnwrittenRow(tx, dialect, target, emptyColumns)
     return { ...(await answeredRow({ tx, dialect }, tableName, result[0]!, target.readsRowAgain)) }

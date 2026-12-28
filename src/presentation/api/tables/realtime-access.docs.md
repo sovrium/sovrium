@@ -27,6 +27,7 @@ curl -N -b cookies.txt http://localhost:3000/api/tables/orders/subscribe/sse
 - A change of role, groups, organisation membership or record grants, or a ban, closes that person's connections at once (`4001`). A change made outside the engine, such as in the database, is caught within 30 seconds.
 - On a table whose read rule uses `contains` on a list or follows a relationship, a change in the rows it admits her closes the connection too (`4001`), within 30 seconds.
 - Signing out, revoking the session or its expiry closes only that session's connections (`4401`). Revoking all sessions, a ban, or deleting the account closes them all.
+- A message to the server over `API_BODY_LIMIT_BYTES`, or listing thousands of objects keyed by high whole numbers alone, closes the connection with `1009`: do not send it again as it is.
 - Up to 0.29.1, neither closed a subscription. A client that reconnects on every close loops on `401` after a sign-out: handle `4401` apart.
 - A Server-Sent-Events stream lives at most 25 seconds and simply ends; `EventSource` reconnects on its own.
 

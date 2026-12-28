@@ -1,0 +1,1 @@
+ALTER TABLE `auth_device_code` ADD `key_name` text;

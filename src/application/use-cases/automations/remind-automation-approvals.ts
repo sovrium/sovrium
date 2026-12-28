@@ -44,7 +44,13 @@
 
 import { Clock, Effect } from 'effect'
 import { AutomationApprovalRepository } from '@/application/ports/repositories/automations/automation-approval-repository'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { ProcessEnv } from '@/application/ports/services/process-env'
+import {
+  reachOfNobody,
+  reachOfOrganization,
+  type OrganizationReach,
+} from '@/domain/models/app/auth/organization-reach-service'
 import {
   isReminderDue,
   nextReminderAtMs,
@@ -63,6 +69,7 @@ import {
 } from './approval-email'
 import { loadApprovalRunTarget } from './approval-run-target'
 import { pausedApprovalAction } from './approval-step-lookup'
+import { emailedMessageOf, requestsAsTheirRunsRead } from './request-message'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type {
   AutomationApprovalDatabaseError,
@@ -72,6 +79,7 @@ import type { AutomationRunRepository } from '@/application/ports/repositories/a
 import type { EmailLinkTokens } from '@/application/ports/services/email-link-tokens'
 import type { EmailSender } from '@/application/ports/services/email-sender'
 import type { HourlySendCounts } from '@/application/ports/services/hourly-send-counts'
+import type { RunHistoryJudge } from '@/application/ports/services/run-history-judge'
 import type { ServerOrigin } from '@/application/ports/services/server-origin'
 import type { App } from '@/domain/models/app'
 import type { PinnedApprovers } from '@/domain/models/app/automations/actions/approval/approver-validation'
@@ -94,9 +102,7 @@ export type RemindRequirements =
   | EmailLinkTokens
   | ServerOrigin
   | HourlySendCounts
-
-/** The words a request withheld from its row is reminded with: nothing of the run. */
-const WITHHELD_MESSAGE = 'An approval request is waiting for your answer.'
+  | RunHistoryJudge
 
 /** "This request was not reminded this pass" — the union member, not a throwaway void. */
 const NOT_REMINDED: string | undefined = undefined
@@ -157,7 +163,7 @@ const reminderEmail = (
   app,
   automationName,
   requestId: row.id,
-  message: row.message ?? WITHHELD_MESSAGE,
+  message: emailedMessageOf(row.message),
   approvers: (row.approvers ?? undefined) as 'all-admins' | PinnedApprovers | undefined,
   props,
   expiresAt: row.expiresAt ?? undefined,
@@ -165,6 +171,12 @@ const reminderEmail = (
   timeZone: instanceZoneId(env),
   reminder: true,
 })
+
+/** The organisation `row` was raised in, whose people it asks; staff alone for a run of none. */
+const raisedIn = (app: App, { organizationId }: RemindableApprovalRow): OrganizationReach =>
+  organizationId === null || organizationId === undefined
+    ? reachOfNobody(app)
+    : reachOfOrganization(app, { id: organizationId })
 
 /**
  * Send `row`'s due reminder: answers its id when it was claimed and sent. The
@@ -181,7 +193,9 @@ const sendDueReminder = (input: {
     // A reminder of a request requiring a quorum goes only to who has not answered.
     const answered = yield* (yield* AutomationApprovalRepository).listAnsweredVoters(row.id)
     const email = answered.size === 0 ? input.email : { ...input.email, answered }
-    const { named, recipients } = yield* approvalRecipientsWithinCeiling(email)
+    const { named, recipients } = yield* approvalRecipientsWithinCeiling(email).pipe(
+      withinReach(raisedIn(email.app, row))
+    )
     if (named > 0 && recipients.length === 0) return NOT_REMINDED
     const next = nextReminderAtMs(plan, {
       fromMs: nowMs,
@@ -219,7 +233,8 @@ const remindOne = (row: RemindableApprovalRow, app: App, nowMs: number) =>
     if (!isReminderDue(plan, standingOf(row), nowMs)) return yield* reschedule(row, plan)
     const env = yield* ProcessEnv
     const automationName = target.success.automation.name
-    const email = reminderEmail(row, { app, automationName, props, env })
+    const [asked = row] = yield* requestsAsTheirRunsRead(app, [row])
+    const email = reminderEmail(asked, { app, automationName, props, env })
     return yield* sendDueReminder({ row, plan, email, nowMs })
   }).pipe(
     Effect.tapCause((cause) =>

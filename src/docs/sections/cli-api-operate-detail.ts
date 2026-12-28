@@ -14,6 +14,7 @@ import deploySeedBody from '@/cli/commands/deploy-seed.docs.md' with { type: 'fi
 import initBundleDemoDataBody from '@/cli/commands/init/from-bundle-demo-data.docs.md' with { type: 'file' }
 import initBundleTrustBody from '@/cli/commands/init/from-bundle-trust.docs.md' with { type: 'file' }
 import loginCredentialsBody from '@/cli/commands/login-credentials.docs.md' with { type: 'file' }
+import organizationsBody from '@/cli/commands/organizations.docs.md' with { type: 'file' }
 import previewBranchBody from '@/cli/commands/preview-branch.docs.md' with { type: 'file' }
 import restorePostgresqlBody from '@/cli/commands/restore-postgresql.docs.md' with { type: 'file' }
 import restoreSqlitePostgresqlBody from '@/cli/commands/restore-sqlite-postgresql.docs.md' with { type: 'file' }
@@ -84,6 +85,24 @@ export const operateCliDetailArticles: readonly DocArticle[] = [
     order: 1427.5,
     sidebarLabel: 'Held Runs',
     body: automationsHeldBody,
+    documents: [],
+    stories: [],
+  }),
+  defineArticle({
+    slug: 'cli-organizations',
+    title: 'Managing Customer Organizations from the Shell',
+    description:
+      'List, open, export, close and erase the customer organisations of an app with sovrium organizations, and give one the records that belong to none.',
+    keywords: [
+      'sovrium organizations',
+      'customer organisations',
+      'assign records',
+      'refuses to start',
+      '--organization',
+    ],
+    order: 1427.6,
+    sidebarLabel: 'Organizations',
+    body: organizationsBody,
     documents: [],
     stories: [],
   }),

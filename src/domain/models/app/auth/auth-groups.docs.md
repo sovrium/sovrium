@@ -43,7 +43,7 @@ Members are added at runtime: in the console (an account in the Users directory,
 
 ## Constraints on membership changes
 
-- The membership routes and the organisation endpoints under `/api/auth/organization/*` that change anything answer `404` to anyone but an admin. Members can still read the groups, and the members of a group they are in.
+- The membership routes and the organisation endpoints under `/api/auth/organization/*` that change anything answer `404` to anyone but an admin. Members can still read the groups, and the members of a group they are in. In an app declaring `auth.organizations` they answer `404` to everyone: use the `PUT`.
 - Members get `404` on the member list, the full organisation, the invitation list and another member's role or groups. Their own role and the groups stay readable.
 - A group name the config does not declare refuses the whole `PUT` with `400`. Nothing changes.
 - The `PUT` also removes groups the account holds that `auth.groups` no longer declares.

@@ -143,7 +143,7 @@ const keyService = (
   const baseUrl = keyProviderUrl(provider)
   const modelName =
     provider.model.length > 0 ? provider.model : defaultModelForProvider(provider.kind)
-  const scopeCall = openAiCompatCall({
+  const scopeCall = openAiCompatCall(provider.kind, {
     temperature: LOCAL_MODEL_SETTINGS.temperature,
     maxTokens: undefined,
   })

@@ -22,6 +22,8 @@
  * | `project/<path>` (declared assets)  | `<path>`                              |
  * | `public/**`, `seed/**`              | `public/**`, `seed/**`                |
  * | `manifest.json`, `manifest.sig`     | nothing                               |
+ * | an environment file, a server's own | nothing, and the command names it     |
+ * | file, a version control folder      |                                       |
  *
  * `app.yaml` is generated, so the comments of the original config are not
  * carried: that is the honest cost of converting to the format a person and
@@ -44,7 +46,14 @@ import { BUNDLE_CONFIG_ENTRY } from '@/application/use-cases/server/bundle-manif
 import { PROVENANCE_FILENAME } from '@/cli/commands/init/from-url-provenance'
 import { renderYamlFragment } from '@/cli/commands/library/wire'
 import { caseCollisions, writtenFileMode } from '@/domain/kernel/identity/bundle-entry-refusal'
+import {
+  sortOutPaths,
+  type LeftOutPath,
+  type ServerPlaces,
+} from '@/domain/kernel/identity/left-out-path'
+import { terminalLine, terminalPath } from '@/domain/kernel/sanitize/terminal-text'
 import { refuse, type Step } from './from-bundle-source'
+import { completeGitignore } from './gitignore-lines'
 import type { OpenedBundle } from './from-bundle-open'
 
 /** One file of the project to be: where it goes, its bytes and the mode it is written with. */
@@ -52,6 +61,12 @@ interface PlannedFile {
   readonly path: string
   readonly bytes: Uint8Array
   readonly mode: number
+}
+
+/** What the import writes, and what it leaves out, by project path. */
+export interface ProjectPlan {
+  readonly files: readonly PlannedFile[]
+  readonly leftOut: readonly LeftOutPath[]
 }
 
 /** Files the import writes itself, which no bundle entry may claim. */
@@ -68,27 +83,41 @@ const duplicates = (paths: readonly string[]): readonly string[] => {
   return paths.filter((path, index) => firstIndex.get(path) !== index)
 }
 
-/** Plan every bundled file, refusing one that would collide with another or with a generated file. */
-export const planProjectFiles = (bundle: OpenedBundle): Step<readonly PlannedFile[]> => {
-  const planned = bundle.files
+/**
+ * Plan every bundled file but what is left out, refusing one that would collide
+ * with another or with a generated file. `places` are where the server's
+ * settings put its files inside the project (`server-files.ts`).
+ */
+export const planProjectFiles = (
+  bundle: Pick<OpenedBundle, 'files'>,
+  places: ServerPlaces
+): Step<ProjectPlan> => {
+  const carried = bundle.files
     .filter((entry) => entry.path !== BUNDLE_CONFIG_ENTRY)
     .map((entry) => ({
       path: projectPath(entry.path),
       bytes: entry.bytes,
       mode: writtenFileMode(entry.mode),
     }))
+  const { kept: planned, leftOut } = sortOutPaths(
+    carried,
+    { pathOf: (file) => file.path, bytesOf: (file) => file.bytes },
+    places
+  )
   const reserved = planned.filter((file) => RESERVED.has(file.path.toLowerCase()))
   const paths = planned.map((file) => file.path)
   const clashes = [
-    ...reserved.map((file) => `  ${file.path} would replace a file the import writes itself`),
-    ...duplicates(paths).map((path) => `  ${path} is carried twice`),
+    ...reserved.map(
+      (file) => `  ${terminalPath(file.path)} would replace a file the import writes itself`
+    ),
+    ...duplicates(paths).map((path) => `  ${terminalPath(path)} is carried twice`),
     ...caseCollisions(paths).map(
       ([first, second]) =>
-        `  ${first} and ${second} are one file on a disk that ignores letter case or accents`
+        `  ${terminalPath(first)} and ${terminalPath(second)} are one file on a disk that ignores letter case or accents`
     ),
   ]
   return clashes.length === 0
-    ? { ok: true, value: planned }
+    ? { ok: true, value: { files: planned, leftOut } }
     : refuse(`The bundle's files collide once laid out as a project:\n${clashes.join('\n')}`)
 }
 
@@ -151,6 +180,7 @@ export const writeBundleProject = async (options: {
   )
   try {
     await writeTree(staging, bundle, files, host)
+    if (await Bun.file(join(staging, '.gitignore')).exists()) await completeGitignore(staging)
     await options.finish(staging)
     await rename(staging, targetDir)
     return { ok: true, value: targetDir }
@@ -158,7 +188,7 @@ export const writeBundleProject = async (options: {
     await rm(staging, { recursive: true, force: true })
     return refuse(
       `Could not write the project into ${targetDir}, so nothing was left behind: ` +
-        (error instanceof Error ? error.message : String(error))
+        terminalLine(error instanceof Error ? error.message : String(error))
     )
   }
 }

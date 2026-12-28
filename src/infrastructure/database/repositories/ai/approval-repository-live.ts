@@ -9,7 +9,7 @@
  * Approval Repository Implementation (Drizzle).
  *
  * Mirrors AI agent approval requests into `system.automation_approval_requests`
- * and resolves the approver's email and name. The column mapping is preserved verbatim
+ * and reads the emails and names of who decided them. The column mapping is preserved verbatim
  * from the former `approval-db.ts` presentation module. The `run_id` column is
  * left null for agent approvals — the automation-approval table was made
  * `run_id`-nullable in migration 0006 to carry both automation-step and
@@ -21,220 +21,324 @@
  * port contract stays honest about the possible failure.
  */
 
-import { and, asc, eq, isNotNull } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, ne } from 'drizzle-orm'
+import { Effect } from 'effect'
 import {
   ApprovalRepository,
   ApprovalDatabaseError,
 } from '@/application/ports/repositories/ai/approval-repository'
+import { isAskedByPerson } from '@/domain/models/app/agents/unasked-call-service'
 import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
+import { writeWhileAccountExists } from '@/infrastructure/database/account-hold'
+import { originColumns } from '@/infrastructure/database/agent-approval-origin'
+import {
+  automationApprovalRequests,
+  storedColumns,
+  toStored,
+  type StoredRow,
+} from '@/infrastructure/database/agent-approval-rows'
 import {
   authUsersTable,
+  organizationClosuresTable,
   resolveDialectSchema,
 } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
   layerOverDatabase,
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
-import { automationApprovalRequests as automationApprovalRequestsPg } from '@/infrastructure/database/drizzle/schema/automation-approval-requests'
-import { automationApprovalRequests as automationApprovalRequestsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation-approval-requests'
+import { automationRuns as automationRunsPg } from '@/infrastructure/database/drizzle/schema/automation'
+import { automationRuns as automationRunsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { chunksOf, inTurn } from '@/infrastructure/database/sql/statement-slices'
+import { ownedWithinReach } from '@/infrastructure/database/table-queries/statement/owned-rows'
+import { withinBoundary } from '@/infrastructure/database/table-queries/statement/tenant-relation'
+import {
+  closeUnaskedCall,
+  isAskerGone,
+  selectUnaskedCalls,
+} from '@/infrastructure/database/unasked-held-calls'
 import type {
-  ApprovalExecution,
-  ApprovalOrigin,
-  StoredApproval,
-} from '@/domain/models/app/agents/approval-record-service'
+  ApprovalMirrorRecord,
+  ApprovalUserIdentity,
+  KeptRequest,
+} from '@/application/ports/repositories/ai/approval-repository'
+import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
-/**
- * The approval table for the active dialect — `system.automation_approval_requests`
- * on Postgres, the flat `system_automation_approval_requests` on SQLite. The
- * route-side runner discards this repository's failures by design, so a dialect
- * mismatch here leaves the API returning a correct 202 over an empty audit table.
- */
-const automationApprovalRequests = resolveDialectSchema(
-  automationApprovalRequestsPg,
-  automationApprovalRequestsSqlite
-)
+const automationRuns = resolveDialectSchema(automationRunsPg, automationRunsSqlite)
+
+const failed = (cause: unknown) => new ApprovalDatabaseError({ cause })
 
 /** Wrap a DB promise, adapting failures to ApprovalDatabaseError. */
-const wrap = makeDbWrap((cause) => new ApprovalDatabaseError({ cause }))
+const wrap = makeDbWrap(failed)
 
-/** The columns a request's origin is kept in: its run, its message id, the rest as JSON. */
-const originColumns = (origin: ApprovalOrigin | undefined) =>
-  origin === undefined
-    ? {}
-    : {
-        origin: {
-          kind: origin.kind,
-          ...(origin.automation === undefined ? {} : { automation: origin.automation }),
-        },
-        ...(origin.runId === undefined ? {} : { agentRunId: origin.runId }),
-        ...(origin.messageId === undefined ? {} : { message: origin.messageId }),
-      }
-
-const storedColumns = {
+/** A closed or waiting call, as the sweeps read it off its row. */
+const keptCallColumns = {
   id: automationApprovalRequests.id,
-  agentName: automationApprovalRequests.agentName,
-  status: automationApprovalRequests.status,
   actionPayload: automationApprovalRequests.actionPayload,
-  actionExecuted: automationApprovalRequests.actionExecuted,
-  executedAs: automationApprovalRequests.executedAs,
-  timeoutSeconds: automationApprovalRequests.timeoutSeconds,
-  escalated: automationApprovalRequests.escalated,
-  escalatedTo: automationApprovalRequests.escalatedTo,
-  createdAt: automationApprovalRequests.createdAt,
-  expiresAt: automationApprovalRequests.expiresAt,
-  requestedById: automationApprovalRequests.requestedById,
-  agentRunId: automationApprovalRequests.agentRunId,
-  message: automationApprovalRequests.message,
-  origin: automationApprovalRequests.origin,
-  execution: automationApprovalRequests.execution,
 }
 
-type StoredRow = {
-  readonly id: string
-  readonly agentName: string | null
-  readonly status: string
-  readonly actionPayload: unknown
-  readonly actionExecuted: boolean
-  readonly executedAs: string | null
-  readonly timeoutSeconds: number | null
-  readonly escalated: boolean
-  readonly escalatedTo: string | null
-  readonly createdAt: Date
-  readonly expiresAt: Date | null
-  readonly requestedById: string | null
-  readonly agentRunId: string | null
-  readonly message: string | null
-  readonly origin: unknown
-  readonly execution: unknown
-}
-
-const ORIGIN_KINDS: ReadonlySet<string> = new Set([
-  'mail',
-  'automation',
-  'schedule',
-  'chat',
-  'execute',
-])
-
-/** The origin a row keeps, read back; none for a row written before it was kept. */
-const originOf = (row: StoredRow): ApprovalOrigin | undefined => {
-  const origin = (row.origin ?? {}) as { readonly kind?: unknown; readonly automation?: unknown }
-  if (typeof origin.kind !== 'string' || !ORIGIN_KINDS.has(origin.kind)) return undefined
-  return {
-    kind: origin.kind as ApprovalOrigin['kind'],
-    ...(row.agentRunId === null ? {} : { runId: row.agentRunId }),
-    ...(typeof origin.automation === 'string' ? { automation: origin.automation } : {}),
-    ...(row.message === null ? {} : { messageId: row.message }),
-  }
-}
-
-/** The outcome a row keeps, read back; none until the approved call ran. */
-const executionOf = (value: unknown): ApprovalExecution | undefined => {
-  const { outcome, code, message } = (value ?? {}) as Record<string, unknown>
-  if (outcome === 'succeeded') return { outcome }
-  if ((outcome === 'failed' || outcome === 'not-run') && typeof message === 'string') {
-    return outcome === 'failed'
-      ? { outcome, code: typeof code === 'string' ? code : 'ACTION_FAILED', message }
-      : { outcome, code: 'APPROVAL_CANNOT_RUN', message }
-  }
-  return undefined
-}
-
-const toStored = (row: StoredRow): StoredApproval => ({
+const toKeptCall = (row: { readonly id: string; readonly actionPayload: unknown }) => ({
   id: row.id,
-  agentName: row.agentName ?? '',
-  status: row.status,
   actionPayload: (row.actionPayload ?? {}) as Readonly<Record<string, unknown>>,
-  actionExecuted: row.actionExecuted,
-  executedAs: row.executedAs ?? undefined,
-  timeoutSeconds: row.timeoutSeconds ?? undefined,
-  escalated: row.escalated,
-  escalatedTo: row.escalatedTo ?? undefined,
-  createdAtMs: row.createdAt.getTime(),
-  expiresAtMs: row.expiresAt?.getTime(),
-  requestedById: row.requestedById ?? undefined,
-  origin: originOf(row),
-  execution: executionOf(row.execution),
 })
 
+/** An agent's request whose row still keeps a call: an emptied one is written no more. */
+const keepsAgentCall = and(
+  isNotNull(automationApprovalRequests.agentName),
+  isNotNull(automationApprovalRequests.actionPayload)
+)
+
+/**
+ * The row of `id`, unless it was emptied: it is written no more, and the call it
+ * ran meanwhile would bring back what it was about.
+ */
+const unlessEmptied = (id: string) => and(eq(automationApprovalRequests.id, id), keepsAgentCall)
+
+/**
+ * A person's call is decided while its row still names her, or still names nobody
+ * for a visitor's: an asker who left meanwhile takes her call with her.
+ */
+const stillAskedBy = (record: ApprovalMirrorRecord) => {
+  if (record.origin === undefined || !isAskedByPerson(record.origin)) return undefined
+  return record.requestedById === undefined
+    ? isNull(automationApprovalRequests.requestedById)
+    : eq(automationApprovalRequests.requestedById, record.requestedById)
+}
+
+/** What a decision, and later its outcome, writes on a request's row. */
+const decisionColumns = (record: ApprovalMirrorRecord) => ({
+  status: record.status,
+  // A closed request's call, without its secrets (`held-call-closing.ts`).
+  ...(record.status === 'pending' ? {} : { actionPayload: record.actionPayload }),
+  actionExecuted: record.actionExecuted,
+  escalated: record.escalated,
+  executedAs: record.executedAs ?? undefined,
+  escalatedTo: record.escalatedTo ?? undefined,
+  respondedAt: new Date(),
+  ...(record.execution === undefined ? {} : { execution: record.execution }),
+  // A request moved off `pending` has no reminder left to fall due.
+  ...(record.status === 'pending' ? {} : { nextReminderAt: null }),
+})
+
+/** Those of `runIds` the run history holds with their values: one an erasure emptied is gone. */
+const runsInHistory = async (
+  db: PortableDb,
+  runIds: readonly string[]
+): Promise<ReadonlySet<string>> => {
+  const found = await inTurn(chunksOf([...new Set(runIds)]), (chunk) =>
+    db
+      .select({ id: automationRuns.id })
+      .from(automationRuns)
+      .where(and(inArray(automationRuns.id, [...chunk]), isNull(automationRuns.valuesErasedAt)))
+  )
+  return new Set(found.flat().map((row) => row.id))
+}
+
 const members: MembersOverDatabase<typeof ApprovalRepository> = {
-  findAgentApprovalRow: (db) => (id) =>
-    wrap(async () => {
-      const rows = await db
-        .select(storedColumns)
-        .from(automationApprovalRequests)
-        .where(
-          and(
-            eq(automationApprovalRequests.id, id),
-            isNotNull(automationApprovalRequests.agentName)
+  findAgentApprovalRow: (db, dialect) => (id) =>
+    withinBoundary(dialect, (limited) =>
+      wrap(async () => {
+        const rows = await db
+          .select(storedColumns)
+          .from(automationApprovalRequests)
+          .where(
+            and(
+              eq(automationApprovalRequests.id, id),
+              isNotNull(automationApprovalRequests.agentName),
+              ownedWithinReach(limited, automationApprovalRequests.organizationId)
+            )
           )
-        )
-        .limit(1)
-      const row = rows[0]
-      return row === undefined ? undefined : toStored(row as StoredRow)
-    }),
-
-  listAgentApprovalRows: (db) => (agentName) =>
-    wrap(async () => {
-      const rows = await db
-        .select(storedColumns)
-        .from(automationApprovalRequests)
-        .where(eq(automationApprovalRequests.agentName, agentName))
-        .orderBy(asc(automationApprovalRequests.createdAt), asc(automationApprovalRequests.id))
-      return rows.map((row) => toStored(row as StoredRow))
-    }),
-
-  insertApprovalRow: (db) => (record) =>
-    wrap(async () => {
-      // `run_id` is null for agent approvals (migration 0006 made it nullable);
-      // `step_index` is 0. Column mapping preserved verbatim from approval-db.ts.
-      await db.insert(automationApprovalRequests).values({
-        id: record.id,
-        stepIndex: 0,
-        status: record.status,
-        agentName: record.agentName,
-        actionPayload: record.actionPayload,
-        actionExecuted: record.actionExecuted,
-        timeoutSeconds: record.timeoutSeconds,
-        escalated: record.escalated,
-        ...(record.executedAs !== undefined && { executedAs: record.executedAs }),
-        ...(record.escalatedTo !== undefined && { escalatedTo: record.escalatedTo }),
-        expiresAt: new Date(record.expiresAtMs),
-        ...(record.requestedById !== undefined && { requestedById: record.requestedById }),
-        ...originColumns(record.origin),
+          .limit(1)
+        const row = rows[0]
+        return row === undefined ? undefined : toStored(row as StoredRow)
       })
-    }),
+    ),
+
+  listAgentApprovalRows: (db, dialect) => (agentName) =>
+    withinBoundary(dialect, (limited) =>
+      wrap(async () => {
+        const rows = await db
+          .select(storedColumns)
+          .from(automationApprovalRequests)
+          .where(
+            and(
+              eq(automationApprovalRequests.agentName, agentName),
+              ownedWithinReach(limited, automationApprovalRequests.organizationId)
+            )
+          )
+          .orderBy(asc(automationApprovalRequests.createdAt), asc(automationApprovalRequests.id))
+        return rows.map((row) => toStored(row as StoredRow))
+      })
+    ),
+
+  insertApprovalRow: (client, dialect) => (record) =>
+    writeWhileAccountExists(
+      { client, dialect, organization: record.organizationId },
+      undefined,
+      async (held) => {
+        // `run_id` is null for agent approvals (migration 0006 made it nullable);
+        // `step_index` is 0. Column mapping preserved verbatim from approval-db.ts.
+        await held.insert(automationApprovalRequests).values({
+          id: record.id,
+          stepIndex: 0,
+          status: record.status,
+          agentName: record.agentName,
+          actionPayload: record.actionPayload,
+          actionExecuted: record.actionExecuted,
+          timeoutSeconds: record.timeoutSeconds,
+          escalated: record.escalated,
+          ...(record.executedAs !== undefined && { executedAs: record.executedAs }),
+          ...(record.escalatedTo !== undefined && { escalatedTo: record.escalatedTo }),
+          expiresAt: new Date(record.expiresAtMs),
+          ...(record.requestedById !== undefined && { requestedById: record.requestedById }),
+          ...(record.organizationId !== undefined && { organizationId: record.organizationId }),
+          ...originColumns(record.origin),
+        })
+        return 'kept' as const
+      },
+      failed
+    ).pipe(
+      // Asked once the write is over: PostgreSQL answers nothing more in a transaction that failed.
+      Effect.catch((failure) =>
+        wrap(async (): Promise<KeptRequest> => {
+          if (await isAskerGone(client, record.requestedById, failure.cause)) return 'asker-gone'
+          throw failure.cause
+        })
+      )
+    ),
 
   updateApprovalRow: (db) => (record) =>
     wrap(async () => {
       await db
         .update(automationApprovalRequests)
-        .set({
-          status: record.status,
-          actionExecuted: record.actionExecuted,
-          escalated: record.escalated,
-          executedAs: record.executedAs ?? undefined,
-          escalatedTo: record.escalatedTo ?? undefined,
-          respondedAt: new Date(),
-          ...(record.execution === undefined ? {} : { execution: record.execution }),
-          // A request moved off `pending` has no reminder left to fall due.
-          ...(record.status === 'pending' ? {} : { nextReminderAt: null }),
-        })
-        .where(eq(automationApprovalRequests.id, record.id))
+        .set(decisionColumns(record))
+        .where(unlessEmptied(record.id))
     }),
 
-  lookupUserIdentity: (db) => (userId) =>
+  decideAgentApprovalRow: (db) => (record) =>
     wrap(async () => {
+      const taken = await db
+        .update(automationApprovalRequests)
+        .set(decisionColumns(record))
+        .where(
+          and(
+            unlessEmptied(record.id),
+            eq(automationApprovalRequests.status, 'pending'),
+            stillAskedBy(record)
+          )
+        )
+        .returning({ id: automationApprovalRequests.id })
+      if (taken.length > 0) return 'decided'
+      const kept = await db
+        .select({ id: automationApprovalRequests.id })
+        .from(automationApprovalRequests)
+        .where(eq(automationApprovalRequests.id, record.id))
+        .limit(1)
+      if (kept.length > 0) return 'closed'
+      const runId = record.origin?.runId
+      if (runId === undefined) return 'unkept'
+      return (await runsInHistory(db, [runId])).has(runId) ? 'unkept' : 'closed'
+    }),
+
+  findErasedOrganizations: (db) => (organizationIds) =>
+    wrap(async () => {
+      const closures = organizationClosuresTable()
+      const erased = await db
+        .select({ id: closures.organizationId })
+        .from(closures)
+        .where(
+          and(isNotNull(closures.erasedAt), inArray(closures.organizationId, [...organizationIds]))
+        )
+      return erased.map(({ id }) => id)
+    }),
+
+  findRunsInHistory: (db) => (runIds) => wrap(() => runsInHistory(db, runIds)),
+
+  listUnaskedAgentCalls: (db) => (after, limit) => wrap(() => selectUnaskedCalls(db, after, limit)),
+
+  closeUnaskedAgentCall: (db) => (id) => wrap(() => closeUnaskedCall(db, id)),
+
+  listExpiredAgentCalls: (db) => (now, limit) =>
+    wrap(async () => {
+      const rows = await db
+        .select(keptCallColumns)
+        .from(automationApprovalRequests)
+        .where(
+          and(
+            keepsAgentCall,
+            eq(automationApprovalRequests.status, 'pending'),
+            lte(automationApprovalRequests.expiresAt, now)
+          )
+        )
+        .orderBy(asc(automationApprovalRequests.expiresAt))
+        .limit(limit)
+      return rows.map(toKeptCall)
+    }),
+
+  expireAgentCall: (db) => (id, actionPayload) =>
+    wrap(async () => {
+      const closed = await db
+        .update(automationApprovalRequests)
+        .set({ status: 'expired', actionPayload, nextReminderAt: null })
+        .where(
+          and(
+            eq(automationApprovalRequests.id, id),
+            eq(automationApprovalRequests.status, 'pending'),
+            keepsAgentCall
+          )
+        )
+        .returning({ id: automationApprovalRequests.id })
+      return closed.length > 0
+    }),
+
+  listClosedAgentCalls: (db) => (after, limit) =>
+    wrap(async () => {
+      const rows = await db
+        .select(keptCallColumns)
+        .from(automationApprovalRequests)
+        .where(
+          and(
+            keepsAgentCall,
+            ne(automationApprovalRequests.status, 'pending'),
+            after === undefined ? undefined : gt(automationApprovalRequests.id, after)
+          )
+        )
+        .orderBy(asc(automationApprovalRequests.id))
+        .limit(limit)
+      return rows.map(toKeptCall)
+    }),
+
+  replaceClosedAgentCall: (db) => (id, actionPayload) =>
+    wrap(async () => {
+      await db
+        .update(automationApprovalRequests)
+        .set({ actionPayload })
+        .where(
+          and(
+            eq(automationApprovalRequests.id, id),
+            ne(automationApprovalRequests.status, 'pending'),
+            keepsAgentCall
+          )
+        )
+    }),
+
+  lookupUserIdentities: (db) => (userIds) =>
+    wrap(async () => {
+      const wanted = [...new Set(userIds)]
+      if (wanted.length === 0) return new Map<string, ApprovalUserIdentity>()
       // Resolve the dialect-correct auth users table per call — `auth.user` on
       // Postgres, `auth_user` on SQLite.
       const users = authUsersTable()
       const rows = await db
-        .select({ email: users.email, name: users.name })
+        .select({ id: users.id, email: users.email, name: users.name })
         .from(users)
-        .where(eq(users.id, userId))
-        .limit(1)
-      return { email: readableAddress(rows[0]?.email) ?? '', name: rows[0]?.name ?? '' }
+        .where(inArray(users.id, wanted))
+      return new Map(
+        rows.map(({ id, email, name }) => [
+          id,
+          { name: name ?? '', email: readableAddress(email) ?? '' },
+        ])
+      )
     }),
 }
 

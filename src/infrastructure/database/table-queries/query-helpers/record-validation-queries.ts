@@ -11,10 +11,14 @@ import { DatabaseError } from '@/infrastructure/database'
 import { authUsersTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { getExistingColumnNames } from '@/infrastructure/database/sql/dialect-introspection'
-import { databaseTableName, tableIdentifier } from '../statement/validation'
+import {
+  tenantRelation,
+  type TenantDatabase,
+  type TenantDialect,
+} from '../statement/tenant-relation'
+import { databaseTableName } from '../statement/validation'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
-import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * Build SQL query to check record existence with optional deleted_at filter and owner_id check
@@ -26,6 +30,7 @@ import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
  * - Admins can access all records regardless of owner_id
  */
 function buildRecordCheckQuery(params: {
+  readonly dialect: TenantDialect
   readonly tableName: string
   readonly recordId: string
   readonly userId: string
@@ -33,20 +38,20 @@ function buildRecordCheckQuery(params: {
   readonly hasOwnerId: boolean
   readonly isAdmin: boolean
 }) {
-  const { tableName, recordId, userId, hasDeletedAt, hasOwnerId, isAdmin } = params
+  const { dialect, tableName, recordId, userId, hasDeletedAt, hasOwnerId, isAdmin } = params
   // Admins bypass owner_id filtering
   const shouldFilterOwner = hasOwnerId && !isAdmin
 
   if (hasDeletedAt && shouldFilterOwner) {
-    return sql`SELECT id FROM ${tableIdentifier(tableName)} WHERE id = ${recordId} AND deleted_at IS NULL AND (owner_id = ${userId} OR owner_id IS NULL)`
+    return sql`SELECT id FROM ${tenantRelation(dialect, tableName)} WHERE id = ${recordId} AND deleted_at IS NULL AND (owner_id = ${userId} OR owner_id IS NULL)`
   }
   if (hasDeletedAt) {
-    return sql`SELECT id FROM ${tableIdentifier(tableName)} WHERE id = ${recordId} AND deleted_at IS NULL`
+    return sql`SELECT id FROM ${tenantRelation(dialect, tableName)} WHERE id = ${recordId} AND deleted_at IS NULL`
   }
   if (shouldFilterOwner) {
-    return sql`SELECT id FROM ${tableIdentifier(tableName)} WHERE id = ${recordId} AND (owner_id = ${userId} OR owner_id IS NULL)`
+    return sql`SELECT id FROM ${tenantRelation(dialect, tableName)} WHERE id = ${recordId} AND (owner_id = ${userId} OR owner_id IS NULL)`
   }
-  return sql`SELECT id FROM ${tableIdentifier(tableName)} WHERE id = ${recordId}`
+  return sql`SELECT id FROM ${tenantRelation(dialect, tableName)} WHERE id = ${recordId}`
 }
 
 /**
@@ -54,7 +59,7 @@ function buildRecordCheckQuery(params: {
  * Admins can access all records regardless of owner_id
  */
 export function checkRecordExists(
-  { client: db, dialect }: DatabaseService,
+  { client: db, dialect }: TenantDatabase,
   config: {
     readonly session: Readonly<Session>
     readonly tableName: string
@@ -79,6 +84,7 @@ export function checkRecordExists(
 
     // Check if record exists (with owner_id check for multi-tenancy isolation, bypassed for admins)
     const query = buildRecordCheckQuery({
+      dialect,
       tableName,
       recordId,
       userId: session.userId,

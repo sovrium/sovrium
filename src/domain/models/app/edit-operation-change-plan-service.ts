@@ -11,8 +11,8 @@
  * The part is resolved by name; a setting that part does not take is refused
  * naming the ones it does, with a call that fits. A change no record could
  * survive is refused counted (a unique detail two records share, a required
- * one some lack), and one that would cost records a value (a choice they hold
- * dropped, a kind their values do not fit) is counted and asked first. The
+ * one some lack, a dropped choice some hold), and one that would cost records a
+ * value (a kind their values do not fit) is counted and asked first. The
  * settings of a page, an automation and the app are in the sibling
  * `edit-operation-change-part-plan-service.ts`.
  */
@@ -35,9 +35,11 @@ import { NOTHING_WRITTEN } from './edit-operation-consent-words-service'
 import {
   alreadySo,
   cannotPlace,
+  fitSummary,
   listWords,
   refuse,
   type CountRead,
+  type CountTarget,
   type EditPlan,
   type PlanInput,
 } from './edit-operation-plan-service'
@@ -87,11 +89,15 @@ export const settingRefused = (
     [...SETTINGS_OF[kind]]
   )
 
+/** "invoice" for one, "invoices" for any other number. */
+const recordNoun = (count: number, entity: EntityPart): string =>
+  (count === 1 ? singularDisplayOf(entity) : entity.display).toLowerCase()
+
 /** "2 invoices", "1 invoice", "an unknown number of invoices". */
-export const recordsWords = (count: CountRead, entity: EntityPart): string => {
-  if (count === undefined) return `an unknown number of ${entity.display.toLowerCase()}`
-  return `${count} ${(count === 1 ? singularDisplayOf(entity) : entity.display).toLowerCase()}`
-}
+export const recordsWords = (count: CountRead, entity: EntityPart): string =>
+  count === undefined
+    ? `an unknown number of ${entity.display.toLowerCase()}`
+    : `${count} ${recordNoun(count, entity)}`
 
 /** The detail being changed: where it is, what it is called, and its stored form. */
 interface Detail {
@@ -285,10 +291,117 @@ const notAChoice = ({ entity, field }: Detail, value: ChangeArguments['value']):
   )
 }
 
-/** `choices`: a choice's options, in order; dropping one records hold is counted and asked first. */
+/** The records holding a dropped choice, live and in the trash. */
+interface Holders {
+  readonly live: CountRead
+  readonly trashed: CountRead
+}
+
+/** Whether a detail holds several choices at once. */
+const holdsSeveral = (field: FieldPart): boolean => kindOfType(field.type) === 'choices'
+
+/** The sum of `counts`, unknown when one of them is. */
+const sumOf = (counts: readonly CountRead[]): CountRead =>
+  counts.reduce<CountRead>(
+    (sum, count) => (sum === undefined || count === undefined ? undefined : sum + count),
+    0
+  )
+
+/**
+ * What to count before dropping `dropped`: the live records then those in the
+ * trash, for each choice; and, for a detail holding several, for all of them
+ * together, since one record may hold two.
+ */
+const holdersTargets = (
+  { entity, field }: Detail,
+  dropped: readonly string[]
+): readonly CountTarget[] => {
+  const holding = (values: readonly string[]): CountTarget =>
+    holdsSeveral(field)
+      ? { table: entity.name, holdsAny: { column: field.name, values } }
+      : { table: entity.name, where: values.map((value) => ({ column: field.name, value })) }
+  const asked = dropped.map((option) => [option])
+  return (holdsSeveral(field) ? [...asked, dropped] : asked).flatMap((values) => [
+    holding(values),
+    { ...holding(values), trashed: true },
+  ])
+}
+
+/** The dropped choices some record holds, or may hold, and those records, each counted once. */
+const holdersOf = (
+  { field }: Detail,
+  dropped: readonly string[],
+  counts: readonly CountRead[]
+): Holders & { readonly names: readonly string[] } => {
+  const held = dropped
+    .map((option, at) => ({ option, live: counts[2 * at], trashed: counts[2 * at + 1] }))
+    .filter(({ live, trashed }) => live !== 0 || trashed !== 0)
+  const names = held.map(({ option }) => option)
+  if (counts.includes(undefined)) return { names, live: undefined, trashed: undefined }
+  if (holdsSeveral(field)) {
+    const [live, trashed] = counts.slice(2 * dropped.length)
+    return { names, live, trashed }
+  }
+  return {
+    names,
+    live: sumOf(held.map(({ live }) => live)),
+    trashed: sumOf(held.map(({ trashed }) => trashed)),
+  }
+}
+
+/** Which records still hold a dropped choice, and what frees it: live ones, ones in the trash, or both. */
+const holdersWords = (
+  { entity, field }: Detail,
+  names: readonly string[],
+  live: number,
+  trashed: number
+): string => {
+  const deleted = `${trashed} deleted ${recordNoun(trashed, entity)} in the trash`
+  const which = names.length === 1 ? names[0] : 'these'
+  const kept = `${names.join(' or ')}, so ${which} cannot leave the choices of ${field.display} yet`
+  const manual = "the manual's Soft Delete and Restore page says how"
+  const free = (whom: string): string =>
+    holdsSeveral(field) ? `remove ${which} from ${whom}` : `give ${whom} another ${field.display}`
+  if (live > 0 && trashed > 0)
+    return `${recordsWords(live, entity)} and ${deleted} still hold ${kept}: first ${free('each of them')}. An admin can restore a deleted one to change it, or delete it for good; ${manual}.`
+  const one = live + trashed === 1
+  const them = one ? 'it' : 'them'
+  const hold = one ? 'holds' : 'hold'
+  return trashed === 0
+    ? `${recordsWords(live, entity)} still ${hold} ${kept}: first ${free(them)}.`
+    : `${deleted} still ${hold} ${kept}: an admin can restore ${them} and ${free(them)}, or delete ${them} for good; ${manual}.`
+}
+
+/** The refusal of dropping choices records hold, or may hold when they could not be counted. */
+const choicesHeld = (
+  detail: Detail,
+  names: readonly string[],
+  { live, trashed }: Holders
+): EditPlan => {
+  const { entity, field } = detail
+  const things = entity.display.toLowerCase()
+  if (live === undefined || trashed === undefined) {
+    const [which, them] = names.length === 1 ? ['it', 'it'] : ['these', 'them']
+    return refuse(
+      'database-would-refuse',
+      `An unknown number of ${things} may hold ${names.join(' or ')}, since they could not be counted, so ${which} cannot leave the choices of ${field.display} for now: check that the app's records can be read and that none holds ${them}, then ask again. ${NOTHING}`
+    )
+  }
+  const said = holdersWords(detail, names, live, trashed)
+  const whole = `${said} To rename a choice, add the new name beside the old one, move the ${things} to it, then drop the old one. ${NOTHING}`
+  // How to rename is the first thing left out when long names leave no room.
+  return refuse('database-would-refuse', fitSummary(whole) === whole ? whole : `${said} ${NOTHING}`)
+}
+
+/**
+ * `choices`: a choice's options, in order. One whose exact spelling leaves the
+ * list is dropped; while a record holds it, one in the trash included, the
+ * change is refused, since the database holds every record to the list (SQLite
+ * does not for several choices, and the same file must start on either).
+ */
 const planChoices = (detail: Detail, value: ChangeArguments['value']): EditPlan => {
   const { input, entity, field } = detail
-  if (!isChoiceKind(kindOfType(field.type)) && kindOfType(field.type) !== 'choices')
+  if (!isChoiceKind(kindOfType(field.type)) && !holdsSeveral(field))
     return notAChoice(detail, value)
   if (!Array.isArray(value))
     return refuse(
@@ -296,9 +409,7 @@ const planChoices = (detail: Detail, value: ChangeArguments['value']): EditPlan 
       `"choices" takes the whole list, in order, as in ${callWords({ thing: field.display, in: entity.display, setting: 'choices', value: optionValuesOf(field) })}. ${NOTHING}`
     )
   const said = value as readonly string[]
-  const dropped = optionValuesOf(field).filter(
-    (option) => !said.some((kept) => kept.toLowerCase() === option.toLowerCase())
-  )
+  const dropped = optionValuesOf(field).filter((option) => !said.includes(option))
   const keptDefault =
     typeof field.raw['default'] === 'string' &&
     said.some((kept) => kept.toLowerCase() === String(field.raw['default']).toLowerCase())
@@ -313,26 +424,10 @@ const planChoices = (detail: Detail, value: ChangeArguments['value']): EditPlan 
   if (dropped.length === 0) return write
   return {
     kind: 'count',
-    targets: dropped.map((option) => ({
-      table: entity.name,
-      where: [{ column: field.name, value: option }],
-    })),
+    targets: holdersTargets(detail, dropped),
     then: (counts) => {
-      const held = counts.includes(undefined)
-        ? undefined
-        : counts.reduce<number>((sum, count) => sum + (count ?? 0), 0)
-      if (held === 0) return write
-      const which = listWords(dropped)
-      return {
-        ...write,
-        summary: `${summary} ${recordsWords(held, entity)} held ${which} and no longer show it.`,
-        stakes: {
-          losses: [
-            { what: `${field.display} ${which} of ${recordsWords(held, entity)}`, count: held },
-          ],
-          summary: `Dropping ${which} from ${field.display} would take it from ${recordsWords(held, entity)} that hold it. ${NOTHING_WRITTEN}`,
-        },
-      }
+      const { names, ...holders } = holdersOf(detail, dropped, counts)
+      return names.length === 0 ? write : choicesHeld(detail, names, holders)
     },
   }
 }

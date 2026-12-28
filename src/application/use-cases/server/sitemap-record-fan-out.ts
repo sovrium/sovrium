@@ -11,6 +11,7 @@
  */
 
 import { Effect } from 'effect'
+import { withinReach } from '@/application/ports/services/organization-boundary'
 import { buildSignedOutReader } from '@/application/use-cases/automations/build-guest-session'
 import { lookupReadMasks } from '@/application/use-cases/tables/lookup-read-masks'
 import {
@@ -18,6 +19,7 @@ import {
   primaryPagePath,
   type PageAddress,
 } from '@/domain/kernel/matching/localized-path'
+import { reachOfNobody } from '@/domain/models/app/auth/organization-reach-service'
 import {
   isTranslatableSlugField,
   recordLanguageAddresses,
@@ -118,16 +120,20 @@ const readRecordPages = async (
       ...(source.updatedAtField ? [source.updatedAtField] : []),
     ]),
   ]
-  const rows = await records.fetchRecords(source.table, {
-    fields,
-    ...(source.filter.length > 0 ? { filter: source.filter } : {}),
-    sort: [{ field: 'id', direction: 'asc' }],
-    pageSize: SITEMAP_RECORD_PAGE_SIZE,
-    page,
-    liveOnly: true,
-    ...(source.lookupMasks.length > 0 ? { lookupMasks: source.lookupMasks } : {}),
-    ...(source.rowRule === undefined ? {} : { rowRule: source.rowRule }),
-  })
+  const rows = await records.fetchRecords(
+    source.table,
+    {
+      fields,
+      ...(source.filter.length > 0 ? { filter: source.filter } : {}),
+      sort: [{ field: 'id', direction: 'asc' }],
+      pageSize: SITEMAP_RECORD_PAGE_SIZE,
+      page,
+      liveOnly: true,
+      ...(source.lookupMasks.length > 0 ? { lookupMasks: source.lookupMasks } : {}),
+      ...(source.rowRule === undefined ? {} : { rowRule: source.rowRule }),
+    },
+    records.app
+  )
   if (rows.length < SITEMAP_RECORD_PAGE_SIZE || page >= SITEMAP_MAX_RECORD_PAGES) return rows
   return [...rows, ...(await readRecordPages(records, source, page + 1))]
 }
@@ -260,6 +266,8 @@ export const signedOutSitemapMasks = (
       return (tableName: string, filter: readonly DataFilter[]) =>
         Promise.resolve(masks.get(masksKey(tableName, filter)) ?? [])
     }),
+    // A visitor belongs to no organisation, whoever asked for the sitemap.
+    withinReach(reachOfNobody(app)),
     Effect.withSpan('server.signed-out-sitemap-masks')
   )
 }

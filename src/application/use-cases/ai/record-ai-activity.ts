@@ -22,6 +22,7 @@ import {
   type AiActivityLogDatabaseError,
   type AiActivityLogRow,
 } from '@/application/ports/repositories/ai/ai-activity-log-repository'
+import type { OrganizationBoundary } from '@/application/ports/services/organization-boundary'
 
 /**
  * Append one row to the AI-interaction activity feed
@@ -29,7 +30,11 @@ import {
  */
 export const recordAiActivity = (
   row: AiActivityLogRow
-): Effect.Effect<void, AiActivityLogDatabaseError, AiActivityLogRepository> =>
+): Effect.Effect<
+  void,
+  AiActivityLogDatabaseError,
+  AiActivityLogRepository | OrganizationBoundary
+> =>
   Effect.gen(function* () {
     const repo = yield* AiActivityLogRepository
     yield* repo.append(row)

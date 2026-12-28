@@ -29,6 +29,7 @@
 
 import { Effect } from 'effect'
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
+import { ORGANIZATION_COLUMN } from '@/domain/models/app/auth/organizations-service'
 import { isUniqueInEachLanguage } from '@/domain/models/app/tables/translatable-unique-service'
 import { getPhysicalTableName } from '../lookup/lookup-view-generators'
 import { executeSQL, SQLExecutionError, type TransactionLike } from '../sql/sql-execution'
@@ -39,6 +40,7 @@ import {
 } from '../sql/sql-key-constraints'
 import { type DeclaredLanguageIndex } from '../sql/sql-language-unique-indexes'
 import { liveUniqueIndexNameOf } from '../sql/sql-shared-unique-names'
+import { liveUniqueKey, organizationKeyOfField } from '../sql/sql-unique-indexes'
 import { languageUniqueRefusals, liveMapColumns } from './language-unique-preflight'
 import { readUniqueShapeDrift } from './live-unique-shape'
 import { sqliteCheckClausesStale } from './sqlite-check-drift'
@@ -122,16 +124,20 @@ export const formatSharedDefaultRefusal = (params: {
     'Nothing has been changed.',
   ].join('\n')
 
+/** Only the records of an organisation, for a rule holding inside each one: any other collides with none. */
+const belonging = (closing: readonly string[]): string =>
+  closing.map((column) => ` AND ${column} IS NOT NULL`).join('')
+
 /** One `GROUP BY` probe over the non-NULL values of `column` among live rows. */
 const probeDuplicates = (
   query: (sql: string) => Effect.Effect<readonly unknown[], SQLExecutionError>,
   tableName: string,
   physicalTableName: string,
-  column: string
+  { column, closing }: { readonly column: string; readonly closing: readonly string[] }
 ): Effect.Effect<readonly string[], SQLExecutionError> => {
   const quoted = quoteSqlIdentifier(column)
   return query(
-    `SELECT ${quoted} AS dup_value, COUNT(*) AS dup_rows, SUM(COUNT(*)) OVER () AS dup_total, COUNT(*) OVER () AS dup_values FROM ${quoteSqlIdentifier(physicalTableName)} WHERE ${quoted} IS NOT NULL AND ${LIVE_ROWS_PREDICATE} GROUP BY ${quoted} HAVING COUNT(*) > 1 ORDER BY COUNT(*) DESC LIMIT ${MAX_LISTED}`
+    `SELECT ${quoted} AS dup_value, COUNT(*) AS dup_rows, SUM(COUNT(*)) OVER () AS dup_total, COUNT(*) OVER () AS dup_values FROM ${quoteSqlIdentifier(physicalTableName)} WHERE ${quoted} IS NOT NULL AND ${LIVE_ROWS_PREDICATE}${belonging(closing)} GROUP BY ${[quoted, ...closing].join(', ')} HAVING COUNT(*) > 1 ORDER BY COUNT(*) DESC LIMIT ${MAX_LISTED}`
   ).pipe(
     Effect.map((raw) => {
       const rows = raw as readonly Record<string, unknown>[]
@@ -154,18 +160,29 @@ const probeDuplicates = (
   )
 }
 
+/** The unique fields being added, each with the default every existing row would take. */
+interface SharedDefaults {
+  readonly entries: readonly { readonly column: string; readonly value: string }[]
+  /** The organisation, when the rules hold inside each one: the most records one of them has. */
+  readonly closing: readonly string[]
+}
+
 /** The refusal for each added unique field whose default two or more rows would share. */
 const probeSharedDefaults = (
   query: (sql: string) => Effect.Effect<readonly unknown[], SQLExecutionError>,
   tableName: string,
   physicalTableName: string,
-  added: readonly { readonly column: string; readonly value: string }[]
-): Effect.Effect<readonly string[], SQLExecutionError> =>
-  added.length === 0
+  { entries: added, closing }: SharedDefaults
+): Effect.Effect<readonly string[], SQLExecutionError> => {
+  const [organization] = closing
+  const counted = `SELECT COUNT(*) AS n FROM ${quoteSqlIdentifier(physicalTableName)} WHERE ${LIVE_ROWS_PREDICATE}`
+  const most =
+    organization === undefined
+      ? counted
+      : `${counted}${belonging(closing)} GROUP BY ${organization} ORDER BY COUNT(*) DESC LIMIT 1`
+  return added.length === 0
     ? Effect.succeed([])
-    : query(
-        `SELECT COUNT(*) AS n FROM ${quoteSqlIdentifier(physicalTableName)} WHERE ${LIVE_ROWS_PREDICATE}`
-      ).pipe(
+    : query(most).pipe(
         Effect.map((rows) => {
           const rowCount = Number((rows[0] as { readonly n?: unknown } | undefined)?.n ?? 0)
           return rowCount < 2
@@ -173,6 +190,20 @@ const probeSharedDefaults = (
             : added.map((entry) => formatSharedDefaultRefusal({ tableName, rowCount, ...entry }))
         })
       )
+}
+
+/** The added defaults, those of rules over every record apart from those inside each organisation. */
+const defaultsByReach = (
+  table: Table,
+  added: SharedDefaults['entries']
+): readonly SharedDefaults[] => {
+  const isAcross = (entry: { readonly column: string }) =>
+    organizationKeyOfField(table, entry.column).length === 0
+  return [
+    { entries: added.filter(isAcross), closing: [] },
+    { entries: added.filter((entry) => !isAcross(entry)), closing: [ORGANIZATION_COLUMN] },
+  ]
+}
 
 /** What one existing table would gain in uniqueness, and why it would be refused. */
 export interface UniquePlan {
@@ -208,26 +239,35 @@ export const planUniqueChanges = (params: {
     const existing = becoming.filter(
       (field) => existingColumns.has(field.name) && !mapColumns.has(field.name)
     )
-    const duplicates = yield* Effect.forEach(existing, (field) =>
-      probeDuplicates(query, table.name, source, field.name)
+    // Until its records belong to an organisation, a rule holding inside each one binds none of them.
+    const unowned = !existingColumns.has(ORGANIZATION_COLUMN)
+    const binding = (field: { readonly name: string }): boolean =>
+      !unowned || organizationKeyOfField(table, field.name).length === 0
+    const duplicates = yield* Effect.forEach(existing.filter(binding), (field) =>
+      probeDuplicates(query, table.name, source, {
+        column: field.name,
+        closing: organizationKeyOfField(table, field.name),
+      })
     )
     const languages = yield* languageUniqueRefusals({
       tx,
       table,
       relation: source,
       mapColumns,
-      missing: drift.missingLanguages,
+      missing: drift.missingLanguages.filter((index) => !unowned || index.closing === undefined),
       collapsing: becoming.map((field) => field.name),
     })
-    const added = becoming.flatMap((field) => {
+    const added = becoming.filter(binding).flatMap((field) => {
       const value = existingColumns.has(field.name) ? undefined : sharedDefaultOf(field)
       return value === undefined ? [] : [{ column: field.name, value }]
     })
-    const shared = yield* probeSharedDefaults(query, table.name, source, added)
+    const shared = yield* Effect.forEach(defaultsByReach(table, added), (defaults) =>
+      probeSharedDefaults(query, table.name, source, defaults)
+    )
     return {
       columns: becoming.map((field) => field.name),
       languageIndexes: drift.missingLanguages,
-      refusals: [...duplicates.flat(), ...languages, ...shared],
+      refusals: [...duplicates.flat(), ...languages, ...shared.flat()],
     }
   })
 
@@ -263,7 +303,7 @@ export const uniquePlanLines = (params: {
 }): readonly string[] =>
   params.columns.map(
     (column) =>
-      `CREATE UNIQUE INDEX ${params.table === undefined ? liveUniqueIndexName(params.physicalTableName, column) : liveUniqueIndexNameOf(params.table, params.physicalTableName, column)} ON ${params.physicalTableName} (${quoteSqlIdentifier(column)}) WHERE ${LIVE_ROWS_PREDICATE}`
+      `CREATE UNIQUE INDEX ${params.table === undefined ? liveUniqueIndexName(params.physicalTableName, column) : liveUniqueIndexNameOf(params.table, params.physicalTableName, column)} ON ${params.physicalTableName} (${params.table === undefined ? quoteSqlIdentifier(column) : liveUniqueKey(params.table, column)}) WHERE ${LIVE_ROWS_PREDICATE}`
   )
 
 /**

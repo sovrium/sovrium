@@ -40,5 +40,19 @@ export function lockDownNetworkApis(): void {
   }
 }
 
+/**
+ * Ask again for a page Chrome opens from a copy it fetched earlier, before any
+ * of its scripts run: every page a session shows then came through the request
+ * interception, and carries the document policy. Self-contained.
+ */
+export function openThroughGuard(): void {
+  const [entry] = performance.getEntriesByType('navigation')
+  const delivery = (entry as { readonly deliveryType?: string } | undefined)?.deliveryType
+  if (delivery !== 'navigational-prefetch') return
+  // Stops the parser first, so nothing of the copy runs while the page is asked for.
+  window.stop()
+  window.location.reload()
+}
+
 /** The source Chrome evaluates in every new document of a guarded session. */
-export const networkLockdownSource = `(${String(lockDownNetworkApis)})()`
+export const networkLockdownSource = `(${String(openThroughGuard)})();(${String(lockDownNetworkApis)})()`

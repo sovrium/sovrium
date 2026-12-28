@@ -35,9 +35,9 @@ import {
 import {
   attachmentFieldsOf,
   bucketForField,
-  extractAttachmentReferences,
   type AttachmentScope,
 } from '@/application/use-cases/buckets/attachment-fields'
+import { extractAttachmentReferences } from '@/domain/models/app/buckets/attachment-reference-service'
 
 /** Where a written file's bytes came from: in with the run, or from a file stored before it. */
 export interface WrittenProvenance {

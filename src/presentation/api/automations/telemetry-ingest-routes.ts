@@ -6,7 +6,7 @@
  */
 
 import { declaresTelemetryProtocol } from '@/domain/models/app/automations/trigger/webhook-telemetry-service'
-import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
+import { bodyIsTheFile } from '@/presentation/api/middleware/request-body-limit'
 import { handleOtlpLogs, handleSentryEnvelope } from './telemetry-ingest-handler'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
@@ -21,14 +21,17 @@ import type { Context, Hono } from 'hono'
  * ceiling (`api-ip-ceiling.ts`).
  */
 export const chainTelemetryIngestRoutes = <T extends Hono>(honoApp: T, app: App): T => {
-  // Its own streamed cap (`telemetry-ingest-body.ts`), not the 1 MiB `/api/*` one.
-  const sentryEnvelope = acceptsUploadBody((c: Context) => handleSentryEnvelope(c, app))
+  // Read under its own cap, compressed or not, and judged once decoded (`telemetry-ingest-body.ts`).
+  const sentryEnvelope = bodyIsTheFile((c: Context) => handleSentryEnvelope(c, app))
   const withSentry = declaresTelemetryProtocol(app.automations, 'sentry')
     ? (honoApp
         .post('/api/:project/envelope', sentryEnvelope)
         .post('/api/:project/envelope/', sentryEnvelope) as T)
     : honoApp
   return declaresTelemetryProtocol(app.automations, 'otlp-logs')
-    ? (withSentry.post('/v1/logs', (c) => handleOtlpLogs(c, app)) as T)
+    ? (withSentry.post(
+        '/v1/logs',
+        bodyIsTheFile((c: Context) => handleOtlpLogs(c, app))
+      ) as T)
     : withSentry
 }

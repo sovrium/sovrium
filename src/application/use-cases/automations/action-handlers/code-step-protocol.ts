@@ -48,6 +48,8 @@ export interface CodeStepStart {
   readonly source: string
   readonly data: CodeStepData
   readonly sealed?: boolean
+  /** The code only computes: its context has no `actions`. */
+  readonly computesOnly?: boolean
 }
 
 /**

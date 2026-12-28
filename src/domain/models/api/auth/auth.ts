@@ -9,7 +9,15 @@ import { Schema } from 'effect'
 import { describedRef } from '@/domain/kernel/config-parsing/described-ref'
 import { email, looseIsoDateTime, uri } from '@/domain/kernel/config-parsing/formats'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
+import { strictKeysAnnotation } from '@/domain/kernel/config-parsing/strict-keys'
 import { timestampSchema } from '../common'
+import { apiKeyScopeAnswerSchema, requestedKeyScopeSchema } from './api-keys'
+import {
+  approvableOrganizationSchema,
+  approvedOrganizationIdSchema,
+  deviceApprovalContextFields,
+  requestedKeyNameSchema,
+} from './device'
 
 // ============================================================================
 // User Schemas
@@ -454,7 +462,12 @@ export const deviceCodeRequestSchema = Schema.Struct({
       description: `Name of the machine asking, shown on the approval page; at most ${DEVICE_NAME_MAX_LENGTH} characters`,
     }).check(Schema.isMinLength(1), Schema.isMaxLength(DEVICE_NAME_MAX_LENGTH))
   ),
-})
+  key_name: optionalField(requestedKeyNameSchema),
+  key_scope: optionalField(requestedKeyScopeSchema),
+  user_id: optionalField(
+    Schema.String.annotate({ description: 'Id of the one account that may approve the request' })
+  ),
+}).annotate(strictKeysAnnotation())
 
 /** @public */
 export type DeviceCodeRequest = Schema.Schema.Type<typeof deviceCodeRequestSchema>
@@ -505,7 +518,10 @@ export const deviceApiKeyRequestSchema = Schema.Struct({
         'The single-use code the browser carried back to the redirect_uri. Required to redeem a loopback request approved at POST /api/auth/device/decide; without it such a request answers authorization_pending',
     }).check(Schema.isMinLength(1))
   ),
-})
+  grant_type: optionalField(
+    Schema.String.annotate({ description: 'Taken for programs that send it (RFC 8628); not read' })
+  ),
+}).annotate(strictKeysAnnotation())
 
 export type DeviceApiKeyRequest = Schema.Schema.Type<typeof deviceApiKeyRequestSchema>
 
@@ -518,8 +534,11 @@ export const deviceApiKeyResponseSchema = Schema.Struct({
     description: 'Identifier of the key, for listing and revoking it later',
   }).check(Schema.isMinLength(1)),
   name: Schema.String.annotate({
-    description: 'Display name given to the key, naming the device that requested it',
+    description:
+      'Name given to the key: the key_name of the request, or the CLI and the moment when it named none',
   }),
+  scope: optionalField(apiKeyScopeAnswerSchema),
+  organization: optionalField(approvableOrganizationSchema),
 })
 
 export type DeviceApiKeyResponse = Schema.Schema.Type<typeof deviceApiKeyResponseSchema>
@@ -566,6 +585,7 @@ export const deviceVerificationContextSchema = Schema.Struct({
   device_name: optionalField(
     Schema.String.annotate({ description: 'The machine that asked, as it named itself' })
   ),
+  ...deviceApprovalContextFields,
 })
 
 /** @public */
@@ -584,7 +604,8 @@ export const deviceDecisionRequestSchema = Schema.Struct({
   decision: Schema.Literals(['approve', 'deny']).annotate({
     description: "'approve' signs the CLI in; 'deny' refuses it",
   }),
-})
+  organization: optionalField(approvedOrganizationIdSchema),
+}).annotate(strictKeysAnnotation())
 
 /** @public */
 export type DeviceDecisionRequest = Schema.Schema.Type<typeof deviceDecisionRequestSchema>

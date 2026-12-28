@@ -156,7 +156,7 @@ Tags in brackets point to `references/sources.md`.
 
 17. `starter-prompts` — `suggestions` give a reader several things to ask; each fills the composer and sends nothing.
 18. `usage-shown` — `showUsage` and `conversations` on a chat used daily.
-19. `local-route-confirmed` — `/api/health` as an admin confirms which route serves calls; a typo in the precedence is absorbed, not reported.
+19. `local-route-confirmed` — `/api/health` as an admin (signed in with a passkey when `auth.passkeys.requireForAdmin` is on) confirms which route serves calls; a typo in the precedence is absorbed, not reported.
 
 ## Before reporting
 
