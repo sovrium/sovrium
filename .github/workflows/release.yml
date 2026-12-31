@@ -932,6 +932,20 @@ jobs:
           cat "${OVERLAY}"
           echo "path=${OVERLAY}" >> "$GITHUB_OUTPUT"
 
+      # Tauri's disk image script gives up after about six seconds when macOS still
+      # holds the image it has just filled ("hdiutil: couldn't eject ... Resource
+      # busy"). Under this name the script finds an `hdiutil` that waits longer
+      # for that one failure, and passes everything else through unchanged. The
+      # image alone is waited for: nothing is compiled, signed or notarized again.
+      - name: Wait longer for a busy disk image (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          SHIM="${RUNNER_TEMP}/patient-hdiutil"
+          mkdir -p "${SHIM}"
+          ln -sf "${GITHUB_WORKSPACE}/scripts/release/patient-hdiutil.sh" "${SHIM}/hdiutil"
+          echo "${SHIM}" >> "${GITHUB_PATH}"
+
       # Notarization happens INSIDE this step when the Apple API key is present:
       # the Tauri CLI submits the bundle to Apple's notary service and staples
       # the ticket. `APPLE_API_KEY_PATH` points at a file written from a secret
