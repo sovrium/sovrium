@@ -4,12 +4,19 @@ name: Desktop Build
 # this workflow exists so that a change to `desktop/` is verified on all three
 # operating systems BEFORE a release tag makes the same build a release blocker.
 #
+# Two jobs, independent of each other:
+#   build          the four installers, one machine each, each with its own engine;
+#   macos-engines  both macOS engines one after the other on ONE machine, as
+#                  `build-binary-macos` of release.yml builds them. The lanes of
+#                  `build` cannot show that both fit in that machine's memory and
+#                  in that job's time.
+#
 # What it does NOT do, deliberately: sign, notarize, produce updater artifacts,
 # or upload anything to a release. All four belong to the `build-desktop` job of
-# release.yml, which is the only place the signing secrets are available. The two
-# jobs share their matrix and their step order on purpose — a green run here is
-# meant to predict a green run there, and a divergence between them is how a
-# release discovers a Windows-only failure at the worst possible moment.
+# release.yml, which is the only place the signing secrets are available. `build`
+# and `build-desktop` share their matrix and their step order on purpose — a green
+# run here is meant to predict a green run there, and a divergence between them is
+# how a release discovers a Windows-only failure at the worst possible moment.
 #
 # CI's `Desktop Shell Check` (`ci.yml`) covers Linux only: frontend build, cargo
 # check, cargo test.
@@ -369,3 +376,43 @@ jobs:
             desktop/src-tauri/target/${{ matrix.rust-target }}/release/bundle/nsis/*-setup.exe
             desktop/src-tauri/target/${{ matrix.rust-target }}/release/bundle/appimage/*.AppImage
             desktop/src-tauri/target/${{ matrix.rust-target }}/release/bundle/deb/*.deb
+
+  # The release's `build-binary-macos` job, without what signs or publishes: the
+  # same machine, the same two builds in the same order, the same time limit. A
+  # change to one of them in release.yml is made here too. The start check needs no
+  # signature: the macOS arm64 lane above runs it on an unsigned engine as well.
+  macos-engines:
+    name: macOS engines, one machine
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      # No token left on disk: a pull request's own code runs in this job.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # A reading, never a verdict: the builds below run this step again, under
+      # their own limit. It is the one that needs the most memory, and this
+      # machine has 7 GB. In the log, `real` is the duration and `maximum resident
+      # set size` the peak memory in bytes.
+      - name: Measure the type declaration step
+        continue-on-error: true
+        timeout-minutes: 10
+        run: /usr/bin/time -l bun run scripts/build/build-types.ts
+
+      - name: Build binaries (arm64 native + x64 cross-compile)
+        run: |
+          bun run build:binary -- --target darwin-arm64
+          bun run build:binary -- --target darwin-x64
+
+      - name: Smoke test - binary starts an app and runs a code step
+        run: bun run scripts/build/smoke-binary-start.ts --exe ./sovrium-darwin-arm64
