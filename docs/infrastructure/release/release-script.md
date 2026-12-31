@@ -516,6 +516,8 @@ step. The tag must carry the workflow (every tag from v0.48.1 on does).
 
 Same matrix, same step order, no secrets, nothing uploaded to a release. It runs on `workflow_dispatch` and on any pull request touching `desktop/**`, `scripts/build/stage-desktop-sidecar.ts`, `scripts/build/smoke-desktop-app.ts`, `scripts/build/smoke-binary-start.ts` or the workflow itself. It runs the start check of the command-line binary on all four systems. A green run there is meant to predict a green `build-desktop`; a divergence between the two is how a release discovers a Windows-only failure at the worst possible moment.
 
+A second job, `macos-engines`, builds both macOS engines one after the other on one `macos-15` machine, with the commands, the order and the 45-minute limit of `build-binary-macos`, then runs the start check on the arm64 one. The four lanes build one engine per machine, so they cannot show that both builds fit in that machine's 7 GB of memory and in that job's time. It first runs `scripts/build/build-types.ts` alone under `/usr/bin/time -l`: the log gives the duration and the peak memory of that step, and the reading never fails the job.
+
 ### The smoke test — `scripts/build/smoke-desktop-app.ts`
 
 Every lane runs the artefact it just built. `desktop:check` compiles the crate and `cargo test` exercises its pure logic; neither runs the thing a user downloads, and the two most expensive defects exist only there:
@@ -672,7 +674,7 @@ What each signature needs. The per-release runbook, what to read in each lane's 
 2. **Windows**: an Azure subscription with Artifact Signing and a validated organization identity, or an OV certificate from a cloud-HSM CA.
 3. **Updates**: the key pair `tauri signer generate` makes. The private key **and its password** are the two `TAURI_SIGNING_*` release secrets; the public half is in `plugins.updater.pubkey`. Never regenerate it: a new key ends updates for every installed copy.
 4. Every secret in the table above is a secret of the **`release` environment** (Settings → Environments → `release`), never a repository secret, with the rest of "GitHub settings this workflow assumes".
-5. `.github/workflows/desktop-build.yml`, run by `workflow_dispatch`, proves the four lanes before a release is cut.
+5. `.github/workflows/desktop-build.yml`, run by `workflow_dispatch`, proves the four lanes and the two macOS engines on one machine before a release is cut.
 
 ## References
 

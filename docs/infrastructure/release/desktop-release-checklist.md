@@ -28,9 +28,10 @@ on an empty or malformed public key before a cut can.
       then `SOVRIUM_FULL_REGRESSION=1 bun test:e2e:regression`. The `release: publish` commit is then pushed on a
       `chore/integrate-*` branch first: the ruleset on `main` wants its checks green ([release-script.md](./release-script.md)).
 - [ ] `.github/workflows/desktop-build.yml` has been run once via **workflow_dispatch**
-      and all four lanes are green. This is the whole point of that workflow: it is the same
-      matrix and the same step order with no secrets, so a green run there predicts a green
-      `build-desktop`. A divergence discovered on a tag is discovered after the tag is immutable.
+      and its five jobs are green: the four lanes, and `macOS engines, one machine`. This is the
+      whole point of that workflow: it is the same matrix and the same step order with no secrets,
+      so a green run there predicts a green `build-desktop`, and the fifth job predicts
+      `build-binary-macos`, which builds both macOS engines on one machine. A divergence discovered on a tag is discovered after the tag is immutable.
       **Dispatching it needs no per-release go**: it publishes nothing and touches no tag.
 - [ ] **Know which side of the tag a red run is on.** The release push is usually the first CI run
       on its tree, so a newly SHA-pinned action or a newly registered gate is first exercised there.
@@ -232,7 +233,7 @@ finish, which is worse than the ad-hoc signature it falls back to when the set i
 ## 7. The desktop checks before a tag
 
 `Desktop Shell Check` in `ci.yml` builds the front end and runs `cargo check` and `cargo test` on Linux.
-`desktop-build.yml` builds all four installers, on the three systems, for a pull request that touches the desktop.
+`desktop-build.yml` builds all four installers, on the three systems, and both macOS engines on one machine, for a pull request that touches the desktop.
 
 ## 8. After the release is published
 
