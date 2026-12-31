@@ -54,10 +54,42 @@ export interface TestCallSite {
 }
 
 const CALL = /^[ \t]*test(?:\.(fixme|skip))?\s*\(/gm
-/** Whitespace and comments, then the title literal. */
-const TITLE = /^(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*(['"`])((?:\\.|(?!\1)[^\\\n])*)\1/
+/** A string literal at one position, one alternative per quote. */
+const LITERAL = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\\n]|\\.)*)`/y
 /** How far after `test(` the options object may sit; a callback ends the header. */
 const HEADER_LIMIT = 1200
+
+/**
+ * Where the first argument starts: past the whitespace and the comments. A
+ * comment is skipped whole and never re-read, so a quote inside one opens no
+ * title, and the walk takes linear time on long text.
+ */
+const firstArgumentAt = (text: string): number => {
+  let at = 0
+  while (at < text.length) {
+    if (/\s/.test(text.charAt(at))) {
+      at += 1
+    } else if (text.startsWith('//', at)) {
+      const newline = text.indexOf('\n', at)
+      at = newline === -1 ? text.length : newline
+    } else if (text.startsWith('/*', at)) {
+      const close = text.indexOf('*/', at + 2)
+      if (close === -1) return at
+      at = close + 2
+    } else {
+      return at
+    }
+  }
+  return at
+}
+
+/** The title literal opening the arguments, and the offset just after it. */
+const readTitle = (text: string): { readonly title: string; readonly end: number } | undefined => {
+  LITERAL.lastIndex = firstArgumentAt(text)
+  const literal = LITERAL.exec(text)
+  if (literal === null) return undefined
+  return { title: literal[1] ?? literal[2] ?? literal[3] ?? '', end: LITERAL.lastIndex }
+}
 
 const leadingId = (title: string): string | undefined => {
   const m = /^([A-Z]+-[A-Z0-9-]+-(?:\d{3}|REGRESSION(?:-\d+)?))(?=[:\s]|$)/.exec(title)
@@ -75,19 +107,17 @@ export const findTestCallSites = (content: string): readonly TestCallSite[] => {
   const sites: TestCallSite[] = []
   const calls = [...content.matchAll(CALL)]
   calls.forEach((m, n) => {
-    const titleMatch = TITLE.exec(
-      content.slice(m.index + m[0].length, m.index + m[0].length + 1200)
-    )
-    // No title literal: an in-body annotation (`test.skip()`), not a test.
-    if (titleMatch === null) return
-    const callStart = m.index + m[0].indexOf('test')
     const afterParen = m.index + m[0].length
-    const title = titleMatch[2] ?? ''
+    const read = readTitle(content.slice(afterParen, afterParen + 1200))
+    // No title literal: an in-body annotation (`test.skip()`), not a test.
+    if (read === undefined) return
+    const callStart = m.index + m[0].indexOf('test')
+    const { title } = read
     // The header: from the end of the title to the callback (`async`/`=>`),
     // bounded — starting AFTER the title, so a title saying "async" or "=>"
     // cannot cut the header before its tag array — and never past the next
     // call site, which owns its own tags.
-    const headerStart = afterParen + titleMatch[0].length
+    const headerStart = afterParen + read.end
     const nextCall = calls[n + 1]?.index ?? content.length
     const rest = content.slice(headerStart, Math.min(headerStart + HEADER_LIMIT, nextCall))
     const callback = rest.search(/\basync\b|=>/)

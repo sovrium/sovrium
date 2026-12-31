@@ -30,17 +30,27 @@
  * finding of this very gate, and exempting the test file would be a hole.
  */
 
-/** One content pattern. `regex` is matched line by line. */
+/** Where a {@link SecretPattern.readOn} walk stopped, and whether it found the secret. */
+interface ReadOn {
+  readonly found: boolean
+  readonly end: number
+}
+
+/** One content pattern. `regex` is matched line by line, unless `readOn` is set. */
 export interface SecretPattern {
   readonly id: string
   readonly description: string
   readonly regex: RegExp
   /**
-   * Matched against the whole file instead of line by line — a PEM header and
-   * its key material sit on different lines. The finding reports the line the
-   * match STARTS on.
+   * For a secret that spans lines — a PEM header and its key material sit on
+   * different lines. `regex` is matched against the whole file and finds where
+   * the secret may open; `readOn` reads from there. The finding reports the line
+   * the match STARTS on.
+   *
+   * A walk that finds nothing must have ruled out every opening before its
+   * `end`: the scan resumes there and reads no text twice.
    */
-  readonly spansLines?: boolean
+  readonly readOn?: (content: string, from: number) => ReadOn
 }
 
 /** One hit. Deliberately carries no matched text — see rule 1 above. */
@@ -56,15 +66,54 @@ const UUID = String.raw`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]
 /** `KEY = "value"`, `KEY: value`, `"key": "value"` — the assignment shapes of env, YAML, JSON and TS. */
 const ASSIGN = String.raw`["']?\s*[:=]\s*["']?`
 
+/** Whitespace, raw or as an escaped `\n`. */
+const KEY_SEPARATORS = /(?:\\n|\s)*/y
+/** The name of an optional header line: `Proc-Type: `, `Version: `. */
+const KEY_HEADER_NAME = /[A-Za-z0-9-]+: /y
+/** The base64 characters that make a PEM header a key: at one position, or anywhere. */
+const KEY_MATERIAL_HERE = /[A-Za-z0-9+/=]{40,}/y
+const KEY_MATERIAL = /[A-Za-z0-9+/=]{40,}/
+
+/** Where the sticky `pattern` stops when it matches at `at`. */
+const endAt = (pattern: RegExp, content: string, at: number): number | undefined => {
+  pattern.lastIndex = at
+  return pattern.test(content) ? pattern.lastIndex : undefined
+}
+
+/**
+ * From the end of a `BEGIN … PRIVATE KEY` line: header lines, if any, then the
+ * key material. The material may also follow a header on the SAME physical line,
+ * where the line breaks are escaped. Each line is read once, so the walk takes
+ * linear time on long text.
+ *
+ * A second `BEGIN` before `end` can only sit in the value of a header line this
+ * walk has read, and reading on from it meets the same lines: nothing is lost
+ * when the scan resumes at `end`.
+ */
+const readKeyMaterial = (content: string, from: number): ReadOn => {
+  let at = from
+  for (;;) {
+    at = endAt(KEY_SEPARATORS, content, at) ?? at
+    const material = endAt(KEY_MATERIAL_HERE, content, at)
+    if (material !== undefined) return { found: true, end: material }
+    const value = endAt(KEY_HEADER_NAME, content, at)
+    if (value === undefined) return { found: false, end: at }
+    const newline = content.indexOf('\n', value)
+    const lineEnd = newline === -1 ? content.length : newline
+    const inline = KEY_MATERIAL.exec(content.slice(value, lineEnd))
+    if (inline !== null) return { found: true, end: value + inline.index + inline[0].length }
+    at = lineEnd
+  }
+}
+
 export const SECRET_CONTENT_PATTERNS: readonly SecretPattern[] = [
   {
     id: 'private-key-block',
     description: 'PEM / OpenSSH / PGP private key block (header followed by key material)',
-    spansLines: true,
     // The header alone is legitimate in code that BUILDS or detects a PEM; a key
     // is the header plus base64 material, raw or behind an escaped `\n`.
-    regex:
-      /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----(?:\\n|\s)*(?:[A-Za-z0-9-]+: [^\n]*(?:\\n|\s)*)*[A-Za-z0-9+/=]{40,}/,
+    regex: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----/,
+    readOn: readKeyMaterial,
   },
   {
     id: 'jwt',
@@ -379,15 +428,24 @@ const assertPatterns = (patterns: readonly SecretPattern[]): void => {
 const lineAt = (content: string, offset: number): number =>
   content.slice(0, offset).split('\n').length
 
-/** Every match of a whole-file pattern, as findings on the line each one starts. */
+/** Every secret of a pattern that spans lines, as findings on the line each one starts. */
 const scanAcrossLines = (
   file: string,
   content: string,
-  pattern: SecretPattern
-): readonly ContentFinding[] =>
-  [...content.matchAll(new RegExp(pattern.regex.source, `${pattern.regex.flags}g`))]
-    .filter((match) => !hasPlaceholderSegment(match[0]))
-    .map((match) => ({ file, line: lineAt(content, match.index), patternId: pattern.id }))
+  { id, regex, readOn }: SecretPattern
+): readonly ContentFinding[] => {
+  if (readOn === undefined) return []
+  const opening = new RegExp(regex.source, `${regex.flags}g`)
+  const findings: ContentFinding[] = []
+  for (let match = opening.exec(content); match !== null; match = opening.exec(content)) {
+    const { found, end } = readOn(content, opening.lastIndex)
+    if (found && !hasPlaceholderSegment(content.slice(match.index, end))) {
+      findings.push({ file, line: lineAt(content, match.index), patternId: id })
+    }
+    opening.lastIndex = end
+  }
+  return findings
+}
 
 /** One finding per (line, pattern) for the line-scoped patterns. */
 const scanLineByLine = (
@@ -415,11 +473,9 @@ export const scanContent = (
     ...scanLineByLine(
       file,
       content,
-      patterns.filter((pattern) => pattern.spansLines !== true)
+      patterns.filter((pattern) => pattern.readOn === undefined)
     ),
-    ...patterns
-      .filter((pattern) => pattern.spansLines === true)
-      .flatMap((pattern) => scanAcrossLines(file, content, pattern)),
+    ...patterns.flatMap((pattern) => scanAcrossLines(file, content, pattern)),
   ]
 }
 
