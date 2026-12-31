@@ -110,6 +110,39 @@ describe('findTestCallSites', () => {
     expect(site?.id).toBe('A-B-003')
   })
 
+  test('a quote inside a comment opens no title', () => {
+    expect(
+      findTestCallSites(`test.skip(\n  // see 'A-B-004: another case'\n  !ready\n)\n`)
+    ).toEqual([])
+  })
+
+  test.each([
+    ["'", `it\\'s "quoted"`],
+    ['"', `it's \\"quoted\\"`],
+    ['`', `it's "quoted"`],
+  ])('a title between %s keeps its escapes and the other quotes', (quote, words) => {
+    const [site] = findTestCallSites(
+      `test(${quote}A-B-005: ${words}${quote}, { tag: ['@spec'] }, async () => {})\n`
+    )
+    expect(site?.title).toBe(`A-B-005: ${words}`)
+  })
+
+  // Repetitive text up to the 1200 characters a title is looked for in: read in linear time.
+  test.each([
+    ['slashes on one line', '//'.repeat(550)],
+    ['block comments', '/**/'.repeat(280)],
+    ['blank lines', '\n'.repeat(1100)],
+  ])('a long run of %s is skipped whole, with or without a title after it', (_label, run) => {
+    expect(findTestCallSites(`test(${run}\ncondition)\n`)).toEqual([])
+    expect(
+      findTestCallSites(`test(${run}\n'A-B-006: x', { tag: ['@spec'] }, f)\n`).map((s) => s.id)
+    ).toEqual(['A-B-006'])
+  })
+
+  test('a long literal of escapes that never closes is no title', () => {
+    expect(findTestCallSites(`test('${'\\!'.repeat(590)}\n`)).toEqual([])
+  })
+
   test('test.step and test.describe are not call sites', () => {
     expect(
       findTestCallSites(

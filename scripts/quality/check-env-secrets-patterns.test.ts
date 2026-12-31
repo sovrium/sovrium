@@ -91,6 +91,45 @@ describe('SECRET_CONTENT_PATTERNS — every pattern fires on its true positive',
   })
 })
 
+/** The lines a private key is found on. */
+const linesOf = (text: string): readonly number[] =>
+  scanContent('k.pem', text)
+    .filter((finding) => finding.patternId === 'private-key-block')
+    .map((finding) => finding.line)
+
+describe('private-key-block — header lines before the key material', () => {
+  const begin = j('-----BEGIN ', 'RSA PRIVATE KEY-----')
+  const headers = j('Proc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,', upper(32), '\n\n')
+
+  test('an encrypted key, raw and as one escaped string', () => {
+    const key = j(begin, '\n', headers, alnum(64), '\n')
+    expect(linesOf(key)).toEqual([1])
+    expect(linesOf(JSON.stringify({ key }))).toEqual([1])
+  })
+
+  test('two keys in one file are two findings, each on its own line', () => {
+    const key = j(begin, '\n', headers, alnum(64), '\n')
+    expect(linesOf(j(key, key))).toEqual([1, 6])
+  })
+
+  test('a header with no material does not hide the key after it', () => {
+    expect(linesOf(j(begin, '\nNote: spare\n', begin, '\n', alnum(64)))).toEqual([3])
+    expect(linesOf(j(begin, '\nNote: ', begin, '\nNote: spare\n', alnum(64)))).toEqual([1])
+  })
+
+  // Long repetitive text, read in linear time: the answer is what the test holds.
+  test.each([
+    ['header names on one line', 'A: '.repeat(50_000)],
+    ['header lines', 'A: b\n'.repeat(50_000)],
+    ['escaped line breaks', 'A: \\n'.repeat(50_000)],
+    ['blank lines', '\n'.repeat(50_000)],
+    ['openings in header lines', j('A: ', begin, '\n').repeat(20_000)],
+  ])('a long run of %s is a key only when material follows', (_label, run) => {
+    expect(linesOf(j(begin, '\n', run, '!'))).toEqual([])
+    expect(linesOf(j(begin, '\n', run, alnum(64)))).toEqual([1])
+  })
+})
+
 describe('true negatives — identifiers and code that only LOOK like secrets', () => {
   test.each([
     [

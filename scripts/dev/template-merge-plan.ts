@@ -462,6 +462,16 @@ const written = (
   ),
 })
 
+/**
+ * A text without the blank lines and `---` rules that end it. Its first line always stays.
+ * Read line by line from the end, so it takes linear time on long text.
+ */
+const withoutClosingRules = (text: string): string => {
+  const lines = text.split('\n')
+  const last = lines.findLastIndex((line) => !['', '---'].includes(line.trim()))
+  return lines.slice(0, Math.max(last, 0) + 1).join('\n')
+}
+
 /** The target's stories with the surviving sections after its own. */
 const appendStories = (
   targetStories: Written,
@@ -470,7 +480,7 @@ const appendStories = (
   targets: MergeTargets
 ): Written =>
   sections.reduce<Written>((current, section) => {
-    const head = `${current.text.replace(/(?:\n\s*(?:---)?\s*)*$/, '')}\n\n---\n\n`
+    const head = `${withoutClosingRules(current.text)}\n\n---\n\n`
     const merged = mergeText(
       section.lines.join('\n'),
       { path: paths.from, newPath: paths.to, role: 'own' },

@@ -440,6 +440,23 @@ describe('the files', () => {
     )
   })
 
+  test('the blank lines and rules that end the target’s stories make way for one rule', () => {
+    const path = `${STORIES}/bakery/stories.md`
+    const own = (BASE[path] ?? '').replace(/\n---\n$/, '').trimEnd()
+    const joined = (end: string): string =>
+      textOf(plan({ [path]: `${own}${end}` }, { keep: BAKING }), path) ?? ''
+    const expected = joined('')
+    expect(expected).toContain(`${own}\n\n---\n\n## US-TEMPLATE-BAKERY-002: Baking`)
+    for (const end of ['\n', '\n---', '\n\n---  \n', '\n \n --- \n\n---\n']) {
+      expect(joined(end)).toBe(expected)
+    }
+    // Long repetitive endings take linear time, and a line of words stops them.
+    for (const run of ['\n'.repeat(20_000), '\n---'.repeat(20_000), '\n \n---\n'.repeat(20_000)]) {
+      expect(joined(run)).toBe(expected)
+      expect(joined(`${run}\nThe end`)).toContain(`${run}\nThe end\n\n---\n\n## US-`)
+    }
+  })
+
   test('a file that moves deeper keeps its links', () => {
     expect(textOf(plan(), `${STORIES}/bakery/research/toolo/study.md`)).toContain(
       '[the stories](../../stories.md)'
