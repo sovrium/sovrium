@@ -29,18 +29,29 @@ export interface DeadlinedCheck {
  * `Drift Checks` step in `check-quality.ts` kills the child at its own budget, and
  * the report names the gate rather than the check.
  *
- * 120 s is far above the slowest pure-read check (a few seconds) on purpose:
- * **this is a runaway-catcher, not a target.** A cold CI runner with no warm
- * caches is several times slower than a developer's, and a deadline tuned
- * tightly to a local reading turns a slow-but-correct gate red.
+ * **It is sized for the wait, not for the work.** Every pure-read check shares one
+ * process, so a check that awaits file reads gets a turn only when the checks
+ * parsing the whole tree beside it give one up: its elapsed time tends towards the
+ * duration of that whole group, however little it does itself. On a four-core
+ * CI runner a check that takes 0.3 s alone lasted 2.5 minutes, the longest wait
+ * was 3.2 minutes, and the group (`Config Compatibility` aside, which runs in
+ * children) was over in 3.7 minutes. 240 s is above that last figure, so no check
+ * is cut off for having waited, whichever one it is. The stretch for load below
+ * does not cover this case: one busy thread barely moves the load average.
+ *
+ * It is a runaway-catcher, not a target, and still ends a genuine hang inside
+ * the enclosing step's 420 s (`scripts/lib/quality-budgets.ts`), by name. When
+ * the group outgrows it, re-measure the group; do not add a row per check.
  *
  * To read the current durations, run `bun run scripts/quality/check-drift.ts` and read the
  * per-check `Passed in …` journal lines.
  */
-export const DEFAULT_CHECK_TIMEOUT = Duration.seconds(120)
+export const DEFAULT_CHECK_TIMEOUT = Duration.seconds(240)
 
 /**
- * Checks that legitimately take longer than the default allows.
+ * Checks whose deadline comes from their own work rather than from the wait the
+ * default is sized for. A row for a check of the concurrent group is never BELOW
+ * the default: that would cut the check off for waiting.
  *
  * `Generated Assets Drift` runs the real asset generators under a
  * save→restore cycle; `check-quality.ts` documents their internal cap as 180 s.
@@ -50,41 +61,24 @@ export const DEFAULT_CHECK_TIMEOUT = Duration.seconds(120)
  * last and alone, after the concurrent group, so 190 s + that group must land
  * inside the step's budget.
  *
- * `Public Changelog Scope Drift` walks the whole range since the last release
- * tag twice with `git log` (`scripts/release/analyze-commits.ts`, which runs the
- * two walks side by side under a 150 s idle budget each), so the default 120 s
- * would leave the check no margin over its own git calls. 170 s sits above the
- * git budget, so a slow walk is reported by the walk. The caps do not add up
- * inside the step (240 s + 190 s > 420 s), and need not: they are
- * runaway-catchers. What the step's 420 s is sized for is the REAL wall, the
- * concurrent group (bounded by this walk and by `Config Compatibility` below)
- * plus the generators; only a check already past its own cap is left for the
- * enclosing step to cut off anonymously.
+ * The caps do not add up inside the step (240 s + 190 s > 420 s), and need not:
+ * they are runaway-catchers. What the step's 420 s is sized for is the REAL
+ * wall, the concurrent group (bounded by `Config Compatibility` below) plus the
+ * generators; only a check already past its own cap is left for the enclosing
+ * step to cut off anonymously.
  *
  * `Config Compatibility` runs one `bun run src/cli/index.ts validate` child per
  * config, six at a time, each loading the CLI's module graph from source (about 1
- * s of CPU). Its idle wall is close to the 120 s default by itself. 240 s puts the
- * loaded cap at 12 min and still ends a genuine hang. Not sped up: a pre-built
+ * s of CPU). Its idle wall is close to 120 s by itself. 240 s puts the loaded cap
+ * at 12 min and still ends a genuine hang; the row states that measurement, so it
+ * holds if the default moves. Not sped up: a pre-built
  * bundle of the CLI fails to resolve the native and generated-asset imports, and
  * more children would trade starvation for memory pressure (the signal-killed
  * re-run exists for that).
- *
- * `Postgres-Only DDL Gating`, `Skills Reference Drift`, `Docs Link Drift` and
- * `Island Drift` take seconds idle but share the gate's process with the rest
- * of the concurrent group, so under load they wait on it. 180 s puts their cap
- * at 9 min.
- *
- * `Docs Config Fence Drift` is of the same kind. Same 180 s.
  */
 const CHECK_TIMEOUT_OVERRIDES: ReadonlyMap<string, Duration.Duration> = new Map([
   ['Generated Assets Drift', Duration.seconds(190)],
-  ['Public Changelog Scope Drift', Duration.seconds(170)],
   ['Config Compatibility', Duration.seconds(240)],
-  ['Postgres-Only DDL Gating', Duration.seconds(180)],
-  ['Skills Reference Drift', Duration.seconds(180)],
-  ['Docs Link Drift', Duration.seconds(180)],
-  ['Island Drift', Duration.seconds(180)],
-  ['Docs Config Fence Drift', Duration.seconds(180)],
 ])
 
 /** A check's deadline on an idle machine, before any stretch for load. */

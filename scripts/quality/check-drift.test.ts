@@ -9,9 +9,10 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, test } from 'bun:test'
 import * as Duration from 'effect/Duration'
-import { deadlineFor, timeoutFor } from '../lib/drift/deadlines'
+import { DEFAULT_CHECK_TIMEOUT, deadlineFor, timeoutFor } from '../lib/drift/deadlines'
 import { DRIFT_GATES, DRIFT_SKIP_FLAGS } from '../lib/drift/registry-names'
 import { loadReading } from '../lib/load-aware-budget'
+import { IDLE_BUDGET_MS } from '../lib/quality-budgets'
 import {
   KNOWN_SKIP_FLAGS,
   REGISTERED_CHECK_NAMES,
@@ -215,15 +216,15 @@ describe('per-check deadlines', () => {
 
   test('the deadlines stretch with machine load, capped like the enclosing step', () => {
     const checks: DriftCheck[] = [{ name: 'Cheap', run: () => ({ ok: true, report: '' }) }]
-    // Load 28 on 14 cores = factor 2: the 120 s default becomes 240 s.
+    // Load 28 on 14 cores = factor 2: the 240 s default becomes 480 s.
     const loaded = deadlineCensus(checks, { load1: 28, cores: 14 })
-    expect(loaded).toContain('4.0m')
+    expect(loaded).toContain('8.0m')
     expect(loaded).toContain('stretched ×2.0')
-    // Load 140 on 14 cores = factor 10, capped at 3: 360 s, never 1200 s.
-    expect(deadlineCensus(checks, { load1: 140, cores: 14 })).toContain('6.0m')
+    // Load 140 on 14 cores = factor 10, capped at 3: 720 s, never 2400 s.
+    expect(deadlineCensus(checks, { load1: 140, cores: 14 })).toContain('12.0m')
     // An idle machine keeps the declared deadline and says nothing about load.
     const idle = deadlineCensus(checks, { load1: 1, cores: 14 })
-    expect(idle).toContain('2.0m')
+    expect(idle).toContain('4.0m')
     expect(idle).not.toContain('stretched')
   })
 
@@ -251,36 +252,34 @@ describe('per-check deadlines', () => {
     // default's.
     const check = { name: 'Some Default-Deadline Check' }
     const atStart = timeoutFor(check, { load1: 2, cores: 8 })
-    expect(Duration.toMillis(atStart)).toBe(120_000)
+    expect(Duration.toMillis(atStart)).toBe(240_000)
     const loads = [{ load1: 20, cores: 8 }]
     const { rearm } = deadlineFor(check, {
       atStart: { load1: 2, cores: 8 },
       reread: () => loads[0] ?? { load1: 0, cores: 8 },
     })
-    // Load 20 on 8 cores = factor 2.5 at expiry: 300 s, which the runner adopts.
-    expect(Duration.toMillis(rearm())).toBe(300_000)
+    // Load 20 on 8 cores = factor 2.5 at expiry: 600 s, which the runner adopts.
+    expect(Duration.toMillis(rearm())).toBe(600_000)
     // Bounded by the cap however high the load climbs, so a hang still ends.
     loads[0] = { load1: 400, cores: 8 }
-    expect(Duration.toMillis(rearm())).toBe(360_000)
+    expect(Duration.toMillis(rearm())).toBe(720_000)
   })
 
-  test('the checks measured near the cap under load carry their raised, still finite, deadlines', () => {
-    // The deadline has room for a loaded machine and keeps a cap, so a real hang
-    // still ends.
+  test('no check of the concurrent group has less room than the wait behind the others', () => {
+    // They share one process, so a check that works for a fraction of a second
+    // can last as long as the group. A deadline below the default would cut it
+    // off for waiting. The mutating check runs alone and never waits.
+    expect(Duration.toMillis(DEFAULT_CHECK_TIMEOUT)).toBe(240_000)
     const idle = { load1: 0, cores: 14 }
     const capped = { load1: 140, cores: 14 }
-    const expected: ReadonlyArray<readonly [string, number]> = [
-      ['Config Compatibility', 240_000],
-      ['Postgres-Only DDL Gating', 180_000],
-      ['Skills Reference Drift', 180_000],
-      ['Docs Link Drift', 180_000],
-      ['Island Drift', 180_000],
-    ]
-    for (const [name, ms] of expected) {
-      // A misspelt override would silently fall back to the 120 s default.
-      expect(REGISTERED_CHECK_NAMES).toContain(name)
-      expect(Duration.toMillis(timeoutFor({ name }, idle))).toBe(ms)
-      expect(Duration.toMillis(timeoutFor({ name }, capped))).toBe(ms * 3)
+    const concurrent = REGISTERED_CHECK_NAMES.filter((name) => name !== 'Generated Assets Drift')
+    expect(concurrent.length).toBe(REGISTERED_CHECK_NAMES.length - 1)
+    for (const name of concurrent) {
+      const ms = Duration.toMillis(timeoutFor({ name }, idle))
+      expect(ms, name).toBeGreaterThanOrEqual(240_000)
+      // Still finite, and inside the enclosing step's own budget: a hang ends.
+      expect(ms, name).toBeLessThan(IDLE_BUDGET_MS.drift)
+      expect(Duration.toMillis(timeoutFor({ name }, capped)), name).toBe(ms * 3)
     }
   })
 })
