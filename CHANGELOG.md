@@ -1,3 +1,9 @@
+## [0.53.1](https://github.com/sovrium/sovrium/compare/v0.53.0...v0.53.1) (2026-12-31)
+
+### Bug Fixes
+
+- **build**: build the macOS version again, which kept 0.53.0 from being published
+
 ## [0.53.0](https://github.com/sovrium/sovrium/releases/tag/v0.53.0) (2026-12-31)
 
 ### BREAKING CHANGES
