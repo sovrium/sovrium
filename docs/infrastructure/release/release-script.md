@@ -478,6 +478,8 @@ Four installers, built by the `build-desktop` job around the engine binaries the
 | Linux x64   | `ubuntu-22.04`   | `appimage,deb` | `Sovrium-<v>-linux-x64.AppImage`    | `Sovrium-linux-x64.AppImage`    |
 |             |                  |                | `sovrium-<v>-linux-amd64.deb`       | `sovrium-linux-amd64.deb`       |
 
+**A busy disk image is waited for.** Tauri's `bundle_dmg.sh` mounts the image it fills, then asks `hdiutil detach` three times within about six seconds. When another process of the runner still holds the volume, the call exits 16 (`Resource busy`) and the whole build fails. Both macOS lanes, here and in `desktop-build.yml`, put `scripts/release/patient-hdiutil.sh` on the PATH as `hdiutil`: that one failure is asked again for about two minutes, and every other command and exit code passes through. The app is not compiled, signed or notarized again. Do not replace it by a second `tauri bundle`: that command always rebuilds the `.app`, so it signs and notarizes it again. A detach that needed more than one try is written on the run's summary page.
+
 **Both names, always.** The versioned one is immutable and is what `latest.json` and the checksums reference. The version-less one is what the `sovrium.com/download/...` redirects point at, so it has to keep working across releases without anybody editing the page.
 
 `ubuntu-22.04` rather than `latest` is not incidental: an AppImage links against the glibc of the machine that built it, so building on a newer runner ships an installer that refuses to start on every older distribution.
