@@ -8,13 +8,13 @@
       - article:
         - paragraph:
           - text: This page is
-          - code: app.yaml
+          - code: config/pages/home.yaml
           - text: . Change the heading there and save — the page reloads on its own.
       - group:
-        - figure "app.yaml":
+        - figure "config/pages/home.yaml":
           - text: ""
-          - region "app.yaml":
-            - code: "pages: - name: home path: / components: - type: text element: h1 content: Your app is running. # edit me"
+          - region "config/pages/home.yaml":
+            - code: "name: home path: / components: - type: text element: h1 content: Your app is running. # edit me"
       - navigation "Next steps":
         - link "Read the documentation":
           - /url: https://sovrium.com/en/docs
