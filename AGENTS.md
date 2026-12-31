@@ -19,8 +19,8 @@ Sovrium is a **configuration-as-code interpreter**: it reads a config file and g
 
 ## Quick Reference
 
-**Version**: 0.52.0
-**License**: BSL 1.1, all features free self-hosted (no `.ee.` files, no license keys). **Change Date**: 2030-12-28 (then Apache 2.0). Copyright ESSENTIAL SERVICES (`LICENSE.md`, `TRADEMARK.md`); commercial: license@sovrium.com.
+**Version**: 0.53.0
+**License**: BSL 1.1, all features free self-hosted (no `.ee.` files, no license keys). **Change Date**: 2030-12-31 (then Apache 2.0). Copyright ESSENTIAL SERVICES (`LICENSE.md`, `TRADEMARK.md`); commercial: license@sovrium.com.
 **Monetization** (ADR-020): the engine and the desktop AI chat editor on a local model or own key are free (D1: never gate operator compute); Cloud (hosting, managed AI, team/remote-MCP editing), Partner, Builder are paid. Two bans: **no visual config editor (but a hand rename, ADR-092 A4), and no AI config editor outside the desktop**; **never a config-mutation transport over HTTP** in the self-hosted product (ADR-041).
 **Runtime**: Bun 1.5.0 (NOT Node.js)
 **Distribution**: standalone binary (primary), desktop app (Tauri 2), Docker, Homebrew; npm is deprecated.

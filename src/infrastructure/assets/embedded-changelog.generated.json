@@ -3,6 +3,1061 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "0.53.0",
+      "date": "2026-12-31",
+      "compareUrl": "https://github.com/sovrium/sovrium/releases/tag/v0.53.0",
+      "sections": [
+        {
+          "kind": "breaking",
+          "heading": "BREAKING CHANGES",
+          "entries": [
+            {
+              "scope": "mcp",
+              "text": "correct a wrong change with another change, and go back from History"
+            },
+            {
+              "scope": "pages",
+              "text": "remove maxEventsPerDay from event calendars"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse writing a record's own dates"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse a data component placed in a card"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse an empty confirm on a bulk action"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse a design colour the design does not declare"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse a default role that administers the app"
+            }
+          ]
+        },
+        {
+          "kind": "features",
+          "heading": "Features",
+          "entries": [
+            {
+              "scope": "desktop",
+              "text": "go back to before any change from History"
+            },
+            {
+              "scope": "cli",
+              "text": "remove an app's sample records in one command"
+            },
+            {
+              "scope": "search",
+              "text": "find a record whatever the accents and capitals of the words typed"
+            },
+            {
+              "scope": "tables",
+              "text": "say how many rows are done while a file is imported"
+            },
+            {
+              "scope": "tables",
+              "text": "propose the columns of an imported file from the names the app says they have elsewhere"
+            },
+            {
+              "scope": "desktop",
+              "text": "pick any of Sovrium's apps on Welcome, and bring your own data into the new one"
+            },
+            {
+              "scope": "templates",
+              "text": "add social-media, a place to prepare posts you publish by hand"
+            },
+            {
+              "scope": "forms",
+              "text": "choose several records for a link to several"
+            },
+            {
+              "scope": "templates",
+              "text": "add a prospecting template that prepares each message and lets you send it"
+            },
+            {
+              "scope": "templates",
+              "text": "add an invoicing app for a small business"
+            },
+            {
+              "scope": "automations",
+              "text": "archive the list of files an earlier step returned"
+            },
+            {
+              "scope": "pages",
+              "text": "give a line typed in one record's grid that record as its parent"
+            },
+            {
+              "scope": "auth",
+              "text": "keep the records the law asks for when the account that filed them is erased"
+            },
+            {
+              "scope": "templates",
+              "text": "let an admin clear the last traces of an erased person in the CRM template"
+            },
+            {
+              "scope": "templates",
+              "text": "keep where an enquiry came from in the CRM template, and erase a person completely"
+            },
+            {
+              "scope": "templates",
+              "text": "let people delete, bring back and erase in the CRM template"
+            },
+            {
+              "scope": "templates",
+              "text": "make the CRM template a customer list that says what to do next"
+            },
+            {
+              "scope": "templates",
+              "text": "a template that takes data from several tools explains each one in its own section"
+            },
+            {
+              "scope": "tables",
+              "text": "import the same file twice without doubling its records"
+            },
+            {
+              "scope": "tables",
+              "text": "tie an imported row to the record its cell names"
+            },
+            {
+              "scope": "cli",
+              "text": "import again from another tool without losing the edits made in the app"
+            },
+            {
+              "scope": "pages",
+              "text": "create a missing linked record from a record sheet or an edit form"
+            },
+            {
+              "scope": "cli",
+              "text": "import records into the app's own tables"
+            },
+            {
+              "scope": "cli",
+              "text": "choose the template a tool's data lands in when starting a project"
+            },
+            {
+              "scope": "library",
+              "text": "add French e-invoicing with Super PDP"
+            },
+            {
+              "scope": "desktop",
+              "text": "say in the app's window when an update is ready, and when it fixes a security problem"
+            },
+            {
+              "scope": "cli",
+              "text": "read the release status from a program with `sovrium update --check --json`"
+            },
+            {
+              "scope": "admin",
+              "text": "say in the console when a newer Sovrium or a security advisory concerns this instance"
+            }
+          ]
+        },
+        {
+          "kind": "fixes",
+          "heading": "Bug Fixes",
+          "entries": [
+            {
+              "scope": "pages",
+              "text": "drop a dragged card in the column it is held over, on a board that scrolls sideways"
+            },
+            {
+              "scope": "automations",
+              "text": "open the pictures of a PDF one at a time"
+            },
+            {
+              "scope": "signatures",
+              "text": "redraw a signature before it enters the signed document"
+            },
+            {
+              "scope": "automations",
+              "text": "a received email leaves with every run it led to"
+            },
+            {
+              "scope": "import",
+              "text": "keep every line of a quoted code step a comment"
+            },
+            {
+              "scope": "automations",
+              "text": "a file reference is judged by the file it is read from"
+            },
+            {
+              "scope": "connections",
+              "text": "the list of allowed hosts covers SFTP, FTP, SSH and outside databases"
+            },
+            {
+              "scope": "automations",
+              "text": "a run reads the server's settings from the server's own environment"
+            },
+            {
+              "scope": "buckets",
+              "text": "purging a record removes the files of its list fields too"
+            },
+            {
+              "scope": "automations",
+              "text": "a script of a run started by received mail sends nothing outside the app"
+            },
+            {
+              "scope": "pages",
+              "text": "print nothing for a text that names a field through a link"
+            },
+            {
+              "scope": "tables",
+              "text": "name a looked-up field in a definition to whom its value is served"
+            },
+            {
+              "scope": "automations",
+              "text": "answer a page press with its run and the values its page names"
+            },
+            {
+              "scope": "tables",
+              "text": "count a role held on one record only where a table declares row rules"
+            },
+            {
+              "scope": "pages",
+              "text": "sign a record only from a signature pad its page shows on that record"
+            },
+            {
+              "scope": "tables",
+              "text": "read a row rule's moment only at an offset a time zone can have"
+            },
+            {
+              "scope": "tables",
+              "text": "judge a create or change rule on a date by the day the record keeps"
+            },
+            {
+              "scope": "pages",
+              "text": "the sitemap lists the record addresses a visitor may read"
+            },
+            {
+              "scope": "pages",
+              "text": "without sign-in, a page offers only the fields its visitor may write"
+            },
+            {
+              "scope": "tables",
+              "text": "a field written by signed-in people is written by nobody without sign-in"
+            },
+            {
+              "scope": "tables",
+              "text": "a role held on one record rules that record"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a write-only value when a sheet opened from a row is saved"
+            },
+            {
+              "scope": "pages",
+              "text": "open a sheet on the first click of a row"
+            },
+            {
+              "scope": "records",
+              "text": "count unread records from one clock on PostgreSQL"
+            },
+            {
+              "scope": "automations",
+              "text": "answer a script when a call it makes cannot start"
+            },
+            {
+              "scope": "analytics",
+              "text": "date a page view, click or scan by the app server's clock on PostgreSQL"
+            },
+            {
+              "scope": "pages",
+              "text": "give a progress bar its accessible name"
+            },
+            {
+              "scope": "tables",
+              "text": "ask before a change of kind keeps only part of a value"
+            },
+            {
+              "scope": "tables",
+              "text": "stop before copying a table whose records PostgreSQL hides from the app"
+            },
+            {
+              "scope": "pages",
+              "text": "a field kept to signed-in readers stays out of what a visitor's list and drawer ask for"
+            },
+            {
+              "scope": "pages",
+              "text": "in an app with no `auth` block, a page names the fields its visitor may read"
+            },
+            {
+              "scope": "cli",
+              "text": "make sovrium reload answer for the files saved when it is run"
+            },
+            {
+              "scope": "tables",
+              "text": "say when a stored field in the place of a lookup, a rollup or a count starts empty"
+            },
+            {
+              "scope": "tables",
+              "text": "ask before a formula writes over typed values left under its name"
+            },
+            {
+              "scope": "tables",
+              "text": "compare a link and a record's id by the key of the table they name"
+            },
+            {
+              "scope": "tables",
+              "text": "compare a plain field with a row rule's value by the type of the field"
+            },
+            {
+              "scope": "pages",
+              "text": "totals, filters, actions and drawers follow the `read` rule of their field"
+            },
+            {
+              "scope": "tables",
+              "text": "start a stored field that takes the place of a formula empty, without asking"
+            },
+            {
+              "scope": "tables",
+              "text": "read the last instant JavaScript names alike in a list and on a record"
+            },
+            {
+              "scope": "ai",
+              "text": "refuse an automation that sets a value its detail cannot hold"
+            },
+            {
+              "scope": "ai",
+              "text": "refuse a starting value a detail cannot hold"
+            },
+            {
+              "scope": "ai",
+              "text": "keep the example of an operation called with nothing"
+            },
+            {
+              "scope": "tables",
+              "text": "compare a text that looks like a day as the text it is"
+            },
+            {
+              "scope": "tables",
+              "text": "show a worked-out field under its own name when its table holds a column of that name"
+            },
+            {
+              "scope": "tables",
+              "text": "keep taking records after a text formula or an autonumber is removed"
+            },
+            {
+              "scope": "tables",
+              "text": "keep a table's limits in step with its config when it gains or loses its lookups"
+            },
+            {
+              "scope": "ai",
+              "text": "never repeat a refused value, and say why a detail takes no default"
+            },
+            {
+              "scope": "automations",
+              "text": "an email to a detail left empty no longer stops the others"
+            },
+            {
+              "scope": "ai",
+              "text": "remove any detail of an app whose fields declare no id"
+            },
+            {
+              "scope": "ai",
+              "text": "count the records of a kind of thing renamed while the app is stopped as unknown"
+            },
+            {
+              "scope": "cli",
+              "text": "name every file an import wrote, and app.yaml only when it changed"
+            },
+            {
+              "scope": "ai",
+              "text": "tell the assistant what a remembered rule, a scheduled email and a large app hold"
+            },
+            {
+              "scope": "ai",
+              "text": "say on a card and in an answer exactly what a change does, in French too"
+            },
+            {
+              "scope": "tables",
+              "text": "ask before a detail people fill in takes the place of a worked-out one"
+            },
+            {
+              "scope": "ai",
+              "text": "name every choice that left when the choices of a detail change"
+            },
+            {
+              "scope": "tables",
+              "text": "name each detail that goes once, and count them when their names do not fit"
+            },
+            {
+              "scope": "config",
+              "text": "keep the values a change drops whenever the database answers"
+            },
+            {
+              "scope": "cli",
+              "text": "wait for the reload that read a change before saying it is live"
+            },
+            {
+              "scope": "ai",
+              "text": "show the condition asked for in a refusal, never another one"
+            },
+            {
+              "scope": "ai",
+              "text": "never set up an email to an address nobody gave"
+            },
+            {
+              "scope": "ai",
+              "text": "never show the person a call the assistant wrote as text"
+            },
+            {
+              "scope": "ai",
+              "text": "say so when the assistant stops before the end of a request"
+            },
+            {
+              "scope": "ai",
+              "text": "read a list sent as text, and give every argument its type"
+            },
+            {
+              "scope": "tables",
+              "text": "name every detail that goes in the question, whichever change took it out"
+            },
+            {
+              "scope": "tables",
+              "text": "compare a change with the tables last taken, detail by detail"
+            },
+            {
+              "scope": "config",
+              "text": "wait once per change for a database that does not answer"
+            },
+            {
+              "scope": "config",
+              "text": "take out a detail that was the last of its table to have settings"
+            },
+            {
+              "scope": "ai",
+              "text": "offer an address that opens after a change to the app"
+            },
+            {
+              "scope": "ai",
+              "text": "send an automation's email to \"me\", or to the person a record names"
+            },
+            {
+              "scope": "ai",
+              "text": "take a cron expression as the schedule of an automation"
+            },
+            {
+              "scope": "tables",
+              "text": "start a field that changes from computed to stored, or the reverse, as a new field"
+            },
+            {
+              "scope": "tables",
+              "text": "start an app whose table holds a column no field stores, and leave that table as it is"
+            },
+            {
+              "scope": "tables",
+              "text": "answer a rule alike over a day or a number no one can be shown"
+            },
+            {
+              "scope": "desktop",
+              "text": "show the values that came back on a page already open"
+            },
+            {
+              "scope": "tables",
+              "text": "a field that turns from stored to computed, or the reverse, starts with no history of its own, under its name or a new one"
+            },
+            {
+              "scope": "ai",
+              "text": "offer a new choice wherever the app repeats the choices"
+            },
+            {
+              "scope": "config",
+              "text": "give what is added a name and a number no saved version of its file had"
+            },
+            {
+              "scope": "tables",
+              "text": "ask about what a change removes or opens, as the database will take it"
+            },
+            {
+              "scope": "ai",
+              "text": "give a new page its menu line, its title and the frame of the others"
+            },
+            {
+              "scope": "pages",
+              "text": "a component on a view is made of the fields that view lists"
+            },
+            {
+              "scope": "tables",
+              "text": "keep a field's values when it is renamed in the same change as a formula"
+            },
+            {
+              "scope": "ai",
+              "text": "take a removed page out of the menus, and name the links left to it"
+            },
+            {
+              "scope": "tables",
+              "text": "the groups of a view are made from the fields the view lists"
+            },
+            {
+              "scope": "tables",
+              "text": "read a document's text and a long number alike in every rule"
+            },
+            {
+              "scope": "tables",
+              "text": "start an app on SQLite after a field that defaults to the current moment is added"
+            },
+            {
+              "scope": "desktop",
+              "text": "say how every going back in History ends"
+            },
+            {
+              "scope": "config",
+              "text": "ask about the detail a change concerns, whatever the numbers in the file"
+            },
+            {
+              "scope": "tables",
+              "text": "start empty what is added to an app after something was removed"
+            },
+            {
+              "scope": "tables",
+              "text": "the history of a record follows a field that is renamed, removed or added"
+            },
+            {
+              "scope": "tables",
+              "text": "the history of a record lists the details the app has"
+            },
+            {
+              "scope": "pages",
+              "text": "a component read through a view names the fields its reader may read"
+            },
+            {
+              "scope": "tables",
+              "text": "match a worked out field however the rule writes its value"
+            },
+            {
+              "scope": "seed",
+              "text": "number the records a file leaves without a number after the highest"
+            },
+            {
+              "scope": "tables",
+              "text": "read a formula by the type written for it, or by what the rule holds"
+            },
+            {
+              "scope": "tables",
+              "text": "read a formula of no known type as the value a row rule names"
+            },
+            {
+              "scope": "tables",
+              "text": "compare a time of day and a formula read through a link in row rules"
+            },
+            {
+              "scope": "tables",
+              "text": "start on PostgreSQL when a formula prints a date a function gives"
+            },
+            {
+              "scope": "tables",
+              "text": "number records of a table that also has a computed field"
+            },
+            {
+              "scope": "tables",
+              "text": "start on PostgreSQL when two tables read each other without a loop"
+            },
+            {
+              "scope": "tables",
+              "text": "read a rule on a worked out field the same way in a list and on one record"
+            },
+            {
+              "scope": "forms",
+              "text": "open a form's own page in the language the reader chose"
+            },
+            {
+              "scope": "tables",
+              "text": "show the label and the colour of a choice copied from a linked record"
+            },
+            {
+              "scope": "tables",
+              "text": "tell a rule's refusal in the language the reader is using"
+            },
+            {
+              "scope": "pages",
+              "text": "say dates, calendars and the names of controls in the page's language"
+            },
+            {
+              "scope": "tables",
+              "text": "write decimals with the decimal mark of the page's language"
+            },
+            {
+              "scope": "pages",
+              "text": "write the not-found and error pages in the reader's language"
+            },
+            {
+              "scope": "pages",
+              "text": "let a link to several records hold several in a record's panel"
+            },
+            {
+              "scope": "automations",
+              "text": "compare a number as a number in the condition of a record trigger"
+            },
+            {
+              "scope": "automations",
+              "text": "keep how the condition of a record trigger compares"
+            },
+            {
+              "scope": "desktop",
+              "text": "open an app from a shared link empty, with its owner making their own account"
+            },
+            {
+              "scope": "automations",
+              "text": "warn about a value that only looks like a relative date"
+            },
+            {
+              "scope": "ai",
+              "text": "start an added yes or no at \"no\", and say which records nobody answered"
+            },
+            {
+              "scope": "tables",
+              "text": "sort a view by a choice field whose options carry a label"
+            },
+            {
+              "scope": "tables",
+              "text": "find the records nothing is linked to, or something is"
+            },
+            {
+              "scope": "ai",
+              "text": "follow a choice written with other capitals in the lists, menus and buttons that name it"
+            },
+            {
+              "scope": "ai",
+              "text": "read \"greater than\" and \"at least\" in a condition, and never answer with another one"
+            },
+            {
+              "scope": "automations",
+              "text": "find the records due in two days or added this week, as a page does"
+            },
+            {
+              "scope": "ai",
+              "text": "test a detail the app works out as what it gives, and read \"no\" as not ticked"
+            },
+            {
+              "scope": "cli",
+              "text": "keep variables, buckets, words and every other part of an app in a file of its own"
+            },
+            {
+              "scope": "cli",
+              "text": "tell an AI that writes a config file where each new part belongs"
+            },
+            {
+              "scope": "cli",
+              "text": "open a bundle as an app in the files every app has"
+            },
+            {
+              "scope": "ai",
+              "text": "tell apart two kinds of thing shown under the same name"
+            },
+            {
+              "scope": "cli",
+              "text": "write the first design an import brings in a file of its own"
+            },
+            {
+              "scope": "cli",
+              "text": "write a page added from a drawing in a file of its own"
+            },
+            {
+              "scope": "cli",
+              "text": "write each table, page, form and automation an import adds in a file of its own"
+            },
+            {
+              "scope": "ai",
+              "text": "rename a word everywhere the app shows it"
+            },
+            {
+              "scope": "ai",
+              "text": "find and change anything by the words the app shows for it"
+            },
+            {
+              "scope": "cli",
+              "text": "give each thing an AI adds to an app its own file"
+            },
+            {
+              "scope": "automations",
+              "text": "a run's screenshots in the system bucket are read by whoever reads the run"
+            },
+            {
+              "scope": "ai",
+              "text": "tell the AI all an app kept in several files holds, in the words it shows"
+            },
+            {
+              "scope": "tables",
+              "text": "say when a record in the trash holds back a change to a detail"
+            },
+            {
+              "scope": "tables",
+              "text": "take a removed detail off the pages, forms and automations that name it"
+            },
+            {
+              "scope": "tables",
+              "text": "start the app after every change an AI edit answers done"
+            },
+            {
+              "scope": "pages",
+              "text": "answer a press on an account list or a signing page to its reader"
+            },
+            {
+              "scope": "pages",
+              "text": "fill the names a component template writes inside a list"
+            },
+            {
+              "scope": "pages",
+              "text": "answer a button's press from the page as its reader is served it"
+            },
+            {
+              "scope": "import",
+              "text": "name the sheets a file import left out, and say when a table name is taken"
+            },
+            {
+              "scope": "auth",
+              "text": "say so when no email could be sent, and give the invitation link"
+            },
+            {
+              "scope": "forms",
+              "text": "offer to save a form for later only when an email can leave"
+            },
+            {
+              "scope": "pages",
+              "text": "answer a button's press only where the page draws it for that reader"
+            },
+            {
+              "scope": "pages",
+              "text": "name a board's counts in the language of the page"
+            },
+            {
+              "scope": "search",
+              "text": "find a name copied from a text that keeps its accents apart"
+            },
+            {
+              "scope": "desktop",
+              "text": "lead from the chat to the records an import brought in"
+            },
+            {
+              "scope": "automations",
+              "text": "replay or cancel a run only while its automation still lets her start it"
+            },
+            {
+              "scope": "pages",
+              "text": "offer a write-only field to whoever may set it when she imports a file"
+            },
+            {
+              "scope": "desktop",
+              "text": "keep the report of an import on screen until the person opens the app"
+            },
+            {
+              "scope": "pages",
+              "text": "name only the fields a reader may read on the page of an Import button"
+            },
+            {
+              "scope": "automations",
+              "text": "hold an automation's own list of starters on page buttons and button fields"
+            },
+            {
+              "scope": "desktop",
+              "text": "run each app in the computer's own time zone"
+            },
+            {
+              "scope": "pages",
+              "text": "an edit form waits for a file still being sent before it saves"
+            },
+            {
+              "scope": "templates",
+              "text": "say on the order that the warehouse is not set up"
+            },
+            {
+              "scope": "templates",
+              "text": "stop cutting short a post's French title and its AI summary"
+            },
+            {
+              "scope": "pages",
+              "text": "draw every file a file preview is bound to"
+            },
+            {
+              "scope": "templates",
+              "text": "stop cutting short the AI summary of a refund and the reorder email"
+            },
+            {
+              "scope": "pages",
+              "text": "say when a record panel's save loses its connection"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a record page's totals current when a related record changes"
+            },
+            {
+              "scope": "pages",
+              "text": "start the automation of a button placed in a component's named slot"
+            },
+            {
+              "scope": "forms",
+              "text": "accept a hidden link that a reusable component's input fills"
+            },
+            {
+              "scope": "tables",
+              "text": "show a record page's button in the language of the page"
+            },
+            {
+              "scope": "tables",
+              "text": "offer an import only the fields a file can fill"
+            },
+            {
+              "scope": "tables",
+              "text": "import tick boxes as the file marks them and empty cells as no value"
+            },
+            {
+              "scope": "tables",
+              "text": "read a looked-up date and time as the field it copies"
+            },
+            {
+              "scope": "tables",
+              "text": "judge a button's condition on a checkbox the same way on every database"
+            },
+            {
+              "scope": "tables",
+              "text": "delete a record for good though it is linked to several others"
+            },
+            {
+              "scope": "pages",
+              "text": "save an edit form over a record that already holds several files"
+            },
+            {
+              "scope": "tables",
+              "text": "judge a rule that reads a formula on the value the write gives"
+            },
+            {
+              "scope": "forms",
+              "text": "a file sent for a table field opens from the link of its record"
+            },
+            {
+              "scope": "pages",
+              "text": "a page whose path is written out answers it before one with a parameter"
+            },
+            {
+              "scope": "pages",
+              "text": "a navigate button on a page bound to one record reads any field of it"
+            },
+            {
+              "scope": "tables",
+              "text": "a record typed in a grid that reads through a view takes the view's values"
+            },
+            {
+              "scope": "automations",
+              "text": "an archive keeps every file, even when several share a name"
+            },
+            {
+              "scope": "account",
+              "text": "an account whose records link to one another is now erased"
+            },
+            {
+              "scope": "tables",
+              "text": "name the linked record in a CSV export of a link to one record"
+            },
+            {
+              "scope": "pages",
+              "text": "keep an open dialog or sheet when the page refreshes"
+            },
+            {
+              "scope": "pages",
+              "text": "judge a button placed straight on a record's page on that record"
+            },
+            {
+              "scope": "desktop",
+              "text": "say in French that a request could not be finished"
+            },
+            {
+              "scope": "tables",
+              "text": "announce at the check a number out of its field's bounds"
+            },
+            {
+              "scope": "pages",
+              "text": "leave out only the row the server has no place for"
+            },
+            {
+              "scope": "tables",
+              "text": "announce at the check every row an import will refuse"
+            },
+            {
+              "scope": "pages",
+              "text": "show an option's label in a search list's metadata"
+            },
+            {
+              "scope": "pages",
+              "text": "translate the body of an alert dialog"
+            },
+            {
+              "scope": "pages",
+              "text": "offer a sheet's delete and update only to readers who may"
+            },
+            {
+              "scope": "pages",
+              "text": "ask a button's confirm before any action runs"
+            },
+            {
+              "scope": "tables",
+              "text": "read the numbers and days of an imported file as the file writes them"
+            },
+            {
+              "scope": "tables",
+              "text": "keep the accents of a CSV file an older spreadsheet saved"
+            },
+            {
+              "scope": "tables",
+              "text": "tell names apart by a sign inside a number when importing"
+            },
+            {
+              "scope": "ai",
+              "text": "stop adding the same figure or chart twice to a page"
+            },
+            {
+              "scope": "cli",
+              "text": "end a request the desktop builder cannot go on with, and say truthfully why any request failed"
+            },
+            {
+              "scope": "desktop",
+              "text": "leave the message box empty after a stop that kept a change"
+            },
+            {
+              "scope": "pages",
+              "text": "count a filter listener placed through a component input"
+            },
+            {
+              "scope": "pages",
+              "text": "show an option's label in a list's metadata"
+            },
+            {
+              "scope": "pages",
+              "text": "show translated option labels in a description list"
+            },
+            {
+              "scope": "pages",
+              "text": "show a translated placeholder on a select"
+            },
+            {
+              "scope": "pages",
+              "text": "say in the reader's words that an imported value is already taken"
+            },
+            {
+              "scope": "pages",
+              "text": "name the chosen CSV file when the reader goes back to choose another"
+            },
+            {
+              "scope": "pages",
+              "text": "import every good row of a CSV, from a dialog that can be used again"
+            },
+            {
+              "scope": "desktop",
+              "text": "stop asking to resend a request that already changed the app"
+            },
+            {
+              "scope": "desktop",
+              "text": "keep a request that changed the app out of the message box"
+            },
+            {
+              "scope": "cli",
+              "text": "never ask to repeat a request that already changed the app"
+            },
+            {
+              "scope": "pages",
+              "text": "say in plain words what a CSV import does with each row"
+            },
+            {
+              "scope": "tables",
+              "text": "a rule reading a linked record now holds it until the write lands"
+            },
+            {
+              "scope": "automations",
+              "text": "a role a table rule exempts now frees the automation that runs as an account holding it"
+            },
+            {
+              "scope": "cli",
+              "text": "stop blaming a key the person never gave when the AI on their computer refuses"
+            },
+            {
+              "scope": "cli",
+              "text": "read `--prototype app` as `--prototype=app`"
+            },
+            {
+              "scope": "cli",
+              "text": "refuse `sovrium init` flags that name a starting point but no value"
+            },
+            {
+              "scope": "cli",
+              "text": "change an app file whatever YAML layout it is written in"
+            },
+            {
+              "scope": "cli",
+              "text": "say correctly why an AI stopped in the desktop editor, and what to do next"
+            },
+            {
+              "scope": "pages",
+              "text": "stop a record picker offering to create a record that exists"
+            },
+            {
+              "scope": "ai",
+              "text": "ask a Mistral 5 model without a temperature, and leave thinking models more room"
+            },
+            {
+              "scope": "cli",
+              "text": "read a flag's value after an equals sign as after a space"
+            },
+            {
+              "scope": "cli",
+              "text": "finish a request after a tapped choice, and say why an AI stopped"
+            },
+            {
+              "scope": "automations",
+              "text": "continue a browser agent run after an approval on every provider"
+            },
+            {
+              "scope": "ai",
+              "text": "give AI steps and fields room to answer when the model thinks first"
+            },
+            {
+              "scope": "desktop",
+              "text": "open every app with its editor when Sovrium reopens"
+            },
+            {
+              "scope": "desktop",
+              "text": "an app opens only in the window it was opened in"
+            },
+            {
+              "scope": "desktop",
+              "text": "never signal an engine that has already ended"
+            },
+            {
+              "scope": "cli",
+              "text": "count a security advisory that gives no version range"
+            },
+            {
+              "scope": "cli",
+              "text": "refuse what `sovrium update` does not read, before anything runs"
+            },
+            {
+              "scope": "desktop",
+              "text": "keep a closed window's app from starting again in another window"
+            },
+            {
+              "scope": "cli",
+              "text": "check for an update, and install nothing, however `--check` is spelled"
+            }
+          ]
+        },
+        {
+          "kind": "performance",
+          "heading": "Performance Improvements",
+          "entries": [
+            {
+              "scope": "search",
+              "text": "make a long search cost little more than a short one on PostgreSQL"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.52.0",
       "date": "2026-12-27",
       "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.51.0...v0.52.0",
