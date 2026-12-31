@@ -133,6 +133,7 @@ standing go does not name it) before the re-run.
 
 ## Desktop dry build
 
-(go) `gh workflow run desktop-build.yml --repo sovrium/sovrium` builds the four desktop lanes,
-publishes nothing and touches no tag. Add `--ref <branch>` to build
+(go) `gh workflow run desktop-build.yml --repo sovrium/sovrium` runs five jobs: the four
+desktop lanes, and `macOS engines, one machine`, which builds both macOS engines one after the other
+under the release's time limit. It publishes nothing and touches no tag. Add `--ref <branch>` to build
 another tree than `main`'s.
