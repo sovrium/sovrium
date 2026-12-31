@@ -101,8 +101,9 @@ describe('measurePresence + evaluatePresence', () => {
     const outcome = evaluatePresence(run(paths, files))
     expect(outcome.ok).toBe(false)
     expect(outcome.report).toContain('feedback-spinner-dark-chromium-linux.png')
-    expect(outcome.report).toContain('gh workflow run update-snapshots.yml')
-    expect(outcome.report).toContain(`-f spec='${COMPONENT_SPEC}'`)
+    expect(outcome.report).toContain(
+      `gh workflow run update-snapshots.yml --ref <branch> -f spec='${COMPONENT_SPEC}'`
+    )
   })
 
   test('a new catalogue type with no baseline fails naming the new type', () => {

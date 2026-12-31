@@ -4,18 +4,20 @@ name: Update Snapshots
 # release pinned below. Never a laptop, never macOS. When the label changes, every
 # baseline is minted again in the same change.
 #
+# It runs on the branch it is started from, and pushes to that branch:
+#   gh workflow run update-snapshots.yml --ref <branch> -f spec='<spec paths>'
+# `main` takes no direct push, so a run started on it stops at the first step.
+#
 # Two jobs, so that no test code runs where a write token is: `mint` runs the
 # specs with a read-only token and hands over the files, `commit` checks that they
-# are baselines and nothing else, then pushes them to the branch. That push is
-# made with GITHUB_TOKEN and so starts no CI: start CI by hand on the branch, or
-# push to it again. `main` takes no direct push; name a branch.
+# are baselines and nothing else, then pushes them to the branch. Both work on the
+# commit the run was started on: if the branch has moved since, the push is refused
+# and the workflow is started again. That push is made with GITHUB_TOKEN and so
+# starts no CI: start CI by hand on the branch, or push to it again.
 
 on:
   workflow_dispatch:
     inputs:
-      ref:
-        description: 'Branch of this repository to regenerate on and push to (not main)'
-        required: true
       spec:
         description: 'Spec paths, space-separated (empty: every spec that holds a baseline)'
         required: false
@@ -25,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: update-snapshots-${{ inputs.ref }}
+  group: update-snapshots-${{ github.ref }}
   cancel-in-progress: false
 
 defaults:
@@ -42,20 +44,19 @@ jobs:
     outputs:
       changed: ${{ steps.pack.outputs.changed }}
     steps:
-      # Not `refs/pull/…`: a stranger's code has no business in a run that ends in a push.
-      - name: Check the branch name
+      - name: Check that the run was started on a branch
         env:
-          BRANCH: ${{ inputs.ref }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$BRANCH" = main ] || [[ "$BRANCH" == refs/* ]] || ! git check-ref-format --branch "$BRANCH" > /dev/null; then
-            echo "::error::Name a branch of this repository other than main."
+          if [ "$REF_TYPE" != branch ] || [ "$REF_NAME" = main ]; then
+            echo "::error::Start this workflow on a branch other than main, with --ref <branch>."
             exit 1
           fi
 
       - name: Checkout the branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/heads/${{ inputs.ref }}
           persist-credentials: false
 
       - name: Setup Bun
@@ -151,7 +152,6 @@ jobs:
       - name: Checkout the branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/heads/${{ inputs.ref }}
           persist-credentials: false
 
       - name: Take the baselines
@@ -179,16 +179,12 @@ jobs:
 
       - name: Commit and push
         env:
-          BRANCH: ${{ inputs.ref }}
+          BRANCH: ${{ github.ref_name }}
           PUSH_TOKEN: ${{ github.token }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- 'specs/**/__snapshots__/**'
-          if git diff --cached --quiet; then
-            echo "The branch already holds these baselines."
-            exit 0
-          fi
           git commit -m 'test(e2e): regenerate canonical Linux snapshots'
           # shellcheck disable=SC2016 # git's own shell expands the helper
           git -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$PUSH_TOKEN"; }; f' \

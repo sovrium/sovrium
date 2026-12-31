@@ -266,7 +266,7 @@ export const dispatchInstructions = (specs: readonly string[]): readonly string[
     '  push the branch, then dispatch update-snapshots.yml on it:',
     '',
     '    git push origin <branch>',
-    `    gh workflow run update-snapshots.yml --ref <branch> -f ref=<branch> -f spec='${spec}'`,
+    `    gh workflow run update-snapshots.yml --ref <branch> -f spec='${spec}'`,
     '',
     spec === ''
       ? '  (a blank `spec` auto-discovers every baseline-bearing spec). Pull the commit it pushes back.'

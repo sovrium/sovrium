@@ -13,9 +13,9 @@ asserts a baseline) is `docs/architecture/testing-strategy/19-per-platform-snaps
 
 ## 1. Before dispatching
 
-- **The branch must already be on GitHub.** The regenerator checks out the `ref` input and
-  pushes its commit back to it. Pushing is an outward action: it needs the maintainer's go or the
-  release-manager's standing one. Never dispatch on `main` for a change that is not on it.
+- **The branch must already be on GitHub.** The regenerator runs on the branch it is
+  started from (`--ref`), never `main` or a tag, and pushes its commit back to it. Pushing is an
+  outward action: it needs the maintainer's go or the release-manager's standing one.
 - **Know what should move.** List the baselines-bearing specs the change reaches (the five
   surfaces are in the rule; `scripts/drift/check-snapshot-baselines-present.ts` names every
   registered `BaselineSet`). A new baselines spec registers its set there first, or nothing
@@ -26,9 +26,11 @@ asserts a baseline) is `docs/architecture/testing-strategy/19-per-platform-snaps
 
 ## 2. Dispatch and read the run
 
-`gh workflow run update-snapshots.yml --repo sovrium/sovrium --ref <branch> -f ref=<branch> -f spec='<path or glob>'` (blank: every
+`gh workflow run update-snapshots.yml --repo sovrium/sovrium --ref <branch> -f spec='<path or glob>'` (blank: every
 baseline-bearing spec, discovered, run serially; up to an hour). Dispatches on one branch queue
-behind each other. Read the run with the `reading-ci-logs` skill.
+behind each other, and each works on the commit it was started on: once a run has pushed, or the
+branch has moved, a run started before that is refused at its push. Start it again. Read the run
+with the `reading-ci-logs` skill.
 
 - **Red run**: it committed nothing, by design (never a partial set), and uploaded
   `test-results/` as an artifact (`gh run download <id> --repo sovrium/sovrium`). Diagnose from the

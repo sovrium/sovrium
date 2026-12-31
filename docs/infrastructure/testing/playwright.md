@@ -113,7 +113,7 @@ Live since P9 (2026-10-13), behind a gate. Contract:
 | mint                                 | `SOVRIUM_SNAPSHOTS=1 UPDATE_SNAPSHOTS=true` | written — by `update-snapshots.yml` on the Linux runner only                          |
 
 - **Producing a baseline**: push the branch; the release-manager dispatches
-  `.github/workflows/update-snapshots.yml` (`ref` = the branch), which runs the discovered
+  `.github/workflows/update-snapshots.yml` on it (`--ref <branch>`), which runs the discovered
   files' `@regression` tests `--project=chromium --update-snapshots=all --workers=1` and
   commits `specs/**/__snapshots__/**` back — only when every regenerated test passed; a failed
   run commits nothing and uploads `test-results/`. Accepting a diff is a re-dispatch.
