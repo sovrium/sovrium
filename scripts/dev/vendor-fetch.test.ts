@@ -149,7 +149,11 @@ describe('fetchSnapshot, from a local upstream', () => {
   const git = (...args: readonly string[]): string => {
     const result = Bun.spawnSync(
       ['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args],
-      { cwd: upstream, env: { ...gitEnv(process.env), GIT_CONFIG_GLOBAL: '/dev/null' } }
+      {
+        cwd: upstream,
+        // No setting of the machine: a system-wide Git LFS would store `pointer.big` as a pointer.
+        env: { ...gitEnv(process.env), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+      }
     )
     if (result.exitCode !== 0) throw new Error(result.stderr.toString())
     return result.stdout.toString().trim()
