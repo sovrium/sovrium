@@ -248,44 +248,101 @@ fn on_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::TRAY_TEMPLATE_PNG;
+    use tauri::image::Image;
+
+    /// The app icon: a filled tile, the picture a template must not be.
+    const APP_ICON_PNG: &[u8] = include_bytes!("../icons/icon.png");
+
+    fn decode(png: &'static [u8]) -> Image<'static> {
+        Image::from_bytes(png).expect("a compiled-in icon must decode as a PNG")
+    }
+
+    fn alpha(image: &Image<'_>) -> Vec<u8> {
+        image.rgba().chunks_exact(4).map(|pixel| pixel[3]).collect()
+    }
+
+    /// The holes of a shape: how many separate see-through areas it encloses.
+    ///
+    /// An area that reaches the edge of the canvas is the ground AROUND the
+    /// shape, not a hole in it. That is what tells the mark, whose letters are
+    /// cut out, from the app icon, which is as see-through at its corners and
+    /// has filled letters.
+    fn holes(alpha: &[u8], width: usize) -> usize {
+        let height = alpha.len() / width;
+        let mut seen: Vec<bool> = alpha.iter().map(|&a| a > 250).collect();
+        let mut count = 0;
+        for start in 0..alpha.len() {
+            if seen[start] {
+                continue;
+            }
+            seen[start] = true;
+            let mut pending = vec![start];
+            let (mut on_the_edge, mut see_through) = (false, false);
+            while let Some(at) = pending.pop() {
+                let (x, y) = (at % width, at / width);
+                see_through |= alpha[at] < 5;
+                let mut visit = |inside: bool, next: usize| {
+                    if !inside {
+                        on_the_edge = true;
+                    } else if !seen[next] {
+                        seen[next] = true;
+                        pending.push(next);
+                    }
+                };
+                visit(x > 0, at.wrapping_sub(1));
+                visit(x + 1 < width, at + 1);
+                visit(y > 0, at.wrapping_sub(width));
+                visit(y + 1 < height, at + width);
+            }
+            if see_through && !on_the_edge {
+                count += 1;
+            }
+        }
+        count
+    }
 
     /// The one property that decides whether a template image works at all: its
-    /// ALPHA must be the GLYPH, not a tile.
+    /// ALPHA must draw the mark, a square with the S, the v and the dot cut out.
     ///
     /// Asserted here because a wrong one is invisible in a diff and obvious
     /// only in a screenshot: a filled icon is a valid PNG, decodes fine, and
-    /// renders as a featureless rounded blob. A regeneration that reaches for
-    /// the app icon, or flattens this one onto a background, turns the canvas
-    /// opaque and fails here.
+    /// renders as a featureless blob.
     #[test]
-    fn the_tray_template_is_a_glyph_on_a_transparent_ground() {
-        let image = tauri::image::Image::from_bytes(TRAY_TEMPLATE_PNG)
-            .expect("the compiled-in tray template must decode as a PNG");
-
+    fn the_tray_template_is_a_square_with_the_letters_cut_out() {
+        let image = decode(TRAY_TEMPLATE_PNG);
         assert_eq!(
             image.width(),
             image.height(),
             "the menu bar slot is square; a non-square source is scaled by HEIGHT and \
              silently widens the item"
         );
-
-        let alpha: Vec<u8> = image.rgba().chunks_exact(4).map(|pixel| pixel[3]).collect();
-        let clear = alpha.iter().filter(|&&a| a < 5).count();
-        let opaque = alpha.iter().filter(|&&a| a > 250).count();
-
-        // A filled tile is ~100% opaque. The mark covers roughly a fifth of its
-        // own canvas, so the bounds are wide enough to survive a redraw and
-        // narrow enough to reject both a tile and an empty canvas.
-        assert!(
-            clear > alpha.len() / 2,
-            "most of a template canvas must be CLEAR — {clear} of {} pixels were, \
-             which reads as a filled tile rather than a glyph",
-            alpha.len()
+        assert_eq!(
+            holes(&alpha(&image), image.width() as usize),
+            3,
+            "the S, the v and the dot must each be a hole the menu bar shows through"
         );
+    }
+
+    /// The mistakes a regeneration can make, on the real images: reaching for the
+    /// app icon, or flattening the template onto a background. Neither has a
+    /// hole, and nor has an empty canvas.
+    #[test]
+    fn a_picture_with_nothing_cut_out_of_it_has_no_hole() {
+        let app_icon = decode(APP_ICON_PNG);
+        let app_icon_alpha = alpha(&app_icon);
         assert!(
-            opaque > alpha.len() / 50,
-            "the glyph must actually be there — only {opaque} of {} pixels were opaque",
-            alpha.len()
+            app_icon_alpha.contains(&0) && app_icon_alpha.contains(&255),
+            "the app icon is a tile on a see-through ground"
         );
+        assert_eq!(holes(&app_icon_alpha, app_icon.width() as usize), 0);
+
+        let template = decode(TRAY_TEMPLATE_PNG);
+        let width = template.width() as usize;
+        // Laid on an opaque ground, every pixel is opaque, whatever it was before.
+        let flattened: Vec<u8> = alpha(&template).iter().map(|_| 255).collect();
+        assert_eq!(holes(&flattened, width), 0);
+
+        let empty = vec![0; flattened.len()];
+        assert_eq!(holes(&empty, width), 0);
     }
 }
