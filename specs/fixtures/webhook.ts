@@ -36,14 +36,26 @@ import { listenOnLoopback } from './mock-readiness'
  * ```
  */
 export class WebhookTestHelper {
-  private readonly baseUrl: string
+  private readonly explicitPort: number | undefined
   /** Unique test ID for path isolation */
   readonly testId: string
 
   constructor(options?: { port?: number; testId?: string }) {
-    const port = options?.port ?? resolveWebhookTestPort()
-    this.baseUrl = `http://127.0.0.1:${port}`
+    this.explicitPort = options?.port
     this.testId = options?.testId ?? generateWebhookTestId()
+  }
+
+  /**
+   * Resolved each time an address is needed, never in the constructor: a spec may
+   * build the helper at module scope, and `playwright test --list` loads the
+   * file without running the global setup that exports the port.
+   */
+  private get port(): number {
+    return this.explicitPort ?? resolveWebhookTestPort()
+  }
+
+  private get baseUrl(): string {
+    return `http://127.0.0.1:${this.port}`
   }
 
   /**
@@ -119,7 +131,7 @@ export class WebhookTestHelper {
   getEnv() {
     return {
       WEBHOOK_TEST_URL: this.getEndpointUrl(),
-      WEBHOOK_TEST_PORT: resolveWebhookTestPort().toString(),
+      WEBHOOK_TEST_PORT: this.port.toString(),
     }
   }
 }
