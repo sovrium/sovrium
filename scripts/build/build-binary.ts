@@ -101,12 +101,17 @@ const CSS_ASSETS_TIMEOUT_MS = loadAwareBudgetMs(300_000, readMachineLoad())
 const RUNTIME_ASSETS_TIMEOUT_MS = 120_000
 
 /**
- * `build-types.ts` runs a full `ts.createProgram` over the repository to
+ * `build-types.ts` runs `ts.createProgram` over everything `src/index.ts` imports to
  * resolve the Effect Schema config types structurally — the same class of
  * work as a `tsc --noEmit` pass, which `command-service.ts`'s own `typecheck`
  * builder budgets at 60s for an *incremental* run; this one is cold every time.
+ * It needs about 5 GB of memory, most of the 7 GB the macOS release machine has,
+ * so a slow run there is not a hung one.
+ *
+ * Fixed, not load-aware like the CSS limit: the macOS release job runs this
+ * build twice in 45 minutes, and 2 x (900 s of CSS + 300 s) is already 40.
  */
-const BUILD_TYPES_TIMEOUT_MS = 120_000
+const BUILD_TYPES_TIMEOUT_MS = 300_000
 
 /**
  * `bun build --compile` embeds the whole Bun runtime plus the bundled JS and

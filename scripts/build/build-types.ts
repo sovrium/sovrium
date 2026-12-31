@@ -20,7 +20,7 @@
  * what EVERY TypeScript config author gets, and the only surface they can import.
  *
  * Approach:
- *   1. Build a ts.Program over the ROOT tsconfig
+ *   1. Build a ts.Program from `src/index.ts`, with the ROOT tsconfig's options
  *   2. Extract resolved structural types for the TYPE_EXPORTS aliases, read off
  *      `src/index.ts` — the same file the in-repo `sovrium` path alias targets,
  *      so the emitted surface and the in-repo one cannot drift apart
@@ -79,6 +79,9 @@ class BuildTypesError extends Error {
 
 const PROJECT_ROOT = join(import.meta.dir, '..', '..')
 
+/** The module whose type exports become the declaration. */
+const ENTRY_FILE = join(PROJECT_ROOT, 'src', 'index.ts')
+
 /**
  * Build intermediate, not an artifact — `tmp/` is gitignored, tsconfig-excluded
  * and ESLint-ignored, so nothing downstream mistakes it for shipped output.
@@ -127,12 +130,36 @@ const TYPE_EXPORTS = [
 // Type Extraction via TypeScript Compiler API
 // ---------------------------------------------------------------------------
 
+/**
+ * What the program is built from: the root tsconfig's options, and the few files
+ * it starts from.
+ *
+ * It starts from `src/index.ts`, whose imports reach every type the declaration
+ * prints, plus the `.d.ts` files, which nothing imports: they declare modules the
+ * imports name. It does NOT start from the tsconfig's own file list. That list
+ * adds every spec, script and unit test, which the declaration never uses, and
+ * doubles the memory the compiler needs, to more than a small CI machine has.
+ */
+export const configTypesProgramInput = (): {
+  readonly rootNames: readonly string[]
+  readonly options: ts.CompilerOptions
+} => {
+  const configFile = ts.readConfigFile(join(PROJECT_ROOT, 'tsconfig.json'), ts.sys.readFile)
+  const { fileNames, options } = ts.parseJsonConfigFileContent(
+    configFile.config,
+    ts.sys,
+    PROJECT_ROOT
+  )
+  return {
+    rootNames: [ENTRY_FILE, ...fileNames.filter((file) => file.endsWith('.d.ts'))],
+    options,
+  }
+}
+
 function extractTypes(): string {
   console.log('\nExtracting types via TypeScript Compiler API')
 
-  const configPath = join(PROJECT_ROOT, 'tsconfig.json')
-  const configFile = ts.readConfigFile(configPath, ts.sys.readFile)
-  const parsedConfig = ts.parseJsonConfigFileContent(configFile.config, ts.sys, PROJECT_ROOT)
+  const { rootNames, options } = configTypesProgramInput()
 
   // An import-free module, added to the program only to print FROM (see
   // PRINT_SCOPE). It sits beside `src/index.ts` so the specifiers the printer
@@ -142,19 +169,15 @@ function extractTypes(): string {
   // its host for `C:/…` where `join` built `C:\…`, and 0.34.0's Windows build
   // lost this module to exactly that (see `withVirtualFiles`).
   const { host } = withVirtualFiles(
-    ts.createCompilerHost(parsedConfig.options),
+    ts.createCompilerHost(options),
     new Map([[scopeFileName, 'export {}\n']])
   )
 
-  const program = ts.createProgram(
-    [...parsedConfig.fileNames, scopeFileName],
-    parsedConfig.options,
-    host
-  )
+  const program = ts.createProgram([...rootNames, scopeFileName], options, host)
   const checker = program.getTypeChecker()
 
   // Find the main entry file
-  const entryFile = program.getSourceFile(join(PROJECT_ROOT, 'src', 'index.ts'))
+  const entryFile = program.getSourceFile(ENTRY_FILE)
   if (!entryFile) {
     throw new BuildTypesError('Could not find src/index.ts')
   }
@@ -285,12 +308,7 @@ function extractTypes(): string {
    * repository's own module resolution (so `@/` resolves through `paths`).
    */
   const expandModuleReference = ({ specifier, name }: ModuleReference): ExpandedReference => {
-    const { resolvedModule } = ts.resolveModuleName(
-      specifier,
-      scopeFileName,
-      parsedConfig.options,
-      ts.sys
-    )
+    const { resolvedModule } = ts.resolveModuleName(specifier, scopeFileName, options, ts.sys)
     const sourceFile =
       resolvedModule === undefined
         ? undefined

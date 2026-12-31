@@ -257,13 +257,11 @@ export interface EnsureResult {
 /**
  * A ceiling for the WHOLE `bun run build:binary` pipeline, not a single step.
  *
- * `build-binary.ts` runs eight sequential codegen/bundle steps (each budgeted
- * up to two minutes) followed by one `bun build --compile` (budgeted at five
- * minutes — "a binary build is minutes", not seconds, once the whole Bun
- * runtime is embedded). Fifteen minutes covers that worst case with headroom;
- * this is a runaway-catcher for a gate that must not hang the Playwright run
- * forever, not a tuned target — see `COMPILE_TIMEOUT_MS` and its siblings in
- * `build-binary.ts` for the per-step reasoning this sums.
+ * `build-binary.ts` runs its codegen and bundle steps one after the other, then
+ * one `bun build --compile`. Each has its own limit there, and those limits add
+ * up to more than this one: fifteen minutes is NOT their sum. A whole build
+ * takes a few minutes on a slow CI machine, so this only catches a runaway, for
+ * a gate that must not hang the Playwright run forever.
  *
  * Not routed through `CommandService` (SC2's usual home for a spawn):
  * `command-service.ts` imports `bun`'s own module, which does not resolve
